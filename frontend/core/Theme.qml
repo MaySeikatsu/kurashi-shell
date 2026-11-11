@@ -319,6 +319,9 @@ Singleton {
     // exposed"): Bridge hangs a card of its own from its module by a neck under every chrome — from the module's
     // block where the bar's groups float, from the strip's edge where the bar is one strip.
     readonly property bool joinBridge: joinKind === "bridge"
+    // PROTOTYPE (I492, session 29, for the user's comparison per look): the blocks inside a card — tiles, keys, fields,
+    // day cells — take the sheet's corner shape too, while KURASHI_BLOCK_CORNERS=1. Not a setting yet.
+    readonly property string blockJoin: Quickshell.env("KURASHI_BLOCK_CORNERS") === "1" && joinCorner !== "round" ? joinCorner : ""
     // I489 (the user: the cards' connection as a draw mode of its own, not baked into the chrome): Dynamic and
     // Connected grow the card out of the bar as one shape — by fillets, or straight — whatever the chrome's own form
     // is (keycap and soft chrome hang a card from its module's block by a neck: that is Automatic there).
