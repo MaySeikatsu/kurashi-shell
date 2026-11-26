@@ -1352,6 +1352,7 @@ dependencies = [
  "material-colors",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "ureq",

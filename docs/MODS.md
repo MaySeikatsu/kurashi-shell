@@ -130,6 +130,7 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 | `settings` | reach | `[[setting]]` | A page of its own in Settings, generated from its settings: labels, controls, defaults, provenance |
 | `launcher` | reach | `launcher:<name>` | A launcher provider with an optional prefix (K150): rows that run the mod's own actions |
 | `location` | feed | `location:<name>` | A place the mod knows (`ModCtx::location`): the shell's `svc.location` carries it while no place is set by hand — the night light's sun schedule and the light's daytime read it |
+| `profile` | feed | `profile:<name>` | State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures |
 | `surface` | variant | `surface:<name>` | A layer-shell surface of the mod's own, one per output (`qml/surfaces/<name>.qml`) |
 | `clock.expanded.aside` | slot | `slot:clock.expanded.aside` | Beside the clock view's month, 140 px wide |
 | `clock.expanded.day` | slot | `slot:clock.expanded.day` | Under the month: the chosen day (`extra.date`) |
@@ -438,6 +439,11 @@ size, scale) -> file` (blocking) and `changes()` (a watch that ticks when the re
 shows the backend each output's filtered file — the material texture baked in when `theme.texture.scope` includes the
 wallpaper (`kurashid/src/texture.rs`, cached under `$XDG_CACHE_HOME/kurashi/texture/wallpaper/`) — and keeps the
 picture's own path in its state, its document and `theme.image`; on a tick it shows every picture again with a fade.
+
+**Profiles (K167).** `provides = ["profile:wallpaper"]`: a saved profile carries the pictures shown (`all`, each
+output's own, `theme_image`) and the rotation's pause, read from the state file; a load hands them back
+(`Cmd::Adopt`), shown at once with the mod's transition. A picture that is not on the machine is left out and the load
+says so (`mod-wallpaper.profile.missing` in `not_restored`); the others are shown.
 
 ### Web dock (K38, `docs/ux/webdock.md`)
 Mod `webdock` (native, off by default): pins at a screen edge, sites shown by the **web host** (`host:web`: the patched

@@ -49,7 +49,8 @@
 ## 3. State model
 Three stores, never mixed, each with a monotonic **revision**:
 - `config` — persisted user intent (sparse TOML `~/.config/kurashi/config.toml`).
-- `profiles` — persisted snapshots (`~/.config/kurashi/profiles/*.toml` + bundled).
+- `profiles` — persisted snapshots (`~/.config/kurashi/profiles/*.toml` + bundled overlays; K167: a saved one carries
+  the user's own packs and the mods' state, `profile:<name>`, too).
 - `runtime` — ephemeral state (DND, volume, open panels, island current face).
 
 **Resolution** (per key, optionally per output):

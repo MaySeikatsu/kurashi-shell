@@ -4,16 +4,16 @@ use std::path::{Path, PathBuf};
 use serde_json::Value as Json;
 use toml_edit::{DocumentMut, Item};
 
-use crate::convert::json_to_value;
+use crate::convert::{item_to_json, json_to_value};
 use crate::sparse::{
     Flat, Migration, VERSION_KEY, atomic_write, flatten, read_doc, remove_path, segments, set_path,
     set_version,
 };
 use crate::{
     Applied, ConfigError, Diagnostic, DiagnosticReason, Diff, DiffEntry, Exported, FORCED_NIX,
-    Forced, LayerValue, Op, OpError, Paths, ProfileLoaded, ProfileReview, Provenanced,
-    REASON_EXPORT_PATH, REASON_EXPORT_PER_OUTPUT, REASON_FORCED, REASON_NIX_ENFORCED, Rev,
-    SchemaView, Skipped, Slot, Source,
+    Forced, LayerValue, Op, OpError, PROFILE_KEY, Paths, ProfileKind, ProfileLoaded, ProfileMeta,
+    ProfileReview, Provenanced, REASON_FORCED, REASON_NIX_ENFORCED, Rev, SchemaView, Skipped, Slot,
+    Source,
 };
 
 /// Bounded global undo stack (ARCHITECTURE §3).
@@ -110,23 +110,6 @@ fn in_sections(sections: Option<&[&str]>, key: &str) -> bool {
                     .is_some_and(|rest| rest.starts_with('.'))
         })
     })
-}
-
-/// Whether a value names a place on this machine (`profile.export` leaves it out): an absolute or
-/// `~` path, a `:`-joined list of them (`mods.wallpaper.folders`), or a list that holds one. A URL
-/// is no place: its `//` part does not start a path.
-fn names_location(v: &Json) -> bool {
-    fn place(s: &str) -> bool {
-        s == "~" || s.starts_with('/') || s.starts_with("~/")
-    }
-    fn one(s: &str) -> bool {
-        place(s) || (s.contains(':') && s.split(':').all(place))
-    }
-    match v {
-        Json::String(s) => one(s),
-        Json::Array(items) => items.iter().any(|x| x.as_str().is_some_and(one)),
-        _ => false,
-    }
 }
 
 /// The config engine. Single-threaded by design: the daemon owns it on its state task.
@@ -886,9 +869,9 @@ impl<S: SchemaView> Config<S> {
         seen.into_iter().map(|(n, (p, b))| (n, p, b)).collect()
     }
 
-    /// A profile file as the engine reads it: its entries and diagnostics. A path that is no file is
-    /// unreadable (`read_doc` would take a missing file for an empty one).
-    fn read_path(&self, path: &Path) -> Result<Flat, ConfigError> {
+    /// A profile file as the engine reads it: its entries, diagnostics and `_profile` table (K167). A path that is no
+    /// file is unreadable (`read_doc` would take a missing file for an empty one).
+    fn read_path(&self, path: &Path) -> Result<(Flat, ProfileMeta), ConfigError> {
         if !path.is_file() {
             let reason = DiagnosticReason::Io {
                 message: "not a file".into(),
@@ -905,15 +888,29 @@ impl<S: SchemaView> Config<S> {
         let Some(doc) = &loaded.doc else {
             return Err(ConfigError::Unreadable(loaded.diagnostics));
         };
-        let mut flat = self.flatten_doc(doc, path, &[VERSION_KEY]);
+        let mut flat = self.flatten_doc(doc, path, &[VERSION_KEY, PROFILE_KEY]);
         let mut d = loaded.diagnostics;
         d.append(&mut flat.diagnostics);
         flat.diagnostics = d;
-        Ok(flat)
+        let saved_here = path
+            .parent()
+            .is_some_and(|dir| dir == self.paths.user_profiles_dir());
+        Ok((flat, meta_of(doc, saved_here)))
     }
 
-    fn read_profile(&self, name: &str) -> Result<Flat, ConfigError> {
+    fn read_profile(&self, name: &str) -> Result<(Flat, ProfileMeta), ConfigError> {
         self.read_path(&self.find_profile(name)?)
+    }
+
+    /// The `_profile` table of profile `name` (K167): what the daemon restores beside the settings, read before
+    /// the load so that the files it names are there when the settings take effect.
+    pub fn profile_meta(&self, name: &str) -> Result<ProfileMeta, ConfigError> {
+        Ok(self.read_profile(name)?.1)
+    }
+
+    /// The `_profile` table of the profile file at `path`, as [`Config::profile_meta`].
+    pub fn profile_file_meta(&self, path: &Path) -> Result<ProfileMeta, ConfigError> {
+        Ok(self.read_path(path)?.1)
     }
 
     /// A profile file's name is its file stem, checked like any profile name.
@@ -926,29 +923,48 @@ impl<S: SchemaView> Config<S> {
         Ok(stem.to_string())
     }
 
-    /// Loading `name` changes only the keys it sets, within `sections` (B13, overlay). For each
-    /// such key, the entries of earlier profiles and every user override (any output) are replaced
-    /// by the profile's own entries, so the profile takes effect there. Every other user change and
-    /// every other profile entry stays, and keeps naming its own profile (K7). A key that a forced
-    /// layer holds back keeps its user value: the profile does not take effect there, and
-    /// `not_applied` reports it.
+    /// Loading `name` within `sections`. An overlay (K36, B13) changes only the keys it sets: for each, the entries
+    /// of earlier profiles and every user override (any output) are replaced by the profile's own entries; every
+    /// other user change and profile entry stays, and keeps naming its own profile (K7). A snapshot (K167) does the
+    /// same for every key of the sections it was saved with: a key it does not name loses its user overrides and
+    /// earlier profile entries too, so what lies beneath (the look, Nix, the default) shows again, as it did when
+    /// the snapshot was saved. A key that a forced layer holds back keeps its user value: the profile does not take
+    /// effect there, and `not_applied` reports it.
     fn profile_candidate(
         &self,
         name: &str,
         entries: &BTreeMap<Slot, Json>,
         sections: Option<&[&str]>,
+        meta: &ProfileMeta,
     ) -> Layers {
         let mut next = self.layers.clone();
         let sets = |slot: &Slot| in_sections(sections, &slot.0);
+        let held = |key: &str, output: Option<&str>| {
+            matches!(
+                self.resolve_in(&self.layers, key, output).map(|p| p.source),
+                Some(Source::Forced(_))
+            )
+        };
         // A key takes effect unless every one of its slots is held back by a forced layer.
         let mut takes_effect: BTreeMap<&str, bool> = BTreeMap::new();
         for (slot, _) in entries.iter().filter(|(s, _)| sets(s)) {
-            let held = matches!(
-                self.resolve_in(&self.layers, &slot.0, slot.1.as_deref())
-                    .map(|p| p.source),
-                Some(Source::Forced(_))
-            );
-            *takes_effect.entry(slot.0.as_str()).or_insert(false) |= !held;
+            *takes_effect.entry(slot.0.as_str()).or_insert(false) |=
+                !held(&slot.0, slot.1.as_deref());
+        }
+        if meta.kind == ProfileKind::Snapshot {
+            let saved: Option<Vec<&str>> = meta
+                .sections
+                .as_ref()
+                .map(|s| s.iter().map(String::as_str).collect());
+            for key in self
+                .keys
+                .iter()
+                .filter(|k| in_sections(sections, k) && in_sections(saved.as_deref(), k))
+            {
+                takes_effect
+                    .entry(key.as_str())
+                    .or_insert_with(|| !held(key, None));
+            }
         }
         next.profile
             .retain(|(k, _), _| !takes_effect.contains_key(k.as_str()));
@@ -984,8 +1000,13 @@ impl<S: SchemaView> Config<S> {
             .collect()
     }
 
-    fn review(&self, flat: &Flat, name: &str, sections: Option<&[&str]>) -> ProfileReview {
-        let next = self.profile_candidate(name, &flat.entries, sections);
+    fn review(
+        &self,
+        (flat, meta): &(Flat, ProfileMeta),
+        name: &str,
+        sections: Option<&[&str]>,
+    ) -> ProfileReview {
+        let next = self.profile_candidate(name, &flat.entries, sections, meta);
         ProfileReview {
             diff: Diff {
                 rev: self.rev,
@@ -994,6 +1015,7 @@ impl<S: SchemaView> Config<S> {
             },
             not_applied: self.held_back(&next, &flat.entries, sections),
             kept_user: next.user.len(),
+            kind: meta.kind,
         }
     }
 
@@ -1005,8 +1027,8 @@ impl<S: SchemaView> Config<S> {
         name: &str,
         sections: Option<&[&str]>,
     ) -> Result<ProfileReview, ConfigError> {
-        let flat = self.read_profile(name)?;
-        Ok(self.review(&flat, name, sections))
+        let read = self.read_profile(name)?;
+        Ok(self.review(&read, name, sections))
     }
 
     /// The review of a profile file (import reviews first): same answer as `preview_profile`, the
@@ -1017,19 +1039,19 @@ impl<S: SchemaView> Config<S> {
         sections: Option<&[&str]>,
     ) -> Result<ProfileReview, ConfigError> {
         let name = Self::name_of_file(path)?;
-        let flat = self.read_path(path)?;
-        Ok(self.review(&flat, &name, sections))
+        let read = self.read_path(path)?;
+        Ok(self.review(&read, &name, sections))
     }
 
     /// Loads a profile as **one** undoable transaction; returns the file's diagnostics, what a
-    /// forced layer holds back and how many of your changes stayed.
+    /// forced layer holds back, how many of your changes stayed and its `_profile` table.
     pub fn load_profile(
         &mut self,
         name: &str,
         sections: Option<&[&str]>,
     ) -> Result<ProfileLoaded, ConfigError> {
-        let flat = self.read_profile(name)?;
-        self.load(name, &flat, sections)
+        let read = self.read_profile(name)?;
+        self.load(name, read, sections)
     }
 
     /// Loads a profile file as one transaction (name = file stem), as `load_profile` does.
@@ -1039,57 +1061,41 @@ impl<S: SchemaView> Config<S> {
         sections: Option<&[&str]>,
     ) -> Result<ProfileLoaded, ConfigError> {
         let name = Self::name_of_file(path)?;
-        let flat = self.read_path(path)?;
-        self.load(&name, &flat, sections)
+        let read = self.read_path(path)?;
+        self.load(&name, read, sections)
     }
 
     fn load(
         &mut self,
         name: &str,
-        flat: &Flat,
+        (flat, meta): (Flat, ProfileMeta),
         sections: Option<&[&str]>,
     ) -> Result<ProfileLoaded, ConfigError> {
-        let next = self.profile_candidate(name, &flat.entries, sections);
+        let next = self.profile_candidate(name, &flat.entries, sections, &meta);
         let not_applied = self.held_back(&next, &flat.entries, sections);
         let kept_user = next.user.len();
         let applied = self.commit(next).map_err(ConfigError::Refused)?;
         Ok(ProfileLoaded {
             applied,
-            diagnostics: flat.diagnostics.clone(),
+            diagnostics: flat.diagnostics,
             not_applied,
             kept_user,
+            meta,
         })
     }
 
-    /// Writes profile `name` to `path` for another machine (`profile.export`). Entries of a
-    /// per-output key, and values that name a place on this machine, are left out and listed.
+    /// Writes profile `name` to `path` for another machine (`profile.export`). Since K167 it carries every entry and
+    /// its `_profile` table, so the other machine restores the same state: a place in the home folder is written as
+    /// `~/…` (every consumer of a path reads `~`), an output's own value stays (inert where that output is absent).
     pub fn export_profile(&self, name: &str, path: &Path) -> Result<Exported, ConfigError> {
-        let flat = self.read_profile(name)?;
+        let (flat, meta) = self.read_profile(name)?;
+        let home = std::env::var_os("HOME").map(PathBuf::from);
         let mut doc = DocumentMut::new();
         set_version(&mut doc, self.schema.version());
-        let mut left_out = Vec::new();
-        for ((key, output), v) in &flat.entries {
-            let reason = if output.is_some() {
-                Some(REASON_EXPORT_PER_OUTPUT)
-            } else if names_location(v) {
-                Some(REASON_EXPORT_PATH)
-            } else {
-                None
-            };
-            match (reason, json_to_value(v)) {
-                (Some(reason), _) => left_out.push(Skipped {
-                    key: key.clone(),
-                    output: output.clone(),
-                    reason: reason.into(),
-                    forced_by: None,
-                }),
-                (None, Some(value)) => set_path(
-                    doc.as_table_mut(),
-                    false,
-                    &segments(&(key.clone(), None)),
-                    value,
-                ),
-                (None, None) => {}
+        write_meta(&mut doc, &meta, |v| home_relative(v, home.as_deref()));
+        for (slot, v) in &flat.entries {
+            if let Some(value) = json_to_value(&home_relative(v, home.as_deref())) {
+                set_path(doc.as_table_mut(), false, &segments(slot), value);
             }
         }
         atomic_write(path, &doc.to_string()).map_err(|source| ConfigError::Io {
@@ -1098,7 +1104,7 @@ impl<S: SchemaView> Config<S> {
         })?;
         Ok(Exported {
             path: path.to_path_buf(),
-            left_out,
+            left_out: Vec::new(),
         })
     }
 
@@ -1109,9 +1115,26 @@ impl<S: SchemaView> Config<S> {
         name: &str,
         sections: Option<&[&str]>,
     ) -> Result<PathBuf, ConfigError> {
+        self.save_profile_with(name, sections, serde_json::Map::new())
+    }
+
+    /// [`Config::save_profile`] with what the daemon keeps beside the settings (`extras`, K167), written into the
+    /// file's `_profile` table with the kind (`snapshot`) and the sections it covers.
+    pub fn save_profile_with(
+        &self,
+        name: &str,
+        sections: Option<&[&str]>,
+        extras: serde_json::Map<String, Json>,
+    ) -> Result<PathBuf, ConfigError> {
         Self::check_name(name)?;
         let mut doc = DocumentMut::new();
         set_version(&mut doc, self.schema.version());
+        let meta = ProfileMeta {
+            kind: ProfileKind::Snapshot,
+            sections: sections.map(|s| s.iter().map(|x| (*x).to_string()).collect()),
+            extras,
+        };
+        write_meta(&mut doc, &meta, Json::clone);
         let keep = |p: &Provenanced| !matches!(p.source, Source::Forced(_));
         for key in &self.keys {
             if !in_sections(sections, key) {
@@ -1157,5 +1180,95 @@ impl<S: SchemaView> Config<S> {
             source,
         })?;
         Ok(path)
+    }
+}
+
+/// The `_profile` table of `doc` (K167). Without one, a file the user saved (`saved_here`) is a snapshot.
+fn meta_of(doc: &DocumentMut, saved_here: bool) -> ProfileMeta {
+    let fallback = if saved_here {
+        ProfileKind::Snapshot
+    } else {
+        ProfileKind::Overlay
+    };
+    let Some(Json::Object(mut table)) = doc.get(PROFILE_KEY).and_then(item_to_json) else {
+        return ProfileMeta {
+            kind: fallback,
+            ..ProfileMeta::default()
+        };
+    };
+    let kind = match table.remove("kind").as_ref().and_then(Json::as_str) {
+        Some("snapshot") => ProfileKind::Snapshot,
+        Some("overlay") => ProfileKind::Overlay,
+        _ => fallback,
+    };
+    let sections = table.remove("sections").and_then(|s| {
+        s.as_array().map(|a| {
+            a.iter()
+                .filter_map(Json::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+    });
+    ProfileMeta {
+        kind,
+        sections,
+        extras: table,
+    }
+}
+
+/// Writes `meta` as the `_profile` table, each extra through `map` (an export makes home paths `~/…`).
+fn write_meta(doc: &mut DocumentMut, meta: &ProfileMeta, map: impl Fn(&Json) -> Json) {
+    let mut t = toml_edit::Table::new();
+    t.insert("kind", toml_edit::value(meta.kind.as_str()));
+    if let Some(sections) = &meta.sections {
+        let list: toml_edit::Array = sections.iter().map(String::as_str).collect();
+        t.insert("sections", toml_edit::value(list));
+    }
+    for (k, v) in &meta.extras {
+        if let Some(item) = json_to_item(&map(v)) {
+            t.insert(k, item);
+        }
+    }
+    doc.as_table_mut().insert(PROFILE_KEY, Item::Table(t));
+}
+
+/// An object as a table (each nested object a sub-table), anything else as a value: an embedded file reads as text.
+fn json_to_item(v: &Json) -> Option<Item> {
+    match v {
+        Json::Object(m) => {
+            let mut t = toml_edit::Table::new();
+            for (k, x) in m {
+                if let Some(item) = json_to_item(x) {
+                    t.insert(k, item);
+                }
+            }
+            Some(Item::Table(t))
+        }
+        _ => json_to_value(v).map(Item::Value),
+    }
+}
+
+/// `v` with every string that names a place under `home` written as `~/…` (K167, an export for another machine).
+fn home_relative(v: &Json, home: Option<&Path>) -> Json {
+    let Some(home) = home.and_then(Path::to_str).filter(|h| h.len() > 1) else {
+        return v.clone();
+    };
+    let prefix = format!("{}/", home.trim_end_matches('/'));
+    match v {
+        Json::String(s) => match s.strip_prefix(&prefix) {
+            Some(rest) => Json::String(format!("~/{rest}")),
+            None => v.clone(),
+        },
+        Json::Array(a) => Json::Array(
+            a.iter()
+                .map(|x| home_relative(x, Some(Path::new(home))))
+                .collect(),
+        ),
+        Json::Object(m) => Json::Object(
+            m.iter()
+                .map(|(k, x)| (k.clone(), home_relative(x, Some(Path::new(home)))))
+                .collect(),
+        ),
+        _ => v.clone(),
     }
 }

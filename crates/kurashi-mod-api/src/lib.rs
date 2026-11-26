@@ -428,6 +428,15 @@ pub struct Location {
 /// What the daemon calls for a mod's place: now, after each change of the mod's settings, and when the handle says so.
 pub type LocationFn = Arc<dyn Fn() -> Option<Location> + Send + Sync>;
 
+/// K167: what a saved profile carries of a mod's own state (`profile:<name>`), beside its settings: the pictures the
+/// wallpaper shows. `None` = nothing to keep now. Called when a profile is saved; it must not block.
+pub type CaptureFn = Arc<dyn Fn() -> Option<Value> + Send + Sync>;
+
+/// K167: hands a loaded profile's state back to the mod (`profile:<name>`). `Err` is an i18n key: why it was not
+/// restored (a picture that is not on this machine). Called after the load, or at the enable the load brought; it must
+/// not block.
+pub type RestoreFn = Arc<dyn Fn(Value) -> Result<(), String> + Send + Sync>;
+
 /// Tells the daemon that the place a mod's `location:<name>` reads changed. Cheap to clone.
 #[derive(Clone)]
 pub struct LocationHandle {
@@ -540,6 +549,12 @@ pub enum Registration {
     Launcher { name: String, spec: LauncherSpec },
     /// W92: a place for the shell's `svc.location` (`location:<name>`).
     Location { name: String, read: LocationFn },
+    /// K167: state a saved profile carries (`profile:<name>`).
+    Profile {
+        name: String,
+        capture: CaptureFn,
+        restore: RestoreFn,
+    },
 }
 
 /// A host process a mod declared (K38): taken with [`ModCtx::take_hosts`], like a background job. The daemon runs
@@ -911,6 +926,23 @@ impl ModCtx {
             hooks: self.hooks.clone(),
             name: name.into(),
         })
+    }
+
+    /// State of the mod's own that a saved profile carries (declared as `profile:<name>`, K167): `capture` answers it
+    /// when a profile is saved, `restore` gets it back when that profile is loaded (at once while the mod is on, else at
+    /// the enable the load brings). Neither may block.
+    pub fn profile<C, R>(&mut self, name: &str, capture: C, restore: R) -> Result<(), ModError>
+    where
+        C: Fn() -> Option<Value> + Send + Sync + 'static,
+        R: Fn(Value) -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.claim("profile", name)?;
+        self.regs.push(Registration::Profile {
+            name: name.into(),
+            capture: Arc::new(capture),
+            restore: Arc::new(restore),
+        });
+        Ok(())
     }
 
     /// Launcher provider `name` (declared as `launcher:<name>`, K150): see [`LauncherSpec`].

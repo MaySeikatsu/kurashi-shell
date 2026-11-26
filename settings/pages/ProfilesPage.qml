@@ -25,6 +25,7 @@ Flickable {
     property var diff: null          // what loading the selected profile would change; null = not read (yet)
     property var held: []            // the entries a forced layer holds back (not_applied)
     property int keptUser: 0         // how many of your changes a load keeps
+    property string kind: ""         // K167: "snapshot" (restores all it saved) or "overlay" (only what it sets)
     property bool showDiff: true
     property bool reading: false     // the load preview is on its way
     property string message: ""      // the outcome of the last load, save or list
@@ -72,6 +73,13 @@ Flickable {
         return I18n.fmt("settings.ui.error_code", { what: text, code: code })
     }
     // The export folder: where an export lands unless a path is typed, and where a typed file name is read from.
+    // K167: what a load or an import did not bring back (a pack file it could not write, a picture not on this
+    // machine), said after the outcome; empty when everything came back.
+    function notRestored(list) {
+        if (!list || list.length === 0) return ""
+        var why = list.map(function (e) { return I18n.tr(e.reason) })
+        return " " + I18n.fmt("settings.ui.profile_not_restored", { what: why.join("; ") })
+    }
     function exportDir() {
         var data = Quickshell.env("XDG_DATA_HOME")
         if (!data) data = Quickshell.env("HOME") + "/.local/share"
@@ -90,6 +98,7 @@ Flickable {
         diff = null
         held = []
         keptUser = 0
+        kind = ""
         message = ""
         replacing = false
         reading = true
@@ -101,6 +110,7 @@ Flickable {
                 p.diff = d.diff || []
                 p.held = d.not_applied || []
                 p.keptUser = d.kept_user || 0
+                p.kind = d.kind || ""
                 p.failed = false
             } else {
                 p.failed = true
@@ -123,7 +133,8 @@ Flickable {
             // The preview is read again, as it now shows what is left to do; the outcome is set after it clears the line.
             p.preview(name)
             p.failed = false
-            p.message = I18n.fmt("settings.ui.profile_loaded_kept", { n: (m.data && m.data.kept_user) || 0 })
+            var d = m.data || ({})
+            p.message = I18n.fmt("settings.ui.profile_loaded_kept", { n: d.kept_user || 0 }) + p.notRestored(d.not_restored)
         })
     }
     function save(name) {
@@ -202,6 +213,7 @@ Flickable {
                 var d = m.data || ({})
                 p.importFailed = false
                 p.importMsg = I18n.fmt("settings.ui.import_done", { name: d.name || r.name, n: d.kept_user || 0 })
+                    + p.notRestored(d.not_restored)
                 p.importHeld = d.not_applied || []
                 // The apply changed the settings: the selected profile's preview is read again.
                 if (p.selected !== "") p.preview(p.selected)
@@ -366,7 +378,8 @@ Flickable {
                     wrapMode: Text.WordWrap
                     dim: true
                     font.pixelSize: Theme.fs - 2
-                    text: I18n.tr("settings.ui.profile_keep_hint")
+                    // K167: a snapshot restores what it saved; an overlay (a bundled profile) changes only what it sets.
+                    text: I18n.tr(p.kind === "snapshot" ? "settings.ui.profile_snapshot_hint" : "settings.ui.profile_keep_hint")
                 }
             }
         }

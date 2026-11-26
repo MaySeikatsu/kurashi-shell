@@ -101,6 +101,43 @@ async fn set_runs_img_with_the_card_flags_and_stores_what_was_applied() {
     assert_eq!(saved["all"], json!(path.display().to_string()));
 }
 
+/// K167: a saved profile keeps the pictures shown, and a load shows them again (on every output, through the backend).
+#[tokio::test]
+async fn a_profile_keeps_the_pictures_and_a_load_shows_them_again() {
+    let root = scratch("profile");
+    let folder = library(&root, &["a.png", "b.png"]);
+    let fake = Fake::new(&["awww"]);
+    let mut m = Mod::enable(fake.clone(), Dirs::rooted(&root), values(&folder)).unwrap();
+    m.subscribe();
+    loaded(&m).await;
+    let (a, b) = (folder.join("a.png"), folder.join("b.png"));
+    m.act("wallpaper.set", json!({"path": a, "theme": true}))
+        .await
+        .unwrap();
+    let (capture, restore) = m.profile.clone().expect("profile:wallpaper is registered");
+    let kept = capture().expect("a picture is shown");
+    assert_eq!(kept["all"], json!(a.display().to_string()));
+    assert_eq!(kept["theme_image"], json!(a.display().to_string()));
+
+    m.act("wallpaper.set", json!({"path": b, "theme": true}))
+        .await
+        .unwrap();
+    eventually(|| m.doc()["theme"]["image"] == json!(b.display().to_string())).await;
+    let before = fake.lines("awww img").len();
+    restore(kept).unwrap();
+    eventually(|| m.doc()["theme"]["image"] == json!(a.display().to_string())).await;
+    eventually(|| m.doc()["outputs"]["DP-1"]["path"] == json!(a.display().to_string())).await;
+    assert!(
+        fake.lines("awww img").len() > before,
+        "the backend shows it again"
+    );
+
+    // A picture that is not on this machine is said, and the rest still comes back.
+    let gone = json!({"all": root.join("gone.png"), "theme_image": b, "outputs": {}});
+    assert_eq!(restore(gone).unwrap_err(), "mod-wallpaper.profile.missing");
+    eventually(|| m.doc()["theme"]["image"] == json!(b.display().to_string())).await;
+}
+
 #[tokio::test]
 async fn next_prev_and_random_walk_the_library_in_order() {
     let root = scratch("walk");

@@ -23,6 +23,7 @@ ureq = { version = "3", default-features = false, features = ["rustls", "gzip", 
 # is allowed by cargo; the normal build never sees it).
 kurashid = { path = "../kurashid" }
 tokio = { workspace = true, features = ["test-util"] }
+tempfile = "3"
 
 [lints]
 workspace = true

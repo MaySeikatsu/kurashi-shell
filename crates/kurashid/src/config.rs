@@ -1458,6 +1458,17 @@ pub struct ConfigStore {
     place: tokio::sync::watch::Sender<Option<crate::location::Place>>,
     /// The (style, look) whose recipes are the `theme:` layer now (K42, K53).
     appearance: Mutex<(String, String)>,
+    /// K167: the enabled mods' state a saved profile carries (`profile:<name>`), keyed `<mod>:<name>`.
+    keepers: Mutex<BTreeMap<String, Keeper>>,
+    /// K167: a loaded profile's state for a mod that was not on: handed over at the enable the load brought.
+    pending_state: Mutex<BTreeMap<String, Value>>,
+}
+
+/// K167: a mod's way to give its state to a saved profile and to take it back.
+#[derive(Clone)]
+struct Keeper {
+    capture: kurashi_mod_api::CaptureFn,
+    restore: kurashi_mod_api::RestoreFn,
 }
 
 /// What a committed transaction answers on the wire.
@@ -1603,6 +1614,7 @@ fn review_json(r: &ProfileReview) -> Value {
         "diff": diff_entries(&r.diff),
         "not_applied": r.not_applied,
         "kept_user": r.kept_user,
+        "kind": r.kind.as_str(),
     })
 }
 
@@ -1694,6 +1706,8 @@ impl ConfigStore {
             place_feeds: Mutex::new(BTreeMap::new()),
             place: tokio::sync::watch::channel(None).0,
             appearance: Mutex::new((String::new(), String::new())),
+            keepers: Mutex::new(BTreeMap::new()),
+            pending_state: Mutex::new(BTreeMap::new()),
         });
         store.apply_couplings();
         store.apply_appearance();
@@ -2221,6 +2235,166 @@ impl ConfigStore {
         self.sync_place();
     }
 
+    /// K167: mod state `key` (`<mod>:<name>`) can be saved and restored now. State a load brought before the mod was on
+    /// is handed over here.
+    pub fn set_keeper(
+        &self,
+        key: &str,
+        capture: kurashi_mod_api::CaptureFn,
+        restore: kurashi_mod_api::RestoreFn,
+    ) {
+        let pending = {
+            let mut keepers = self.keepers.lock().expect("keepers");
+            keepers.insert(
+                key.to_string(),
+                Keeper {
+                    capture,
+                    restore: restore.clone(),
+                },
+            );
+            self.pending_state
+                .lock()
+                .expect("pending state")
+                .remove(key)
+        };
+        if let Some(state) = pending
+            && let Err(reason) = restore(state)
+        {
+            tracing::warn!(key, reason, "profile state not restored");
+        }
+    }
+
+    /// K167: mod `id` is off; its state is no longer saved.
+    pub fn drop_keepers(&self, id: &str) {
+        let prefix = format!("{id}:");
+        self.keepers
+            .lock()
+            .expect("keepers")
+            .retain(|k, _| !k.starts_with(&prefix));
+    }
+
+    /// K167: what `profile.save` writes beside the settings of `sections`: the user's own packs the theme names
+    /// (when the theme is saved) and the enabled mods' state (when their section is).
+    fn profile_extras(&self, sections: Option<&[&str]>) -> serde_json::Map<String, Value> {
+        let covers = |key: &str| {
+            sections.is_none_or(|list| {
+                list.iter()
+                    .any(|s| key == *s || key.strip_prefix(*s).is_some_and(|r| r.starts_with('.')))
+            })
+        };
+        let mut extras = serde_json::Map::new();
+        if covers("theme.style") {
+            let (dir, values) = {
+                let cfg = self.cfg.lock().expect("config lock");
+                let values: BTreeMap<&str, Value> = [
+                    "theme.style",
+                    "theme.look",
+                    "theme.colors.palette",
+                    "theme.motion.profile",
+                ]
+                .into_iter()
+                .filter_map(|k| Some((k, cfg.resolve(k, None)?.value)))
+                .collect();
+                (cfg.paths().config_dir.clone(), values)
+            };
+            let files = crate::profile_extras::capture_files(&dir, |k| values.get(k).cloned());
+            if !files.is_empty() {
+                extras.insert(crate::profile_extras::FILES.into(), Value::Object(files));
+            }
+        }
+        let keepers: Vec<(String, Keeper)> = self
+            .keepers
+            .lock()
+            .expect("keepers")
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut state = serde_json::Map::new();
+        for (key, keeper) in keepers {
+            let id = key.split(':').next().unwrap_or_default();
+            if covers(&format!("mods.{id}.state"))
+                && let Some(v) = (keeper.capture)()
+            {
+                state.insert(key, v);
+            }
+        }
+        if !state.is_empty() {
+            extras.insert(crate::profile_extras::STATE.into(), Value::Object(state));
+        }
+        extras
+    }
+
+    /// K167: before a profile's settings take effect, the packs it carries are written, so the names it sets are
+    /// there. Answers what was not written, as `not_restored` entries.
+    fn restore_profile_files(&self, meta: &kurashi_config::ProfileMeta) -> Vec<Value> {
+        let Some(Value::Object(files)) = meta.extras.get(crate::profile_extras::FILES) else {
+            return Vec::new();
+        };
+        let dir = self.paths().config_dir;
+        let (written, refused) = crate::profile_extras::restore_files(&dir, files);
+        if !written.is_empty() {
+            tracing::info!(?written, "profile packs written");
+        }
+        refused
+            .into_iter()
+            .map(|(file, reason)| json!({"file": file, "reason": reason}))
+            .collect()
+    }
+
+    /// K167, before a load's settings take effect: its mods' state waits for them. State of an earlier load that
+    /// never found its mod is dropped first, so a mod this load switches on gets this load's state, never an older one.
+    fn stage_profile_state(&self, meta: &kurashi_config::ProfileMeta, sections: Option<&[&str]>) {
+        let covers = |key: &str| {
+            sections.is_none_or(|list| {
+                list.iter()
+                    .any(|s| key == *s || key.strip_prefix(*s).is_some_and(|r| r.starts_with('.')))
+            })
+        };
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        let mut pending = self.pending_state.lock().expect("pending state");
+        pending.clear();
+        let Some(Value::Object(state)) = meta.extras.get(crate::profile_extras::STATE) else {
+            return;
+        };
+        for (key, v) in state {
+            let id = key.split(':').next().unwrap_or_default();
+            if covers(&format!("mods.{id}.state")) {
+                pending.insert(
+                    key.clone(),
+                    crate::profile_extras::expand_home(v, home.as_deref()),
+                );
+            }
+        }
+    }
+
+    /// K167, after a load took effect: the staged state goes to each mod that is on; a mod that is not on yet gets
+    /// it at its enable (`set_keeper`). Answers what a mod refused, as `not_restored` entries.
+    fn restore_profile_state(&self) -> Vec<Value> {
+        let now: Vec<_> = {
+            let keepers = self.keepers.lock().expect("keepers");
+            let mut pending = self.pending_state.lock().expect("pending state");
+            let ready: Vec<String> = pending
+                .keys()
+                .filter(|k| keepers.contains_key(*k))
+                .cloned()
+                .collect();
+            ready
+                .into_iter()
+                .filter_map(|key| {
+                    let v = pending.remove(&key)?;
+                    Some((key.clone(), keepers[&key].restore.clone(), v))
+                })
+                .collect()
+        };
+        now.into_iter()
+            .filter_map(|(key, restore, v)| {
+                restore(v)
+                    .err()
+                    .map(|reason| json!({"state": key, "reason": reason}))
+            })
+            .collect()
+    }
+
     /// Every offer of mod `id` goes (it was switched off).
     pub fn drop_place_feeds(&self, id: &str) {
         let prefix = format!("{id}:");
@@ -2591,18 +2765,33 @@ impl ConfigStore {
                 let secs: Option<Vec<&str>> = sections
                     .as_ref()
                     .map(|s| s.iter().map(String::as_str).collect());
+                // K167: the packs it carries first, so the names it sets are there when they take effect.
+                let meta = me
+                    .cfg
+                    .lock()
+                    .expect("config lock")
+                    .profile_meta(&name)
+                    .map_err(profile_refusal)?;
+                let mut not_restored = me.restore_profile_files(&meta);
+                me.stage_profile_state(&meta, secs.as_deref());
                 let loaded = me
                     .cfg
                     .lock()
                     .expect("config lock")
                     .load_profile(&name, secs.as_deref())
-                    .map_err(profile_refusal)?;
+                    .map_err(|e| {
+                        me.pending_state.lock().expect("pending state").clear();
+                        profile_refusal(e)
+                    })?;
                 me.publish();
+                not_restored.extend(me.restore_profile_state());
                 Ok(Some(json!({
                     "rev": loaded.applied.rev,
                     "undo": loaded.applied.tx_id,
                     "not_applied": loaded.not_applied,
                     "kept_user": loaded.kept_user,
+                    "kind": loaded.meta.kind.as_str(),
+                    "not_restored": not_restored,
                 })))
             }
         });
@@ -2615,11 +2804,13 @@ impl ConfigStore {
                 let secs: Option<Vec<&str>> = sections
                     .as_ref()
                     .map(|s| s.iter().map(String::as_str).collect());
+                // K167: a snapshot, with the user's own packs and the mods' state beside the settings.
+                let extras = me.profile_extras(secs.as_deref());
                 let path = me
                     .cfg
                     .lock()
                     .expect("config lock")
-                    .save_profile(&name, secs.as_deref())
+                    .save_profile_with(&name, secs.as_deref(), extras)
                     .map_err(profile_refusal)?;
                 // The file is listed now; the watcher's (debounced) publish would only repeat this.
                 me.publish_document();
@@ -2682,13 +2873,25 @@ impl ConfigStore {
                     out["diagnostics"] = json!(review.diff.diagnostics);
                     return Ok(Some(out));
                 }
+                let meta = me
+                    .cfg
+                    .lock()
+                    .expect("config lock")
+                    .profile_file_meta(&path)
+                    .map_err(profile_refusal)?;
+                let mut not_restored = me.restore_profile_files(&meta);
+                me.stage_profile_state(&meta, secs.as_deref());
                 let loaded = me
                     .cfg
                     .lock()
                     .expect("config lock")
                     .load_profile_file(&path, secs.as_deref())
-                    .map_err(profile_refusal)?;
+                    .map_err(|e| {
+                        me.pending_state.lock().expect("pending state").clear();
+                        profile_refusal(e)
+                    })?;
                 me.publish();
+                not_restored.extend(me.restore_profile_state());
                 Ok(Some(json!({
                     "name": name,
                     "rev": loaded.applied.rev,
@@ -2696,6 +2899,8 @@ impl ConfigStore {
                     "not_applied": loaded.not_applied,
                     "kept_user": loaded.kept_user,
                     "diagnostics": loaded.diagnostics,
+                    "kind": loaded.meta.kind.as_str(),
+                    "not_restored": not_restored,
                 })))
             }
         });
@@ -3121,6 +3326,93 @@ fn probe(qs: &Path, dir: &Path, args: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// K167: a mod's state goes into a saved profile and back to the mod at the load — at once while it is on, at
+    /// the enable the load brings otherwise; a section filter that leaves the mod out leaves its state alone.
+    #[test]
+    fn profile_state_reaches_the_mod_now_or_at_its_enable() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ConfigStore::open(
+            Hub::new(),
+            kurashi_schema::v1::registry(),
+            kurashi_config::Paths::rooted(dir.path()),
+            kurashi_config::Options::default(),
+        );
+        let got: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+        let keeper = |name: &'static str, refuse: bool| {
+            let got = got.clone();
+            let capture: kurashi_mod_api::CaptureFn = Arc::new(move || Some(json!({"of": name})));
+            let restore: kurashi_mod_api::RestoreFn = Arc::new(move |v| {
+                got.lock().unwrap().push((name.to_string(), v));
+                if refuse {
+                    Err("mod-x.gone".into())
+                } else {
+                    Ok(())
+                }
+            });
+            (capture, restore)
+        };
+        let (c, r) = keeper("m", true);
+        store.set_keeper("m:pics", c, r);
+        let extras = store.profile_extras(None);
+        assert_eq!(extras["state"], json!({"m:pics": {"of": "m"}}));
+        assert!(
+            store
+                .profile_extras(Some(&["theme"]))
+                .get("state")
+                .is_none()
+        );
+
+        let meta = kurashi_config::ProfileMeta {
+            kind: kurashi_config::ProfileKind::Snapshot,
+            sections: None,
+            extras: json!({"state": {"m:pics": {"p": "~/a.png"}, "n:pics": {"p": 2}}})
+                .as_object()
+                .unwrap()
+                .clone(),
+        };
+        store.stage_profile_state(&meta, Some(&["theme"]));
+        assert!(store.restore_profile_state().is_empty());
+        assert!(
+            got.lock().unwrap().is_empty(),
+            "the mod's section was not loaded"
+        );
+        store.stage_profile_state(&meta, None);
+        let refused = store.restore_profile_state();
+        assert_eq!(
+            refused,
+            [json!({"state": "m:pics", "reason": "mod-x.gone"})]
+        );
+        let home = std::env::var("HOME").unwrap();
+        assert_eq!(
+            got.lock().unwrap().clone(),
+            [("m".to_string(), json!({"p": format!("{home}/a.png")}))]
+        );
+        // Mod n comes on after the load: it gets its state at its enable.
+        let (c, r) = keeper("n", false);
+        store.set_keeper("n:pics", c, r);
+        assert_eq!(
+            got.lock().unwrap().last().unwrap(),
+            &("n".to_string(), json!({"p": 2}))
+        );
+        // A later load without n's state drops what an earlier one left waiting.
+        store.drop_keepers("n");
+        store.stage_profile_state(&meta, None);
+        store.stage_profile_state(&kurashi_config::ProfileMeta::default(), None);
+        let seen = got.lock().unwrap().len();
+        let (c, r) = keeper("n", false);
+        store.set_keeper("n:pics", c, r);
+        assert_eq!(
+            got.lock().unwrap().len(),
+            seen,
+            "no stale state at the enable"
+        );
+        store.drop_keepers("m");
+        assert_eq!(
+            store.profile_extras(None)["state"],
+            json!({"n:pics": {"of": "n"}})
+        );
+    }
 
     /// K83 rows 643/644: the motion axes read inert under reduce motion and a profile that does not move, and a
     /// surface's form the forms meta does not let serve it reads inert; the profile row itself never.

@@ -69,6 +69,21 @@ pub enum Cmd {
     Restart { reply: Reply },
     /// The picker opened: check the backend and the library now. Fire and forget.
     Refresh,
+    /// K167: a loaded profile's pictures (`profile:wallpaper`) become the state and are shown. Fire and forget.
+    Adopt(Adopted),
+}
+
+/// K167: what a profile carries of the wallpaper: the picture for every output, each output's own, the picture the
+/// theme follows and the rotation's pause. A profile whose every picture is missing on this machine leaves the
+/// pictures shown now (`keep_pictures`, `keep_theme_image`): a load never blanks the desktop.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Adopted {
+    pub all: Option<String>,
+    pub outputs: BTreeMap<String, String>,
+    pub keep_pictures: bool,
+    pub theme_image: Option<String>,
+    pub keep_theme_image: bool,
+    pub paused: Option<bool>,
 }
 
 /// What the supervisor and the actions share: the document the service serves, the command
@@ -443,6 +458,28 @@ impl Supervisor {
             Cmd::Restart { reply } => {
                 let r = self.restart().await;
                 let _ = reply.send(r);
+            }
+            Cmd::Adopt(a) => {
+                if !a.keep_pictures {
+                    self.state.all = a.all;
+                    self.state.outputs = a
+                        .outputs
+                        .into_iter()
+                        .map(|(name, path)| (name, OutputState { path }))
+                        .collect();
+                }
+                if !a.keep_theme_image {
+                    self.state.theme_image = a.theme_image;
+                }
+                if let Some(paused) = a.paused {
+                    self.state.paused = paused;
+                }
+                self.save();
+                if self.status.up() {
+                    let transition = self.cfg.transition.clone();
+                    self.reapply_all(&transition).await;
+                }
+                self.schedule_all();
             }
             Cmd::Refresh => {
                 self.refresh_library().await;

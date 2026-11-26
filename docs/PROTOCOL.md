@@ -292,13 +292,25 @@ Profile and Settings actions (session 5, W14; I25, I35, I36):
   `forced_by` names the pin when one is set. The value in effect stays the forced one. K36 (B13): a load is an
   **overlay** — it replaces only the keys the profile sets (within `sections`): their user values on every output
   and earlier profiles' entries for them; every other user change and profile entry stays. A key a forced layer
-  holds back keeps its user value. The preview, the load and both `profile.import` replies also carry
-  `kept_user` (how many user changes the load keeps). A diff entry whose value stays and only its source changes carries
+  holds back keeps its user value. K167: a **snapshot** (every profile `profile.save` writes; a file in the user's
+  profiles folder without a `_profile` table) does the same for every key of the sections it was saved with, so a
+  key it does not name goes back to what lies beneath (the look, Nix, the default): the shell is as it was saved. A
+  bundled profile, or a file that says `[_profile] kind = "overlay"`, stays an overlay. The preview, the load and both
+  `profile.import` replies also carry `kept_user` (how many user changes the load keeps) and `kind` (`snapshot` |
+  `overlay`); the load and the import's apply carry `not_restored: [{file | state, reason}]` — a pack file of the
+  user's own the profile carries that could not be written (`config.profile.file_refused`, `…file_unwritable`), a
+  mod's state its mod refused (`mod-wallpaper.profile.missing`); `[]` when everything came back. A diff entry whose value stays and only its source changes carries
   `same_value: true` (I64; absent otherwise — pinned by `fixtures/ipc/server/preview_same_value.json`).
 - `profile.export {name, path}`: writes profile `name` (user or bundled) to the absolute `path` as a profile
-  file, without its machine-local entries: a per-output value (`config.export.per_output`) and a value that
-  names a place (an absolute or `~` path, a `:`-joined list of them, or a list holding one:
-  `config.export.path`). Answers `{path, left_out: [{key, output?, reason}]}`.
+  file with everything it holds (K167): per-output values, places (a path under the home folder written as `~/…`),
+  its `_profile` table. Answers `{path, left_out: []}` (`left_out` stays for v1 clients; nothing is left out since
+  K167).
+- **Profile files (K167).** A reserved table `_profile` holds `kind` (`snapshot` | `overlay`), `sections` (the
+  sections a snapshot covers; absent = all) and what the daemon restores beside the settings: `files`
+  (`{"<styles|looks|palettes|motion>/<name>.toml": text}`, the user's own packs the saved state names, with the packs
+  they name; written back before the settings take effect, an existing file with other text kept as
+  `<file>.bak-<date>`; a path outside those four folders is refused) and `state` (`{"<mod>:<name>": value}`, a mod's
+  `profile:<name>`, MODS.md "Integration contract"; a mod that is off gets it at the enable the load brings).
 - `profile.import {path, apply?}`: reads the profile file at the absolute `path` (its name is the file stem,
   checked like a profile name; a stem that names a saved or bundled profile is refused, `invalid`
   `config.error.profile_name_taken`, row 101). Without `apply` it changes nothing and answers the review

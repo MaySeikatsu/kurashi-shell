@@ -8,6 +8,20 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+### Changed
+- **Profiles restore the whole shell.** A profile you save is a snapshot: loading it — here or on another machine —
+  sets every setting it covers, and a setting it does not name goes back to the look's value or the default instead of
+  keeping what that machine had. It also carries your own palettes, styles, looks and motion packs (written back on
+  load; a different file of the same name is kept beside as `.bak-<date>`), and the wallpaper's pictures (each output's,
+  the one the theme follows, the rotation's pause). Settings › Profiles says what a load restores, and what it could not
+  bring back (a picture that is not on this machine). Bundled profiles still change only what they set.
+- **Export carries everything.** Values for one output and places are no longer left out; a place in your home folder is
+  written as `~/…`.
+- **Breaking (profiles):** a hand-written profile in `~/.config/kurashi/profiles/` now loads as a snapshot. Add
+  `[_profile]` with `kind = "overlay"` to keep the old behaviour. Profiles saved before this version carry no wallpaper
+  and no packs: save them again.
+- Mods: a new point `profile:<name>` (`ModCtx::profile`) for state of a mod's own that a saved profile carries.
+
 ## [0.5.0] — 2026-11-17
 
 ### Added
