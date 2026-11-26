@@ -8,6 +8,22 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+### Added
+- **Health, a new mod (off by default).** Your watch's figures where you work: heart rate (live when you switch it on,
+  or during desk hours), last night's sleep, stress and Body Battery through the day on one ribbon, HRV, VO2 max and
+  your runs with their route, 28-day trends. Choose the figures for the bar and the cards in Settings or from the
+  module's menu. Every figure says how old it is.
+- Health's gentle side: a **morning brief** on your first return to the PC (last night, your energy, the weather, your
+  first event), **break reminders** that wait for a meeting to end (opt-in), a **guided breath** on the Island,
+  **walk** suggestions on dry afternoons and a **wind-down** with the warm light (both opt-in), sleep dots on the
+  clock's calendar, and launcher answers (`sleep`, `hrv`, `last run`, `breathe`).
+- Health's week: this week against the last, stress by weekday, and **patterns** counted from your own history (always
+  with how many days, never as a cause); **Ask about my week** goes to the AI mod only with a model on this computer.
+- Health keeps a private history (yours only, exportable as CSV or JSON, "Forget all data" removes it) and hides its
+  figures while the screen is shared (niri) or when you hide them.
+- Until a Garmin watch is connected, Health shows a **demo** year, marked as demo everywhere.
+- `svc.workspaces` says whether the screen is being shared (niri).
+
 ## [0.5.0] — 2026-11-17
 
 ### Added
