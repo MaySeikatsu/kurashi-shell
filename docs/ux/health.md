@@ -1,5 +1,6 @@
 # Health (mod) — UX brief and plan
-Status: draft (lead, session 37) — feasibility researched, the user's four answers in ("Decisions"); the spike next. Asked by the user: "sync and
+Status: built on demo data (session 37, K168, K169; card W100 for the views) — the Garmin and sensor sources are the
+integration still to come (BACKLOG I618, I619); "Built" at the end says what differs from this plan. Asked by the user: "sync and
 show the garmin watch data … live heart rate, sleep data, vo2max, last runs, stress values (and possible reminders to
 make a break if stress is high) … one should be able to setup what one wants to see on the widget."
 
@@ -249,3 +250,14 @@ Each idea names what it uses; none is core (rule 12): each is the health mod's o
 
 **Not doing:** auto-changing the theme or DND from stress (surprising, and the shell would act on old data); gamified
 streaks and badges (Garmin's app does that; Kanso); writing to Garmin (the Personal API is pull-only).
+
+## Built (session 37)
+- **All three tiers on the demo source** (`crates/kurashi-mod-health`, `mods/health`): the user asked for everything
+  with mock data while the watch is away. `source = "garmin"` says "pending"; live heart rate is the demo's.
+- **History as JSON month files, not SQLite** (K168 §3): ~1 MB a year, daily aggregates for the patterns, no native
+  dependency. Same guarantees: 0700/0600, export, forget, retention, a paced backfill.
+- **Two documents** (`mod.health`, `mod.health.live`) so a beat never resends the year.
+- **A break owed in a meeting comes when it ends** (within half an hour), though the window after it is calmer.
+- **Privacy while sharing** needed the core signal: `svc.workspaces.sharing` from niri's casts (K169); on sway and
+  Hyprland the mod says it cannot tell (I620).
+- **The first-run flow** is the panel's source line and Settings' source choice until the Garmin key exists (I618).
