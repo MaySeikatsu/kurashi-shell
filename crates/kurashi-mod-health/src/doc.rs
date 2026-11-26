@@ -37,7 +37,7 @@ fn activity_json(a: &Activity, full: bool) -> Value {
     if let Some(d) = a.distance_m {
         m.insert("distance_m".into(), json!(d));
         if d > 0 {
-            m.insert("pace_s".into(), json!((a.duration_s as f64 / (d as f64 / 1000.0)).round()));
+            m.insert("pace_s".into(), json!((a.duration_s as f64 / (d as f64 / 1000.0)).round() as u32));
         }
     }
     m.insert("avg_hr".into(), json!(a.avg_hr));
@@ -92,8 +92,13 @@ impl Shared {
         // The figures.
         let stale_ms = (STALE_MIN.max(cfg.refresh_min as i64 * 3)) * 60_000;
         let mut metrics = Map::new();
+        // A figure of the quarter hour is stale by its own time; a figure of the day (last night, resting heart rate)
+        // by the day's last sync.
+        let synced = day.map_or(0, |d| d.until_ms);
         let mut put = |id: &str, v: Value, at: i64, extra: Value| {
-            let mut m = json!({"v": v, "at_ms": at, "stale": at > 0 && now - at > stale_ms});
+            let daily = !matches!(id, "hr" | "stress" | "body_battery" | "steps");
+            let reference = if daily { synced } else { at };
+            let mut m = json!({"v": v, "at_ms": at, "stale": reference > 0 && now - reference > stale_ms});
             if let (Value::Object(o), Value::Object(e)) = (&mut m, extra) {
                 o.extend(e);
             }
@@ -151,7 +156,7 @@ impl Shared {
                 "last_activity",
                 json!(a.kind),
                 a.start_ms,
-                json!({"distance_m": a.distance_m, "duration_s": a.duration_s, "stale": false}),
+                json!({"distance_m": a.distance_m, "duration_s": a.duration_s}),
             );
         }
         doc.insert("metrics".into(), Value::Object(metrics));

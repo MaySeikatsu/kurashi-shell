@@ -136,7 +136,7 @@ fn sleep_for(d: NaiveDate, clock: &Clock) -> (Sleep, i64 /* wake ms */) {
     let asleep = s.asleep() as f64;
     let deep = s.in_stage("deep") as f64 / asleep.max(1.0);
     let awake = s.in_stage("awake") as f64;
-    let score = 55.0 + (asleep - 360.0) * 0.17 + (deep - 0.13) * 120.0 - awake * 0.4 - late * 0.12 + r.range(-3.0, 3.0);
+    let score = 66.0 + (asleep - 360.0) * 0.17 + (deep - 0.13) * 120.0 - awake * 0.4 - late * 0.12 + r.range(-3.0, 3.0);
     s.score = score.clamp(35.0, 97.0).round() as u16;
     (s, end)
 }
@@ -316,7 +316,7 @@ pub fn day(d: NaiveDate, clock: &Clock) -> Option<Day> {
             let share = m as f64 / wake_min.max(1) as f64;
             bb.push((m, (night_from + 20.0 * share).clamp(5.0, 100.0).round() as u16));
         } else {
-            let drain = if in_act(m) { 5.0 } else if asleep { -3.0 } else { 0.6 + s.unwrap_or(30.0) * 0.035 };
+            let drain = if in_act(m) { 4.0 } else if asleep { -3.0 } else { 0.35 + s.unwrap_or(30.0) * 0.025 };
             battery = (battery - drain + if (12 * 60..13 * 60).contains(&m) { 0.8 } else { 0.0 }).clamp(5.0, 100.0);
             bb.push((m, battery.round() as u16));
         }
