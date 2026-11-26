@@ -3,7 +3,7 @@ name = "Health"
 description = "mods.health.description"
 version = "0.1.0"
 tier = "native"
-kurashi = ">=0.5.0"
+kurashi = ">=0.0.1"
 # Health (K168, docs/ux/health.md): a watch's figures where the user works. The crate (`kurashi-mod-health`) registers
 # the documents `mod.health` (the figures) and `mod.health.live` (live heart rate, the nudges, the breath), the actions
 # `health.*`, the jobs `live` and `watch`, the island face and the launcher provider; the QML is every variant the module
