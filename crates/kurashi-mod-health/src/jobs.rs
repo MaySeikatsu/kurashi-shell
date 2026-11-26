@@ -50,7 +50,8 @@ pub async fn live(s: Arc<Shared>, job: JobCtx) {
         let minute = minute_now(&s);
         let (wanted, demo) = {
             let mut g = s.lock();
-            g.live.by_hours = cfg.live_auto && in_hours(&cfg, minute) && g.scene.active && !g.scene.locked;
+            g.live.by_hours =
+                cfg.live_auto && in_hours(&cfg, minute) && g.scene.active && !g.scene.locked;
             if !g.live.wanted() && g.live.state != "off" {
                 g.live.stop();
                 drop(g);
@@ -65,7 +66,9 @@ pub async fn live(s: Arc<Shared>, job: JobCtx) {
             let now = s.clock.now_ms();
             let calm = {
                 let g = s.lock();
-                g.breath.as_ref().map_or(0.0, |b| ((now - b.started_ms) as f64 / b.length_ms().max(1) as f64).clamp(0.0, 1.0))
+                g.breath.as_ref().map_or(0.0, |b| {
+                    ((now - b.started_ms) as f64 / b.length_ms().max(1) as f64).clamp(0.0, 1.0)
+                })
             };
             let hr = crate::demo::live_hr(&s.clock, now, calm);
             let first = s.lock().live.state != "on";
@@ -196,18 +199,32 @@ pub fn update_face(s: &Shared) {
         0
     };
     drop(g);
-    if level > 0 { face.raise(level) } else { face.clear() }
+    if level > 0 {
+        face.raise(level)
+    } else {
+        face.clear()
+    }
 }
 
 /// Starts a breath (`health.breath.start`, a break's button).
 pub fn start_breath(s: &Shared, name: &str, rounds: u32) -> bool {
-    let Some(phases) = pattern(name) else { return false };
+    let Some(phases) = pattern(name) else {
+        return false;
+    };
     {
         let mut g = s.lock();
         let hr_from = (g.live.state == "on").then_some(g.live.hr);
-        g.breath = Some(Breath { pattern: name.into(), phases, rounds: rounds.clamp(1, 20), started_ms: s.clock.now_ms(), hr_from });
+        g.breath = Some(Breath {
+            pattern: name.into(),
+            phases,
+            rounds: rounds.clamp(1, 20),
+            started_ms: s.clock.now_ms(),
+            hr_from,
+        });
     }
     s.live_wake.notify_one();
+    // The watch job ends the breath on time: it must hear of it.
+    s.sync_wake.notify_one();
     s.live_changed();
     update_face(s);
     true
@@ -235,8 +252,14 @@ pub fn brief_now(s: &Shared, weather: &Value, cal: &Value) -> Value {
     if let Some(d) = day {
         if let Some(sl) = &d.sleep {
             b["sleep"] = json!({"score": sl.score, "band": crate::insights::sleep_band(sl.score), "asleep_min": sl.asleep()});
-            let prev: Vec<&crate::model::Day> =
-                g.history.range(today - chrono::Duration::days(14), today - chrono::Duration::days(1)).map(|(_, x)| x).collect();
+            let prev: Vec<&crate::model::Day> = g
+                .history
+                .range(
+                    today - chrono::Duration::days(14),
+                    today - chrono::Duration::days(1),
+                )
+                .map(|(_, x)| x)
+                .collect();
             if let Some(n) = crate::insights::sleep_notes(d, &prev).into_iter().nth(1) {
                 b["note"] = n;
             }
@@ -253,9 +276,11 @@ pub fn brief_now(s: &Shared, weather: &Value, cal: &Value) -> Value {
     }
     let now = s.clock.now_ms();
     if let Some(e) = cal["days"][s.today_str()].as_array().and_then(|l| {
-        l.iter().find(|e| e["all_day"] != true && e["end"].as_i64().is_some_and(|t| t * 1000 > now))
+        l.iter()
+            .find(|e| e["all_day"] != true && e["end"].as_i64().is_some_and(|t| t * 1000 > now))
     }) {
-        b["event"] = json!({"title": e["title"], "start_ms": e["start"].as_i64().map(|t| t * 1000)});
+        b["event"] =
+            json!({"title": e["title"], "start_ms": e["start"].as_i64().map(|t| t * 1000)});
     }
     b
 }
@@ -266,7 +291,10 @@ fn notice(s: &Shared, kind: &str, args: &[(&str, &str)], buttons: &[&str]) -> No
         app: t("mod-health.name"),
         summary: t(&format!("mod-health.notice.{kind}.title")),
         body: t(&format!("mod-health.notice.{kind}.body")),
-        actions: buttons.iter().map(|b| (b.to_string(), t(&format!("mod-health.notice.{kind}.{b}")))).collect(),
+        actions: buttons
+            .iter()
+            .map(|b| (b.to_string(), t(&format!("mod-health.notice.{kind}.{b}"))))
+            .collect(),
         sound: false,
     }
 }
@@ -291,34 +319,44 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
         let minute = minute_now(&s);
         let today = s.today_str();
         let locked = lock.borrow()["locked"] == true;
-        let stage = idle.borrow()["stage"].as_str().unwrap_or("active").to_string();
+        let stage = idle.borrow()["stage"]
+            .as_str()
+            .unwrap_or("active")
+            .to_string();
         let active = stage == "active" && !locked;
-        let returned = (was_locked && !locked) || (active && away_since.is_some_and(|t| now - t >= 3 * 3_600_000));
+        let returned = (was_locked && !locked)
+            || (active && away_since.is_some_and(|t| now - t >= 3 * 3_600_000));
         was_locked = locked;
         if active {
             away_since = None;
         } else if away_since.is_none() {
             away_since = Some(now);
         }
-        let video = idle.borrow()["inhibitors"].as_array().is_some_and(|l| !l.is_empty());
+        let video = idle.borrow()["inhibitors"]
+            .as_array()
+            .is_some_and(|l| !l.is_empty());
         let dnd = notes.borrow()["dnd"] == true;
         let warm = night.borrow()["enabled"] == true;
         let demo = s.lock().demo;
 
         // The calendar while a nudge or the observation needs it (the day's hours), the weather in the walk's window.
-        let want_cal = (cfg.breaks || cfg.walk || cfg.brief || !demo) && (6 * 60..21 * 60).contains(&minute);
+        let want_cal =
+            (cfg.breaks || cfg.walk || cfg.brief || !demo) && (6 * 60..21 * 60).contains(&minute);
         if want_cal && calendar.is_none() {
             calendar = Some(peek(&uses.calendar, 1500).await.1);
         } else if !want_cal {
             calendar = None;
         }
-        let want_weather = (cfg.walk && (13 * 60 + 45..17 * 60 + 30).contains(&minute)) || (cfg.brief && returned);
+        let want_weather =
+            (cfg.walk && (13 * 60 + 45..17 * 60 + 30).contains(&minute)) || (cfg.brief && returned);
         if want_weather && weather.is_none() {
             weather = Some(peek(&uses.weather, 3000).await.1);
         } else if !want_weather {
             weather = None;
         }
-        let cal = calendar.as_ref().map_or(Value::Null, |r| r.borrow().clone());
+        let cal = calendar
+            .as_ref()
+            .map_or(Value::Null, |r| r.borrow().clone());
         let sky = weather.as_ref().map_or(Value::Null, |r| r.borrow().clone());
         let busy = if demo {
             let start = s.clock.at(s.clock.today(), 0);
@@ -337,7 +375,10 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
                 locked,
                 active,
                 video,
-                event_until_ms: busy.iter().find(|(a, b)| *a <= now && now < *b).map(|p| p.1),
+                event_until_ms: busy
+                    .iter()
+                    .find(|(a, b)| *a <= now && now < *b)
+                    .map(|p| p.1),
                 next_free_ms: nudges::next_free(&busy, now, 10 * 60_000, day_end),
                 warm_light: warm,
             };
@@ -345,14 +386,21 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             // What the shell observes for the patterns, when the data is real.
             if !demo && cal["available"] == true {
                 let m = busy_minutes(&busy);
-                g.history.observe(s.clock.today(), |c| c.meeting_min = Some(m));
+                g.history
+                    .observe(s.clock.today(), |c| c.meeting_min = Some(m));
             }
-            if !demo && active && (minute >= 23 * 60 + 30 || minute < 4 * 60) {
+            if !demo && active && !(4 * 60..23 * 60 + 30).contains(&minute) {
                 let this_minute = now / 60_000;
                 if last_late_minute != Some(this_minute) {
                     last_late_minute = Some(this_minute);
-                    let evening = if minute < 4 * 60 { s.clock.today() - chrono::Duration::days(1) } else { s.clock.today() };
-                    g.history.observe(evening, |c| c.late_use_min = Some(c.late_use_min.unwrap_or(0) + 1));
+                    let evening = if minute < 4 * 60 {
+                        s.clock.today() - chrono::Duration::days(1)
+                    } else {
+                        s.clock.today()
+                    };
+                    g.history.observe(evening, |c| {
+                        c.late_use_min = Some(c.late_use_min.unwrap_or(0) + 1)
+                    });
                 }
             }
         }
@@ -364,7 +412,11 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
         }
 
         // The breath ends on time.
-        let breath_over = s.lock().breath.as_ref().is_some_and(|b| now >= b.started_ms + b.length_ms());
+        let breath_over = s
+            .lock()
+            .breath
+            .as_ref()
+            .is_some_and(|b| now >= b.started_ms + b.length_ms());
         if breath_over {
             end_breath(&s);
         }
@@ -390,14 +442,47 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             let g = s.lock();
             let day = g.history.get(s.clock.today());
             let live: Vec<(i64, u16)> = g.live.minutes.iter().copied().collect();
-            nudges::break_due(&cfg, now, &today, day, s.clock.at(s.clock.today(), 0), &live, &g.mem, &g.scene)
+            nudges::break_due(
+                &cfg,
+                now,
+                &today,
+                day,
+                s.clock.at(s.clock.today(), 0),
+                &live,
+                &g.mem,
+                &g.scene,
+            )
         };
         let fire = {
             let mut g = s.lock();
-            let was = g.brk.clone();
-            g.brk = due.clone();
-            due.as_ref().is_some_and(|b| b.wait_until_ms.is_none()) && g.brk_notice.is_none() && was != due
+            let prev = g.brk.clone();
+            let mut next = due;
+            // A break owed at the end of a meeting comes when the meeting ends (within half an hour), though the
+            // window after it is calmer: that is the moment it was for.
+            if next.is_none()
+                && let Some(p) = &prev
+                && let Some(until) = p.wait_until_ms
+                && now >= until
+                && now - until < 30 * 60_000
+                && cfg.breaks
+                && !g.scene.quiet()
+                && g.scene.event_until_ms.is_none()
+                && g.mem.break_off_date != today
+                && now >= g.mem.break_snoozed_until_ms
+            {
+                next = Some(nudges::Break {
+                    wait_until_ms: None,
+                    ..p.clone()
+                });
+            }
+            // A reminder that is up stays until it is answered.
+            if next.is_none() && g.brk_notice.is_some() {
+                next = prev.filter(|b| b.wait_until_ms.is_none());
+            }
+            g.brk = next.clone();
+            next.as_ref().is_some_and(|b| b.wait_until_ms.is_none()) && g.brk_notice.is_none()
         };
+        let due = s.lock().brk.clone();
         if fire && let Some(b) = &due {
             let (kind, value) = match b.signal {
                 BreakSignal::Stress { avg } => ("break_stress", avg),
@@ -405,7 +490,12 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             };
             let mins = ((now - b.since_ms) / 60_000).to_string();
             let v = value.to_string();
-            let n = notice(&s, kind, &[("minutes", &mins), ("value", &v)], &["breathe", "pause", "later", "off"]);
+            let n = notice(
+                &s,
+                kind,
+                &[("minutes", &mins), ("value", &v)],
+                &["breathe", "pause", "later", "off"],
+            );
             let id = s.notifier.show(n).await;
             {
                 let mut g = s.lock();
@@ -427,7 +517,15 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             let st = steps.to_string();
             let until = dry.map(crate::insights::hm).unwrap_or_default();
             let kind = if dry.is_some() { "walk_dry" } else { "walk" };
-            let id = s.notifier.show(notice(&s, kind, &[("steps", &st), ("until", &until)], &["go", "dismiss"])).await;
+            let id = s
+                .notifier
+                .show(notice(
+                    &s,
+                    kind,
+                    &[("steps", &st), ("until", &until)],
+                    &["go", "dismiss"],
+                ))
+                .await;
             {
                 let mut g = s.lock();
                 g.walk = Some((steps, dry));
@@ -440,15 +538,34 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
         // The wind-down.
         let wind = {
             let g = s.lock();
-            let last = g.history.get(s.clock.today()).and_then(|d| d.sleep.as_ref().map(|x| x.score));
+            let last = g
+                .history
+                .get(s.clock.today())
+                .and_then(|d| d.sleep.as_ref().map(|x| x.score));
             nudges::winddown_due(&cfg, minute, &today, last, &g.mem, &g.scene)
         };
         if let Some(lead) = wind {
             let bed = crate::insights::hm(cfg.bedtime);
             let l = lead.to_string();
-            let buttons: &[&str] = if warm { &["dismiss"] } else { &["warm", "dismiss"] };
-            let kind = if lead > 30 { "winddown_early" } else { "winddown" };
-            let id = s.notifier.show(notice(&s, kind, &[("bedtime", &bed), ("lead", &l)], buttons)).await;
+            let buttons: &[&str] = if warm {
+                &["dismiss"]
+            } else {
+                &["warm", "dismiss"]
+            };
+            let kind = if lead > 30 {
+                "winddown_early"
+            } else {
+                "winddown"
+            };
+            let id = s
+                .notifier
+                .show(notice(
+                    &s,
+                    kind,
+                    &[("bedtime", &bed), ("lead", &l)],
+                    buttons,
+                ))
+                .await;
             {
                 let mut g = s.lock();
                 g.winddown = Some(lead);
@@ -475,7 +592,11 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
 
         // Ma: a minute tick only while a nudge is on, live heart rate's desk hours are, a breath runs, or late use is
         // observed; otherwise only the scene's changes wake this job.
-        let breath_end = s.lock().breath.as_ref().map(|b| b.started_ms + b.length_ms());
+        let breath_end = s
+            .lock()
+            .breath
+            .as_ref()
+            .map(|b| b.started_ms + b.length_ms());
         let tick = nudging || cfg.live_auto || !demo;
         let sleep_ms = match breath_end {
             Some(end) => (end - now).clamp(200, 60_000) as u64,
@@ -504,7 +625,11 @@ async fn on_signal(s: &Shared, uses: &Uses, sig: Signal) {
     };
     let (is_break, is_walk, is_wind) = {
         let g = s.lock();
-        (g.brk_notice == Some(id), g.walk_notice == Some(id), g.winddown_notice == Some(id))
+        (
+            g.brk_notice == Some(id),
+            g.walk_notice == Some(id),
+            g.winddown_notice == Some(id),
+        )
     };
     if is_break {
         s.lock().brk_notice = None;
@@ -530,7 +655,10 @@ async fn on_signal(s: &Shared, uses: &Uses, sig: Signal) {
     } else if is_walk {
         if key.as_deref() == Some("go") {
             let label = s.texts.t("mod-health.timer.walk", &[]);
-            let _ = uses.timer.call(json!({"minutes": 15, "label": label})).await;
+            let _ = uses
+                .timer
+                .call(json!({"minutes": 15, "label": label}))
+                .await;
         }
         let mut g = s.lock();
         g.walk = None;
@@ -555,6 +683,7 @@ pub fn snooze(s: &Shared, minutes: i64) {
         let mut g = s.lock();
         g.mem.break_snoozed_until_ms = s.clock.now_ms() + minutes * 60_000;
         g.brk = None;
+        g.brk_notice = None;
     }
     s.save_memory();
     s.live_changed();
@@ -567,7 +696,14 @@ mod tests {
 
     #[test]
     fn calendar_time_counts_overlaps_once() {
-        assert_eq!(busy_minutes(&[(0, 3_600_000), (1_800_000, 5_400_000), (7_200_000, 7_800_000)]), 100);
+        assert_eq!(
+            busy_minutes(&[
+                (0, 3_600_000),
+                (1_800_000, 5_400_000),
+                (7_200_000, 7_800_000)
+            ]),
+            100
+        );
     }
 
     #[test]

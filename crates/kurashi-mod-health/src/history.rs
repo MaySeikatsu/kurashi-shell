@@ -28,7 +28,9 @@ pub fn default_dir() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share"));
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
+        });
     base.join("kurashi").join("health")
 }
 
@@ -59,11 +61,17 @@ impl History {
                         tracing::warn!(file = %path.display(), error = %e, "health history file does not parse; set aside");
                         let _ = std::fs::rename(&path, path.with_extension("json.bad"));
                     }
-                    Err(e) => tracing::warn!(file = %path.display(), error = %e, "health history file cannot be read"),
+                    Err(e) => {
+                        tracing::warn!(file = %path.display(), error = %e, "health history file cannot be read")
+                    }
                 }
             }
         }
-        Self { dir: Some(dir), days, dirty: BTreeSet::new() }
+        Self {
+            dir: Some(dir),
+            days,
+            dirty: BTreeSet::new(),
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -83,7 +91,11 @@ impl History {
     }
 
     /// The days from `from` to `to`, both included, that the history has.
-    pub fn range(&self, from: NaiveDate, to: NaiveDate) -> impl DoubleEndedIterator<Item = (&NaiveDate, &Day)> {
+    pub fn range(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> impl DoubleEndedIterator<Item = (&NaiveDate, &Day)> {
         self.days.range(from..=to)
     }
 
@@ -122,7 +134,11 @@ impl History {
         let mut out = Vec::new();
         let mut d = to;
         while d >= from {
-            if !self.days.get(&d).is_some_and(|x| x.complete && x.synced_ms > 0) {
+            if !self
+                .days
+                .get(&d)
+                .is_some_and(|x| x.complete && x.synced_ms > 0)
+            {
                 out.push(d);
             }
             d -= Duration::days(1);
@@ -250,7 +266,13 @@ mod tests {
     use super::*;
 
     fn day(date: &str, complete: bool) -> Day {
-        Day { date: date.into(), synced_ms: 1, complete, resting_hr: Some(52), ..Default::default() }
+        Day {
+            date: date.into(),
+            synced_ms: 1,
+            complete,
+            resting_hr: Some(52),
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -265,16 +287,32 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(path.join("2026-11.json")).unwrap().permissions().mode();
+            let mode = std::fs::metadata(path.join("2026-11.json"))
+                .unwrap()
+                .permissions()
+                .mode();
             assert_eq!(mode & 0o777, 0o600);
-            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
         }
         let mut again = History::open(path.clone());
         assert_eq!(again.len(), 2);
         // The source's newer record keeps what the mod observed.
         again.put(day("2026-11-01", true));
-        assert_eq!(again.get(parse("2026-11-01").unwrap()).unwrap().context.meeting_min, Some(240));
-        assert!(!again.put(again.get(parse("2026-11-01").unwrap()).unwrap().clone()), "the same record changes nothing");
+        assert_eq!(
+            again
+                .get(parse("2026-11-01").unwrap())
+                .unwrap()
+                .context
+                .meeting_min,
+            Some(240)
+        );
+        assert!(
+            !again.put(again.get(parse("2026-11-01").unwrap()).unwrap().clone()),
+            "the same record changes nothing"
+        );
         assert_eq!(
             again.wanting(parse("2026-10-30").unwrap(), parse("2026-11-01").unwrap()),
             [parse("2026-10-30").unwrap()]

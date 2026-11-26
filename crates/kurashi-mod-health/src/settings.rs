@@ -101,7 +101,12 @@ impl Cfg {
                 .filter(|n| (min..=max).contains(n))
                 .unwrap_or(default)
         };
-        let flag = |key: &str, default: bool| settings.get(key).and_then(|v| v.as_bool()).unwrap_or(default);
+        let flag = |key: &str, default: bool| {
+            settings
+                .get(key)
+                .and_then(|v| v.as_bool())
+                .unwrap_or(default)
+        };
         let list = |key: &str, default: &[String], max: usize| -> Vec<String> {
             settings
                 .get(key)
@@ -126,7 +131,9 @@ impl Cfg {
             })
             .unwrap_or(d.live_hours);
         Cfg {
-            source: text("source").filter(|s| s == "garmin" || s == "demo").unwrap_or(d.source),
+            source: text("source")
+                .filter(|s| s == "garmin" || s == "demo")
+                .unwrap_or(d.source),
             glance: list("glance", &d.glance, GLANCE_MAX),
             card: list("card", &d.card, METRICS.len()),
             refresh_min: int("refresh", d.refresh_min, 5, 60),
@@ -142,7 +149,9 @@ impl Cfg {
             walk: flag("walk", d.walk),
             walk_steps: int("walk_steps", d.walk_steps as u64, 1000, 10_000) as u32,
             winddown: flag("winddown", d.winddown),
-            bedtime: text("bedtime").and_then(|t| minute(&t)).unwrap_or(d.bedtime),
+            bedtime: text("bedtime")
+                .and_then(|t| minute(&t))
+                .unwrap_or(d.bedtime),
             daymarks: flag("daymarks", d.daymarks),
             hide_when_sharing: flag("hide_when_sharing", d.hide_when_sharing),
             keep_days: int("keep_days", 0, 0, 3650) as u32,

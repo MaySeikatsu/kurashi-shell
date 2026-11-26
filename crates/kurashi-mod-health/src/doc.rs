@@ -37,7 +37,10 @@ fn activity_json(a: &Activity, full: bool) -> Value {
     if let Some(d) = a.distance_m {
         m.insert("distance_m".into(), json!(d));
         if d > 0 {
-            m.insert("pace_s".into(), json!((a.duration_s as f64 / (d as f64 / 1000.0)).round() as u32));
+            m.insert(
+                "pace_s".into(),
+                json!((a.duration_s as f64 / (d as f64 / 1000.0)).round() as u32),
+            );
         }
     }
     m.insert("avg_hr".into(), json!(a.avg_hr));
@@ -45,9 +48,25 @@ fn activity_json(a: &Activity, full: bool) -> Value {
     m.insert("calories".into(), json!(a.calories));
     m.insert("effect".into(), json!(a.effect_x10 as f64 / 10.0));
     if full {
-        m.insert("route".into(), json!(a.route.iter().map(|p| [round3(p[0]), round3(p[1])]).collect::<Vec<_>>()));
+        m.insert(
+            "route".into(),
+            json!(
+                a.route
+                    .iter()
+                    .map(|p| [round3(p[0]), round3(p[1])])
+                    .collect::<Vec<_>>()
+            ),
+        );
         m.insert("hr".into(), json!(a.hr));
-        m.insert("splits".into(), json!(a.splits.iter().map(|s| [s.pace_s, s.hr]).collect::<Vec<_>>()));
+        m.insert(
+            "splits".into(),
+            json!(
+                a.splits
+                    .iter()
+                    .map(|s| [s.pace_s, s.hr])
+                    .collect::<Vec<_>>()
+            ),
+        );
     }
     Value::Object(m)
 }
@@ -98,7 +117,8 @@ impl Shared {
         let mut put = |id: &str, v: Value, at: i64, extra: Value| {
             let daily = !matches!(id, "hr" | "stress" | "body_battery" | "steps");
             let reference = if daily { synced } else { at };
-            let mut m = json!({"v": v, "at_ms": at, "stale": reference > 0 && now - reference > stale_ms});
+            let mut m =
+                json!({"v": v, "at_ms": at, "stale": reference > 0 && now - reference > stale_ms});
             if let (Value::Object(o), Value::Object(e)) = (&mut m, extra) {
                 o.extend(e);
             }
@@ -109,25 +129,55 @@ impl Shared {
         if let Some(d) = day {
             let at = |m: u16| start + m as i64 * 60_000;
             if live_fresh {
-                put("hr", json!(live.hr), live.at_ms, json!({"live": true, "zone": zone(live.hr, cfg.max_hr)}));
+                put(
+                    "hr",
+                    json!(live.hr),
+                    live.at_ms,
+                    json!({"live": true, "zone": zone(live.hr, cfg.max_hr)}),
+                );
             } else if let Some((m, v)) = d.hr.last() {
-                put("hr", json!(v), at(*m), json!({"live": false, "zone": zone(*v, cfg.max_hr)}));
+                put(
+                    "hr",
+                    json!(v),
+                    at(*m),
+                    json!({"live": false, "zone": zone(*v, cfg.max_hr)}),
+                );
             }
             if let Some(v) = d.resting_hr {
                 put("resting_hr", json!(v), d.until_ms, json!({}));
             }
             if let Some((m, v)) = d.stress.last() {
-                put("stress", json!(v), at(*m), json!({"band": stress_band(*v), "avg": d.stress_avg}));
+                put(
+                    "stress",
+                    json!(v),
+                    at(*m),
+                    json!({"band": stress_band(*v), "avg": d.stress_avg}),
+                );
             }
             if let Some((m, v)) = d.body_battery.last() {
-                put("body_battery", json!(v), at(*m), json!({"band": battery_band(*v)}));
+                put(
+                    "body_battery",
+                    json!(v),
+                    at(*m),
+                    json!({"band": battery_band(*v)}),
+                );
             }
             if let Some(s) = &d.sleep {
-                put("sleep_score", json!(s.score), s.end_ms, json!({"band": sleep_band(s.score)}));
+                put(
+                    "sleep_score",
+                    json!(s.score),
+                    s.end_ms,
+                    json!({"band": sleep_band(s.score)}),
+                );
                 put("sleep_duration", json!(s.asleep()), s.end_ms, json!({}));
             }
             if let Some(hv) = &d.hrv {
-                put("hrv", json!(hv.last_night), d.sleep.as_ref().map_or(d.until_ms, |s| s.end_ms), json!({"status": hv.status}));
+                put(
+                    "hrv",
+                    json!(hv.last_night),
+                    d.sleep.as_ref().map_or(d.until_ms, |s| s.end_ms),
+                    json!({"status": hv.status}),
+                );
             }
             if let Some(v) = d.steps {
                 put("steps", json!(v), d.until_ms, json!({"goal": d.steps_goal}));
@@ -151,7 +201,10 @@ impl Shared {
             .rev()
             .flat_map(|(_, d)| d.activities.iter().rev())
             .collect();
-        if let Some(a) = recent.first().filter(|a| now - a.start_ms < 14 * 86_400_000) {
+        if let Some(a) = recent
+            .first()
+            .filter(|a| now - a.start_ms < 14 * 86_400_000)
+        {
             put(
                 "last_activity",
                 json!(a.kind),
@@ -163,11 +216,19 @@ impl Shared {
 
         // Today, for the ribbon: the series up to the last sync, the night it began with, the calendar time.
         if let Some(d) = day {
-            let wake = d.sleep.as_ref().map(|s| ((s.end_ms - start) / 60_000).max(0));
+            let wake = d
+                .sleep
+                .as_ref()
+                .map(|s| ((s.end_ms - start) / 60_000).max(0));
             let busy: Vec<Value> = g
                 .busy
                 .iter()
-                .map(|(a, b)| json!([((a - start) / 60_000).clamp(0, 1440), ((b - start) / 60_000).clamp(0, 1440)]))
+                .map(|(a, b)| {
+                    json!([
+                        ((a - start) / 60_000).clamp(0, 1440),
+                        ((b - start) / 60_000).clamp(0, 1440)
+                    ])
+                })
                 .collect();
             let acts: Vec<Value> = d
                 .activities
@@ -202,17 +263,28 @@ impl Shared {
         if let Some(d) = day
             && let Some(s) = &d.sleep
         {
-            let prev: Vec<&Day> = h.range(today - Duration::days(14), today - Duration::days(1)).map(|(_, x)| x).collect();
+            let prev: Vec<&Day> = h
+                .range(today - Duration::days(14), today - Duration::days(1))
+                .map(|(_, x)| x)
+                .collect();
             let stages: Vec<Value> = s
                 .stages
                 .iter()
-                .map(|st| json!([st.kind, (st.from_ms - s.start_ms) / 60_000, (st.to_ms - s.start_ms) / 60_000]))
+                .map(|st| {
+                    json!([
+                        st.kind,
+                        (st.from_ms - s.start_ms) / 60_000,
+                        (st.to_ms - s.start_ms) / 60_000
+                    ])
+                })
                 .collect();
             let week: Vec<Value> = (0..7)
                 .rev()
                 .map(|i| {
                     let date = today - Duration::days(i);
-                    h.get(date).and_then(|x| x.sleep.as_ref()).map_or(Value::Null, |x| json!(x.score))
+                    h.get(date)
+                        .and_then(|x| x.sleep.as_ref())
+                        .map_or(Value::Null, |x| json!(x.score))
                 })
                 .collect();
             doc.insert(
@@ -263,7 +335,14 @@ impl Shared {
         }
         doc.insert(
             "activities".into(),
-            Value::Array(recent.iter().take(6).enumerate().map(|(i, a)| activity_json(a, i < 3)).collect()),
+            Value::Array(
+                recent
+                    .iter()
+                    .take(6)
+                    .enumerate()
+                    .map(|(i, a)| activity_json(a, i < 3))
+                    .collect(),
+            ),
         );
         doc.insert("trends".into(), trends);
         doc.insert("week".into(), insights::week(h, today));
@@ -328,8 +407,10 @@ impl Shared {
                            "off_today": g.mem.break_off_date == self.today_str()}),
         };
         let breath = match &g.breath {
-            Some(b) => json!({"active": true, "pattern": b.pattern, "phases": b.phases, "rounds": b.rounds,
-                              "started_ms": b.started_ms, "ends_ms": b.started_ms + b.length_ms(), "hr_from": b.hr_from}),
+            Some(b) => {
+                json!({"active": true, "pattern": b.pattern, "phases": b.phases, "rounds": b.rounds,
+                              "started_ms": b.started_ms, "ends_ms": b.started_ms + b.length_ms(), "hr_from": b.hr_from})
+            }
             None => {
                 let mut v = json!({"active": false});
                 if let Some((from, to, at)) = g.breath_last
@@ -341,12 +422,16 @@ impl Shared {
             }
         };
         let walk = match g.walk {
-            Some((steps, dry)) => json!({"due": true, "steps": steps, "dry_until_min": dry, "goal": cfg.walk_steps}),
+            Some((steps, dry)) => {
+                json!({"due": true, "steps": steps, "dry_until_min": dry, "goal": cfg.walk_steps})
+            }
             None => json!({"due": false, "enabled": cfg.walk}),
         };
         let winddown = match g.winddown {
-            Some(lead) => json!({"due": true, "lead_min": lead, "bedtime": insights::hm(cfg.bedtime),
-                                 "warm_light": g.scene.warm_light}),
+            Some(lead) => {
+                json!({"due": true, "lead_min": lead, "bedtime": insights::hm(cfg.bedtime),
+                                 "warm_light": g.scene.warm_light})
+            }
             None => json!({"due": false, "enabled": cfg.winddown}),
         };
         json!({

@@ -18,8 +18,7 @@ struct Rng(u64);
 
 impl Rng {
     fn new(date: NaiveDate, salt: u64) -> Self {
-        let seed = (date.num_days_from_ce() as u64)
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        let seed = (date.num_days_from_ce() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ salt.wrapping_mul(0xD1B5_4A32_D192_ED03);
         Rng(seed | 1)
     }
@@ -54,7 +53,11 @@ pub fn meeting_min(d: NaiveDate) -> u16 {
     }
     let mut r = Rng::new(d, 1);
     let heavy = matches!(d.weekday(), Weekday::Tue | Weekday::Wed) || r.chance(0.25);
-    let m = if heavy { r.range(230.0, 340.0) } else { r.range(40.0, 200.0) };
+    let m = if heavy {
+        r.range(230.0, 340.0)
+    } else {
+        r.range(40.0, 200.0)
+    };
     (m / 15.0).round() as u16 * 15
 }
 
@@ -66,7 +69,11 @@ pub fn late_use_min(d: NaiveDate) -> u16 {
         Weekday::Sun => 0.15,
         _ => 0.25,
     };
-    if r.chance(p) { r.range(20.0, 95.0) as u16 } else { 0 }
+    if r.chance(p) {
+        r.range(20.0, 95.0) as u16
+    } else {
+        0
+    }
 }
 
 /// The run planned for `d`: (start, kind, minutes, km).
@@ -75,15 +82,30 @@ fn plan(d: NaiveDate) -> Option<(NaiveTime, &'static str, f64, f64)> {
     match d.weekday() {
         Weekday::Tue | Weekday::Thu if r.chance(0.85) => {
             let km = r.range(5.0, 8.5);
-            Some((NaiveTime::from_hms_opt(18, 30, 0)?, "run", km * r.range(5.1, 5.7), km))
+            Some((
+                NaiveTime::from_hms_opt(18, 30, 0)?,
+                "run",
+                km * r.range(5.1, 5.7),
+                km,
+            ))
         }
         Weekday::Sun if r.chance(0.8) => {
             let km = r.range(9.0, 14.0);
-            Some((NaiveTime::from_hms_opt(9, 30, 0)?, "run", km * r.range(5.4, 6.0), km))
+            Some((
+                NaiveTime::from_hms_opt(9, 30, 0)?,
+                "run",
+                km * r.range(5.4, 6.0),
+                km,
+            ))
         }
         Weekday::Sat if r.chance(0.5) => {
             let km = r.range(3.0, 6.0);
-            Some((NaiveTime::from_hms_opt(15, 0, 0)?, "walk", km * r.range(11.0, 13.0), km))
+            Some((
+                NaiveTime::from_hms_opt(15, 0, 0)?,
+                "walk",
+                km * r.range(11.0, 13.0),
+                km,
+            ))
         }
         _ => None,
     }
@@ -122,21 +144,35 @@ fn sleep_for(d: NaiveDate, clock: &Clock) -> (Sleep, i64 /* wake ms */) {
                 break;
             }
             let to = (t + (mins.max(2.0) * 60_000.0) as i64).min(end);
-            stages.push(Stage { kind: kind.into(), from_ms: t, to_ms: to });
+            stages.push(Stage {
+                kind: kind.into(),
+                from_ms: t,
+                to_ms: to,
+            });
             t = to;
         }
         if t < end && r.chance(0.35 + late * 0.004) {
             let to = (t + (r.range(3.0, 12.0) * 60_000.0) as i64).min(end);
-            stages.push(Stage { kind: "awake".into(), from_ms: t, to_ms: to });
+            stages.push(Stage {
+                kind: "awake".into(),
+                from_ms: t,
+                to_ms: to,
+            });
             t = to;
         }
         cycle += 1;
     }
-    let mut s = Sleep { start_ms: start, end_ms: end, score: 0, stages };
+    let mut s = Sleep {
+        start_ms: start,
+        end_ms: end,
+        score: 0,
+        stages,
+    };
     let asleep = s.asleep() as f64;
     let deep = s.in_stage("deep") as f64 / asleep.max(1.0);
     let awake = s.in_stage("awake") as f64;
-    let score = 66.0 + (asleep - 360.0) * 0.17 + (deep - 0.13) * 120.0 - awake * 0.4 - late * 0.12 + r.range(-3.0, 3.0);
+    let score = 66.0 + (asleep - 360.0) * 0.17 + (deep - 0.13) * 120.0 - awake * 0.4 - late * 0.12
+        + r.range(-3.0, 3.0);
     s.score = score.clamp(35.0, 97.0).round() as u16;
     (s, end)
 }
@@ -145,7 +181,9 @@ fn hrv_last_night(d: NaiveDate, today: NaiveDate) -> u16 {
     let mut r = Rng::new(d, 5);
     let late = late_use_min(d - Duration::days(1)) as f64;
     let hard = plan(d - Duration::days(1)).is_some_and(|p| p.3 > 9.0);
-    let v = 42.0 + progress(d, today) * 5.0 + r.range(-5.0, 5.0) - late * 0.07 - if hard { 4.0 } else { 0.0 };
+    let v = 42.0 + progress(d, today) * 5.0 + r.range(-5.0, 5.0)
+        - late * 0.07
+        - if hard { 4.0 } else { 0.0 };
     v.round().clamp(25.0, 75.0) as u16
 }
 
@@ -171,17 +209,33 @@ fn vo2(d: NaiveDate, today: NaiveDate) -> u16 {
 /// A loop route: a circle with a few deterministic bends, normalised to the unit square.
 fn route(d: NaiveDate, points: usize) -> Vec<[f32; 2]> {
     let mut r = Rng::new(d, 8);
-    let harmonics: Vec<(f64, f64, f64)> = (2..6).map(|k| (k as f64, r.range(0.03, 0.16), r.range(0.0, 6.28))).collect();
+    let harmonics: Vec<(f64, f64, f64)> = (2..6)
+        .map(|k| {
+            (
+                k as f64,
+                r.range(0.03, 0.16),
+                r.range(0.0, std::f64::consts::TAU),
+            )
+        })
+        .collect();
     let squash = r.range(0.6, 1.0);
     let raw: Vec<(f64, f64)> = (0..points)
         .map(|i| {
             let a = i as f64 / (points - 1) as f64 * std::f64::consts::TAU;
-            let rad = 1.0 + harmonics.iter().map(|(k, amp, ph)| amp * (k * a + ph).sin()).sum::<f64>();
+            let rad = 1.0
+                + harmonics
+                    .iter()
+                    .map(|(k, amp, ph)| amp * (k * a + ph).sin())
+                    .sum::<f64>();
             (rad * a.cos(), rad * a.sin() * squash)
         })
         .collect();
-    let (minx, maxx) = raw.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
-    let (miny, maxy) = raw.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
+    let (minx, maxx) = raw.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+        (lo.min(p.0), hi.max(p.0))
+    });
+    let (miny, maxy) = raw.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+        (lo.min(p.1), hi.max(p.1))
+    });
     let span = (maxx - minx).max(maxy - miny).max(1e-6);
     raw.iter()
         .map(|(x, y)| {
@@ -225,7 +279,11 @@ fn activity(d: NaiveDate, clock: &Clock, today: NaiveDate) -> Option<Activity> {
         avg_hr: avg,
         max_hr: max,
         calories: (km * if run { 68.0 } else { 52.0 }) as u16,
-        effect_x10: if run { (24.0 + km * 1.4 + r.range(-3.0, 3.0)).min(48.0) as u16 } else { 12 },
+        effect_x10: if run {
+            (24.0 + km * 1.4 + r.range(-3.0, 3.0)).min(48.0) as u16
+        } else {
+            12
+        },
         route: route(d, 96),
         hr,
         splits,
@@ -258,7 +316,11 @@ pub fn day(d: NaiveDate, clock: &Clock) -> Option<Day> {
         return None;
     }
     let day_start = clock.at(d, 0);
-    let until = if d < today { clock.at(d + Duration::days(1), 0) } else { now - SYNC_LAG_MIN * 60_000 };
+    let until = if d < today {
+        clock.at(d + Duration::days(1), 0)
+    } else {
+        now - SYNC_LAG_MIN * 60_000
+    };
     let until_min = ((until - day_start) / 60_000).clamp(0, 1440) as u16;
     let mut r = Rng::new(d, 11);
     let (sleep, wake) = sleep_for(d, clock);
@@ -314,15 +376,31 @@ pub fn day(d: NaiveDate, clock: &Clock) -> Option<Day> {
         hr.push((m, beat.round() as u16));
         if m < wake_min {
             let share = m as f64 / wake_min.max(1) as f64;
-            bb.push((m, (night_from + 20.0 * share).clamp(5.0, 100.0).round() as u16));
+            bb.push((
+                m,
+                (night_from + 20.0 * share).clamp(5.0, 100.0).round() as u16,
+            ));
         } else {
-            let drain = if in_act(m) { 4.0 } else if asleep { -3.0 } else { 0.35 + s.unwrap_or(30.0) * 0.025 };
-            battery = (battery - drain + if (12 * 60..13 * 60).contains(&m) { 0.8 } else { 0.0 }).clamp(5.0, 100.0);
+            let drain = if in_act(m) {
+                4.0
+            } else if asleep {
+                -3.0
+            } else {
+                0.35 + s.unwrap_or(30.0) * 0.025
+            };
+            battery = (battery - drain
+                + if (12 * 60..13 * 60).contains(&m) {
+                    0.8
+                } else {
+                    0.0
+                })
+            .clamp(5.0, 100.0);
             bb.push((m, battery.round() as u16));
         }
         if !asleep {
             walked += if in_act(m) {
-                act.as_ref().map_or(0.0, |a| if a.kind == "run" { 2500.0 } else { 1600.0 })
+                act.as_ref()
+                    .map_or(0.0, |a| if a.kind == "run" { 2500.0 } else { 1600.0 })
             } else if [8 * 60 + 30, 12 * 60 + 15, 17 * 60 + 45].contains(&m) {
                 r.range(500.0, 1300.0)
             } else {
@@ -332,9 +410,16 @@ pub fn day(d: NaiveDate, clock: &Clock) -> Option<Day> {
         steps.push((m, walked.round() as u32));
         m += 15;
     }
-    let rated: Vec<u16> = stress.iter().filter(|(m, _)| *m >= wake_min && *m < bed_min).map(|p| p.1).collect();
-    let stress_avg = (!rated.is_empty()).then(|| (rated.iter().map(|&v| v as u32).sum::<u32>() / rated.len() as u32) as u16);
-    let night: Vec<u16> = (0..7).map(|i| hrv_last_night(d - Duration::days(i), today)).collect();
+    let rated: Vec<u16> = stress
+        .iter()
+        .filter(|(m, _)| *m >= wake_min && *m < bed_min)
+        .map(|p| p.1)
+        .collect();
+    let stress_avg = (!rated.is_empty())
+        .then(|| (rated.iter().map(|&v| v as u32).sum::<u32>() / rated.len() as u32) as u16);
+    let night: Vec<u16> = (0..7)
+        .map(|i| hrv_last_night(d - Duration::days(i), today))
+        .collect();
     let last = night[0];
     let week = (night.iter().map(|&v| v as u32).sum::<u32>() / 7) as u16;
     let low = (40.0 + progress(d, today) * 3.0) as u16;
@@ -365,13 +450,32 @@ pub fn day(d: NaiveDate, clock: &Clock) -> Option<Day> {
         spo2: Some(r.range(94.0, 98.5).round() as u16),
         respiration_x10: Some(r.range(132.0, 156.0).round() as u16),
         sleep: (until >= wake).then_some(sleep),
-        hrv: (until >= wake).then(|| Hrv { last_night: last, week_avg: week, low, high, status: status.into() }),
+        hrv: (until >= wake).then(|| Hrv {
+            last_night: last,
+            week_avg: week,
+            low,
+            high,
+            status: status.into(),
+        }),
         vo2max_x10: Some(vo2(d, today)),
         training_status: Some(
-            if ran_hard { "recovery" } else if progress(d, today) > 0.6 { "productive" } else { "maintaining" }.into(),
+            if ran_hard {
+                "recovery"
+            } else if progress(d, today) > 0.6 {
+                "productive"
+            } else {
+                "maintaining"
+            }
+            .into(),
         ),
-        recovery_h: act.as_ref().filter(|a| a.kind == "run").map(|a| (a.effect_x10 as u16 * 6 / 10).max(10)),
-        activities: act.into_iter().filter(|a| a.start_ms + a.duration_s as i64 * 1000 <= until).collect(),
+        recovery_h: act
+            .as_ref()
+            .filter(|a| a.kind == "run")
+            .map(|a| (a.effect_x10 * 6 / 10).max(10)),
+        activities: act
+            .into_iter()
+            .filter(|a| a.start_ms + a.duration_s as i64 * 1000 <= until)
+            .collect(),
         context: Context {
             meeting_min: Some(meeting_min(d)),
             late_use_min: (d < today).then(|| late_use_min(d)),
@@ -390,7 +494,8 @@ pub fn live_hr(clock: &Clock, ms: i64, calm: f64) -> u16 {
     let rest = resting(today, today) as f64;
     let t = ms as f64 / 1000.0;
     let mut r = Rng::new(today, 12 ^ (ms / 1000) as u64);
-    let v = rest + 22.0 + 7.0 * (t / 240.0).sin() + 3.0 * (t / 37.0).sin() + r.range(-2.0, 2.0) - calm * 14.0;
+    let v = rest + 22.0 + 7.0 * (t / 240.0).sin() + 3.0 * (t / 37.0).sin() + r.range(-2.0, 2.0)
+        - calm * 14.0;
     v.round().clamp(40.0, 190.0) as u16
 }
 
@@ -408,7 +513,10 @@ mod tests {
         let c = clock();
         let d = NaiveDate::from_ymd_opt(2026, 10, 3).unwrap();
         assert_eq!(day(d, &c), day(d, &c));
-        assert!(day(c.today() + Duration::days(1), &c).is_none(), "no future");
+        assert!(
+            day(c.today() + Duration::days(1), &c).is_none(),
+            "no future"
+        );
     }
 
     #[test]
@@ -418,7 +526,7 @@ mod tests {
         assert!(!t.complete);
         assert_eq!(t.until_ms, c.now_ms() - SYNC_LAG_MIN * 60_000);
         let last = t.body_battery.last().unwrap().0;
-        assert!(last <= 15 * 60 && last >= 14 * 60, "{last}");
+        assert!((14 * 60..=15 * 60).contains(&last), "{last}");
         let y = day(c.today() - Duration::days(1), &c).unwrap();
         assert!(y.complete && y.body_battery.len() == 96 && y.sleep.is_some());
     }
@@ -430,17 +538,29 @@ mod tests {
         for i in 1..200 {
             let d = c.today() - Duration::days(i);
             let score = day(d, &c).unwrap().sleep.unwrap().score as f64;
-            if late_use_min(d - Duration::days(1)) > 0 { late.push(score) } else { early.push(score) }
+            if late_use_min(d - Duration::days(1)) > 0 {
+                late.push(score)
+            } else {
+                early.push(score)
+            }
         }
         let avg = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
-        assert!(avg(&late) + 5.0 < avg(&early), "{} vs {}", avg(&late), avg(&early));
+        assert!(
+            avg(&late) + 5.0 < avg(&early),
+            "{} vs {}",
+            avg(&late),
+            avg(&early)
+        );
     }
 
     #[test]
     fn a_route_is_a_closed_loop_in_the_unit_square() {
         let r = route(NaiveDate::from_ymd_opt(2026, 11, 24).unwrap(), 96);
         assert_eq!(r.len(), 96);
-        assert!(r.iter().all(|p| (0.0..=1.0).contains(&p[0]) && (0.0..=1.0).contains(&p[1])));
+        assert!(
+            r.iter()
+                .all(|p| (0.0..=1.0).contains(&p[0]) && (0.0..=1.0).contains(&p[1]))
+        );
         let (a, b) = (r[0], r[95]);
         assert!((a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3);
     }

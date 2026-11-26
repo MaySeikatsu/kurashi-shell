@@ -85,7 +85,10 @@ impl NativeMod for TimerMod {
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let path = self.state_path.clone().unwrap_or_else(store::default_path);
-        let texts = self.texts.clone().unwrap_or_else(|| texts::Texts::from_env(texts::FILE));
+        let texts = self
+            .texts
+            .clone()
+            .unwrap_or_else(|| texts::Texts::from_env(texts::FILE));
         let loaded = store::load(&path);
         let shared = Arc::new(Shared::new(
             path,

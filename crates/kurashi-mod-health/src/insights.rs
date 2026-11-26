@@ -59,7 +59,10 @@ pub fn zone(bpm: u16, max: u16) -> u8 {
 
 /// The zone bounds (bpm) for the views: the lower edge of zones 1–5 and the maximum.
 pub fn zones(max: u16) -> Vec<u16> {
-    [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].iter().map(|f| (max as f32 * f).round() as u16).collect()
+    [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+        .iter()
+        .map(|f| (max as f32 * f).round() as u16)
+        .collect()
 }
 
 /// What the card says about last night, in order of what matters.
@@ -69,7 +72,10 @@ pub fn sleep_notes(day: &Day, prev: &[&Day]) -> Vec<Value> {
     };
     let mut out = Vec::new();
     let asleep = s.asleep();
-    out.push(note("slept", json!({"h": asleep / 60, "m": asleep % 60, "band": sleep_band(s.score)})));
+    out.push(note(
+        "slept",
+        json!({"h": asleep / 60, "m": asleep % 60, "band": sleep_band(s.score)}),
+    ));
     let deep = s.in_stage("deep") as f32 / asleep.max(1) as f32;
     if deep < 0.12 {
         out.push(note("deep_low", json!({"pct": (deep * 100.0).round()})));
@@ -80,7 +86,10 @@ pub fn sleep_notes(day: &Day, prev: &[&Day]) -> Vec<Value> {
     if awake >= 25 {
         out.push(note("restless", json!({"m": awake})));
     }
-    let scores: Vec<u16> = prev.iter().filter_map(|d| d.sleep.as_ref().map(|s| s.score)).collect();
+    let scores: Vec<u16> = prev
+        .iter()
+        .filter_map(|d| d.sleep.as_ref().map(|s| s.score))
+        .collect();
     if scores.len() >= 5 {
         let avg = scores.iter().map(|&v| v as f32).sum::<f32>() / scores.len() as f32;
         let diff = s.score as f32 - avg;
@@ -90,7 +99,10 @@ pub fn sleep_notes(day: &Day, prev: &[&Day]) -> Vec<Value> {
             out.push(note("worse_than_usual", json!({"by": (-diff).round()})));
         }
     }
-    if let Some(late) = day_before(prev, day).and_then(|d| d.context.late_use_min).filter(|m| *m > 0) {
+    if let Some(late) = day_before(prev, day)
+        .and_then(|d| d.context.late_use_min)
+        .filter(|m| *m > 0)
+    {
         out.push(note("late_evening", json!({"m": late})));
     }
     out
@@ -98,15 +110,25 @@ pub fn sleep_notes(day: &Day, prev: &[&Day]) -> Vec<Value> {
 
 fn day_before<'a>(prev: &[&'a Day], day: &Day) -> Option<&'a Day> {
     let d = crate::history::parse(&day.date)? - Duration::days(1);
-    prev.iter().find(|x| crate::history::parse(&x.date) == Some(d)).copied()
+    prev.iter()
+        .find(|x| crate::history::parse(&x.date) == Some(d))
+        .copied()
 }
 
 /// What the card says about today so far.
 pub fn today_notes(day: &Day) -> Vec<Value> {
     let mut out = Vec::new();
     if let (Some(first), Some(last)) = (day.body_battery.first(), day.body_battery.last()) {
-        let peak = day.body_battery.iter().map(|p| p.1).max().unwrap_or(first.1);
-        out.push(note("battery", json!({"peak": peak, "now": last.1, "band": battery_band(last.1)})));
+        let peak = day
+            .body_battery
+            .iter()
+            .map(|p| p.1)
+            .max()
+            .unwrap_or(first.1);
+        out.push(note(
+            "battery",
+            json!({"peak": peak, "now": last.1, "band": battery_band(last.1)}),
+        ));
     }
     // The longest stretch of high stress today (≥ 51, "medium" and up), when it is 45 min or longer.
     let mut best: Option<(u16, u16)> = None;
@@ -141,11 +163,20 @@ pub fn hm(minute: u16) -> String {
 }
 
 /// One value per day from `from` to `to` (null where the history has none).
-pub fn series(h: &History, from: NaiveDate, to: NaiveDate, f: impl Fn(&Day) -> Option<f64>) -> Vec<Value> {
+pub fn series(
+    h: &History,
+    from: NaiveDate,
+    to: NaiveDate,
+    f: impl Fn(&Day) -> Option<f64>,
+) -> Vec<Value> {
     let mut out = Vec::new();
     let mut d = from;
     while d <= to {
-        out.push(h.get(d).and_then(&f).map_or(Value::Null, |v| json!((v * 10.0).round() / 10.0)));
+        out.push(
+            h.get(d)
+                .and_then(&f)
+                .map_or(Value::Null, |v| json!((v * 10.0).round() / 10.0)),
+        );
         d += Duration::days(1);
     }
     out
@@ -176,13 +207,27 @@ pub fn battery_end(d: &Day) -> Option<f64> {
     d.body_battery.last().map(|p| p.1 as f64)
 }
 fn km(d: &Day) -> f64 {
-    d.activities.iter().filter(|a| a.kind == "run").filter_map(|a| a.distance_m).sum::<u32>() as f64 / 1000.0
+    d.activities
+        .iter()
+        .filter(|a| a.kind == "run")
+        .filter_map(|a| a.distance_m)
+        .sum::<u32>() as f64
+        / 1000.0
 }
 
 /// The mean of `f` over the complete days from `from` to `to`, and how many days had a value.
-fn mean(h: &History, from: NaiveDate, to: NaiveDate, f: impl Fn(&Day) -> Option<f64>) -> (Option<f64>, usize) {
+fn mean(
+    h: &History,
+    from: NaiveDate,
+    to: NaiveDate,
+    f: impl Fn(&Day) -> Option<f64>,
+) -> (Option<f64>, usize) {
     let v: Vec<f64> = h.range(from, to).filter_map(|(_, d)| f(d)).collect();
-    if v.is_empty() { (None, 0) } else { (Some(v.iter().sum::<f64>() / v.len() as f64), v.len()) }
+    if v.is_empty() {
+        (None, 0)
+    } else {
+        (Some(v.iter().sum::<f64>() / v.len() as f64), v.len())
+    }
 }
 
 /// The trends: the last `days` days of each figure, oldest first.
@@ -226,8 +271,11 @@ pub fn week(h: &History, today: NaiveDate) -> Value {
         }
         d += Duration::days(1);
     }
-    let runs: Vec<&crate::model::Activity> =
-        h.range(from, to).flat_map(|(_, d)| d.activities.iter()).filter(|a| a.kind == "run").collect();
+    let runs: Vec<&crate::model::Activity> = h
+        .range(from, to)
+        .flat_map(|(_, d)| d.activities.iter())
+        .filter(|a| a.kind == "run")
+        .collect();
     let km_now: f64 = h.range(from, to).map(|(_, d)| km(d)).sum();
     let km_before: f64 = h.range(pfrom, pto).map(|(_, d)| km(d)).sum();
     let rows = vec![
@@ -286,7 +334,8 @@ pub fn patterns(h: &History, today: NaiveDate) -> Value {
     let next = |d: NaiveDate| h.get(d + Duration::days(1));
     let mut items = Vec::new();
     // Long meeting days and the day's stress.
-    let split = |pred: &dyn Fn(NaiveDate, &Day) -> Option<bool>, val: &dyn Fn(NaiveDate, &Day) -> Option<f64>| {
+    let split = |pred: &dyn Fn(NaiveDate, &Day) -> Option<bool>,
+                 val: &dyn Fn(NaiveDate, &Day) -> Option<f64>| {
         let (mut a, mut b) = (Vec::new(), Vec::new());
         for (d, x) in &days {
             if let (Some(p), Some(v)) = (pred(*d, x), val(*d, x)) {
@@ -312,32 +361,47 @@ pub fn patterns(h: &History, today: NaiveDate) -> Value {
     };
     say(
         "meetings_stress",
-        split(&|_, x| x.context.meeting_min.map(|m| m >= 240), &|_, x| x.stress_avg.map(f64::from)),
+        split(&|_, x| x.context.meeting_min.map(|m| m >= 240), &|_, x| {
+            x.stress_avg.map(f64::from)
+        }),
         5.0,
         json!({"hours": 4}),
     );
     say(
         "late_sleep",
-        split(&|_, x| x.context.late_use_min.map(|m| m > 0), &|d, _| next(d).and_then(sleep_score)),
+        split(&|_, x| x.context.late_use_min.map(|m| m > 0), &|d, _| {
+            next(d).and_then(sleep_score)
+        }),
         4.0,
         json!({"time": "23:30"}),
     );
     say(
         "active_sleep",
-        split(&|_, x| x.steps.map(|s| s >= 10_000), &|d, _| next(d).and_then(sleep_score)),
+        split(&|_, x| x.steps.map(|s| s >= 10_000), &|d, _| {
+            next(d).and_then(sleep_score)
+        }),
         3.0,
         json!({"steps": 10000}),
     );
     say(
         "run_hrv",
         split(
-            &|_, x| Some(x.activities.iter().any(|a| a.kind == "run" && a.effect_x10 >= 35)),
+            &|_, x| {
+                Some(
+                    x.activities
+                        .iter()
+                        .any(|a| a.kind == "run" && a.effect_x10 >= 35),
+                )
+            },
             &|d, _| next(d).and_then(hrv),
         ),
         3.0,
         json!({}),
     );
-    let observed = days.iter().filter(|(_, x)| x.context.meeting_min.is_some() || x.context.late_use_min.is_some()).count();
+    let observed = days
+        .iter()
+        .filter(|(_, x)| x.context.meeting_min.is_some() || x.context.late_use_min.is_some())
+        .count();
     json!({
         "state": if items.is_empty() { "few_days" } else { "ok" },
         "days": days.len(),
@@ -367,8 +431,16 @@ mod tests {
         let (h, today) = year();
         let p = patterns(&h, today);
         assert_eq!(p["state"], "ok", "{p}");
-        let ids: Vec<&str> = p["items"].as_array().unwrap().iter().map(|i| i["id"].as_str().unwrap()).collect();
-        assert!(ids.contains(&"meetings_stress") && ids.contains(&"late_sleep"), "{ids:?}");
+        let ids: Vec<&str> = p["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert!(
+            ids.contains(&"meetings_stress") && ids.contains(&"late_sleep"),
+            "{ids:?}"
+        );
         for i in p["items"].as_array().unwrap() {
             assert!(i["a"]["na"].as_u64().unwrap() >= PATTERN_MIN_N as u64);
             assert!(i["a"]["nb"].as_u64().unwrap() >= PATTERN_MIN_N as u64);
@@ -391,13 +463,22 @@ mod tests {
         let w = week(&h, today);
         assert_eq!(w["rows"].as_array().unwrap().len(), 6);
         assert_eq!(w["stress_by_weekday"].as_array().unwrap().len(), 7);
-        assert!(w["notes"].as_array().unwrap().iter().any(|n| n["k"] == "mod-health.note.week_hardest_day"));
+        assert!(
+            w["notes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|n| n["k"] == "mod-health.note.week_hardest_day")
+        );
         assert_eq!(w["rows"][0]["n"], 7);
     }
 
     #[test]
     fn bands_follow_garmins_words() {
-        assert_eq!((stress_band(25), stress_band(26), stress_band(76)), ("rest", "low", "high"));
+        assert_eq!(
+            (stress_band(25), stress_band(26), stress_band(76)),
+            ("rest", "low", "high")
+        );
         assert_eq!((battery_band(80), battery_band(20)), ("charged", "drained"));
         assert_eq!((sleep_band(90), sleep_band(59)), ("excellent", "poor"));
         assert_eq!(zone(171, 190), 5);

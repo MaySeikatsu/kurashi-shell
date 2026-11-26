@@ -24,7 +24,9 @@ impl Clock {
     /// A clock that stays at `rfc3339` until [`Clock::advance`] or [`Clock::set`] moves it.
     pub fn fixed(rfc3339: &str) -> Self {
         let t = DateTime::parse_from_rfc3339(rfc3339).expect("a valid RFC 3339 time");
-        Self { kind: Kind::Set(Arc::new(Mutex::new(t))) }
+        Self {
+            kind: Kind::Set(Arc::new(Mutex::new(t))),
+        }
     }
 
     pub fn advance(&self, by: Duration) {
@@ -36,7 +38,8 @@ impl Clock {
 
     pub fn set(&self, rfc3339: &str) {
         if let Kind::Set(t) = &self.kind {
-            *t.lock().expect("clock") = DateTime::parse_from_rfc3339(rfc3339).expect("a valid RFC 3339 time");
+            *t.lock().expect("clock") =
+                DateTime::parse_from_rfc3339(rfc3339).expect("a valid RFC 3339 time");
         }
     }
 

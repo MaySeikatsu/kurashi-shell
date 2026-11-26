@@ -88,7 +88,8 @@ pub fn break_due(
     if !cfg.breaks || mem.break_off_date == today || now_ms < mem.break_snoozed_until_ms {
         return None;
     }
-    if mem.break_last_ms > 0 && now_ms - mem.break_last_ms < cfg.break_cooldown_min as i64 * 60_000 {
+    if mem.break_last_ms > 0 && now_ms - mem.break_last_ms < cfg.break_cooldown_min as i64 * 60_000
+    {
         return None;
     }
     if scene.quiet() {
@@ -106,25 +107,48 @@ pub fn break_due(
     })
 }
 
-fn stress_signal(cfg: &Cfg, now_ms: i64, day: Option<&Day>, start: i64, window: i64) -> Option<(BreakSignal, i64)> {
+fn stress_signal(
+    cfg: &Cfg,
+    now_ms: i64,
+    day: Option<&Day>,
+    start: i64,
+    window: i64,
+) -> Option<(BreakSignal, i64)> {
     let day = day?;
     if now_ms - day.until_ms > STRESS_FRESH_MIN * 60_000 {
         return None;
     }
     let from = day.until_ms - window;
     let at = |m: u16| start + m as i64 * 60_000;
-    let inside: Vec<u16> = day.stress.iter().filter(|(m, _)| at(*m) >= from).map(|p| p.1).collect();
+    let inside: Vec<u16> = day
+        .stress
+        .iter()
+        .filter(|(m, _)| at(*m) >= from)
+        .map(|p| p.1)
+        .collect();
     // A rating at least every half hour of the window, and every one high.
-    if (inside.len() as i64) < (window / (30 * 60_000)).max(1) || inside.iter().any(|v| *v < cfg.break_stress) {
+    if (inside.len() as i64) < (window / (30 * 60_000)).max(1)
+        || inside.iter().any(|v| *v < cfg.break_stress)
+    {
         return None;
     }
     let avg = (inside.iter().map(|&v| v as u32).sum::<u32>() / inside.len() as u32) as u16;
     Some((BreakSignal::Stress { avg }, from))
 }
 
-fn live_signal(cfg: &Cfg, now_ms: i64, live: &[(i64, u16)], resting: u16, window: i64) -> Option<(BreakSignal, i64)> {
+fn live_signal(
+    cfg: &Cfg,
+    now_ms: i64,
+    live: &[(i64, u16)],
+    resting: u16,
+    window: i64,
+) -> Option<(BreakSignal, i64)> {
     let from = now_ms - window;
-    let inside: Vec<u16> = live.iter().filter(|(t, _)| *t >= from).map(|p| p.1).collect();
+    let inside: Vec<u16> = live
+        .iter()
+        .filter(|(t, _)| *t >= from)
+        .map(|p| p.1)
+        .collect();
     let want = (window / 60_000) as f64 * LIVE_COVERAGE;
     let limit = resting + cfg.break_hr_margin;
     if (inside.len() as f64) < want || inside.iter().any(|v| *v < limit) {
@@ -164,11 +188,22 @@ pub fn walk_due(
 }
 
 /// The wind-down: before bedtime (an hour before after a poor night, else half an hour), once a night.
-pub fn winddown_due(cfg: &Cfg, minute: u16, today: &str, last_sleep: Option<u16>, mem: &Memory, scene: &Scene) -> Option<u16> {
+pub fn winddown_due(
+    cfg: &Cfg,
+    minute: u16,
+    today: &str,
+    last_sleep: Option<u16>,
+    mem: &Memory,
+    scene: &Scene,
+) -> Option<u16> {
     if !cfg.winddown || mem.winddown_date == today || scene.locked || scene.dnd {
         return None;
     }
-    let lead: u16 = if last_sleep.is_some_and(|s| s < 60) { 60 } else { 30 };
+    let lead: u16 = if last_sleep.is_some_and(|s| s < 60) {
+        60
+    } else {
+        30
+    };
     let from = cfg.bedtime.saturating_sub(lead);
     (from..cfg.bedtime).contains(&minute).then_some(lead)
 }
@@ -198,10 +233,18 @@ mod tests {
     use super::*;
 
     fn cfg() -> Cfg {
-        Cfg { breaks: true, walk: true, winddown: true, ..Cfg::default() }
+        Cfg {
+            breaks: true,
+            walk: true,
+            winddown: true,
+            ..Cfg::default()
+        }
     }
     fn desk() -> Scene {
-        Scene { active: true, ..Scene::default() }
+        Scene {
+            active: true,
+            ..Scene::default()
+        }
     }
     const DAY_START: i64 = 1_000_000_000_000;
     fn at(min: i64) -> i64 {
@@ -211,7 +254,9 @@ mod tests {
         Day {
             until_ms: at(until_min),
             resting_hr: Some(55),
-            stress: (0..until_min / 15).map(|i| ((i * 15) as u16, level)).collect(),
+            stress: (0..until_min / 15)
+                .map(|i| ((i * 15) as u16, level))
+                .collect(),
             ..Day::default()
         }
     }
@@ -220,7 +265,17 @@ mod tests {
     fn high_synced_stress_asks_for_a_break_and_says_so() {
         let d = stressed(14 * 60, 70);
         let now = at(14 * 60 + 10);
-        let b = break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &Memory::default(), &desk()).unwrap();
+        let b = break_due(
+            &cfg(),
+            now,
+            "x",
+            Some(&d),
+            DAY_START,
+            &[],
+            &Memory::default(),
+            &desk(),
+        )
+        .unwrap();
         assert_eq!(b.signal, BreakSignal::Stress { avg: 70 });
         assert_eq!(b.since_ms, at(14 * 60 - 30));
     }
@@ -229,22 +284,84 @@ mod tests {
     fn old_stress_or_a_quiet_scene_or_the_cooldown_say_nothing() {
         let d = stressed(14 * 60, 70);
         let late = at(14 * 60 + 25);
-        assert!(break_due(&cfg(), late, "x", Some(&d), DAY_START, &[], &Memory::default(), &desk()).is_none(), "stale");
+        assert!(
+            break_due(
+                &cfg(),
+                late,
+                "x",
+                Some(&d),
+                DAY_START,
+                &[],
+                &Memory::default(),
+                &desk()
+            )
+            .is_none(),
+            "stale"
+        );
         let now = at(14 * 60 + 5);
         for scene in [
-            Scene { dnd: true, ..desk() },
-            Scene { locked: true, ..desk() },
-            Scene { video: true, ..desk() },
+            Scene {
+                dnd: true,
+                ..desk()
+            },
+            Scene {
+                locked: true,
+                ..desk()
+            },
+            Scene {
+                video: true,
+                ..desk()
+            },
             Scene::default(),
         ] {
-            assert!(break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &Memory::default(), &scene).is_none());
+            assert!(
+                break_due(
+                    &cfg(),
+                    now,
+                    "x",
+                    Some(&d),
+                    DAY_START,
+                    &[],
+                    &Memory::default(),
+                    &scene
+                )
+                .is_none()
+            );
         }
-        let mem = Memory { break_last_ms: now - 30 * 60_000, ..Memory::default() };
-        assert!(break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &mem, &desk()).is_none(), "cooldown");
-        let mem = Memory { break_off_date: "x".into(), ..Memory::default() };
-        assert!(break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &mem, &desk()).is_none(), "not today");
-        let off = Cfg { breaks: false, ..cfg() };
-        assert!(break_due(&off, now, "x", Some(&d), DAY_START, &[], &Memory::default(), &desk()).is_none(), "opt-in");
+        let mem = Memory {
+            break_last_ms: now - 30 * 60_000,
+            ..Memory::default()
+        };
+        assert!(
+            break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &mem, &desk()).is_none(),
+            "cooldown"
+        );
+        let mem = Memory {
+            break_off_date: "x".into(),
+            ..Memory::default()
+        };
+        assert!(
+            break_due(&cfg(), now, "x", Some(&d), DAY_START, &[], &mem, &desk()).is_none(),
+            "not today"
+        );
+        let off = Cfg {
+            breaks: false,
+            ..cfg()
+        };
+        assert!(
+            break_due(
+                &off,
+                now,
+                "x",
+                Some(&d),
+                DAY_START,
+                &[],
+                &Memory::default(),
+                &desk()
+            )
+            .is_none(),
+            "opt-in"
+        );
     }
 
     #[test]
@@ -252,41 +369,128 @@ mod tests {
         let d = stressed(14 * 60, 20);
         let now = at(15 * 60);
         let live: Vec<(i64, u16)> = (0..30).map(|i| (now - (30 - i) * 60_000, 80)).collect();
-        let scene = Scene { event_until_ms: Some(now + 20 * 60_000), ..desk() };
-        let b = break_due(&cfg(), now, "x", Some(&d), DAY_START, &live, &Memory::default(), &scene).unwrap();
-        assert_eq!(b.signal, BreakSignal::HeartRate { avg: 80, resting: 55 });
+        let scene = Scene {
+            event_until_ms: Some(now + 20 * 60_000),
+            ..desk()
+        };
+        let b = break_due(
+            &cfg(),
+            now,
+            "x",
+            Some(&d),
+            DAY_START,
+            &live,
+            &Memory::default(),
+            &scene,
+        )
+        .unwrap();
+        assert_eq!(
+            b.signal,
+            BreakSignal::HeartRate {
+                avg: 80,
+                resting: 55
+            }
+        );
         assert_eq!(b.wait_until_ms, Some(now + 20 * 60_000));
         let calm: Vec<(i64, u16)> = live.iter().map(|(t, _)| (*t, 70)).collect();
-        assert!(break_due(&cfg(), now, "x", Some(&d), DAY_START, &calm, &Memory::default(), &desk()).is_none());
+        assert!(
+            break_due(
+                &cfg(),
+                now,
+                "x",
+                Some(&d),
+                DAY_START,
+                &calm,
+                &Memory::default(),
+                &desk()
+            )
+            .is_none()
+        );
     }
 
     #[test]
     fn the_walk_waits_for_the_afternoon_a_dry_sky_and_few_steps() {
-        let mut d = Day { steps: Some(2100), body_battery: vec![(840, 45)], ..Day::default() };
+        let mut d = Day {
+            steps: Some(2100),
+            body_battery: vec![(840, 45)],
+            ..Day::default()
+        };
         let m = Memory::default();
-        assert!(walk_due(&cfg(), 15 * 60, "x", Some(&d), Some(Some(16 * 60)), &m, &desk()));
-        assert!(!walk_due(&cfg(), 11 * 60, "x", Some(&d), None, &m, &desk()), "morning");
-        assert!(!walk_due(&cfg(), 15 * 60, "x", Some(&d), Some(Some(15 * 60 + 20)), &m, &desk()), "rain soon");
-        assert!(!walk_due(&cfg(), 15 * 60, "x", Some(&d), Some(None), &m, &desk()), "rain now");
+        assert!(walk_due(
+            &cfg(),
+            15 * 60,
+            "x",
+            Some(&d),
+            Some(Some(16 * 60)),
+            &m,
+            &desk()
+        ));
+        assert!(
+            !walk_due(&cfg(), 11 * 60, "x", Some(&d), None, &m, &desk()),
+            "morning"
+        );
+        assert!(
+            !walk_due(
+                &cfg(),
+                15 * 60,
+                "x",
+                Some(&d),
+                Some(Some(15 * 60 + 20)),
+                &m,
+                &desk()
+            ),
+            "rain soon"
+        );
+        assert!(
+            !walk_due(&cfg(), 15 * 60, "x", Some(&d), Some(None), &m, &desk()),
+            "rain now"
+        );
         d.steps = Some(9000);
-        assert!(!walk_due(&cfg(), 15 * 60, "x", Some(&d), None, &m, &desk()), "walked enough");
+        assert!(
+            !walk_due(&cfg(), 15 * 60, "x", Some(&d), None, &m, &desk()),
+            "walked enough"
+        );
     }
 
     #[test]
     fn wind_down_comes_earlier_after_a_poor_night_and_once() {
-        let c = Cfg { bedtime: 23 * 60, ..cfg() };
+        let c = Cfg {
+            bedtime: 23 * 60,
+            ..cfg()
+        };
         let m = Memory::default();
-        assert_eq!(winddown_due(&c, 22 * 60 + 40, "x", Some(80), &m, &desk()), Some(30));
-        assert_eq!(winddown_due(&c, 22 * 60 + 10, "x", Some(80), &m, &desk()), None);
-        assert_eq!(winddown_due(&c, 22 * 60 + 10, "x", Some(52), &m, &desk()), Some(60));
-        let shown = Memory { winddown_date: "x".into(), ..m };
-        assert_eq!(winddown_due(&c, 22 * 60 + 40, "x", Some(80), &shown, &desk()), None);
+        assert_eq!(
+            winddown_due(&c, 22 * 60 + 40, "x", Some(80), &m, &desk()),
+            Some(30)
+        );
+        assert_eq!(
+            winddown_due(&c, 22 * 60 + 10, "x", Some(80), &m, &desk()),
+            None
+        );
+        assert_eq!(
+            winddown_due(&c, 22 * 60 + 10, "x", Some(52), &m, &desk()),
+            Some(60)
+        );
+        let shown = Memory {
+            winddown_date: "x".into(),
+            ..m
+        };
+        assert_eq!(
+            winddown_due(&c, 22 * 60 + 40, "x", Some(80), &shown, &desk()),
+            None
+        );
     }
 
     #[test]
     fn the_next_free_gap_skips_back_to_back_meetings() {
         let busy = [(at(600), at(660)), (at(665), at(720)), (at(780), at(840))];
-        assert_eq!(next_free(&busy, at(610), 10 * 60_000, at(1080)), Some(at(720)));
-        assert_eq!(next_free(&busy, at(500), 10 * 60_000, at(1080)), Some(at(500)));
+        assert_eq!(
+            next_free(&busy, at(610), 10 * 60_000, at(1080)),
+            Some(at(720))
+        );
+        assert_eq!(
+            next_free(&busy, at(500), 10 * 60_000, at(1080)),
+            Some(at(500))
+        );
     }
 }

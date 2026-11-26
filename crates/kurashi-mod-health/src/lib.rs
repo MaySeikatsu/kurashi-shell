@@ -78,7 +78,9 @@ fn state_file() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state"));
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")
+        });
     base.join("kurashi").join("health.json")
 }
 
@@ -137,27 +139,39 @@ impl NativeMod for HealthMod {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        let face = ctx.face("health", FaceSpec { transient: false, ttl_s: 0 })?;
+        let face = ctx.face(
+            "health",
+            FaceSpec {
+                transient: false,
+                ttl_s: 0,
+            },
+        )?;
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let texts = self.texts.clone().unwrap_or_else(|| Texts::from_env(TEXTS));
-        let shared = Arc::new(Shared::new(
+        let mut shared = Shared::new(
             self.clock.clone(),
             self.data_dir.clone().unwrap_or_else(history::default_dir),
             self.state_file.clone().unwrap_or_else(state_file),
             texts,
             self.notifier.clone(),
             Some(face),
-        ));
+        );
+        shared.export_to = self.data_dir.as_ref().map(|d| d.join("export"));
+        let shared = Arc::new(shared);
         // The source's history is opened now; the first fetch waits for a view or a nudge (Ma).
         let _ = shared.sync_due(&cfg);
         let initial = shared.document(&cfg);
         let initial_live = shared.live_document(&cfg);
 
         let s = shared.clone();
-        ctx.service("health", initial, move |publish, settings| run_doc(s.clone(), publish, settings))?;
+        ctx.service("health", initial, move |publish, settings| {
+            run_doc(s.clone(), publish, settings)
+        })?;
         let s = shared.clone();
-        ctx.service("health.live", initial_live, move |publish, settings| run_live(s.clone(), publish, settings))?;
+        ctx.service("health.live", initial_live, move |publish, settings| {
+            run_live(s.clone(), publish, settings)
+        })?;
 
         let uses = actions::Uses {
             panel: ctx.calls("mod.panel.open")?,

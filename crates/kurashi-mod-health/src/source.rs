@@ -65,6 +65,8 @@ impl Source for Garmin {
 pub fn by_id(id: &str, clock: &Clock) -> Box<dyn Source> {
     match id {
         "garmin" => Box::new(Garmin),
-        _ => Box::new(Demo { clock: clock.clone() }),
+        _ => Box::new(Demo {
+            clock: clock.clone(),
+        }),
     }
 }

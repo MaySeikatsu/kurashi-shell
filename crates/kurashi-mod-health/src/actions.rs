@@ -38,7 +38,9 @@ fn ok() -> Result<Option<Value>, ActionError> {
 /// Where an export goes: the user's Downloads folder when there is one, else their home.
 fn export_dir() -> std::path::PathBuf {
     let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    let dl = std::env::var_os("XDG_DOWNLOAD_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| home.join("Downloads"));
+    let dl = std::env::var_os("XDG_DOWNLOAD_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| home.join("Downloads"));
     if dl.is_dir() { dl } else { home }
 }
 
@@ -50,12 +52,31 @@ pub fn ask_prompt(doc: &Value, question: &str) -> String {
         format!("My last 7 days ({} to {}), with the 7 days before in brackets:", w["from"].as_str().unwrap_or(""), w["to"].as_str().unwrap_or("")),
     ];
     for r in w["rows"].as_array().into_iter().flatten() {
-        lines.push(format!("- {}: {} ({}) {}", r["id"].as_str().unwrap_or(""), r["now"], r["before"], r["unit"].as_str().unwrap_or("")));
+        lines.push(format!(
+            "- {}: {} ({}) {}",
+            r["id"].as_str().unwrap_or(""),
+            r["now"],
+            r["before"],
+            r["unit"].as_str().unwrap_or("")
+        ));
     }
-    lines.push(format!("- stress by weekday Mon..Sun: {}", w["stress_by_weekday"]));
-    lines.push(format!("- runs: {}, {} km ({} km)", w["runs"], w["km"], w["km_before"]));
+    lines.push(format!(
+        "- stress by weekday Mon..Sun: {}",
+        w["stress_by_weekday"]
+    ));
+    lines.push(format!(
+        "- runs: {}, {} km ({} km)",
+        w["runs"], w["km"], w["km_before"]
+    ));
     for p in doc["patterns"]["items"].as_array().into_iter().flatten() {
-        lines.push(format!("- pattern {}: {} vs {} (n = {} vs {})", p["id"].as_str().unwrap_or(""), p["a"]["a"], p["a"]["b"], p["a"]["na"], p["a"]["nb"]));
+        lines.push(format!(
+            "- pattern {}: {} vs {} (n = {} vs {})",
+            p["id"].as_str().unwrap_or(""),
+            p["a"]["a"],
+            p["a"]["b"],
+            p["a"]["na"],
+            p["a"]["nb"]
+        ));
     }
     lines.push(String::new());
     lines.push(format!("My question: {question}"));
@@ -81,10 +102,14 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
         }};
     }
 
-    act!("health.refresh", "mod-health.action.refresh", |s, cfg, _a, _u| {
-        s.sync(&cfg).await;
-        ok()
-    });
+    act!(
+        "health.refresh",
+        "mod-health.action.refresh",
+        |s, cfg, _a, _u| {
+            s.sync(&cfg).await;
+            ok()
+        }
+    );
     act!("health.live", "mod-health.action.live", |s, _cfg, a, _u| {
         let on = arg_bool(&a, "on", s.lock().live.manual)?;
         s.lock().live.manual = on;
@@ -97,113 +122,184 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
         if !TABS.contains(&tab) {
             return Err(ActionError::Invalid("mod-health.error.tab".into()));
         }
-        s.lock().view = (tab.to_string(), a["activity"].as_str().unwrap_or("").to_string());
+        s.lock().view = (
+            tab.to_string(),
+            a["activity"].as_str().unwrap_or("").to_string(),
+        );
         s.live_changed();
-        u.panel.call(json!({"id": "health", "panel": "health"})).await?;
+        u.panel
+            .call(json!({"id": "health", "panel": "health"}))
+            .await?;
         ok()
     });
-    act!("health.breath.start", "mod-health.action.breath", |s, _cfg, a, _u| {
-        let name = a["pattern"].as_str().unwrap_or("even");
-        if pattern(name).is_none() {
-            return Err(ActionError::Invalid("mod-health.error.pattern".into()));
-        }
-        let rounds = a["rounds"].as_u64().unwrap_or(6) as u32;
-        jobs::start_breath(&s, name, rounds);
-        ok()
-    });
-    act!("health.breath.stop", "mod-health.action.breath_stop", |s, _cfg, _a, _u| {
-        jobs::end_breath(&s);
-        ok()
-    });
-    act!("health.break.snooze", "mod-health.action.snooze", |s, _cfg, a, _u| {
-        let minutes = a["minutes"].as_i64().unwrap_or(60).clamp(5, 240);
-        jobs::snooze(&s, minutes);
-        ok()
-    });
-    act!("health.break.off", "mod-health.action.break_off", |s, _cfg, _a, _u| {
-        {
-            let mut g = s.lock();
-            g.mem.break_off_date = s.today_str();
-            g.brk = None;
-        }
-        s.save_memory();
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.break.dismiss", "mod-health.action.dismiss", |s, _cfg, _a, _u| {
-        s.lock().brk = None;
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.brief.show", "mod-health.action.brief", |s, cfg, _a, u| {
-        if s.sync_due(&cfg) {
-            s.sync(&cfg).await;
-        }
-        let weather = u.weather.watch().borrow().clone();
-        let cal = u.calendar.watch().borrow().clone();
-        let b = jobs_brief(&s, &weather, &cal);
-        s.lock().brief = Some(b);
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.brief.dismiss", "mod-health.action.dismiss", |s, _cfg, _a, _u| {
-        s.lock().brief = None;
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.walk.dismiss", "mod-health.action.dismiss", |s, _cfg, _a, _u| {
-        s.lock().walk = None;
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.winddown.dismiss", "mod-health.action.dismiss", |s, _cfg, _a, _u| {
-        s.lock().winddown = None;
-        s.live_changed();
-        jobs::update_face(&s);
-        ok()
-    });
-    act!("health.privacy", "mod-health.action.privacy", |s, _cfg, a, _u| {
-        let hidden = s.lock().hidden.is_some();
-        let on = arg_bool(&a, "on", hidden)?;
-        s.lock().hidden = on.then_some("manual");
-        s.live_changed();
-        Ok(Some(json!({"hidden": on})))
-    });
-    act!("health.forget", "mod-health.action.forget", |s, _cfg, _a, _u| {
-        {
-            let mut g = s.lock();
-            g.history.forget().map_err(|e| ActionError::Internal(e.to_string()))?;
-            // The other source's folder too: "all data" is all of it.
-            for dir in ["history", "history-demo"] {
-                let _ = std::fs::remove_dir_all(s.data_dir.join(dir));
+    act!(
+        "health.breath.start",
+        "mod-health.action.breath",
+        |s, _cfg, a, _u| {
+            let name = a["pattern"].as_str().unwrap_or("even");
+            if pattern(name).is_none() {
+                return Err(ActionError::Invalid("mod-health.error.pattern".into()));
             }
-            g.last_sync_ms = 0;
-            g.backfill_left = 0;
-            g.live.minutes.clear();
+            let rounds = a["rounds"].as_u64().unwrap_or(6) as u32;
+            jobs::start_breath(&s, name, rounds);
+            ok()
         }
-        s.changed();
-        ok()
-    });
-    act!("health.export", "mod-health.action.export", |s, _cfg, a, _u| {
-        let format = a["format"].as_str().unwrap_or("csv");
-        let (text, ext) = {
-            let g = s.lock();
-            match format {
-                "csv" => (g.history.csv(), "csv"),
-                "json" => (g.history.json(), "json"),
-                _ => return Err(ActionError::Invalid("mod-health.error.format".into())),
+    );
+    act!(
+        "health.breath.stop",
+        "mod-health.action.breath_stop",
+        |s, _cfg, _a, _u| {
+            jobs::end_breath(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.break.snooze",
+        "mod-health.action.snooze",
+        |s, _cfg, a, _u| {
+            let minutes = a["minutes"].as_i64().unwrap_or(60).clamp(5, 240);
+            jobs::snooze(&s, minutes);
+            ok()
+        }
+    );
+    act!(
+        "health.break.off",
+        "mod-health.action.break_off",
+        |s, _cfg, _a, _u| {
+            {
+                let mut g = s.lock();
+                g.mem.break_off_date = s.today_str();
+                g.brk = None;
+                g.brk_notice = None;
             }
-        };
-        let name = format!("health-{}{}.{ext}", if s.lock().demo { "demo-" } else { "" }, s.today_str());
-        let path = export_dir().join(name);
-        crate::history::write_private(&path, text.as_bytes()).map_err(|e| ActionError::Internal(e.to_string()))?;
-        Ok(Some(json!({"path": path.display().to_string()})))
-    });
+            s.save_memory();
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.break.dismiss",
+        "mod-health.action.dismiss",
+        |s, _cfg, _a, _u| {
+            {
+                let mut g = s.lock();
+                g.brk = None;
+                g.brk_notice = None;
+            }
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.brief.show",
+        "mod-health.action.brief",
+        |s, cfg, _a, u| {
+            if s.sync_due(&cfg) {
+                s.sync(&cfg).await;
+            }
+            let weather = u.weather.watch().borrow().clone();
+            let cal = u.calendar.watch().borrow().clone();
+            let b = jobs_brief(&s, &weather, &cal);
+            s.lock().brief = Some(b);
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.brief.dismiss",
+        "mod-health.action.dismiss",
+        |s, _cfg, _a, _u| {
+            s.lock().brief = None;
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.walk.dismiss",
+        "mod-health.action.dismiss",
+        |s, _cfg, _a, _u| {
+            s.lock().walk = None;
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.winddown.dismiss",
+        "mod-health.action.dismiss",
+        |s, _cfg, _a, _u| {
+            s.lock().winddown = None;
+            s.live_changed();
+            jobs::update_face(&s);
+            ok()
+        }
+    );
+    act!(
+        "health.privacy",
+        "mod-health.action.privacy",
+        |s, _cfg, a, _u| {
+            let hidden = s.lock().hidden.is_some();
+            let on = arg_bool(&a, "on", hidden)?;
+            s.lock().hidden = on.then_some("manual");
+            s.live_changed();
+            Ok(Some(json!({"hidden": on})))
+        }
+    );
+    act!(
+        "health.forget",
+        "mod-health.action.forget",
+        |s, _cfg, _a, _u| {
+            {
+                let mut g = s.lock();
+                g.history
+                    .forget()
+                    .map_err(|e| ActionError::Internal(e.to_string()))?;
+                // The other source's folder too: "all data" is all of it.
+                for dir in ["history", "history-demo"] {
+                    let _ = std::fs::remove_dir_all(s.data_dir.join(dir));
+                }
+                g.last_sync_ms = 0;
+                g.backfill_left = 0;
+                g.live.minutes.clear();
+            }
+            s.changed();
+            ok()
+        }
+    );
+    act!(
+        "health.export",
+        "mod-health.action.export",
+        |s, _cfg, a, _u| {
+            let format = a["format"].as_str().unwrap_or("csv");
+            let (text, ext) = {
+                let g = s.lock();
+                match format {
+                    "csv" => (g.history.csv(), "csv"),
+                    "json" => (g.history.json(), "json"),
+                    _ => return Err(ActionError::Invalid("mod-health.error.format".into())),
+                }
+            };
+            let name = format!(
+                "health-{}{}.{ext}",
+                if s.lock().demo { "demo-" } else { "" },
+                s.today_str()
+            );
+            let dir = s.export_to.clone().unwrap_or_else(export_dir);
+            // A folder of the mod's own is made private; the user's Downloads is left as it is.
+            if !dir.exists() {
+                crate::history::make_private_dir(&dir)
+                    .map_err(|e| ActionError::Internal(e.to_string()))?;
+            }
+            let path = dir.join(name);
+            crate::history::write_private(&path, text.as_bytes())
+                .map_err(|e| ActionError::Internal(e.to_string()))?;
+            Ok(Some(json!({"path": path.display().to_string()})))
+        }
+    );
     act!("health.ask", "mod-health.action.ask", |s, cfg, a, u| {
         let question = a["text"].as_str().unwrap_or("").trim().to_string();
         if question.is_empty() {
@@ -218,7 +314,8 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
             return Err(ActionError::Unavailable("mod-health.ask.cloud".into()));
         }
         let doc = s.document(&cfg);
-        u.ai.call(json!({"text": ask_prompt(&doc, &question)})).await?;
+        u.ai.call(json!({"text": ask_prompt(&doc, &question)}))
+            .await?;
         let _ = u.panel.call(json!({"id": "ai", "panel": "ai"})).await;
         ok()
     });
@@ -238,35 +335,54 @@ pub fn launcher_rows(s: &Shared, t: &Texts, query: &str) -> Vec<LauncherRow> {
     if q.len() < 3 {
         return Vec::new();
     }
-    let hit = |key: &str| t.t(key, &[]).split(',').any(|w| {
-        let w = w.trim().to_lowercase();
-        !w.is_empty() && (w.starts_with(&q) || q.starts_with(&w))
-    });
+    let hit = |key: &str| {
+        t.t(key, &[]).split(',').any(|w| {
+            let w = w.trim().to_lowercase();
+            !w.is_empty() && (w.starts_with(&q) || q.starts_with(&w))
+        })
+    };
     let g = s.lock();
     if g.hidden.is_some() {
         return Vec::new();
     }
     let today = s.clock.today();
     let day = g.history.get(today);
-    let demo = if g.demo { t.t("mod-health.launcher.demo", &[]) } else { String::new() };
-    let row = |key: &str, name: String, sub: String, icon: &str, action: &str, args: Value| LauncherRow {
-        key: key.into(),
-        name,
-        sub: format!("{sub}{demo}"),
-        icon: icon.into(),
-        action: action.into(),
-        args,
+    let demo = if g.demo {
+        t.t("mod-health.launcher.demo", &[])
+    } else {
+        String::new()
     };
+    let row =
+        |key: &str, name: String, sub: String, icon: &str, action: &str, args: Value| LauncherRow {
+            key: key.into(),
+            name,
+            sub: format!("{sub}{demo}"),
+            icon: icon.into(),
+            action: action.into(),
+            args,
+        };
     let mut out = Vec::new();
     if hit("mod-health.launcher.words.sleep")
         && let Some(sl) = day.and_then(|d| d.sleep.as_ref())
     {
-        let (h, m) = ((sl.asleep() / 60).to_string(), (sl.asleep() % 60).to_string());
+        let (h, m) = (
+            (sl.asleep() / 60).to_string(),
+            (sl.asleep() % 60).to_string(),
+        );
         let score = sl.score.to_string();
         out.push(row(
             "sleep",
-            t.t("mod-health.launcher.sleep", &[("score", &score), ("h", &h), ("m", &m)]),
-            t.t(&format!("mod-health.band.sleep.{}", crate::insights::sleep_band(sl.score)), &[]),
+            t.t(
+                "mod-health.launcher.sleep",
+                &[("score", &score), ("h", &h), ("m", &m)],
+            ),
+            t.t(
+                &format!(
+                    "mod-health.band.sleep.{}",
+                    crate::insights::sleep_band(sl.score)
+                ),
+                &[],
+            ),
             "bedtime",
             "health.show",
             json!({"tab": "sleep"}),
@@ -334,7 +450,14 @@ pub fn launcher_rows(s: &Shared, t: &Texts, query: &str) -> Vec<LauncherRow> {
         ));
     }
     if hit("mod-health.launcher.words.week") {
-        out.push(row("week", t.t("mod-health.launcher.week", &[]), String::new(), "date_range", "health.show", json!({"tab": "week"})));
+        out.push(row(
+            "week",
+            t.t("mod-health.launcher.week", &[]),
+            String::new(),
+            "date_range",
+            "health.show",
+            json!({"tab": "week"}),
+        ));
     }
     if hit("mod-health.launcher.words.breathe") {
         out.push(row(

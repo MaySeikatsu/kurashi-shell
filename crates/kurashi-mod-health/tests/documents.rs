@@ -63,7 +63,10 @@ async fn moment() -> (Value, Value) {
         Arc::new(Recorder::default()),
         None,
     );
-    let cfg = Cfg { breaks: true, ..Cfg::default() };
+    let cfg = Cfg {
+        breaks: true,
+        ..Cfg::default()
+    };
     s.sync(&cfg).await;
     {
         let mut g = s.lock();
@@ -72,14 +75,20 @@ async fn moment() -> (Value, Value) {
         for i in 0..60 {
             g.live.beat(now - (60 - i) * 1000, 78 + (i % 5) as u16);
         }
-        g.brk = Some(Break { signal: BreakSignal::Stress { avg: 68 }, since_ms: now - 32 * 60_000, wait_until_ms: None });
+        g.brk = Some(Break {
+            signal: BreakSignal::Stress { avg: 68 },
+            since_ms: now - 32 * 60_000,
+            wait_until_ms: None,
+        });
         g.breath_last = Some((Some(84), Some(72), now - 120_000));
         g.busy = vec![(now - 3_600_000, now - 1_800_000)];
-        g.brief = Some(json!({"due": true, "date": "2026-11-26", "sleep": {"score": 82, "band": "good", "asleep_min": 431},
+        g.brief = Some(
+            json!({"due": true, "date": "2026-11-26", "sleep": {"score": 82, "band": "good", "asleep_min": 431},
             "hrv": {"status": "balanced", "last": 47}, "battery": {"v": 71, "band": "good"},
             "weather": {"temp": 7, "code": "cloudy", "units": "metric"},
             "event": {"title": "Design review", "start_ms": now + 3_600_000},
-            "note": {"k": "mod-health.note.deep_good", "a": {"pct": 21}}}));
+            "note": {"k": "mod-health.note.deep_good", "a": {"pct": 21}}}),
+        );
         g.walk = Some((2100, Some(16 * 60)));
         g.winddown = Some(30);
     }
@@ -89,14 +98,18 @@ async fn moment() -> (Value, Value) {
 #[tokio::test]
 async fn the_documents_keep_their_fixtures_shape() {
     let (doc, live) = moment().await;
-    for (name, id, data) in [("snap_mod_health.json", "mod.health", &doc), ("snap_mod_health_live.json", "mod.health.live", &live)] {
+    for (name, id, data) in [
+        ("snap_mod_health.json", "mod.health", &doc),
+        ("snap_mod_health_live.json", "mod.health.live", &live),
+    ] {
         let path = root().join(name);
         if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
             let snap = json!({"t": "snap", "id": "s1", "doc": id, "rev": 1, "data": data});
             std::fs::write(&path, serde_json::to_string(&snap).unwrap() + "\n").unwrap();
             continue;
         }
-        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let fixture: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let mut missing = Vec::new();
         same_shape(&fixture["data"], data, "", &mut missing);
         assert!(missing.is_empty(), "{name}: the document lacks {missing:?}");
@@ -111,7 +124,11 @@ async fn a_demo_document_says_it_is_demo_and_every_chosen_figure_is_there() {
     for id in doc["card"].as_array().unwrap() {
         assert!(doc["metrics"][id.as_str().unwrap()].is_object(), "{id}");
     }
-    assert_eq!(doc["history"]["days"].as_u64().unwrap(), 366, "a year and today, backfilled");
+    assert_eq!(
+        doc["history"]["days"].as_u64().unwrap(),
+        366,
+        "a year and today, backfilled"
+    );
     assert_eq!(doc["patterns"]["state"], "ok");
     assert_eq!(live["live"]["state"], "on");
     assert_eq!(live["brk"]["due"], true);

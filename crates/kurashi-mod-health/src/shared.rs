@@ -150,6 +150,8 @@ pub struct Shared {
     pub texts: Texts,
     pub notifier: Arc<dyn Notifier>,
     pub face: Option<FaceHandle>,
+    /// Where an export goes instead of the user's Downloads (the tests).
+    pub export_to: Option<PathBuf>,
     inner: Mutex<Inner>,
     version: watch::Sender<u64>,
     live_version: watch::Sender<u64>,
@@ -179,7 +181,15 @@ impl Shared {
             texts,
             notifier,
             face,
-            inner: Mutex::new(Inner { mem, live: Live { state: "off".into(), ..Live::default() }, ..Inner::default() }),
+            export_to: None,
+            inner: Mutex::new(Inner {
+                mem,
+                live: Live {
+                    state: "off".into(),
+                    ..Live::default()
+                },
+                ..Inner::default()
+            }),
             version: watch::channel(0).0,
             live_version: watch::channel(0).0,
             live_wake: Notify::new(),
@@ -218,7 +228,11 @@ impl Shared {
             return;
         }
         let src = source::by_id(&cfg.source, &self.clock);
-        let dir = self.data_dir.join(if src.demo() { "history-demo" } else { "history" });
+        let dir = self.data_dir.join(if src.demo() {
+            "history-demo"
+        } else {
+            "history"
+        });
         g.history = History::open(dir);
         g.source_id = cfg.source.clone();
         g.demo = src.demo();
@@ -230,7 +244,8 @@ impl Shared {
     pub fn sync_due(&self, cfg: &Cfg) -> bool {
         self.ensure_source(cfg);
         let g = self.lock();
-        g.last_sync_ms == 0 || self.clock.now_ms() - g.last_sync_ms >= cfg.refresh_min as i64 * 60_000
+        g.last_sync_ms == 0
+            || self.clock.now_ms() - g.last_sync_ms >= cfg.refresh_min as i64 * 60_000
     }
 
     /// When the next fetch is due (ms).

@@ -216,7 +216,11 @@ fn module(path: &std::path::Path, wall: &Wall, server: &Arc<Server>) -> TimerMod
         path.to_path_buf(),
         wall.clock(),
         server.clone(),
-        Texts::load(&kurashi_mod_timer::texts::i18n_root(), "en", kurashi_mod_timer::texts::FILE),
+        Texts::load(
+            &kurashi_mod_timer::texts::i18n_root(),
+            "en",
+            kurashi_mod_timer::texts::FILE,
+        ),
     )
 }
 
