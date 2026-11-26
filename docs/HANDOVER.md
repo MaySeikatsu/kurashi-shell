@@ -17,6 +17,40 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-26 — session 37 (machine A): profiles as snapshots (K167) — on a branch, no PR
+**State.** `main` = 0.5.0 (PR #64 merged, `v0.5.0` tagged). This session's work is on **`feat/s37-profiles`**
+(commit `2b477af1` + this entry), **no PR**: the user asked for the fix first and said it "doesn't deserve its own PR
+yet". No version bump (K151 bumps at a PR to `main`; the changelog's Unreleased holds it, Breaking noted).
+**What was done.** The user found profile restores "very inconsistent" on another machine and asked that a profile
+keep and restore every option: theme, layout, texture, mod settings and the wallpaper. Causes found: a load set only
+the keys the file named (anything the profile left at its default kept the current value), the user's own palettes
+and styles stayed behind, the export dropped per-output and path keys, and the wallpaper's state is not config at all.
+K167 (docs/DECISIONS.md): a `_profile` table (`kind = "snapshot" | "overlay"`, `sections`, `files`, `state`); a
+snapshot load treats every key of its sections as set by it; `files` carries the user's packs the saved values name
+(and the packs those name), written back before the load with a `.bak-<date>` of a different file; a new mod point
+`profile:<name>` (`ModCtx::profile(name, capture, restore)`, kind Feed) gives a mod's state to the profile, staged
+before the load commits and handed to the mod after it, or at its enable; the wallpaper mod fills it (a profile whose
+pictures are all missing keeps the current ones). Export carries everything, home paths as `~/`. Replies, the CLI
+and Settings list `not_restored`.
+**Verified.** `just check` green (1592 tests, clones at baseline). `just suites --changed`: `settings/test.sh` green;
+red ones are known on `main` (B92, B145 calendar, B154 toasts, B158, I584 controls, I579 shadows) and
+`frontend/test-real.sh`, checked red on `main` alone → B160. On nested niri: save with sekai light and picture A,
+change to kami dark and picture B, Settings Profiles preview ("7 settings differ"), Revert → sekai light and picture A
+back; then picture A deleted → B stays, "Not restored: …" shown. Shots were in the session's scratchpad (not kept).
+**Left in the workspace.** The branch only; the `main` worktree and its build dir used for the B160 check are
+removed; `just sweep` ran; 58 G free (the disk is at 97 %: sweep older sandboxes before the next suites run).
+**Next steps (in order).**
+1. The user tries the branch on the other machine: re-save each profile (Kami-fck, material-splat,
+   red-wood-splatting, default-v1) so it carries the wallpaper and the packs (I614), export, import there.
+2. When the user wants it merged: PR with a MINOR bump (0.6.0), `just gate`.
+3. Then session 36's next steps 2–3 (the parked structure session first), unchanged.
+**Open decisions for the user.** Delete the 9 merged stale branches (and keep feat/s20-webdock-adblock, perf/s26-pen,
+proto/s27-edges, proto/s29-block-corners, which hold unique commits)? I611, the program question, the unread
+`docs/ux/mod-catalogue.md`, all from session 36. New rows: I613–I617 (host/portable mods and `profile:`, old profiles,
+per-output names, `settings.open` to Profiles, the preview not listing the wallpaper and packs).
+
+---
+
 ## 2026-11-17 — session 36 (machine A): quick polish — 0.5.0, one PR open
 **State.** `main` = 0.4.0 (`v0.4.0` tagged and pushed, PR #63 merged). Everything of this session is on
 **`feat/s36-polish`** = 0.5.0, **one PR to `main`, not merged** (the user merges; then `git tag v0.5.0` on `main` and
