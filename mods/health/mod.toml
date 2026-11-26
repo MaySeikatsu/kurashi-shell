@@ -292,6 +292,18 @@ id = "health.break.dismiss"
 label = "mod-health.action.dismiss"
 
 [[action]]
+id = "health.break.pause"
+label = "mod-health.action.pause"
+
+[[action]]
+id = "health.walk.go"
+label = "mod-health.action.walk_go"
+
+[[action]]
+id = "health.winddown.warm"
+label = "mod-health.action.warm"
+
+[[action]]
 id = "health.brief.show"
 label = "mod-health.action.brief"
 icon = "wb_twilight"

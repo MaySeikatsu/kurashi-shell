@@ -17,7 +17,7 @@ Item {
     implicitHeight: Math.max(head.implicitHeight, sw.implicitHeight)
 
     function tr(k) { return I18n.tr(k) }
-    readonly property string sentence: st === "on" ? H.fill(tr("mod-health.ui.live.zone"), { n: live.zone || 0 })
+    readonly property string sentence: st === "on" ? H.zoneText(live.zone || 0, tr)
         : st === "pending" ? tr(live.reason || "mod-health.source.pending")
         : tr("mod-health.ui.live.state." + st)
     Accessible.role: Accessible.StaticText

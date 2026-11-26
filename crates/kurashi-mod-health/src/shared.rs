@@ -128,6 +128,8 @@ pub struct Inner {
     pub breath_last: Option<(Option<u16>, Option<u16>, i64)>,
     pub brk: Option<Break>,
     pub brk_notice: Option<u32>,
+    /// A reminder for the current break went out (it stays on the Island until answered).
+    pub brk_shown: bool,
     pub walk: Option<(u32, Option<u16>)>,
     pub walk_notice: Option<u32>,
     pub winddown: Option<u16>,

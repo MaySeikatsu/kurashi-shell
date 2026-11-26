@@ -71,10 +71,9 @@ Column {
             Item {
                 id: wr
                 required property var modelData
-                readonly property bool both: modelData.now !== undefined && modelData.now !== null && modelData.before !== undefined && modelData.before !== null
-                readonly property real rel: both && Math.abs(modelData.before) > 1e-6 ? (modelData.now - modelData.before) / modelData.before : 0
-                readonly property bool same: !both || Math.abs(rel) < 0.06   // the daemon's own line for its week notes (insights.rs)
-                readonly property bool better: !same && ((modelData.better === "up") === (modelData.now > modelData.before))
+                // The daemon's verdict (K168, contract row 822b): better, worse, same, or unknown without both weeks.
+                readonly property bool same: modelData.verdict !== "better" && modelData.verdict !== "worse"
+                readonly property bool better: modelData.verdict === "better"
                 width: parent.width
                 height: Math.max(Theme.controlH - 4, label.implicitHeight + Theme.gap)
                 Accessible.role: Accessible.StaticText

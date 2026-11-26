@@ -231,17 +231,6 @@ async fn run() -> anyhow::Result<()> {
         facts.clone(),
     );
     kurashid::wiring::session(&mut actions, facts.clone());
-    kurashid::wiring::mods_native(
-        &hub,
-        &mut actions,
-        vec![
-            kurashid::i18n::data_dir().join("mods"),
-            kurashid::xdg_dir("data").join("mods"),
-        ],
-        config.clone(),
-        kurashid::native::linked(),
-        Some(island.clone()),
-    );
     let mut intents = Intents::default();
     kurashid::wiring::audio(&hub, &mut actions, &mut intents, Some(island.clone()));
     kurashid::wiring::brightness(&hub, &mut actions, &mut intents, Some(island.clone()));
@@ -274,6 +263,19 @@ async fn run() -> anyhow::Result<()> {
     if let Some(store) = config.as_deref() {
         kurashid::wiring::forced_services(&hub, store);
     }
+    // The mods start once every core document and action is registered: a mod's `uses` (svc.idle, runtime.lock,
+    // svc.nightlight, nightlight.toggle …) is checked at its enable, and one registered later read as missing (K168).
+    kurashid::wiring::mods_native(
+        &hub,
+        &mut actions,
+        vec![
+            kurashid::i18n::data_dir().join("mods"),
+            kurashid::xdg_dir("data").join("mods"),
+        ],
+        config.clone(),
+        kurashid::native::linked(),
+        Some(island.clone()),
+    );
     // Island faces/default/ttl follow config; input-slot bindings resolved daemon-side (M5.11).
     // I527: the OSD's settings and its document.
     hub.register(kurashid::osd::DOC, json!({}), None);

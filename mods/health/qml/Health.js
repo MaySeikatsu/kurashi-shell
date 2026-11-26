@@ -77,7 +77,10 @@ function dateShort(ms, tr) {
 function dateOf(iso, tr) {
     var p = String(iso || "").split("-")
     if (p.length !== 3) return ""
-    return fill(tr("mod-health.ui.date"), { d: Number(p[2]), month: tr("mod-health.ui.month." + Number(p[1])) })
+    var args = { d: Number(p[2]), month: tr("mod-health.ui.month." + Number(p[1])), year: Number(p[0]) }
+    // A date of another year says its year ("since 26 Nov 2025"), this year's does not.
+    var key = Number(p[0]) === new Date().getFullYear() ? "mod-health.ui.date" : "mod-health.ui.date.year"
+    return fill(tr(key), args)
 }
 // Monday = 0 (the daemon's weekday index).
 function weekdayOf(iso) {
@@ -124,7 +127,7 @@ function word(id, m, tr) {
     if (id === "body_battery" && m.band) return tr("mod-health.band.battery." + m.band)
     if (id === "sleep_score" && m.band) return tr("mod-health.band.sleep." + m.band)
     if (id === "hrv" && m.status) return tr("mod-health.hrv." + m.status)
-    if (id === "hr" && m.zone !== undefined) return fill(tr("mod-health.ui.zone"), { n: m.zone })
+    if (id === "hr" && m.zone !== undefined) return zoneText(m.zone, tr)
     if (id === "steps" && m.goal) return fill(tr("mod-health.ui.of_goal"), { pct: Math.round(100 * m.v / m.goal) })
     if (id === "last_activity" && m.distance_m) return fill(tr("mod-health.ui.km"), { km: (m.distance_m / 1000).toFixed(1) })
     return ""
@@ -245,4 +248,9 @@ function breathFill(ph) {
     if (ph.i === 1) return 1
     if (ph.i === 2) return 1 - e
     return 0
+}
+
+// A heart-rate zone in words: below zone 1 is rest, not "zone 0".
+function zoneText(zone, tr) {
+    return zone > 0 ? fill(tr("mod-health.ui.zone"), { n: zone }) : tr("mod-health.ui.zone.rest")
 }

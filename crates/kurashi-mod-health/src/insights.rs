@@ -256,8 +256,21 @@ pub fn week(h: &History, today: NaiveDate) -> Value {
     let row = |id: &str, f: &dyn Fn(&Day) -> Option<f64>, better: &str, unit: &str| {
         let (now, n) = mean(h, from, to, f);
         let (before, _) = mean(h, pfrom, pto, f);
+        // The verdict (W100, contract row 822b): within `SAME_WITHIN` it is the same; otherwise better or worse by
+        // the figure's own direction.
+        let verdict = match (now, before) {
+            (Some(a), Some(b)) if b.abs() > 1e-6 && ((a - b) / b).abs() >= SAME_WITHIN => {
+                if (better == "up") == (a > b) {
+                    "better"
+                } else {
+                    "worse"
+                }
+            }
+            (Some(_), Some(_)) => "same",
+            _ => "unknown",
+        };
         json!({"id": id, "now": now.map(|v| (v * 10.0).round() / 10.0), "before": before.map(|v| (v * 10.0).round() / 10.0),
-               "n": n, "better": better, "unit": unit})
+               "n": n, "better": better, "unit": unit, "verdict": verdict})
     };
     let mut by_weekday = vec![Value::Null; 7];
     let mut sleep_days = Vec::new();
@@ -290,7 +303,7 @@ pub fn week(h: &History, today: NaiveDate) -> Value {
     for r in &rows {
         if let (Some(a), Some(b)) = (r["now"].as_f64(), r["before"].as_f64()) {
             let rel = if b.abs() > 1e-6 { (a - b) / b } else { 0.0 };
-            if rel.abs() >= 0.06 {
+            if rel.abs() >= SAME_WITHIN {
                 let better = (r["better"] == "up") == (a > b);
                 notes.push(note(
                     if better { "week_better" } else { "week_worse" },
@@ -319,6 +332,9 @@ pub fn week(h: &History, today: NaiveDate) -> Value {
         "notes": notes,
     })
 }
+
+/// Within this share of the week before, a figure is "about the same".
+pub const SAME_WITHIN: f64 = 0.06;
 
 /// The fewest days on each side before a pattern is said (Tier 3: honest counting).
 pub const PATTERN_MIN_N: usize = 5;

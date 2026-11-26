@@ -115,7 +115,7 @@ FocusScope {
                 Button {
                     visible: fx.timerOn
                     label: fx.tr("mod-health.notice.break_stress.pause")
-                    onClicked: fx.act("timer.start", { minutes: 5, label: fx.tr("mod-health.timer.break") }, function () { fx.act("health.break.dismiss") })
+                    onClicked: fx.act("health.break.pause", {})
                 }
                 Button { label: fx.tr("mod-health.notice.break_stress.later"); onClicked: fx.act("health.break.snooze", { minutes: 60 }) }
                 Button { label: fx.tr("mod-health.notice.break_stress.off"); onClicked: fx.act("health.break.off") }
@@ -199,7 +199,7 @@ FocusScope {
                     visible: fx.timerOn
                     primary: true
                     label: fx.tr("mod-health.notice.walk.go")
-                    onClicked: fx.act("timer.start", { minutes: 15, label: fx.tr("mod-health.timer.walk") }, function () { fx.act("health.walk.dismiss") })
+                    onClicked: fx.act("health.walk.go", {})
                 }
                 Button { label: fx.tr("mod-health.notice.walk.dismiss"); onClicked: fx.act("health.walk.dismiss") }
             }
@@ -218,7 +218,7 @@ FocusScope {
                     visible: fx.wd.warm_light !== true
                     primary: true
                     label: fx.tr("mod-health.notice.winddown.warm")
-                    onClicked: fx.act("nightlight.toggle", { on: true }, function () { fx.act("health.winddown.dismiss") })
+                    onClicked: fx.act("health.winddown.warm", {})
                 }
                 Button { label: fx.tr("mod-health.notice.winddown.dismiss"); onClicked: fx.act("health.winddown.dismiss") }
             }

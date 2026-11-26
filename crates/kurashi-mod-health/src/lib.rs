@@ -175,6 +175,8 @@ impl NativeMod for HealthMod {
 
         let uses = actions::Uses {
             panel: ctx.calls("mod.panel.open")?,
+            timer: ctx.calls("timer.start")?,
+            nightlight: ctx.calls("nightlight.toggle")?,
             ai: ctx.calls("ai.ask")?,
             ai_doc: ctx.follow("mod.ai")?,
             weather: ctx.follow("mod.weather")?,

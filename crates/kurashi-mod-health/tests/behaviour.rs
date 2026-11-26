@@ -39,6 +39,13 @@ impl Server {
     }
 }
 
+impl Server {
+    fn close(&self, id: u32) {
+        let tx = self.tx.lock().unwrap().clone().expect("the job listens");
+        tx.send(Signal::Closed { id }).unwrap();
+    }
+}
+
 impl Notifier for Server {
     fn show(&self, notice: Notice) -> BoxFut<Option<u32>> {
         self.shown.lock().unwrap().push(notice);
@@ -310,7 +317,8 @@ async fn the_first_unlock_of_the_morning_brings_the_brief_once_and_it_goes_when_
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_stressful_meeting_owes_a_break_that_comes_when_it_ends_and_later_snoozes_it() {
+async fn a_stressful_meeting_owes_a_break_that_comes_when_it_ends_stays_past_its_toast_and_snoozes()
+{
     let dir = tempfile::tempdir().unwrap();
     // A demo weekday with a meeting of an hour or more: the stress in it is high all through.
     let mut date = chrono::NaiveDate::from_ymd_opt(2026, 11, 18).unwrap();
@@ -367,8 +375,20 @@ async fn a_stressful_meeting_owes_a_break_that_comes_when_it_ends_and_later_snoo
     let keys: Vec<&str> = shown[0].actions.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(keys, ["breathe", "pause", "later", "off"]);
     assert_eq!(e.doc("health.live").await["brk"]["due"], true);
-    server.press(1, "later");
+    // The toast runs out: not an answer, the break stays on the Island and no second reminder comes.
+    server.close(1);
+    tokio::time::sleep(Duration::from_secs(61)).await;
     settle().await;
+    assert_eq!(
+        e.doc("health.live").await["brk"]["due"],
+        true,
+        "a closed toast is not an answer"
+    );
+    assert_eq!(server.shown().len(), 1);
+    // "Later" from the Island's card: snoozed an hour.
+    e.action("health.break.snooze", json!({"minutes": 60}))
+        .await
+        .unwrap();
     let live = e.doc("health.live").await;
     assert_eq!(live["brk"]["due"], false);
     assert!(live["brk"]["snoozed_until_ms"].is_i64(), "{live}");

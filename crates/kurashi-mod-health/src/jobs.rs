@@ -493,12 +493,16 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
                     ..p.clone()
                 });
             }
-            // A reminder that is up stays until it is answered.
-            if next.is_none() && g.brk_notice.is_some() {
+            // A reminder that went out stays until it is answered, or for half an hour.
+            if g.brk_shown && now - g.mem.break_last_ms > 30 * 60_000 {
+                g.brk_shown = false;
+                g.brk_notice = None;
+                next = None;
+            } else if next.is_none() && g.brk_shown {
                 next = prev.filter(|b| b.wait_until_ms.is_none());
             }
             g.brk = next.clone();
-            next.as_ref().is_some_and(|b| b.wait_until_ms.is_none()) && g.brk_notice.is_none()
+            next.as_ref().is_some_and(|b| b.wait_until_ms.is_none()) && !g.brk_shown
         };
         let due = s.lock().brk.clone();
         if fire && let Some(b) = &due {
@@ -517,7 +521,8 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             let id = s.notifier.show(n).await;
             {
                 let mut g = s.lock();
-                g.brk_notice = Some(id.unwrap_or(0));
+                g.brk_notice = id;
+                g.brk_shown = true;
                 g.mem.break_last_ms = now;
             }
             s.save_memory();
@@ -651,7 +656,8 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
     }
 }
 
-/// A notification's button or its close.
+/// A notification's button or its close. A close (the toast ran out, the user swiped it) is not an answer: the
+/// reminder stays on the Island until it is answered or its time passes.
 async fn on_signal(s: &Shared, uses: &Uses, sig: Signal) {
     let (id, key) = match sig {
         Signal::Invoked { id, key } => (id, Some(key)),
@@ -665,47 +671,84 @@ async fn on_signal(s: &Shared, uses: &Uses, sig: Signal) {
             g.winddown_notice == Some(id),
         )
     };
+    let Some(key) = key else {
+        let mut g = s.lock();
+        let g = &mut *g;
+        for n in [
+            &mut g.brk_notice,
+            &mut g.walk_notice,
+            &mut g.winddown_notice,
+        ] {
+            if *n == Some(id) {
+                *n = None;
+            }
+        }
+        return;
+    };
     if is_break {
-        s.lock().brk_notice = None;
-        match key.as_deref() {
-            Some("breathe") => {
-                start_breath(s, "even", 6);
-            }
-            Some("pause") => {
-                let label = s.texts.t("mod-health.timer.break", &[]);
-                if let Err(e) = uses.timer.call(json!({"minutes": 5, "label": label})).await {
-                    tracing::info!(error = %e, "health: no timer for the break");
-                }
-            }
-            Some("later") => snooze(s, 60),
-            Some("off") => {
-                let today = s.today_str();
-                s.lock().mem.break_off_date = today;
-                s.save_memory();
-            }
-            _ => {}
-        }
-        s.lock().brk = None;
+        answer_break(s, &uses.timer, &key).await;
     } else if is_walk {
-        if key.as_deref() == Some("go") {
-            let label = s.texts.t("mod-health.timer.walk", &[]);
-            let _ = uses
-                .timer
-                .call(json!({"minutes": 15, "label": label}))
-                .await;
+        answer_walk(s, &uses.timer, key == "go").await;
+    } else if is_wind {
+        answer_winddown(s, &uses.nightlight, key == "warm").await;
+    }
+}
+
+/// The break is answered (a notification button, the Island's card, `health.break.*`): `breathe`, `pause` (the timer
+/// mod's 5 min "Break", when it is on), `later` (an hour), `off` (not today), anything else dismisses it.
+pub async fn answer_break(s: &Shared, timer: &Call, key: &str) {
+    match key {
+        "breathe" => {
+            start_breath(s, "even", 6);
         }
+        "pause" => {
+            let label = s.texts.t("mod-health.timer.break", &[]);
+            if let Err(e) = timer.call(json!({"minutes": 5, "label": label})).await {
+                tracing::info!(error = %e, "health: no timer for the break");
+            }
+        }
+        "later" => snooze(s, 60),
+        "off" => {
+            let today = s.today_str();
+            s.lock().mem.break_off_date = today;
+            s.save_memory();
+        }
+        _ => {}
+    }
+    {
+        let mut g = s.lock();
+        g.brk = None;
+        g.brk_notice = None;
+        g.brk_shown = false;
+    }
+    s.live_changed();
+    update_face(s);
+}
+
+/// The walk is answered: `go` starts the timer mod's 15 min "Walk".
+pub async fn answer_walk(s: &Shared, timer: &Call, go: bool) {
+    if go {
+        let label = s.texts.t("mod-health.timer.walk", &[]);
+        let _ = timer.call(json!({"minutes": 15, "label": label})).await;
+    }
+    {
         let mut g = s.lock();
         g.walk = None;
         g.walk_notice = None;
-    } else if is_wind {
-        if key.as_deref() == Some("warm") {
-            let _ = uses.nightlight.call(json!({"on": true})).await;
-        }
+    }
+    s.live_changed();
+    update_face(s);
+}
+
+/// The wind-down is answered: `warm` turns the night light on.
+pub async fn answer_winddown(s: &Shared, nightlight: &Call, warm: bool) {
+    if warm {
+        let _ = nightlight.call(json!({"on": true})).await;
+    }
+    {
         let mut g = s.lock();
         g.winddown = None;
         g.winddown_notice = None;
-    } else {
-        return;
     }
     s.live_changed();
     update_face(s);
@@ -718,6 +761,7 @@ pub fn snooze(s: &Shared, minutes: i64) {
         g.mem.break_snoozed_until_ms = s.clock.now_ms() + minutes * 60_000;
         g.brk = None;
         g.brk_notice = None;
+        g.brk_shown = false;
     }
     s.save_memory();
     s.live_changed();

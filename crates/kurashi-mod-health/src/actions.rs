@@ -14,6 +14,8 @@ use crate::shared::{Shared, pattern};
 /// What the actions use beyond the mod's own.
 pub struct Uses {
     pub panel: Call,
+    pub timer: Call,
+    pub nightlight: Call,
     pub ai: Call,
     pub ai_doc: Follow,
     pub weather: Follow,
@@ -165,30 +167,40 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
     act!(
         "health.break.off",
         "mod-health.action.break_off",
-        |s, _cfg, _a, _u| {
-            {
-                let mut g = s.lock();
-                g.mem.break_off_date = s.today_str();
-                g.brk = None;
-                g.brk_notice = None;
-            }
-            s.save_memory();
-            s.live_changed();
-            jobs::update_face(&s);
+        |s, _cfg, _a, u| {
+            jobs::answer_break(&s, &u.timer, "off").await;
             ok()
         }
     );
     act!(
         "health.break.dismiss",
         "mod-health.action.dismiss",
-        |s, _cfg, _a, _u| {
-            {
-                let mut g = s.lock();
-                g.brk = None;
-                g.brk_notice = None;
-            }
-            s.live_changed();
-            jobs::update_face(&s);
+        |s, _cfg, _a, u| {
+            jobs::answer_break(&s, &u.timer, "dismiss").await;
+            ok()
+        }
+    );
+    act!(
+        "health.break.pause",
+        "mod-health.action.pause",
+        |s, _cfg, _a, u| {
+            jobs::answer_break(&s, &u.timer, "pause").await;
+            ok()
+        }
+    );
+    act!(
+        "health.walk.go",
+        "mod-health.action.walk_go",
+        |s, _cfg, _a, u| {
+            jobs::answer_walk(&s, &u.timer, true).await;
+            ok()
+        }
+    );
+    act!(
+        "health.winddown.warm",
+        "mod-health.action.warm",
+        |s, _cfg, _a, u| {
+            jobs::answer_winddown(&s, &u.nightlight, true).await;
             ok()
         }
     );
@@ -221,20 +233,16 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
     act!(
         "health.walk.dismiss",
         "mod-health.action.dismiss",
-        |s, _cfg, _a, _u| {
-            s.lock().walk = None;
-            s.live_changed();
-            jobs::update_face(&s);
+        |s, _cfg, _a, u| {
+            jobs::answer_walk(&s, &u.timer, false).await;
             ok()
         }
     );
     act!(
         "health.winddown.dismiss",
         "mod-health.action.dismiss",
-        |s, _cfg, _a, _u| {
-            s.lock().winddown = None;
-            s.live_changed();
-            jobs::update_face(&s);
+        |s, _cfg, _a, u| {
+            jobs::answer_winddown(&s, &u.nightlight, false).await;
             ok()
         }
     );
