@@ -13,26 +13,18 @@ use crate::time::Clock;
 /// The watch "synced" this long before now: today's data runs up to here.
 pub const SYNC_LAG_MIN: i64 = 12;
 
-/// A small deterministic generator (xorshift64*), seeded per date and purpose.
-struct Rng(u64);
+/// The demo's generator, seeded per date and purpose.
+struct Rng(kurashi_mod_kit::rng::Rng);
 
 impl Rng {
     fn new(date: NaiveDate, salt: u64) -> Self {
         let seed = (date.num_days_from_ce() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ salt.wrapping_mul(0xD1B5_4A32_D192_ED03);
-        Rng(seed | 1)
-    }
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        Rng(kurashi_mod_kit::rng::Rng::new(seed | 1))
     }
     /// Uniform in [0, 1).
     fn f(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        self.0.unit()
     }
     fn range(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.f()
@@ -297,10 +289,10 @@ pub fn meetings(d: NaiveDate) -> Vec<(u16, u16)> {
     let mut out = Vec::new();
     let mut t = 9 * 60 + 30;
     while left > 0 && t < 17 * 60 {
-        let len = ([30, 45, 60, 90][(r.next() % 4) as usize]).min(left);
+        let len = ([30, 45, 60, 90][r.0.below(4)]).min(left);
         out.push((t as u16, (t + len) as u16));
         left -= len;
-        t += len + [0, 15, 30, 60][(r.next() % 4) as usize];
+        t += len + [0, 15, 30, 60][r.0.below(4)];
         if (12 * 60..13 * 60).contains(&t) {
             t = 13 * 60;
         }

@@ -806,13 +806,7 @@ impl NativeMod for Sysmon {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        let face = ctx.face(
-            "sysmon",
-            FaceSpec {
-                transient: false,
-                ttl_s: 0,
-            },
-        )?;
+        let face = ctx.face("sysmon", FaceSpec::RELEVANCE)?;
         let shared = Arc::new(Shared {
             roots: self.roots.clone(),
             host: host::detect(&self.roots),

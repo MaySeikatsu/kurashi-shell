@@ -57,6 +57,26 @@ pub struct CompositorState {
     pub keyboard: Option<KeyboardLayouts>,
 }
 
+impl CompositorState {
+    /// The state of a compositor whose IPC has no overview and does not report its casts (sway, Hyprland): sharing is
+    /// unknown, not "not shared" (K169).
+    pub fn without_casts(
+        outputs: Vec<Output>,
+        workspaces: Vec<Workspace>,
+        windows: Vec<Window>,
+        keyboard: Option<KeyboardLayouts>,
+    ) -> Self {
+        Self {
+            outputs,
+            workspaces,
+            windows,
+            overview_open: false,
+            sharing: None,
+            keyboard,
+        }
+    }
+}
+
 /// The compositor's keyboard layouts: XKB names (`English (US)`) and the active one's index.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyboardLayouts {

@@ -4,7 +4,6 @@
 //! other mods' actions recorded. The demo source gives the data.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,51 +12,10 @@ use kurashi_mod_api::{
     Settings, Values,
 };
 use kurashi_mod_health::{Clock, HealthMod};
-use kurashi_mod_kit::notify::{BoxFut, Notice, Notifier, Signal};
+use kurashi_mod_kit::notify::Recorder as Server;
 use kurashi_mod_kit::texts::{Texts, i18n_root};
 use serde_json::{Value, json};
-use tokio::sync::{mpsc, watch};
-
-#[derive(Default)]
-struct Server {
-    shown: Mutex<Vec<Notice>>,
-    next: AtomicU32,
-    tx: Mutex<Option<mpsc::UnboundedSender<Signal>>>,
-}
-
-impl Server {
-    fn shown(&self) -> Vec<Notice> {
-        self.shown.lock().unwrap().clone()
-    }
-    fn press(&self, id: u32, key: &str) {
-        let tx = self.tx.lock().unwrap().clone().expect("the job listens");
-        tx.send(Signal::Invoked {
-            id,
-            key: key.into(),
-        })
-        .unwrap();
-    }
-}
-
-impl Server {
-    fn close(&self, id: u32) {
-        let tx = self.tx.lock().unwrap().clone().expect("the job listens");
-        tx.send(Signal::Closed { id }).unwrap();
-    }
-}
-
-impl Notifier for Server {
-    fn show(&self, notice: Notice) -> BoxFut<Option<u32>> {
-        self.shown.lock().unwrap().push(notice);
-        let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
-        Box::pin(async move { Some(id) })
-    }
-    fn signals(&self) -> mpsc::UnboundedReceiver<Signal> {
-        let (tx, rx) = mpsc::unbounded_channel();
-        *self.tx.lock().unwrap() = Some(tx);
-        rx
-    }
-}
+use tokio::sync::watch;
 
 /// The shell around the mod: its documents (a sender each) and the actions the mod calls.
 struct Shell {
@@ -141,26 +99,13 @@ struct Enabled {
 
 impl Enabled {
     async fn action(&self, id: &str, args: Value) -> Result<Option<Value>, ActionError> {
-        let handler = self
-            .regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
-                _ => None,
-            })
+        let handler = Registration::action(&self.regs, id)
             .unwrap_or_else(|| panic!("action {id} is registered"));
         handler(args).await
     }
 
     async fn doc(&self, id: &str) -> Value {
-        let run = self
-            .regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Service { id: i, run, .. } if i == id => Some(run.clone()),
-                _ => None,
-            })
-            .expect("the document is registered");
+        let run = Registration::service(&self.regs, id).expect("the document is registered");
         let last = Arc::new(Mutex::new(Value::Null));
         let slot = last.clone();
         let publish: kurashi_mod_api::Publish = Arc::new(move |v| *slot.lock().unwrap() = v);

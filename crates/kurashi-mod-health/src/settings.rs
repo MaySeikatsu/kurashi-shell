@@ -94,19 +94,9 @@ pub fn minute(text: &str) -> Option<u16> {
 impl Cfg {
     pub fn read(settings: &Settings) -> Self {
         let d = Cfg::default();
-        let int = |key: &str, default: u64, min: u64, max: u64| -> u64 {
-            settings
-                .get(key)
-                .and_then(|v| v.as_u64())
-                .filter(|n| (min..=max).contains(n))
-                .unwrap_or(default)
-        };
-        let flag = |key: &str, default: bool| {
-            settings
-                .get(key)
-                .and_then(|v| v.as_bool())
-                .unwrap_or(default)
-        };
+        let int =
+            |key: &str, default: u64, min: u64, max: u64| settings.int(key, default, min..=max);
+        let flag = |key: &str, default: bool| settings.flag(key, default);
         let list = |key: &str, default: &[String], max: usize| -> Vec<String> {
             settings
                 .get(key)
@@ -122,7 +112,7 @@ impl Cfg {
                 })
                 .unwrap_or_else(|| default.to_vec())
         };
-        let text = |key: &str| settings.get(key).and_then(|v| v.as_str().map(String::from));
+        let text = |key: &str| settings.text(key);
         let live_hours = text("live_hours")
             .and_then(|t| {
                 let (a, b) = t.split_once('-')?;

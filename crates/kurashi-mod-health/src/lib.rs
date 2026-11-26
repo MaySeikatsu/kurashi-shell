@@ -139,13 +139,7 @@ impl NativeMod for HealthMod {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        let face = ctx.face(
-            "health",
-            FaceSpec {
-                transient: false,
-                ttl_s: 0,
-            },
-        )?;
+        let face = ctx.face("health", FaceSpec::RELEVANCE)?;
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let texts = self.texts.clone().unwrap_or_else(|| Texts::from_env(TEXTS));

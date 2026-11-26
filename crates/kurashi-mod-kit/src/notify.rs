@@ -1,12 +1,14 @@
 //! A mod's notification goes through the notification server the daemon serves, as a notification of any app would: an
 //! `org.freedesktop.Notifications.Notify` on the session bus (the path `notify_self` takes in kurashid's wiring), so
 //! do-not-disturb, the centre and the sound hint apply. Its buttons come back as `ActionInvoked` signals from the same
-//! server, which the mod's job maps to its own operations (the timer's end, health's break reminder). The daemon's own path is [`DbusNotifier`]; the tests use a
-//! recorder behind [`Notifier`].
+//! server, which the mod's job maps to its own operations (the timer's end, health's break reminder). The daemon's own path is [`DbusNotifier`]; the tests use
+//! [`Recorder`].
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use futures_util::StreamExt;
 use tokio::sync::mpsc;
@@ -47,6 +49,53 @@ pub trait Notifier: Send + Sync + 'static {
 
 /// The session bus notification server (the daemon's own, while it holds the name). `icon` is the freedesktop icon name
 /// every notification of the mod carries.
+/// The notification server as a test sees it: every notice shown is kept (ids from 1), and the test sends the buttons
+/// and the closes back as the server's signals.
+#[derive(Default)]
+pub struct Recorder {
+    shown: Mutex<Vec<Notice>>,
+    next: AtomicU32,
+    tx: Mutex<Option<mpsc::UnboundedSender<Signal>>>,
+}
+
+impl Recorder {
+    pub fn shown(&self) -> Vec<Notice> {
+        self.shown.lock().unwrap().clone()
+    }
+
+    /// The user pressed button `key` on notice `id`.
+    pub fn press(&self, id: u32, key: &str) {
+        self.signal(Signal::Invoked {
+            id,
+            key: key.into(),
+        });
+    }
+
+    /// Notice `id` closed (its toast ran out, or the user dismissed it).
+    pub fn close(&self, id: u32) {
+        self.signal(Signal::Closed { id });
+    }
+
+    fn signal(&self, signal: Signal) {
+        let tx = self.tx.lock().unwrap().clone().expect("the job listens");
+        tx.send(signal).unwrap();
+    }
+}
+
+impl Notifier for Recorder {
+    fn show(&self, notice: Notice) -> BoxFut<Option<u32>> {
+        self.shown.lock().unwrap().push(notice);
+        let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
+        Box::pin(async move { Some(id) })
+    }
+
+    fn signals(&self) -> mpsc::UnboundedReceiver<Signal> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        *self.tx.lock().unwrap() = Some(tx);
+        rx
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct DbusNotifier {
     icon: &'static str,

@@ -75,13 +75,7 @@ impl NativeMod for TimerMod {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        let face = ctx.face(
-            "timer",
-            FaceSpec {
-                transient: false,
-                ttl_s: 0,
-            },
-        )?;
+        let face = ctx.face("timer", FaceSpec::RELEVANCE)?;
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let path = self.state_path.clone().unwrap_or_else(store::default_path);

@@ -371,15 +371,7 @@ impl HyprState {
             .collect();
         workspaces.sort_by(|a, b| (&a.output, a.idx, a.id).cmp(&(&b.output, b.idx, b.id)));
 
-        CompositorState {
-            outputs,
-            workspaces,
-            windows,
-            overview_open: false,
-            // No casts in this compositor's IPC (K169): unknown, not "not shared".
-            sharing: None,
-            keyboard: self.keyboard.clone(),
-        }
+        CompositorState::without_casts(outputs, workspaces, windows, self.keyboard.clone())
     }
 
     /// An event line in place; returns what must be re-read.

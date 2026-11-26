@@ -166,11 +166,10 @@
   "files": {
    "crates/kurashi-compositor/src/capture.rs": 4,
    "crates/kurashi-compositor/src/globals.rs": 3,
-   "crates/kurashi-compositor/src/hyprland.rs": 5,
+   "crates/kurashi-compositor/src/hyprland.rs": 4,
    "crates/kurashi-compositor/src/idle.rs": 6,
-   "crates/kurashi-compositor/src/niri.rs": 2,
    "crates/kurashi-compositor/src/pointer.rs": 2,
-   "crates/kurashi-compositor/src/sway.rs": 7,
+   "crates/kurashi-compositor/src/sway.rs": 4,
    "crates/kurashi-config/src/lib.rs": 1,
    "crates/kurashi-ipc/src/lib.rs": 1,
    "crates/kurashi-launcher/src/commands.rs": 1,
@@ -191,12 +190,10 @@
    "crates/kurashi-mod-lyrics/tests/service.rs": 3,
    "crates/kurashi-mod-sessions/src/lib.rs": 10,
    "crates/kurashi-mod-sessions/src/model.rs": 2,
-   "crates/kurashi-mod-sysmon/src/roots.rs": 2,
    "crates/kurashi-mod-tasks/src/lib.rs": 2,
    "crates/kurashi-mod-tasks/tests/service.rs": 17,
    "crates/kurashi-mod-terminal/src/lib.rs": 21,
    "crates/kurashi-mod-timer/src/lib.rs": 2,
-   "crates/kurashi-mod-timer/src/texts.rs": 3,
    "crates/kurashi-mod-wallpaper/src/lib.rs": 10,
    "crates/kurashi-mod-wallpaper/tests/behaviour.rs": 8,
    "crates/kurashi-mod-wallpaper/tests/common/mod.rs": 2,
@@ -246,7 +243,6 @@
    "crates/kurashid/src/config.rs": 5,
    "crates/kurashid/src/cursor.rs": 6,
    "crates/kurashid/src/greeter_cache.rs": 3,
-   "crates/kurashid/src/i18n.rs": 3,
    "crates/kurashid/src/island.rs": 5,
    "crates/kurashid/src/keys.rs": 5,
    "crates/kurashid/src/main.rs": 1,
@@ -278,7 +274,7 @@
    "crates/kurashid/tests/settings_daemon.rs": 3,
    "crates/kurashid/tests/webdock.rs": 6
   },
-  "windows": 801
+  "windows": 787
  },
  "sh": {
   "files": {

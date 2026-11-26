@@ -44,13 +44,7 @@ impl NativeMod for Hello {
             Ok(Some(json!({"pong": true})))
         })?;
         // The island face (K24), relevance-driven: raised and cleared through its own actions.
-        let face = ctx.face(
-            "hello",
-            FaceSpec {
-                transient: false,
-                ttl_s: 0,
-            },
-        )?;
+        let face = ctx.face("hello", FaceSpec::RELEVANCE)?;
         let clear = face.clone();
         ctx.action("hello.raise", "action.hello.raise", move |args| {
             let relevance = args["relevance"].as_u64().map_or(50, |r| r.min(100) as u8);

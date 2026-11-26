@@ -282,15 +282,7 @@ impl SwayState {
             .collect();
         windows.sort_by_key(|w| w.id);
 
-        CompositorState {
-            outputs,
-            workspaces,
-            windows,
-            overview_open: false,
-            // No casts in this compositor's IPC (K169): unknown, not "not shared".
-            sharing: None,
-            keyboard: self.keyboard.clone(),
-        }
+        CompositorState::without_casts(outputs, workspaces, windows, self.keyboard.clone())
     }
 }
 
