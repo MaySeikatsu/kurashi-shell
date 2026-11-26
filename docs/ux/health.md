@@ -1,5 +1,5 @@
 # Health (mod) — UX brief and plan
-Status: draft (lead, session 37) — feasibility researched, not yet agreed; no cards yet. Asked by the user: "sync and
+Status: draft (lead, session 37) — feasibility researched, the user's four answers in ("Decisions"); the spike next. Asked by the user: "sync and
 show the garmin watch data … live heart rate, sleep data, vo2max, last runs, stress values (and possible reminders to
 make a break if stress is high) … one should be able to setup what one wants to see on the widget."
 
@@ -48,6 +48,19 @@ roads, and the brief keeps them apart honestly.
   - FIT files over USB/MTP are offline and need no account. MTP on Linux is fragile
     ([GarminDB #156](https://github.com/tcgoetz/GarminDB/discussions/156)), and the watch must be plugged in. This is a
     **later** source, not the first.
+
+- **The user's watch: Venu 4** (2025). It has wrist HR, HRV status (seven-day overnight average), Body Battery, stress,
+  sleep score and coach, Pulse Ox, skin temperature, a **Health Status** (beta: overnight readings against the usual
+  range), **Lifestyle Logging** (caffeine, alcohol… against sleep/stress/HRV) and VO2 max from runs
+  ([Venu 4 manual](https://www8.garmin.com/manuals/webhelp/GUID-2CF5620C-E585-4E0A-9CC3-9565533EEE4D/EN-US/Venu_4_OM_EN-US.pdf),
+  [Wareable](https://www.wareable.com/garmin/garmin-venu-4-official-announcement-new-features-price-design)).
+  **Open, and the spike's first check:** the manual has "Broadcasting Heart Rate Data" (start it from the controls
+  menu or *Health & Wellness › Wrist Heart Rate*; [manual page](https://www8.garmin.com/manuals/webhelp/GUID-2CF5620C-E585-4E0A-9CC3-9565533EEE4D/EN-US/GUID-D8D363C2-0690-48D4-95E2-A3557E7D53C2.html)),
+  but a retailer's spec sheet says "over ANT+ to paired devices"
+  ([gpscentral](https://www.gpscentral.ca/product/00/gar-0301400/)). If the Venu 4 does not broadcast over Bluetooth,
+  live HR needs an **ANT+ USB stick** (about 20 €, the open ANT+ heart-rate profile through libusb), or a chest strap
+  over Bluetooth. The `ble_hr` source gets an `ant_hr` sibling behind the same trait. Whether Health Status and
+  Lifestyle Logging come through the Personal API is open too.
 
 ## References to study (for the UX pass, before the cards)
 Garmin Connect's "My Day" cards and glances (the vocabulary users know: Body Battery, Stress, Sleep Score, Training
@@ -109,7 +122,7 @@ threshold. Colour bands (stress, body battery) always come with a word.
   garmin`), as the AI mod does (`crates/kurashi-mod-ai/src/key.rs`). That module **moves to a shared place first**
   (K153: the second user), e.g. `kurashi-mod-api::secrets`. The access token lives only in memory and is re-exchanged
   before 24 h. The key's expiry date (from the token response or the user) is kept to warn.
-- **Ma.** The API is polled only while a view of the mod is up or the break watch is on, every `refresh` (default 15
+- **Ma.** The API is polled only while a view of the mod is up, the break watch is on or the backfill runs, every `refresh` (default 15
   min, range 5–60), with backoff on errors and 429. BLE notify runs only while a live-HR view shows or the break watch
   needs it; it stops 10 s after the last viewer. Idle = no wakeups.
 - **Document `mod.health`** (fixture first, `fixtures/ipc/server/mod.health.json`):
@@ -124,7 +137,8 @@ threshold. Colour bands (stress, body battery) always come with a word.
   "Forget all data" and names the one server the mod talks to.
 
 ## Plan (in order; machine time)
-0. **Spike (lead, ~30 min, needs the user).** The user makes a Personal API key and turns on Broadcast Heart Rate.
+0. **Spike (lead, ~30 min, needs the user).** The user makes a Personal API key and turns on Broadcast Heart Rate on
+   the Venu 4 (does it advertise over Bluetooth at all?).
    A probe script (scratchpad, not shipped) does the token exchange, fetches one day of daily/sleep/HRV/stress/activities,
    tries the VO2 max path, and records the real JSON and the sync delay. `bluetoothctl` + a GATT read check `0x2A37`
    and whether RR intervals come. The answers go into this brief; the open rows above close.
@@ -134,9 +148,15 @@ threshold. Colour bands (stress, body battery) always come with a word.
    settings, i18n en/ja, tests against a fake server (as `crates/kurashi-mod-weather/tests/mock_server.rs`; it moves to `kurashi-testkit` when this second user needs it, K153).
 3. **Card B, live heart rate:** the `ble_hr` source, the quick tile, the Island face, a fake GATT peripheral for the
    suite (or a recorded stream).
-4. **Card C, break watch:** the job, notifications with actions, DND/fullscreen/idle gates, the timer link.
-5. **Later (BACKLOG rows):** FIT files over USB, trends beyond 28 days (a local history), other vendors, a workout
-   mode on the Island, ANT+ (a USB stick).
+   If the Venu 4 broadcasts only over ANT+, this card is the `ant_hr` source instead (a USB stick).
+4. **Card C, the history:** the SQLite store, the backfill job, retention, CSV/JSON export, "Forget all data"; the
+   Trends tab reads from it.
+5. **Card D, break watch:** the job, notifications with actions, DND/fullscreen/idle gates, the timer link; Tier 1's
+   privacy while sharing (with its core row).
+6. **Tier 2 cards**, one per integration (morning brief, breaks that fit the day, guided breath, walk, wind-down, day
+   marks, launcher), each with its own short section here before it is built.
+7. **Tier 3 and later (BACKLOG rows):** your week, patterns, the full last run, ask about my week; FIT files over USB,
+   other vendors, a workout mode on the Island.
 
 ## Definition of done
 - A user with a key and the mod on sees today's figures in the bar within one refresh. A figure older than its
@@ -149,9 +169,83 @@ threshold. Colour bands (stress, body battery) always come with a word.
 - No key in config, logs or exports; the cache is 0600; "Forget all data" empties it.
 - en/ja copy; keyboard path through the card; niri shots light/dark reviewed against this brief.
 
-## Open questions for the user
-1. Which watch model (broadcast over Bluetooth and the Personal API's metrics differ by model)?
-2. Live heart rate needs Broadcast on the watch, which costs battery. Is that acceptable for desk hours, or should live
-   HR only run when asked (quick tile)?
-3. Break reminders: on by default once the mod is on, or opt-in (the brief says opt-in)?
-4. A local history (SQLite in the mod's data dir) for trends beyond what one API call returns: now or later?
+## Decisions (the user, 2026-11-26)
+1. **Watch: Venu 4.** The spike checks it first (Bluetooth broadcast, the Personal API's metrics for it).
+2. **Live HR runs only when switched on** (the quick tile, `health.live {on}`). **Desk hours** are an option:
+   `live.hours = "09:00-17:00"` with `live.auto = false` by default. Inside the window the mod listens on its own while
+   the session is active (not idle, not locked). The watch's broadcast is still started on the watch, which the mod
+   cannot do; the mod's tile says "Start Broadcast Heart Rate on the watch" until it hears it, and gives up after 2 min
+   without a beat (Ma).
+3. **Break reminders are opt-in** (`break.enabled = false`).
+4. **A local history now.** SQLite (`rusqlite`, bundled) in the mod's data dir, mode 0600: one table per series
+   (`daily`, `sleep`, `hrv`, `stress_samples`, `body_battery`, `activities`, `live_hr_minutes`), keyed by date and source.
+   - **Backfill:** on the first connect, a background job walks back in the API's windows (28 days for stress, 365
+     for HRV) at most one request every 10 s, newest first, while the session is active and on mains power. It resumes
+     where it stopped and stops at `history.backfill_days` (default 365).
+   - **Retention:** `history.keep_days` (default 0 = keep everything).
+   - Live HR is kept only as per-minute averages, never as raw beats.
+   - "Forget all data" drops the file. An export to CSV and JSON makes the data the user's.
+   - **Ma:** the history is written only after a fetch, never on a timer of its own.
+
+## Beyond the basic job: ideas for a really good experience
+The shell knows things no watch app knows: the calendar, the timer, the weather, when the PC is in use, what the
+screen shows. Combining those with the body's signals is what makes this better than a Garmin glance on the desktop.
+Each idea names what it uses; none is core (rule 12): each is the health mod's own, using another mod through
+`uses`, optional.
+
+**Tier 1: the polish that makes the basic job feel native (with the first cards).**
+- **A first-run flow on the mod's page.** Four steps: create the key (a link plus the three clicks to make, in words);
+  paste it (stored in the keyring, checked at once: "Connected: data up to 14:32"); pick the figures with a **live
+  preview** of the glance; optional live HR, with the watch-side step and a "Listening…" test that shows the first beat.
+- **Every figure says its age** (Shōjiki). "Synced 14 min ago" in the peek. The glance dims a stale figure and its
+  tooltip says "from 09:12". "Sync now" is honest: "Fetched. Your watch last synced at 13:05: sync it in the Garmin
+  app for newer data."
+- **A heartbeat that is the real one.** The live glance's heart pulses at the measured rate (motion profile gates
+  it; reduced motion: a still glyph). The Island face's ring fills to the HR zone. Zones come from the user's
+  profile (`garmin_get_heart_rate_zones`).
+- **Words, not only numbers.** Garmin's own bands with their names ("Rest", "Low", "Medium", "High" stress; Body
+  Battery "charged"/"drained"), the HRV status word ("Balanced"), and a short plain sentence on the card: "Slept 7 h
+  12 min, deep sleep low. Body Battery recharged to 76."
+- **Privacy while sharing the screen.** While a screencast is active, or the screen is locked, health figures show "•••".
+  - Default: on for screencasts, off on the lock screen.
+  - **Core need:** the shell has no "screen is being shared" signal yet. It is a `runtime.ui` field from the portal's
+    ScreenCast sessions, a BACKLOG row and a CONTRACT-CHANGE request.
+  - A per-figure "hide on lock screen" option.
+- **No medical claims.** Copy says "Garmin estimates" and never diagnoses. A threshold the user sets is theirs.
+
+**Tier 2: the integrations that make it the shell's own (a card each, after the basic job).**
+- **Morning brief** (`uses doc:mod.weather, doc:mod.calendar`): at the first unlock of the day, the Island
+  offers one card with the sleep score and the sentence, HRV status, Body Battery, today's weather and the first
+  event. It comes once and goes with Esc. This is the one moment a dashboard is welcome.
+- **Breaks that fit the day** (`uses doc:mod.calendar, action:timer.start`): when a break is due, the reminder names the
+  next free gap ("Next free 10 min at 15:20, remind me then?") and waits during a meeting. **Pause 5 min** starts a
+  breathing exercise (below) or the timer. Pomodoro breaks carry the HR drop of the break ("HR 88 → 71").
+- **A guided breath on the Island** (biofeedback). It runs a box or 4-7-8 pattern for 1–3 min. The Island grows and
+  shrinks with the breath (the motion engine's springs), with live HR beside it, and ends with "HR 84 → 72". Without
+  live HR it is still a good breathing timer. Under reduced motion it is a counted text cue.
+- **Walk suggestion** (`uses doc:mod.weather`): steps low by mid-afternoon, Body Battery fine, dry for the next hour →
+  once a day, "Dry until 16:00 and 2,100 steps so far. A 15 min walk?" Off by default.
+- **Wind-down** (core night light, `uses action:night.*` if it exists, else a CONTRACT-CHANGE): when the sleep score
+  was poor or bedtime (from Garmin's sleep schedule or a setting) is near, it offers to start the warm light earlier and
+  says "Bedtime in 30 min". It is a suggestion with one button, never an automatic change.
+- **Calendar day marks** (`slot:clock.expanded.daymark`, as weather does): a small sleep-score dot on each past day
+  of the clock's month. Trends live where the user already looks at time.
+- **Launcher and actions** (rule 12): `> sleep`, `> hrv`, `> last run` answer in the launcher's pane; every view
+  has an action (`kurashi act health.show {metric}`), so a key bind can open any of it.
+
+**Tier 3: what only a desktop shell can show (with the history, after Tier 2).**
+- **Your week**: a Sunday-evening card (or on demand) with sleep average and its trend, stress by weekday, runs and
+  VO2 max, and resting HR. It compares with the week before in words.
+- **Patterns, honestly counted.** From the local history and what the shell knows:
+  - "On days with more than 4 h of meetings, average stress was 41 vs 29 (n = 9 vs 14)."
+  - "On the 5 nights you used the PC after 23:30, sleep score averaged 64; on the others 78."
+  - Shown only with enough days (n ≥ 5 each side), always with n, never as cause.
+  - Screen-time-at-night needs the session's activity times, kept by the mod itself from `runtime.ui`'s idle state:
+    local only, part of the history, forgotten with it.
+- **Last run in full.** The FIT file's route is drawn as a line (no map tiles: keyless and private), with HR and pace
+  along it, splits and laps, training effect and recovery time.
+- **Ask about my week** (`uses action:ai.*`, only with a local provider): "Why was my stress high on Tuesday?" is answered
+  from the history by the AI mod's Ollama provider. The health mod refuses to hand data to a cloud provider, and says so.
+
+**Not doing:** auto-changing the theme or DND from stress (surprising, and the shell would act on old data); gamified
+streaks and badges (Garmin's app does that; Kanso); writing to Garmin (the Personal API is pull-only).
