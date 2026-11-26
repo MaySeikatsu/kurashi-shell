@@ -1,7 +1,7 @@
-//! The end of a timer goes through the notification server the daemon serves, as a notification of any app would: an
+//! A mod's notification goes through the notification server the daemon serves, as a notification of any app would: an
 //! `org.freedesktop.Notifications.Notify` on the session bus (the path `notify_self` takes in kurashid's wiring), so
 //! do-not-disturb, the centre and the sound hint apply. Its buttons come back as `ActionInvoked` signals from the same
-//! server, which the job maps to the timer's own operations. The daemon's own path is [`DbusNotifier`]; the tests use a
+//! server, which the mod's job maps to its own operations (the timer's end, health's break reminder). The daemon's own path is [`DbusNotifier`]; the tests use a
 //! recorder behind [`Notifier`].
 
 use std::collections::HashMap;
@@ -45,12 +45,22 @@ pub trait Notifier: Send + Sync + 'static {
     fn signals(&self) -> mpsc::UnboundedReceiver<Signal>;
 }
 
-/// The session bus notification server (the daemon's own, while it holds the name).
-#[derive(Clone, Debug, Default)]
-pub struct DbusNotifier;
+/// The session bus notification server (the daemon's own, while it holds the name). `icon` is the freedesktop icon name
+/// every notification of the mod carries.
+#[derive(Clone, Debug)]
+pub struct DbusNotifier {
+    icon: &'static str,
+}
+
+impl DbusNotifier {
+    pub fn new(icon: &'static str) -> Self {
+        Self { icon }
+    }
+}
 
 impl Notifier for DbusNotifier {
     fn show(&self, notice: Notice) -> BoxFut<Option<u32>> {
+        let icon = self.icon;
         Box::pin(async move {
             let conn = zbus::Connection::session().await.ok()?;
             let mut hints: HashMap<&str, Value> = HashMap::new();
@@ -73,7 +83,7 @@ impl Notifier for DbusNotifier {
                     &(
                         notice.app.as_str(),
                         0u32,
-                        "alarm-symbolic",
+                        icon,
                         notice.summary.as_str(),
                         notice.body.as_str(),
                         actions,
@@ -82,7 +92,7 @@ impl Notifier for DbusNotifier {
                     ),
                 )
                 .await
-                .map_err(|e| tracing::warn!(error = %e, "timer notification not shown"))
+                .map_err(|e| tracing::warn!(error = %e, "notification not shown"))
                 .ok()?;
             reply.body().deserialize::<u32>().ok()
         })
@@ -92,7 +102,7 @@ impl Notifier for DbusNotifier {
         let (tx, rx) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             let Ok(conn) = zbus::Connection::session().await else {
-                tracing::warn!("no session bus: timer notifications cannot be followed");
+                tracing::warn!("no session bus: notifications cannot be followed");
                 return;
             };
             let rule = zbus::MatchRule::builder()
@@ -103,18 +113,18 @@ impl Notifier for DbusNotifier {
             let rule = match rule {
                 Ok(rule) => rule,
                 Err(e) => {
-                    tracing::warn!(error = %e, "timer notifications: match rule refused");
+                    tracing::warn!(error = %e, "notifications: match rule refused");
                     return;
                 }
             };
             let mut events = match zbus::MessageStream::for_match_rule(rule, &conn, None).await {
                 Ok(events) => events,
                 Err(e) => {
-                    tracing::warn!(error = %e, "timer notifications: not listening on the bus");
+                    tracing::warn!(error = %e, "notifications: not listening on the bus");
                     return;
                 }
             };
-            tracing::info!("timer notifications: listening for the server's signals");
+            tracing::info!("notifications: listening for the server's signals");
             loop {
                 tokio::select! {
                     () = tx.closed() => return,
@@ -123,11 +133,11 @@ impl Notifier for DbusNotifier {
                             Some(Ok(msg)) => msg,
                             other => {
                                 // The socket died or the stream ended: nothing more will come.
-                                tracing::warn!(stream = ?other.map(|r| r.map(|_| ()).map_err(|e| e.to_string())), "timer notifications: the bus stream ended");
+                                tracing::warn!(stream = ?other.map(|r| r.map(|_| ()).map_err(|e| e.to_string())), "notifications: the bus stream ended");
                                 return;
                             }
                         };
-                        tracing::debug!(member = ?msg.header().member().map(|m| m.as_str().to_owned()), "timer notifications: signal");
+                        tracing::debug!(member = ?msg.header().member().map(|m| m.as_str().to_owned()), "notifications: signal");
                         let signal = match msg.header().member().map(|m| m.as_str()) {
                             Some("ActionInvoked") => msg
                                 .body()

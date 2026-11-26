@@ -1258,11 +1258,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "kurashi-mod-health"
+version = "0.5.0"
+dependencies = [
+ "chrono",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kurashi-mod-hello"
 version = "0.5.0"
 dependencies = [
  "kurashi-mod-api",
  "serde_json",
+]
+
+[[package]]
+name = "kurashi-mod-kit"
+version = "0.5.0"
+dependencies = [
+ "futures-util",
+ "tempfile",
+ "tokio",
+ "toml 0.8.23",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]
@@ -1332,6 +1358,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "kurashi-mod-api",
+ "kurashi-mod-kit",
  "serde",
  "serde_json",
  "tempfile",
@@ -1535,6 +1562,7 @@ dependencies = [
  "kurashi-mod-api",
  "kurashi-mod-calendar",
  "kurashi-mod-handwriting",
+ "kurashi-mod-health",
  "kurashi-mod-hello",
  "kurashi-mod-lyrics",
  "kurashi-mod-sessions",

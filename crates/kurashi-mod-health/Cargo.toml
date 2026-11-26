@@ -1,0 +1,23 @@
+[package]
+name = "kurashi-mod-health"
+description = "Health native mod (K168, docs/ux/health.md): a watch's figures in the shell — live heart rate, sleep, stress, Body Battery, runs, trends — with a morning brief, breaks that fit the day, a guided breath, the week and the patterns; a demo source until Garmin is connected"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
+chrono.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
