@@ -376,6 +376,8 @@ impl HyprState {
             workspaces,
             windows,
             overview_open: false,
+            // No casts in this compositor's IPC (K169): unknown, not "not shared".
+            sharing: None,
             keyboard: self.keyboard.clone(),
         }
     }

@@ -38,6 +38,10 @@ pub fn document(state: &CompositorState) -> Value {
     }
     doc["tasks"] = tasks(state);
     doc["windows"] = windows(state);
+    // K169: the screen is being shared; absent where the compositor does not say (the health mod hides its figures).
+    if let Some(on) = state.sharing {
+        doc["sharing"] = json!(on);
+    }
     doc
 }
 
@@ -261,6 +265,7 @@ impl<C: Compositor + 'static> Provider for WorkspacesProvider<C> {
                         keep(&state);
                     }
                     Event::Overview(open) => state.overview_open = open,
+                    Event::Sharing(on) => state.sharing = on,
                     // svc.keyboard has its own provider (K47); this document does not show layouts.
                     Event::Keyboard(_) => continue,
                     Event::Resync => {

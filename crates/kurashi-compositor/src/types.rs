@@ -48,6 +48,10 @@ pub struct CompositorState {
     pub workspaces: Vec<Workspace>,
     pub windows: Vec<Window>,
     pub overview_open: bool,
+    /// The screen (an output or a window) is being shared (K169): `None` where the compositor does not report its
+    /// casts (sway, Hyprland), so a reader can say it cannot tell instead of claiming nothing is shared.
+    #[serde(default)]
+    pub sharing: Option<bool>,
     /// The configured keyboard layouts (K47 `svc.keyboard`); `None` until the compositor names them.
     #[serde(default)]
     pub keyboard: Option<KeyboardLayouts>,
@@ -66,6 +70,8 @@ pub enum Event {
     Workspaces(Vec<Workspace>),
     Windows(Vec<Window>),
     Overview(bool),
+    /// A screencast started or the last one stopped (K169).
+    Sharing(Option<bool>),
     /// The keyboard layouts or the active layout changed (K47).
     Keyboard(Option<KeyboardLayouts>),
     /// Drop all held state and fetch a fresh snapshot.
@@ -86,6 +92,9 @@ pub fn diff(old: &CompositorState, new: &CompositorState) -> Vec<Event> {
     }
     if old.overview_open != new.overview_open {
         out.push(Event::Overview(new.overview_open));
+    }
+    if old.sharing != new.sharing {
+        out.push(Event::Sharing(new.sharing));
     }
     if old.keyboard != new.keyboard {
         out.push(Event::Keyboard(new.keyboard.clone()));
