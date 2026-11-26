@@ -76,6 +76,7 @@ impl Shell {
             "svc.nightlight",
             json!({"available": true, "enabled": false}),
         );
+        s.set("svc.workspaces", json!({"outputs": {}, "sharing": false}));
         s.set("mod.calendar", json!({"available": false}));
         s.set("mod.weather", json!({"available": false}));
         s.set("mod.ai", json!({"available": false}));
@@ -596,4 +597,49 @@ async fn the_export_is_private_and_forget_removes_everything() {
     assert!(dir.path().join("history-demo").exists());
     e.action("health.forget", json!({})).await.unwrap();
     assert!(!dir.path().join("history-demo").exists());
+}
+
+#[tokio::test(start_paused = true)]
+async fn sharing_the_screen_hides_the_figures_and_a_window_change_does_not_wake_anything() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
+    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let e = enable(
+        dir.path(),
+        &clock,
+        &server,
+        &shell,
+        values(&[("brief", json!(false))]),
+    );
+    settle().await;
+    let live = e.doc("health.live").await;
+    assert_eq!(live["privacy"]["hidden"], false);
+    assert_eq!(live["privacy"]["sharing_known"], true);
+    shell.set("svc.workspaces", json!({"outputs": {}, "sharing": true}));
+    settle().await;
+    let live = e.doc("health.live").await;
+    assert_eq!(
+        (
+            live["privacy"]["hidden"].clone(),
+            live["privacy"]["reason"].clone()
+        ),
+        (json!(true), json!("sharing"))
+    );
+    shell.set("svc.workspaces", json!({"outputs": {}, "sharing": false}));
+    settle().await;
+    assert_eq!(e.doc("health.live").await["privacy"]["hidden"], false);
+    // Off in the settings: sharing shows them.
+    e.feed.send_modify(|v| {
+        v.insert("hide_when_sharing".into(), json!(false));
+    });
+    shell.set("svc.workspaces", json!({"outputs": {}, "sharing": true}));
+    settle().await;
+    assert_eq!(e.doc("health.live").await["privacy"]["hidden"], false);
+    // A compositor that cannot tell: said so.
+    shell.set("svc.workspaces", json!({"outputs": {}}));
+    settle().await;
+    assert_eq!(
+        e.doc("health.live").await["privacy"]["sharing_known"],
+        false
+    );
 }

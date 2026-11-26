@@ -443,7 +443,8 @@ impl Shared {
             "walk": walk,
             "winddown": winddown,
             "brief": g.brief.clone().unwrap_or_else(|| json!({"due": false})),
-            "privacy": {"hidden": g.hidden.is_some(), "reason": g.hidden, "auto": cfg.hide_when_sharing},
+            "privacy": {"hidden": g.hidden.is_some(), "reason": g.hidden, "auto": cfg.hide_when_sharing,
+                        "sharing_known": g.sharing_known},
             "view": {"tab": g.view.0, "activity": g.view.1},
         })
     }

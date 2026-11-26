@@ -24,7 +24,7 @@ provides = [
     "slot:clock.expanded.daymark",
     "launcher:health",
 ]
-# The scene the nudges respect (idle, lock, do not disturb, the night light); the calendar's time for breaks that fit
+# The scene the nudges respect (idle, lock, do not disturb, the night light; screen sharing from `svc.workspaces`, K169); the calendar's time for breaks that fit
 # the day; the weather for the walk and the morning brief; a timer for the break and the walk; the warm light for the
 # wind-down; the AI mod, only with a local provider, for "Ask about my week". Each of the other mods is optional.
 uses = [
@@ -32,6 +32,7 @@ uses = [
     "doc:runtime.lock",
     "doc:svc.notifications",
     "doc:svc.nightlight",
+    "doc:svc.workspaces",
     "action:nightlight.toggle",
     "doc:mod.calendar?",
     "doc:mod.weather?",

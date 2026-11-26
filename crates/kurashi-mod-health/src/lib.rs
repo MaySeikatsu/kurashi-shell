@@ -192,6 +192,7 @@ impl NativeMod for HealthMod {
             lock: ctx.follow("runtime.lock")?,
             notes: ctx.follow("svc.notifications")?,
             night: ctx.follow("svc.nightlight")?,
+            workspaces: ctx.follow("svc.workspaces")?,
             calendar: ctx.follow("mod.calendar")?,
             weather: ctx.follow("mod.weather")?,
             timer: ctx.calls("timer.start")?,

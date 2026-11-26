@@ -139,6 +139,8 @@ pub struct Inner {
     pub busy: Vec<(i64, i64)>,
     /// Why the figures are hidden now: `manual`, `sharing`; `None` when they show.
     pub hidden: Option<&'static str>,
+    /// The compositor says whether the screen is shared (niri); `false` where it cannot (K169).
+    pub sharing_known: bool,
     /// The tab a `health.show` asked the panel to open on, and the activity it selected.
     pub view: (String, String),
 }

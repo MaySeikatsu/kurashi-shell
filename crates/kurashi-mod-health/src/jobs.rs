@@ -28,6 +28,8 @@ pub struct Uses {
     pub lock: Follow,
     pub notes: Follow,
     pub night: Follow,
+    /// `svc.workspaces`: only its `sharing` (K169) counts here; its other changes do not wake the job.
+    pub workspaces: Follow,
     pub calendar: Follow,
     pub weather: Follow,
     pub timer: Call,
@@ -306,6 +308,8 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
     let mut lock = uses.lock.watch();
     let mut notes = uses.notes.watch();
     let mut night = uses.night.watch();
+    let mut workspaces = uses.workspaces.watch();
+    let sharing_of = |w: &Value| w.get("sharing").and_then(Value::as_bool);
     let mut signals = s.notifier.signals();
     let mut calendar: Option<tokio::sync::watch::Receiver<Value>> = None;
     let mut weather: Option<tokio::sync::watch::Receiver<Value>> = None;
@@ -337,6 +341,20 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             .is_some_and(|l| !l.is_empty());
         let dnd = notes.borrow()["dnd"] == true;
         let warm = night.borrow()["enabled"] == true;
+        let sharing = sharing_of(&workspaces.borrow());
+        // Privacy while sharing (Tier 1): the figures hide while the screen is shared, unless the user hid them.
+        let hide_changed = {
+            let mut g = s.lock();
+            let before = (g.hidden, g.sharing_known);
+            g.sharing_known = sharing.is_some();
+            if g.hidden != Some("manual") {
+                g.hidden = (cfg.hide_when_sharing && sharing == Some(true)).then_some("sharing");
+            }
+            before != (g.hidden, g.sharing_known)
+        };
+        if hide_changed {
+            s.live_changed();
+        }
         let demo = s.lock().demo;
 
         // The calendar while a nudge or the observation needs it (the day's hours), the weather in the walk's window.
@@ -604,15 +622,31 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             None => u64::MAX,
         };
         job.set_active(nudging);
-        tokio::select! {
-            () = async { if sleep_ms == u64::MAX { std::future::pending().await } else { tokio::time::sleep(Duration::from_millis(sleep_ms)).await } } => {}
-            r = idle.changed() => if r.is_err() { return },
-            r = lock.changed() => if r.is_err() { return },
-            r = notes.changed() => if r.is_err() { return },
-            r = night.changed() => if r.is_err() { return },
-            changed = settings.changed() => if !changed { return },
-            Some(sig) = signals.recv() => on_signal(&s, &uses, sig).await,
-            () = s.sync_wake.notified() => {}
+        let deadline = (sleep_ms != u64::MAX)
+            .then(|| tokio::time::Instant::now() + Duration::from_millis(sleep_ms));
+        loop {
+            tokio::select! {
+                () = async { match deadline { Some(d) => tokio::time::sleep_until(d).await, None => std::future::pending().await } } => break,
+                r = idle.changed() => if r.is_err() { return } else { break },
+                r = lock.changed() => if r.is_err() { return } else { break },
+                r = notes.changed() => if r.is_err() { return } else { break },
+                r = night.changed() => if r.is_err() { return } else { break },
+                // A window opening or a workspace switching changes this document too: only sharing wakes the job.
+                r = workspaces.changed() => {
+                    if r.is_err() {
+                        return;
+                    }
+                    if sharing_of(&workspaces.borrow()) != sharing {
+                        break;
+                    }
+                }
+                changed = settings.changed() => if !changed { return } else { break },
+                Some(sig) = signals.recv() => {
+                    on_signal(&s, &uses, sig).await;
+                    break;
+                }
+                () = s.sync_wake.notified() => break,
+            }
         }
     }
 }
