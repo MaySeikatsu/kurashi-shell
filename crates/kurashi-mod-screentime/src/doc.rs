@@ -15,7 +15,7 @@
 //!   pickups, unlocks, first_ms?, last_ms?, longest_ms}` — the first twelve apps, the rest summed in `others_ms`.
 //! - A **week** (Monday to Sunday): `{from, to, offset, total_ms, avg_ms, prev_avg_ms?, change_pct?, top: [app],
 //!   days: [{date, total_ms, apps: [{app, ms}], rest_ms, future?}], apps: [{app, ms}], others_ms}` — `top` the week's
-//!   first five, which the days are stacked by and the views colour by.
+//!   first four (one per data colour), which the days are stacked by and the views colour by.
 //!
 //! Absent keys, never `null` (B25).
 
@@ -28,8 +28,8 @@ use crate::shared::{Shared, State};
 
 /// Apps a list names; the rest is one line.
 pub const LISTED: usize = 12;
-/// Apps the week's bars are stacked by.
-pub const CHARTED: usize = 5;
+/// Apps the week's bars are stacked by: as many as the theme has data colours.
+pub const CHARTED: usize = 4;
 /// Days the clock's marks reach back.
 pub const MARK_DAYS: i64 = 62;
 

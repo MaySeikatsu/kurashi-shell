@@ -1,7 +1,7 @@
 # スクリーンタイム mod (W104, docs/ux/screen-time.md)：マニフェスト、アクション、デーモン側の文言（リマインダー、ランチャーの行、時間）。
 # ビューの文言は mod-screentime-ui.toml。
 
-"mods.screentime.description" = "今日どれだけ画面を使ったか、どのアプリで使ったか。持ち上げ回数、最初と最後の使用、先週との比較、稼働時間。アイドル・ロック・サスペンド中は数えません。記録はこのコンピューターの中だけに残ります。開発中。"
+"mods.screentime.description" = "今日どれだけ画面を使ったか、どのアプリで使ったか。利用開始の回数、最初と最後の使用、先週との比較、稼働時間。アイドル・ロック・サスペンド中は数えません。記録はこのコンピューターの中だけに残ります。開発中。"
 "mods.running.screentime.count" = "スクリーンタイムを計測中"
 
 "mods.screentime.glance" = "バーに表示"
@@ -52,7 +52,7 @@
 "mod-screentime.launcher.words" = "スクリーンタイム, 使用時間, screen time, screentime, usage"
 "mod-screentime.launcher.words.uptime" = "稼働時間, uptime"
 "mod-screentime.launcher.today" = "今日のスクリーンタイム"
-"mod-screentime.launcher.sub" = "{time} · 持ち上げ {n} 回"
+"mod-screentime.launcher.sub" = "{time} · 利用開始 {n} 回"
 "mod-screentime.launcher.uptime" = "稼働時間"
 "mod-screentime.launcher.uptime.days" = "{d}日 {time}"
 "mod-screentime.launcher.app" = "今日の {app}"

@@ -293,8 +293,15 @@ mod tests {
         let mut h: Months<Rec> = Months::open(path.clone(), date_of);
         let d = parse_date("2026-11-01").unwrap();
         assert!(h.insert(d, rec("2026-11-01", 1)));
-        assert!(!h.insert(d, rec("2026-11-01", 1)), "the same record changes nothing");
-        h.update(parse_date("2026-10-31").unwrap(), || rec("2026-10-31", 0), |r| r.n += 2);
+        assert!(
+            !h.insert(d, rec("2026-11-01", 1)),
+            "the same record changes nothing"
+        );
+        h.update(
+            parse_date("2026-10-31").unwrap(),
+            || rec("2026-10-31", 0),
+            |r| r.n += 2,
+        );
         h.flush().unwrap();
         assert!(!h.pending());
         #[cfg(unix)]
