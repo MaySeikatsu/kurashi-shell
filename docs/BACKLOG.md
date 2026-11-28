@@ -894,3 +894,13 @@ Status: `new` (not looked at) · `accepted` (agreed, needs design or a card) · 
 | I651 | 2026-11-28 | W104 report (session 37) | Screen time: notifications per app (iOS) from `svc.notifications`. | new |
 | I652 | 2026-11-28 | W104 report (session 37) | Screen time: a new subscriber sees the count as of the last minute boundary; credit the running stretch on subscribe. | new |
 | I653 | 2026-11-28 | W104 report (session 37) | Health and screen time each have a `Clock`: one in `kurashi-mod-kit` (K153). | new |
+| I654 | 2026-11-28 | W103 report (session 37) | Health: a Pomodoro break counts as the break the health mod asks for (`uses = ["doc:mod.timer?"]`). | new |
+| I655 | 2026-11-28 | W103 report (session 37) | **Voice mod** (the user's idea): spoken intents over `timer.*` / calendar / weather actions, local speech-to-text, a mod of its own. | new (idea) |
+| I656 | 2026-11-28 | W103 report (session 37) | Clock peek `clock:main` (row 550): when served, the ambient lines already in ClockPeek.qml show there. | new |
+| I657 | 2026-11-28 | W103 report (session 37) | Ambient: a per-output choice and frame-vs-bar choice; a calendar's own colour harmonised onto the edge. | new |
+| I658 | 2026-11-28 | W103 report (session 37) | Timer: a stopwatch, and alarms at a clock time. | new |
+| I659 | 2026-11-28 | W103 report (session 37) | `clock.ambient*` keys carry no `since`: decide schema v8 or v9. | new |
+| I660 | 2026-11-28 | W103 report (session 37) | Calendar suite: "Design review" at now+25 min fails "today lists …" after 23:35; build its events from today's noon. | new |
+| I661 | 2026-11-28 | W103 report (session 37) | Calendar suite: "sekai: Escape in the details" (B145) may now also involve W103's clock-card line: check. | new |
+| I662 | 2026-11-28 | W103 report (session 37) | The notification centre's header could name the DND hold ("Held by Focus · Report"). | new |
+| I663 | 2026-11-28 | W103 report (session 37) | `QColor::setAlphaF: invalid value nan` in sway qs.log during timer runs whose frontend started late; source not found. | new |

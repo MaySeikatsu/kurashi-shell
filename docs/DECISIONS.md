@@ -2069,3 +2069,19 @@ by the monotonic clock; time held awake is counted and said apart. A private mon
 mod through `kurashi_mod_kit::history`. Evidence: Noctalia's service (no idle handling, 14 days), ActivityWatch's AFK
 back-dating, GNOME 48's "active and not idle".
 
+## K176 — Time and weather as one family: ambient time and do-not-disturb holds are core points a mod feeds (session 37, W103)
+**Context.** The user asked for the timer, Pomodoro, clock, calendar, DND and weather to be redesigned together — time that fills the frame's outline and flashes on the alarm, DND that reacts to a Pomodoro or an event. Brief: `docs/ux/time-and-weather.md`.
+**Decision.** Two feed points:
+`ambient:<name>` (`ModCtx::ambient` → `svc.ambient`: one claim shown, chosen by the daemon — level `alert` > `session` >
+`schedule` > `sky`, then the newest; roles are theme tokens; alerts are cut to 60 s; claims and holds leave with their
+mod) and `quiet:<name>` (`ModCtx::quiet` → `svc.notifications` `held_by`, `dnd` = the value in effect, `dnd_own` = the
+user's switch; "Let through" waives the holds there are now until they change; a forced `notifications.dnd` holds alone).
+The frame's strips and the carrying bars draw the claim as a ring round the window cut (from 12 o'clock, on the band),
+bars without a frame as a line along their inner edge, or the bar's ground fills (`clock.ambient` = `edge` | `fill` |
+`off`, `clock.ambient_width`); the clock's peek is its text twin. Why: the user asked for time that "fills the outline of
+the frame … and flashes on alarm" and for DND that reacts to a Pomodoro or an event; the arbitration must be the
+daemon's (Shōjiki, one truth), the drawing the shell's (rule 4), and a mod's own switch decides whether it takes part
+(K154). Rejected: mods calling `notify.dnd` (it would turn the user's own DND off at the end), a mod-chosen priority
+number (every mod would shout), a full-screen overlay surface (a 4K buffer for a 2 px line; the strips and bars already
+cover the band).
+

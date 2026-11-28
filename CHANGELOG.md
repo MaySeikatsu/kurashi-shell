@@ -9,6 +9,11 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 ## [Unreleased]
 
 ### Added
+- **Time you can see.** A running timer, a focus block or the next calendar event fills the frame's outline (or a bar's
+  edge, or its ground: `clock.ambient`) and flashes on the alarm; rain within the hour and a storm warning show there too.
+- **Pomodoro and focus, redone.** An intent for each session, the cycle drawn, a big ring with the time inside, "Focus
+  until the next event", today against a goal, the streak and the week; a focus holds Do not disturb (switchable), and
+  calendar events can too. The Focus tile says who holds it, and "Let notifications through" waives it.
 - **Screen time, a new mod (work in progress).** How long you used the computer today and this week, per app, with
   pickups, first and last use, the longest stretch and the uptime; idle and locked time and suspend are not counted.
   Daily and per-app limits with a gentle reminder (opt-in), names hidden for private apps, export and forget. Bar,
