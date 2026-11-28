@@ -5985,8 +5985,8 @@
         },
         {
           "icon": "tab",
-          "id": "cards",
-          "label": "settings.section.cards",
+          "id": "bar_cards",
+          "label": "settings.section.bar_cards",
           "rows": [
             {
               "advanced": false,

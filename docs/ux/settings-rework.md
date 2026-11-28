@@ -116,15 +116,18 @@ links keep working; three pages are new (`effects`, `quick`, `windows`).
     Layout), *Windows* (frames, frame colour, window corners, see-through unfocused windows, titlebars), *Apps that
     follow* (the export, fonts in apps, icon theme, terminals' own palette, translucent browser; Adv: pages, browser
     material ×2), *Pointer* (the style's pointer, size), *Settings app* (window or sheet).
-14. **Power** (電源) `power` — idle, night light, location (Adv: dim after).
+14. **Power** (電源) `power` — idle, night light, location.
 15. **Accessibility** (アクセシビリティ) `accessibility`.
-16. **Keys** (キー) `keys`.
+16. **Keys** (キー) `keys` — (Adv: the bars', the dock's, volume and brightness keys).
 
-**Mods** (MOD) — "Manage mods" (the Mods view), then each mod's page by name, its manifest's icon on the left and its
+**Mods** (モッド) — "Manage mods" (the Mods view), then each mod's page by name, its manifest's icon on the left and its
 state as a small dot on the right (I573). Then **Changed** and **Profiles**.
 
-Counts after: 16 core pages in 3 groups (was 13, ungrouped), 389 rows (the five new appearance rows of nothing: same
-keys — 384 — plus 0), Advanced 53 → see the report's numbers; the old → new line per moved key is the appendix.
+Counts after: 16 core pages in 3 groups (was 13 in one list), the same 384 rows; Advanced 53 → 161 (14 % → 42 %), so
+the plain pages show 223 rows (was 331). Per page (rows / Advanced): Appearance 49/19, Effects 64/34, Fonts 11/4, Motion
+49/29, Bars and layout 48/15 (one edge at a time: 15 plain rows in view), Island 16/10, Quick settings 20/13, Sidebars
+23/13, Dock 8/1, Desktop 10/2, Launcher 11/5, Notifications 10/3, Windows and apps 26/3, Power 15/0, Accessibility 4/0,
+Keys 20/10. 183 keys changed place or flag: the appendix has one line each.
 
 ## 4. Links both ways
 - **Page → its surface** ("Open"): a page whose subject is a surface names the action that opens it in the catalogue
@@ -204,11 +207,211 @@ The Advanced tag is text, not colour. A view opened by a bind or an action takes
 
 ## Definition of done
 - [x] brief with inventory, references, tree, links, mod candidates, questions
-- [ ] catalogue in the schema; goldens, `config.example.toml`, CONFIG.md, i18n en + ja regenerated
-- [ ] sidebar grouped from the document; mod icon + dot; Manage mods
-- [ ] per-card "n more settings"; header switch; search tags Advanced hits
-- [ ] page Open buttons; sidebar's per-side line; links from tiles/recorder follow the moves
-- [ ] the screen card's strips pick the edge; the radio row gone
-- [ ] Settings' search takes the keys on open
+- [x] catalogue in the schema; goldens, `config.toml.example`, CONFIG.md, i18n en + ja regenerated
+- [x] sidebar grouped from the document; mod icon + dot; Manage mods
+- [x] per-card "More settings (n)"; header switch; search tags Advanced hits
+- [x] page Open buttons; sidebar's per-side line; links from tiles/recorder follow the moves; the island's clock and
+  notifications cards link to their settings (`SettingsLink`); the other surfaces: CONTRACT-CHANGE 830
+- [x] the screen card's strips pick the edge; the radio row gone
+- [x] Settings' search takes the keys on open
 - [ ] settings suites green alone; suites naming moved pages updated
 - [ ] niri shots old/new: sidebar, Layout, Appearance, Effects, Quick settings, Sidebars, a search with an Advanced hit, ja
+
+## Decision (draft, for the lead's K-entry)
+**Settings has a page catalogue in the schema** (W102). Groups, the pages' order, names, icons, related pages and the
+action a page opens, and the sections' order, names and icons live in `kurashi_schema::v1::CATALOGUE`, checked against
+the keys at build (a key may only name a listed page and section; a listed one must be used). Keys keep their place in
+their own `#[kurashi(page, section, advanced)]`. `schema.settings` publishes `groups`, a page's `group`, `icon`,
+`related`, `open`, a section's `icon`. Settings draws its sidebar, icons and related links from it and keeps no map of its
+own. The tree: Look (Appearance, Effects, Fonts, Motion), Shell (Bars and layout, Island, Quick settings, Sidebars,
+Dock, Desktop, Launcher, Notifications), System (Windows and apps, Power, Accessibility, Keys), Mods. A tuning knob is
+Advanced; a card opens its own Advanced rows ("More settings (n)"); search shows Advanced hits and tags them.
+Evidence: KDE System Settings' headed categories, macOS's per-pane "Advanced…", Windows/COSMIC "related settings"
+(§2); the inbox lines I595, I596, I598.
+
+## Appendix: every key that moved or changed its flag (old → new)
+| key | label | change |
+|---|---|---|
+| `layout.reveal_delay` | Reveal delay | → Advanced |
+| `bar.popups` | Cards open | section layout → bar_cards |
+| `bar.popups_other` | Modules that open the other way | section layout → bar_cards; → Advanced |
+| `bar.popups_follow` | Cards follow the pointer | section layout → bar_cards; → Advanced |
+| `bar.card_max_height` | Card height at most | section layout → bar_cards |
+| `bar.card_max_width` | Card width at most | section layout → bar_cards |
+| `bar.card_large_width` | Large card width | section layout → bar_cards |
+| `bar.card_large_height` | Large card height | section layout → bar_cards |
+| `bar.popups_large` | Modules that open large | section layout → bar_cards |
+| `bar.card_keep_loaded` | Keep a closed card ready | section layout → bar_cards; → Advanced |
+| `bar.hover` | On hover | section layout → hover |
+| `bar.hover_preview` | Modules that show their preview on hover | section layout → hover; → Advanced |
+| `bar.hover_card` | Modules that open their card on hover | section layout → hover; → Advanced |
+| `bar.hover_menu` | Modules that open their menu on hover | section layout → hover; → Advanced |
+| `layout.frame.reserve` | Windows keep clear of the frame | → Advanced |
+| `edges.top.draw` | Draw mode | → Advanced |
+| `edges.bottom.draw` | Draw mode | → Advanced |
+| `edges.left.draw` | Draw mode | → Advanced |
+| `edges.right.draw` | Draw mode | → Advanced |
+| `modules.workspaces.empty` | Show empty workspaces | page layout → **windows** |
+| `modules.workspaces.marks` | Marks | page layout → **windows** |
+| `modules.workspaces.motion` | Switching animation | page layout → **windows** |
+| `modules.workspaces.scroll` | Scroll to switch | page layout → **windows** |
+| `modules.workspaces.previews` | Hover previews | page layout → **windows** |
+| `modules.windows.max` | Most windows shown | page layout → **windows**; section windows → window_list |
+| `modules.windows.middle_close` | Middle click closes | page layout → **windows**; section windows → window_list |
+| `modules.windows.previews` | Hover previews | page layout → **windows**; section windows → window_list |
+| `quick.style` | Card look | page layout → **quick**; section control_centre → tiles |
+| `quick.tiles` | Tiles | page layout → **quick**; section control_centre → tiles |
+| `quick.click.wifi` | A click on Wi-Fi | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.bluetooth` | A click on Bluetooth | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.focus` | A click on Focus | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.volume` | A click on sound | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.mic` | A click on the microphone | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.power` | A click on power | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.caffeine` | A click on keep awake | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.nightlight` | A click on night light | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.darkmode` | A click on dark mode | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.airplane` | A click on airplane mode | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.click.recorder` | A click on the recorder | page layout → **quick**; section control_centre → tile_clicks; → Advanced |
+| `quick.value.wifi` | Wi-Fi shows the network | page layout → **quick**; section control_centre → tiles |
+| `quick.value.volume` | Sound shows the level | page layout → **quick**; section control_centre → tiles |
+| `quick.value.power` | Power shows the charge | page layout → **quick**; section control_centre → tiles |
+| `theme.colors.real_palettes` | Terminals keep their own palette | page appearance → **windows**; section colors → apps_follow |
+| `theme.colors.gradient.on` | Gradient | page appearance → **effects**; section colors → gradient |
+| `theme.colors.gradient.colours` | Gradient colours | page appearance → **effects**; section colors → gradient |
+| `theme.colors.gradient.pattern` | Pattern | page appearance → **effects**; section colors → gradient |
+| `theme.colors.gradient.auto_angle` | Angle from the wallpaper | page appearance → **effects**; section colors → gradient; → Advanced |
+| `theme.colors.gradient.angle` | Angle | page appearance → **effects**; section colors → gradient |
+| `theme.colors.gradient.spread` | Range of tones | page appearance → **effects**; section colors → gradient; → Advanced |
+| `theme.colors.gradient.softness` | Softness | page appearance → **effects**; section colors → gradient; → Advanced |
+| `theme.colors.gradient.size` | Pool size | page appearance → **effects**; section colors → gradient; → Advanced |
+| `theme.colors.gradient.span_outputs` | Across all screens | page appearance → **effects**; section colors → gradient; → Advanced |
+| `theme.colors.media.follow` | Dynamic Media Color | page appearance → **effects**; section colors → media_colours |
+| `theme.colors.media.apps` | Apps follow too | page appearance → **effects**; section colors → media_colours |
+| `theme.colors.media.tone` | Light or dark | page appearance → **effects**; section colors → media_colours |
+| `theme.colors.media.blend` | Change of colour | page appearance → **effects**; section colors → media_colours; → Advanced |
+| `theme.colors.media.blend_ms` | Length of the change | page appearance → **effects**; section colors → media_colours; → Advanced |
+| `theme.colors.media.card` | Now Playing card | page appearance → **effects**; section colors → media_colours |
+| `theme.colors.wallpaper_grade.enabled` | Wallpaper Color Grade | page appearance → **effects**; section colors → wallpaper_grade |
+| `theme.colors.wallpaper_grade.mode` | How it recolours | page appearance → **effects**; section colors → wallpaper_grade |
+| `theme.colors.wallpaper_grade.strength` | Strength | page appearance → **effects**; section colors → wallpaper_grade |
+| `theme.colors.wallpaper_grade.lightness` | Follow the theme's brightness | page appearance → **effects**; section colors → wallpaper_grade; → Advanced |
+| `theme.export` | Apps that follow | page appearance → **windows**; section colors → apps_follow |
+| `theme.export_fonts` | Fonts in apps | page appearance → **windows**; section colors → apps_follow |
+| `theme.export_fonts_pages` | Websites too | page appearance → **windows**; section colors → apps_follow |
+| `theme.window_frame` | Window frames | page appearance → **windows**; section colors → window_look |
+| `theme.window_frame_color` | Window frame colour | page appearance → **windows**; section colors → window_look |
+| `theme.browser_material` | Material in browsers | page appearance → **windows**; section colors → apps_follow; → Advanced |
+| `theme.browser_material_strength` | Material strength in browsers | page appearance → **windows**; section colors → apps_follow; → Advanced |
+| `theme.browser_translucent` | Translucent browser | page appearance → **windows**; section colors → apps_follow |
+| `theme.browser_translucent_pages` | Translucent pages | page appearance → **windows**; section colors → apps_follow; → Advanced |
+| `theme.inactive_transparent` | See-through unfocused windows | page appearance → **windows**; section colors → window_look |
+| `theme.inactive_opacity` | Unfocused opacity | page appearance → **windows**; section colors → window_look |
+| `theme.window_animations` | Window animations | page appearance → **motion**; section colors → windows |
+| `theme.window_titlebars` | Titlebars | page appearance → **windows**; section colors → window_look |
+| `theme.icon_theme` | Icons for apps | page appearance → **windows**; section colors → apps_follow |
+| `theme.colors.flow.on` | Colour flow | page appearance → **effects** |
+| `theme.colors.flow.when` | Runs | page appearance → **effects** |
+| `theme.colors.flow.pattern` | Pattern | page appearance → **effects** |
+| `theme.colors.flow.colours` | Colours | page appearance → **effects** |
+| `theme.colors.flow.gradient` | Gradient | page appearance → **effects**; → Advanced |
+| `theme.colors.flow.outline` | Frame outline | page appearance → **effects**; → Advanced |
+| `theme.colors.flow.glow` | Glow | page appearance → **effects**; → Advanced |
+| `theme.colors.flow.speed` | Speed | page appearance → **effects** |
+| `theme.shape.screen_corners_follow` | Screen corners follow the radius | → Advanced |
+| `theme.shape.screen_corners` | Screen corners | → Advanced |
+| `theme.shape.radius_frame` | Frame corners | → Advanced |
+| `theme.shape.radius_joins` | Merging corners | → Advanced |
+| `theme.shape.radius_windows` | Window corners | page appearance → **windows**; section shape → window_look |
+| `theme.shape.radius_widgets` | Desktop widget corners | → Advanced |
+| `theme.shape.radius_dock` | Dock corners | → Advanced |
+| `theme.shape.squircle` | Squircle curve | → Advanced |
+| `theme.join_corner` | Corner shape | → Advanced |
+| `theme.outline_ink` | Outline ink | → Advanced |
+| `theme.material.shadow_angle` | Shadow direction | → Advanced |
+| `theme.material.shadow_follow` | Shadows follow the light | → Advanced |
+| `theme.material.sheet_shadow` | Frame and panel shadows | → Advanced |
+| `theme.material.elevation_strength` | Elevation strength | → Advanced |
+| `theme.material.elevation_pointer` | Elevation follows the pointer | → Advanced |
+| `theme.material.scroll_edges` | Scroll edges | → Advanced |
+| `theme.density` | Density | section layout → controls |
+| `theme.texture.kind` | Material | page appearance → **effects** |
+| `theme.texture.scope` | Where | page appearance → **effects** |
+| `theme.texture.terminals` | Terminals too | page appearance → **effects** |
+| `theme.texture.strength` | Strength | page appearance → **effects** |
+| `theme.texture.depth` | Depth | page appearance → **effects**; → Advanced |
+| `theme.texture.shadows` | Relief shadows | page appearance → **effects**; → Advanced |
+| `theme.texture.scale` | Scale | page appearance → **effects**; → Advanced |
+| `theme.texture.wrinkles` | Wrinkles | page appearance → **effects**; → Advanced |
+| `theme.texture.cracks` | Cracks | page appearance → **effects**; → Advanced |
+| `theme.texture.crack_style` | Crack pattern | page appearance → **effects**; → Advanced |
+| `theme.texture.tint` | Ink and colour | page appearance → **effects**; → Advanced |
+| `theme.texture.text` | Texture over text | page appearance → **effects**; → Advanced |
+| `theme.texture.controls` | Texture over controls | page appearance → **effects**; → Advanced |
+| `theme.texture.sheet` | Sheet | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.own` | Own material for the wallpaper | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.kind` | Wallpaper material | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.strength` | Wallpaper strength | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.scale` | Wallpaper scale | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.wrinkles` | Wallpaper wrinkles | page appearance → **effects**; → Advanced |
+| `theme.texture.wallpaper.cracks` | Wallpaper cracks | page appearance → **effects**; → Advanced |
+| `theme.light.mode` | Light | page appearance → **effects** |
+| `theme.light.angle` | Direction | page appearance → **effects** |
+| `theme.light.elevation` | Height | page appearance → **effects** |
+| `theme.light.beam` | Beam width | page appearance → **effects**; → Advanced |
+| `theme.light.outputs` | Monitors it reaches | page appearance → **effects**; → Advanced |
+| `theme.light.color` | Light colour | page appearance → **effects** |
+| `theme.light.color_custom` | Your light colour | page appearance → **effects** |
+| `theme.pen.line` | Outline | page appearance → **effects** |
+| `theme.pen.pressure` | Pen pressure | page appearance → **effects** |
+| `theme.pen.breaks` | Skips | page appearance → **effects** |
+| `theme.pen.fade` | Ink flow | page appearance → **effects** |
+| `theme.pen.wobble` | Hand | page appearance → **effects** |
+| `theme.pen.text_pressure` | Text: pen pressure | page appearance → **effects**; → Advanced |
+| `theme.pen.text_breaks` | Text: skips | page appearance → **effects**; → Advanced |
+| `theme.pen.text_fade` | Text: ink flow | page appearance → **effects**; → Advanced |
+| `theme.pen.text_wobble` | Text: hand | page appearance → **effects**; → Advanced |
+| `settings.window` | Settings opens as | page appearance → **windows** |
+| `title_bar.close` | Close button | → Advanced |
+| `title_bar.maximize` | Maximize button | → Advanced |
+| `title_bar.minimize` | Minimize button | → Advanced |
+| `cursor.theme` | The style's pointer | page appearance → **windows** |
+| `cursor.size` | Pointer size | page appearance → **windows** |
+| `cursor.decoration` | Pointer decoration | page appearance → **effects**; section cursor → pointer_fx |
+| `theme.typography.mix.count` | How many fonts | → Advanced |
+| `theme.typography.fx.scope` | Applies to | → Advanced |
+| `theme.typography.fx.spawn_speed` | Speed of fresh text | → Advanced |
+| `island.main.draw` | Draw mode | → Advanced |
+| `osd.edge` | Edge | → Advanced |
+| `osd.timeout_ms` | How long it stays (ms) | → Advanced |
+| `launcher.place_x` | Across | → Advanced |
+| `launcher.place_y` | Down | → Advanced |
+| `launcher.appearance_opens` | Appearance menu opens | → Advanced |
+| `launcher.appearance_preview` | Appearance menu preview | → Advanced |
+| `launcher.button_logo` | Launcher button logo | section apps → launcher_button |
+| `launcher.button_icon` | Your image | section apps → launcher_button |
+| `launcher.logo_tint` | Logo colour | section apps → launcher_button |
+| `desktop.media_bars` | Moving level bars | → Advanced |
+| `recorder.directory` | Folder | page power → **quick** |
+| `recorder.audio` | Record sound | page power → **quick** |
+| `recorder.backend` | Recorder | page power → **quick** |
+| `dock.draw` | Draw mode | → Advanced |
+| `sidebar.right.width` | Width | → Advanced |
+| `sidebar.right.pinned` | Pinned | → Advanced |
+| `sidebar.right.reserve` | Keep space | → Advanced |
+| `sidebar.right.draw` | Draw mode | → Advanced |
+| `sidebar.left.width` | Width | → Advanced |
+| `sidebar.left.pinned` | Pinned | → Advanced |
+| `sidebar.left.reserve` | Keep space | → Advanced |
+| `sidebar.left.draw` | Draw mode | → Advanced |
+| `sidebar.from_bar` | Quick settings button opens the sidebar | page sidebar → **quick**; section sidebar → tiles |
+| `sidebar.keep_loaded` | Keep a closed sidebar ready | → Advanced |
+| `keys.bar_top` | Top bar | → Advanced |
+| `keys.bar_bottom` | Bottom bar | → Advanced |
+| `keys.bar_left` | Left bar | → Advanced |
+| `keys.bar_right` | Right bar | → Advanced |
+| `keys.dock` | Dock | → Advanced |
+| `keys.volume_up` | Volume up | → Advanced |
+| `keys.volume_down` | Volume down | → Advanced |
+| `keys.mute` | Mute | → Advanced |
+| `keys.brightness_up` | Brightness up | → Advanced |
+| `keys.brightness_down` | Brightness down | → Advanced |

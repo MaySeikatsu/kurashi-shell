@@ -1142,7 +1142,7 @@
 "settings.section.media_colours" = "再生中の色"
 "settings.section.wallpaper_grade" = "壁紙のカラーグレード"
 "settings.section.pointer_fx" = "ポインタの効果"
-"settings.section.cards" = "バーから開くカード"
+"settings.section.bar_cards" = "バーから開くカード"
 "settings.section.hover" = "ホバー時"
 "settings.page.quick" = "クイック設定"
 "settings.section.tiles" = "タイル"

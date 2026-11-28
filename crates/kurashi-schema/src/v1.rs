@@ -247,7 +247,7 @@ pub const CATALOGUE: Catalogue = Catalogue {
         section("right_edge", "layout", "Right edge", "toolbar"),
         section("layout", "layout", "Layout", "view_quilt"),
         section("frame", "layout", "Frame", "filter_frames"),
-        section("cards", "layout", "Cards from the bar", "tab"),
+        section("bar_cards", "layout", "Cards from the bar", "tab"),
         section("hover", "layout", "On hover", "mouse"),
         section("groups", "layout", "Groups", "stack"),
         section("main", "island", "Faces", "toggle_on"),
@@ -543,46 +543,46 @@ pub struct Bar {
     /// Cards open
     /// Where the card a bar module opens comes out: under the module that was clicked, or at the bar's centre, under
     /// the island.
-    #[kurashi(default = PopupPlace::Module, since = 7, section = "cards")]
+    #[kurashi(default = PopupPlace::Module, since = 7, section = "bar_cards")]
     pub popups: PopupPlace,
     /// Modules that open the other way
     /// These modules' cards open at the bar's centre while cards open under their module, or under their module while
     /// cards open at the centre.
-    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "cards", advanced)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "bar_cards", advanced)]
     pub popups_other: Vec<String>,
     /// Cards follow the pointer
     /// A card that a click, a key or the command line opened moves to the screen the pointer goes to and opens there
     /// again, under the same module where that screen's bar has it. What a hover opened closes as the pointer leaves, and
     /// sidebars stay on their screen.
-    #[kurashi(default = true, since = 7, section = "cards", advanced)]
+    #[kurashi(default = true, since = 7, section = "bar_cards", advanced)]
     pub popups_follow: bool,
     /// Card height at most
     /// The tallest a card grows, as a share of its screen's height; what it holds beyond that scrolls inside it.
-    #[kurashi(default = 50, range = 20..=100, step = 5, unit = "%", since = 7, section = "cards")]
+    #[kurashi(default = 50, range = 20..=100, step = 5, unit = "%", since = 7, section = "bar_cards")]
     pub card_max_height: u32,
     /// Card width at most
     /// The widest a card grows, as a share of its screen's width; a card never gets narrower than its content needs to
     /// stay usable, so on a narrow screen this can be exceeded.
-    #[kurashi(default = 33, range = 20..=100, step = 1, unit = "%", since = 7, section = "cards")]
+    #[kurashi(default = 33, range = 20..=100, step = 1, unit = "%", since = 7, section = "bar_cards")]
     pub card_max_width: u32,
     /// Large card width
     /// How wide a large card is, as a share of its screen's width. A large card opens at the bar's centre: a module's
     /// card that asks for the room (the wallpaper picker), and the modules listed under "Modules that open large".
-    #[kurashi(default = 60, range = 30..=100, step = 5, unit = "%", advanced, section = "cards")]
+    #[kurashi(default = 60, range = 30..=100, step = 5, unit = "%", advanced, section = "bar_cards")]
     pub card_large_width: u32,
     /// Large card height
     /// How tall a large card is, as a share of its screen's height.
-    #[kurashi(default = 45, range = 20..=95, step = 5, unit = "%", advanced, section = "cards")]
+    #[kurashi(default = 45, range = 20..=95, step = 5, unit = "%", advanced, section = "bar_cards")]
     pub card_large_height: u32,
     /// Modules that open large
     /// These modules' cards open as a large card at the bar's centre instead of at their usual size.
-    #[kurashi(default = strings(&[]), choices_from = "modules", advanced, section = "cards")]
+    #[kurashi(default = strings(&[]), choices_from = "modules", advanced, section = "bar_cards")]
     pub popups_large: Vec<String>,
     /// Keep a closed card ready
     /// A card that has closed keeps what it showed for a minute, off screen, so it opens again at once and at its
     /// size. It costs its memory for that minute, and what it watches stays watched. Off: a closed card is gone at once
     /// and is made again each time it opens.
-    #[kurashi(default = true, since = 7, section = "cards", advanced)]
+    #[kurashi(default = true, since = 7, section = "bar_cards", advanced)]
     pub card_keep_loaded: bool,
     /// On hover
     /// What resting the pointer on a bar module opens: its small preview, its card (a module without a card shows its

@@ -177,8 +177,8 @@ echo "idle: 0 frames in 3 s with the sheet open"
 # --- 3. a deep link through the daemon jumps the open sheet ------------------------------------------------------------
 Q goto layout
 K settings theme.pen.line | grep -q "moved to" || fail "kurashi settings did not reach the open sheet"
-for _ in $(seq 25); do [ "$(Q current)" = appearance ] && break; sleep 0.2; done
-[ "$(Q current)" = appearance ] || fail "the deep link did not open the pen's page ($(Q current))"
+for _ in $(seq 25); do [ "$(Q current)" = effects ] && break; sleep 0.2; done
+[ "$(Q current)" = effects ] || fail "the deep link did not open the pen's page ($(Q current))"
 [ "$(Q scrollY)" -gt 0 ] || fail "the deep link did not scroll to the pen's row"
 crop w32-pen
 echo "deep link: kurashi settings theme.pen.line jumped the open sheet (scroll $(Q scrollY))"
@@ -252,7 +252,7 @@ search_lands() {   # <expected focus prefix> <keys…>
 }
 search_lands texture: t e x t u r e period k i n d   # by its key: "Material" also names the blur's section row
 search_lands ink: t e x t space c o l o u r
-Q goto appearance
+Q goto effects   # W102: the pen is on Effects
 Q openChoice theme.pen.line
 sleep 0.5
 kp escape
