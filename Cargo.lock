@@ -1220,6 +1220,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "kurashi-mod-anki"
+version = "0.6.0"
+dependencies = [
+ "chrono",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kurashi-mod-api"
 version = "0.6.0"
 dependencies = [

@@ -1,0 +1,408 @@
+id = "anki"
+name = "Anki"
+description = "mods.anki.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.6"
+# Anki (W101, docs/ux/anki.md): the day's cards reviewed from the bar, the sidebar, a card of its own or the Island, into
+# the user's real collection over AnkiConnect (add-on 2055492159, inside Anki). The crate (`kurashi-mod-anki`) registers
+# the documents `mod.anki` (Anki's state, the decks, the streak, Browse, Add) and `mod.anki.review` (the session), the
+# actions `anki.*`, the job `keeper` (closes an Anki the mod started, after a while unused), the island face, the deck
+# choices and the launcher provider; the QML is every variant the module ships (K72). Off by default. Work in progress
+# (`preview`) until it has been used with a real collection.
+provides = [
+    "service:anki",
+    "service:anki.review",
+    "action:anki.*",
+    "job:keeper",
+    "island-face:anki",
+    "choices:anki.decks",
+    "widget:anki",
+    "peek:anki",
+    "panel:anki",
+    "desk:anki",
+    "slot:clock.expanded.daymark",
+    "launcher:anki",
+]
+# AnkiConnect on 127.0.0.1 (`network`); Anki started like an app (`exec:anki`, in a scope of its own through
+# `systemd-run`); a card's sounds through `mpv`; Add from the clipboard through `wl-paste`; AnkiConnect's key, when the
+# user set one, in the keyring; the last counts in the mod's state file.
+capabilities = [
+    "network",
+    "exec:anki",
+    "exec:systemd-run",
+    "exec:mpv",
+    "exec:wl-paste",
+    "secrets",
+    "exec:secret-tool",
+    "fs:scoped",
+]
+cost = "low"
+icon = "style"
+preview = true
+
+[skips]
+quick-tile = "quick settings holds toggles and levels; a review is neither, and the glance starts one in one click"
+
+[[setting]]
+key = "deck"
+type = "string"
+default = ""
+choices_from = "anki.decks"
+label = "mods.anki.deck"
+help = "mods.anki.deck.help"
+
+[[setting]]
+key = "start"
+type = "enum"
+default = "auto"
+choices = ["auto", "ask", "service"]
+label = "mods.anki.start"
+help = "mods.anki.start.help"
+
+[[setting]]
+key = "window"
+type = "enum"
+default = "hidden"
+choices = ["hidden", "shown"]
+label = "mods.anki.window"
+help = "mods.anki.window.help"
+
+[[setting]]
+key = "close_after"
+type = "int"
+default = 10
+range = [0, 240]
+unit = "min"
+label = "mods.anki.close_after"
+help = "mods.anki.close_after.help"
+
+[[setting]]
+key = "sync_after"
+type = "bool"
+default = true
+label = "mods.anki.sync_after"
+help = "mods.anki.sync_after.help"
+
+[[setting]]
+key = "autoplay"
+type = "bool"
+default = true
+label = "mods.anki.autoplay"
+help = "mods.anki.autoplay.help"
+
+[[setting]]
+key = "glance_streak"
+type = "bool"
+default = true
+label = "mods.anki.glance_streak"
+help = "mods.anki.glance_streak.help"
+
+[[setting]]
+key = "island_due"
+type = "bool"
+default = false
+label = "mods.anki.island_due"
+help = "mods.anki.island_due.help"
+
+# Where the panel opens (K102): under the bar, or a card of its own on the screen.
+[[setting]]
+key = "panel_place"
+type = "enum"
+default = "opened"
+choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
+label = "mods.anki.panel_place"
+help = "mods.anki.panel_place.help"
+
+[[setting]]
+key = "large"
+type = "bool"
+default = false
+label = "mods.anki.large"
+help = "mods.anki.large.help"
+
+[[setting]]
+key = "launcher_prefix"
+type = "string"
+default = ""
+launcher = "anki"
+label = "mods.anki.launcher_prefix"
+help = "mods.anki.launcher_prefix.help"
+
+[[setting]]
+key = "refresh"
+type = "int"
+default = 5
+range = [1, 60]
+unit = "min"
+label = "mods.anki.refresh"
+help = "mods.anki.refresh.help"
+advanced = true
+
+[[setting]]
+key = "url"
+type = "string"
+default = "http://127.0.0.1:8765"
+label = "mods.anki.url"
+help = "mods.anki.url.help"
+advanced = true
+
+[[setting]]
+key = "rollover"
+type = "int"
+default = 4
+range = [0, 23]
+unit = "h"
+label = "mods.anki.rollover"
+help = "mods.anki.rollover.help"
+advanced = true
+
+[[setting]]
+key = "learn_ahead"
+type = "int"
+default = 20
+range = [0, 120]
+unit = "min"
+label = "mods.anki.learn_ahead"
+help = "mods.anki.learn_ahead.help"
+advanced = true
+
+[[setting]]
+key = "add_deck"
+type = "string"
+default = ""
+choices_from = "anki.decks"
+label = "mods.anki.add_deck"
+help = "mods.anki.add_deck.help"
+advanced = true
+
+[[setting]]
+key = "add_model"
+type = "string"
+default = ""
+label = "mods.anki.add_model"
+help = "mods.anki.add_model.help"
+advanced = true
+
+[[setting]]
+key = "add_tags"
+type = "string"
+default = ""
+label = "mods.anki.add_tags"
+help = "mods.anki.add_tags.help"
+advanced = true
+
+# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[action]]
+id = "anki.review"
+label = "mod-anki.action.review"
+icon = "style"
+command = "anki"
+  [[action.arg]]
+  name = "deck"
+  type = "string"
+  optional = true
+  [[action.arg]]
+  name = "open"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "anki.reveal"
+label = "mod-anki.action.reveal"
+  [[action.arg]]
+  name = "typed"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "anki.answer"
+label = "mod-anki.action.answer"
+  [[action.arg]]
+  name = "ease"
+  type = "int"
+  range = [1, 4]
+
+[[action]]
+id = "anki.undo"
+label = "mod-anki.action.undo"
+icon = "undo"
+no_args = true
+
+[[action]]
+id = "anki.suspend"
+label = "mod-anki.action.suspend"
+icon = "pause_circle"
+no_args = true
+
+[[action]]
+id = "anki.end"
+label = "mod-anki.action.end"
+no_args = true
+
+[[action]]
+id = "anki.replay"
+label = "mod-anki.action.replay"
+icon = "volume_up"
+  [[action.arg]]
+  name = "n"
+  type = "int"
+  range = [0, 50]
+  optional = true
+
+[[action]]
+id = "anki.sync"
+label = "mod-anki.action.sync"
+icon = "sync"
+command = "anki sync"
+no_args = true
+
+[[action]]
+id = "anki.start"
+label = "mod-anki.action.start"
+icon = "play_arrow"
+  [[action.arg]]
+  name = "window"
+  type = "enum"
+  choices = ["hidden", "shown"]
+  optional = true
+
+[[action]]
+id = "anki.close"
+label = "mod-anki.action.close"
+icon = "close"
+no_args = true
+
+[[action]]
+id = "anki.refresh"
+label = "mod-anki.action.refresh"
+icon = "refresh"
+no_args = true
+
+[[action]]
+id = "anki.show"
+label = "mod-anki.action.show"
+icon = "style"
+  [[action.arg]]
+  name = "tab"
+  type = "enum"
+  choices = ["review", "decks", "browse", "add"]
+  optional = true
+  [[action.arg]]
+  name = "query"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "anki.deck"
+label = "mod-anki.action.deck"
+  [[action.arg]]
+  name = "deck"
+  type = "string"
+
+[[action]]
+id = "anki.find"
+label = "mod-anki.action.find"
+icon = "search"
+command = "anki find"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+
+[[action]]
+id = "anki.search"
+label = "mod-anki.action.search"
+  [[action.arg]]
+  name = "query"
+  type = "string"
+
+# `fields` ({name: text}) passes through as the handler's own argument (an object has no declared type).
+[[action]]
+id = "anki.compose"
+label = "mod-anki.action.compose"
+icon = "add_card"
+command = "anki add"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+  optional = true
+  [[action.arg]]
+  name = "clipboard"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "anki.check"
+label = "mod-anki.action.check"
+  [[action.arg]]
+  name = "deck"
+  type = "string"
+  [[action.arg]]
+  name = "model"
+  type = "string"
+
+[[action]]
+id = "anki.add"
+label = "mod-anki.action.add"
+icon = "add_card"
+  [[action.arg]]
+  name = "deck"
+  type = "string"
+  optional = true
+  [[action.arg]]
+  name = "model"
+  type = "string"
+  optional = true
+  [[action.arg]]
+  name = "tags"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "anki.note.save"
+label = "mod-anki.action.note_save"
+icon = "save"
+  [[action.arg]]
+  name = "id"
+  type = "int"
+  [[action.arg]]
+  name = "tags"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "anki.key"
+label = "mod-anki.action.key"
+icon = "key"
+  [[action.arg]]
+  name = "key"
+  type = "string"
+
+[[action]]
+id = "anki.key.forget"
+label = "mod-anki.action.key_forget"
+icon = "key_off"
+no_args = true
+
+[[menu]]
+at = "module"
+action = "anki.review"
+
+[[menu]]
+at = "module"
+action = "anki.compose"
+args = { clipboard = true }
+label = "mod-anki.menu.add_clipboard"
+
+[[menu]]
+at = "module"
+action = "anki.sync"
+
+[[menu]]
+at = "module"
+action = "anki.start"
+args = { window = "shown" }
+label = "mod-anki.menu.show_anki"
