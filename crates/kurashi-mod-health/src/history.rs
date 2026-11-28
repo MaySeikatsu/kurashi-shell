@@ -2,36 +2,33 @@
 //! the patterns reach back further than one API request does. One JSON file per month under the mod's data folder
 //! (`$XDG_DATA_HOME/kurashi/health/history/2026-11.json`), the folder 0700 and the files 0600: health data stays the
 //! user's. The demo's days live in a folder of their own (`history-demo/`), so made-up data never mixes with real.
-//! Written only after a fetch changed something, never on a timer of its own (Ma).
+//! Written only after a fetch changed something, never on a timer of its own (Ma). The store is the mod kit's
+//! (`kurashi_mod_kit::history`, K153: shared with screen time); what is the health mod's own is here.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{Duration, NaiveDate};
+use kurashi_mod_kit::history::Months;
+pub use kurashi_mod_kit::history::{make_private_dir, write_private};
 
 use crate::model::{Context, Day};
 
-#[derive(Default)]
-pub struct History {
-    dir: Option<PathBuf>,
-    days: BTreeMap<NaiveDate, Day>,
-    dirty: BTreeSet<(i32, u32)>,
+/// The days a source delivered, and what the mod observed on them.
+pub struct History(Months<Day>);
+
+impl Default for History {
+    fn default() -> Self {
+        History(Months::memory())
+    }
 }
 
 pub fn parse(date: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(date, "%Y-%m-%d").ok()
+    kurashi_mod_kit::history::parse_date(date)
 }
 
 /// `$XDG_DATA_HOME/kurashi/health` (else `~/.local/share/kurashi/health`).
 pub fn default_dir() -> PathBuf {
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
-        });
-    base.join("kurashi").join("health")
+    kurashi_mod_kit::history::data_dir("health")
 }
 
 impl History {
@@ -42,52 +39,23 @@ impl History {
 
     /// The history in `dir`: every month file there. A file that does not parse is set aside (`.bad`) with a log line.
     pub fn open(dir: PathBuf) -> Self {
-        let mut days = BTreeMap::new();
-        if let Ok(list) = std::fs::read_dir(&dir) {
-            for entry in list.flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                    continue;
-                }
-                match std::fs::read(&path).map(|b| serde_json::from_slice::<Vec<Day>>(&b)) {
-                    Ok(Ok(list)) => {
-                        for d in list {
-                            if let Some(date) = parse(&d.date) {
-                                days.insert(date, d);
-                            }
-                        }
-                    }
-                    Ok(Err(e)) => {
-                        tracing::warn!(file = %path.display(), error = %e, "health history file does not parse; set aside");
-                        let _ = std::fs::rename(&path, path.with_extension("json.bad"));
-                    }
-                    Err(e) => {
-                        tracing::warn!(file = %path.display(), error = %e, "health history file cannot be read")
-                    }
-                }
-            }
-        }
-        Self {
-            dir: Some(dir),
-            days,
-            dirty: BTreeSet::new(),
-        }
+        History(Months::open(dir, |d: &Day| parse(&d.date)))
     }
 
     pub fn len(&self) -> usize {
-        self.days.len()
+        self.0.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.days.is_empty()
+        self.0.is_empty()
     }
 
     pub fn first(&self) -> Option<NaiveDate> {
-        self.days.keys().next().copied()
+        self.0.first()
     }
 
     pub fn get(&self, d: NaiveDate) -> Option<&Day> {
-        self.days.get(&d)
+        self.0.get(d)
     }
 
     /// The days from `from` to `to`, both included, that the history has.
@@ -96,7 +64,7 @@ impl History {
         from: NaiveDate,
         to: NaiveDate,
     ) -> impl DoubleEndedIterator<Item = (&NaiveDate, &Day)> {
-        self.days.range(from..=to)
+        self.0.range(from, to)
     }
 
     /// A source's record. What the mod observed itself (`context`) stays when the source has nothing for it.
@@ -104,29 +72,20 @@ impl History {
         let Some(date) = parse(&day.date) else {
             return false;
         };
-        if let Some(old) = self.days.get(&date) {
+        if let Some(old) = self.0.get(date) {
             day.context.meeting_min = day.context.meeting_min.or(old.context.meeting_min);
             day.context.late_use_min = day.context.late_use_min.or(old.context.late_use_min);
-            if *old == day {
-                return false;
-            }
         }
-        self.days.insert(date, day);
-        self.dirty.insert((date.year(), date.month()));
-        true
+        self.0.insert(date, day)
     }
 
     /// Changes what the mod observed on `d` (a day the history has no record of gets an empty one).
     pub fn observe(&mut self, d: NaiveDate, f: impl FnOnce(&mut Context)) {
-        let day = self.days.entry(d).or_insert_with(|| Day {
+        let fresh = || Day {
             date: d.format("%Y-%m-%d").to_string(),
             ..Default::default()
-        });
-        let before = day.context.clone();
-        f(&mut day.context);
-        if day.context != before {
-            self.dirty.insert((d.year(), d.month()));
-        }
+        };
+        self.0.update(d, fresh, |day| f(&mut day.context));
     }
 
     /// The days from `from` to `to` that a source still owes: absent, or delivered while they were still running.
@@ -134,11 +93,7 @@ impl History {
         let mut out = Vec::new();
         let mut d = to;
         while d >= from {
-            if !self
-                .days
-                .get(&d)
-                .is_some_and(|x| x.complete && x.synced_ms > 0)
-            {
+            if !self.0.get(d).is_some_and(|x| x.complete && x.synced_ms > 0) {
                 out.push(d);
             }
             d -= Duration::days(1);
@@ -148,52 +103,17 @@ impl History {
 
     /// Drops the days before `today - keep_days` (0 keeps everything).
     pub fn retain(&mut self, keep_days: u32, today: NaiveDate) {
-        if keep_days == 0 {
-            return;
-        }
-        let cut = today - Duration::days(keep_days as i64);
-        let gone: Vec<NaiveDate> = self.days.range(..cut).map(|(d, _)| *d).collect();
-        for d in gone {
-            self.days.remove(&d);
-            self.dirty.insert((d.year(), d.month()));
-        }
+        self.0.retain(keep_days, today);
     }
 
     /// Writes the months that changed.
-    pub fn flush(&mut self) -> io::Result<()> {
-        let Some(dir) = self.dir.clone() else {
-            self.dirty.clear();
-            return Ok(());
-        };
-        if self.dirty.is_empty() {
-            return Ok(());
-        }
-        make_private_dir(&dir)?;
-        for (y, m) in std::mem::take(&mut self.dirty) {
-            let from = NaiveDate::from_ymd_opt(y, m, 1).unwrap_or_default();
-            let to = from + chrono::Months::new(1);
-            let list: Vec<&Day> = self.days.range(from..to).map(|(_, d)| d).collect();
-            let path = dir.join(format!("{y:04}-{m:02}.json"));
-            if list.is_empty() {
-                let _ = std::fs::remove_file(&path);
-                continue;
-            }
-            write_private(&path, &serde_json::to_vec(&list).map_err(io::Error::other)?)?;
-        }
-        Ok(())
+    pub fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
     }
 
     /// Forgets everything: the days and the folder (the action "Forget all data").
-    pub fn forget(&mut self) -> io::Result<()> {
-        self.days.clear();
-        self.dirty.clear();
-        if let Some(dir) = &self.dir {
-            match std::fs::remove_dir_all(dir) {
-                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-                _ => {}
-            }
-        }
-        Ok(())
+    pub fn forget(&mut self) -> std::io::Result<()> {
+        self.0.forget()
     }
 
     /// The daily figures as CSV, one row per day (the export: the data is the user's).
@@ -202,7 +122,7 @@ impl History {
             "date,resting_hr,steps,stress_avg,stress_max,body_battery_end,sleep_score,sleep_min,hrv_ms,hrv_status,vo2max,spo2,respiration,activities,meeting_min,late_use_min\n",
         );
         let opt = |v: Option<String>| v.unwrap_or_default();
-        for d in self.days.values() {
+        for d in self.0.values() {
             out.push_str(&format!(
                 "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                 d.date,
@@ -228,37 +148,8 @@ impl History {
 
     /// Every record as JSON (the full export).
     pub fn json(&self) -> String {
-        serde_json::to_string_pretty(&self.days.values().collect::<Vec<_>>()).unwrap_or_default()
+        serde_json::to_string_pretty(&self.0.values().collect::<Vec<_>>()).unwrap_or_default()
     }
-}
-
-/// A folder only the user can open.
-pub fn make_private_dir(dir: &Path) -> io::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
-}
-
-/// Writes `bytes` to `path` atomically (a temporary file, then a rename), readable by the user only.
-pub fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    {
-        let mut f = std::fs::OpenOptions::new();
-        f.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            f.mode(0o600);
-        }
-        let mut f = f.open(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
-    std::fs::rename(tmp, path)
 }
 
 #[cfg(test)]

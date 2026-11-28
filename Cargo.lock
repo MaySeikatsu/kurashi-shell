@@ -1298,7 +1298,10 @@ dependencies = [
 name = "kurashi-mod-kit"
 version = "0.7.0"
 dependencies = [
+ "chrono",
  "futures-util",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "toml 0.8.23",
@@ -1317,6 +1320,22 @@ dependencies = [
  "tokio",
  "ureq",
  "zbus",
+]
+
+[[package]]
+name = "kurashi-mod-screentime"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "kurashi-mods",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1586,6 +1605,7 @@ dependencies = [
  "kurashi-mod-hello",
  "kurashi-mod-kit",
  "kurashi-mod-lyrics",
+ "kurashi-mod-screentime",
  "kurashi-mod-sessions",
  "kurashi-mod-sysmon",
  "kurashi-mod-tasks",

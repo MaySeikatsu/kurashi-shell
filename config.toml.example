@@ -2486,6 +2486,43 @@
 # bar_line = true
 #
 
+# [mods.screentime]
+#
+# Screen time — How long the screen was in use today and on which apps, pickups, first and last
+# use, your week against the last, and uptime. Idle, locked and suspended time is not counted;
+# everything stays on this computer. Work in progress.
+#
+# The bar shows — Today's screen time, or how long the app you are using was used today.
+#   choices: "total" | "app"
+# glance = "total"
+#
+# Daily limit — A gentle reminder when the day's screen time reaches it, with 15 more minutes or
+# OK. Nothing is blocked. 0 = no limit.
+#   range: 0..=1440 · unit: min
+# daily_limit = 0
+#
+# App limits — A reminder when an app's time today reaches its limit. The app is named by its app
+# id (the panel's list shows it under each name).
+#   records: a list of tables
+# limits = []
+#
+# Private apps — App ids whose time counts in the total, but whose names are never recorded.
+# private = []
+#
+# Hide app names while sharing the screen — While your screen is shared, the views show the total
+# only. niri says when it is shared; on other compositors use Hide app names by hand.
+# hide_when_sharing = true
+#
+# Marks in the clock's month — A short bar under each day of the clock's month, as long as that
+# day's screen time.
+# daymarks = false
+#
+# Keep the record for — Days of screen time kept on this computer; 0 keeps everything. A day takes
+# about a kilobyte.
+#   range: 0..=3650 · unit: d
+# keep_days = 365
+#
+
 # [mods.sessions]
 #
 # Sessions — Your projects' terminal sessions (zellij, through noren) in the launcher, opened in
