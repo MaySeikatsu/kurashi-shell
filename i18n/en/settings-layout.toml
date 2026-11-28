@@ -24,3 +24,6 @@
 "settings.layout.auto_none" = "Automatic (no space)"
 "settings.layout.draw_modes" = "Floating: a gap from everything. Dynamic: flush on the edge, joined by fillets. Connected: flush, with straight joins."
 "settings.layout.empty_bar" = "This bar has no modules: it shows as an empty strip. Add a module or turn the bar off."
+
+# W102 (I598): the strips pick the edge; its section has the Bar switch.
+"settings.layout.pick_edge" = "Pick an edge to set it up below: its bar, when it shows, and its modules."

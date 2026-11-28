@@ -88,8 +88,9 @@ ShellRoot {
         win.parent = slot
         Qt.callLater(function () {
             Theme.hosted = true
+            // K171 (W102): a Settings that opens takes the keyboard in its search field, so typing searches at once.
             if (had && root.inside(had)) had.forceActiveFocus()
-            else keys.forceActiveFocus()
+            else search.focusInput()
         })
     }
     // The sheet's (or the dock's) corners, which the content draws itself (header, sidebar, ground); square in a window.
@@ -248,30 +249,50 @@ ShellRoot {
             if (x.mod !== undefined && x.mod !== "" && I18n.has("mods." + x.mod + ".name")) return I18n.tr("mods." + x.mod + ".name")
             return I18n.tr(x.label)
         }
+        // W102 (docs/ux/settings-rework.md §3): the core pages under their groups' headings, in the schema's order (its
+        // catalogue: `groups`, each page's `group`); then the Mods group — Manage mods, then each mod's page by name (a
+        // page may name a group of its own one day: it then stands there); then Changed and Profiles. A heading is
+        // `{heading: true}`: shown, never a tab stop or a page. `icon` is the page's (the catalogue's, a mod's manifest's).
         readonly property var navItems: {
             var strings = I18n.strings   // re-evaluated when the strings arrive
-            var entryOf = function (x) { return { id: x.id, label: x.label, mod: x.mod !== undefined ? x.mod : "" } }
+            var mods = Store.mods && Store.mods.mods ? Store.mods.mods : []
+            var modIcon = function (id) {
+                for (var i = 0; i < mods.length; i++) if (mods[i].id === id && mods[i].icon) return mods[i].icon
+                return "extension"
+            }
+            var entryOf = function (x) {
+                var mod = x.mod !== undefined ? x.mod : ""
+                return { id: x.id, label: x.label, mod: mod, icon: mod !== "" ? modIcon(mod) : (x.icon || ""),
+                         group: x.group || (mod !== "" ? "mods" : "") }
+            }
             var nameOf = function (x) { return win.navName(x) }
-            var core = win.pages.filter(function (x) { return x.mod === undefined }).map(entryOf)
-            var mods = win.pages.filter(function (x) { return x.mod !== undefined }).map(entryOf)
-            mods.sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)) })
+            var groups = (Store.schema.groups || []).concat([{ id: "mods", label: "settings.group.mods" }])
+            var entries = win.pages.map(entryOf)
             var out = []
-            var m = 0
-            core.forEach(function (c) {
-                while (m < mods.length && nameOf(mods[m]).localeCompare(nameOf(c)) < 0) out.push(mods[m++])
-                out.push(c)
+            groups.forEach(function (g) {
+                var inG = entries.filter(function (e) { return e.group === g.id })
+                if (g.id === "mods") {
+                    inG.sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)) })
+                    inG.unshift({ id: "@mods", label: "settings.ui.mods_manage", mod: "", icon: "extension", group: "mods" })
+                }
+                if (!inG.length) return
+                out.push({ id: "#" + g.id, label: g.label, mod: "", icon: "", heading: true })
+                out = out.concat(inG)
             })
-            while (m < mods.length) out.push(mods[m++])
-            return out.concat([{ id: "@changed", label: "settings.ui.changed", mod: "" },
-                               { id: "@mods", label: "settings.ui.mods", mod: "" },
-                               { id: "@profiles", label: "settings.ui.profiles", mod: "" }])
+            // (a page no group names: after the groups, never lost)
+            entries.forEach(function (e) {
+                if (!groups.some(function (g) { return g.id === e.group })) out.push(e)
+            })
+            return out.concat([{ id: "@changed", label: "settings.ui.changed", mod: "", icon: "history" },
+                               { id: "@profiles", label: "settings.ui.profiles", mod: "", icon: "person" }])
         }
         readonly property int changedCount: Store.changedEntries().length
 
         // A search hit was chosen (Enter, or a breadcrumb): leave the search, open the row's page (an advanced row needs the
         // advanced view) and bring the row into view. From the keyboard the focus goes to the row's control as well.
         function jump(pageId: string, row: var, byKeyboard: bool): void {
-            if (row.advanced) win.advanced = true
+            // (W102: an Advanced row opens its own card's Advanced rows, not every page's)
+            if (row.advanced && !win.advanced) settingsPages.revealAdvanced(row.key)
             win.query = ""
             win.page = pageId
             settingsPages.reveal(row.key, byKeyboard)
@@ -391,7 +412,7 @@ ShellRoot {
             function jump(key: string): void { root.showUser(); win.openKey(key) }
             // A page link (I40): `keys`, `mod:<id>`; the daemon's `settings.open {page}` calls it on a running window.
             function page(link: string): void { root.showUser(); win.openPage(link) }
-            function open(): string { root.showUser(); return win.current }
+            function open(): string { root.showUser(); search.focusInput(); return win.current }
             // W77 tests: whether the user's host is open, the dock's "Show here" asked for, and the drawer of a narrow host.
             function userOpen(): string { return root.userOpen ? "true" : "false" }
             function showHere(): void { if (root.host === "dock") root.preferDock = false; else if (root.dock) root.preferDock = true }
@@ -412,7 +433,13 @@ ShellRoot {
             // The Mods page's check of a mod (W94): its report as JSON, {"error": text}, or "none" before a Check.
             function modCheck(id: string): string { const c = modsPage.checks[id]; return c ? JSON.stringify(c.report || { error: c.error }) : "none" }
             // Mod pages test (K25): the sidebar's entries in order, as ids; the core pages keep theirs.
-            function navOrder(): string { return win.navItems.map(function (x) { return x.id }).join(",") }
+            function navOrder(): string { return win.navItems.filter(function (x) { return !x.heading }).map(function (x) { return x.id }).join(",") }
+            // W102: the sidebar's group headings in order (`look,shell,system,mods`).
+            function navGroups(): string { return win.navItems.filter(function (x) { return x.heading }).map(function (x) { return x.id.slice(1) }).join(",") }
+            // W102: a card's "More settings" line (`<page>.<section>`), as a click; and what the open page's Open button does.
+            function moreSettings(id: string): string { const l = settingsPages.findNamed(settingsPages.contentItem, "more:" + id); if (!l) return "none"; l.activated(); return l.text }
+            function pageOpen(): string { const b = settingsPages.findNamed(settingsPages.contentItem, "page-open"); if (!b || !b.visible) return "none"; settingsPages.openSurface(); return b.label }
+            function pageOpenError(): string { return settingsPages.openError }
             // Dropdown test (I9): opens the dropdown of a row on this page, as Enter does on its focus.
             function openChoice(key: string): void { settingsPages.openControl(key) }
             // Mods test (B8): the refusal line a row shows, empty when none is shown.
@@ -838,8 +865,30 @@ ShellRoot {
                                         color: Theme.containerHigh
                                     }
                                 }
+                                // W102: a group's heading (Look, Shell, System, Mods): words, not a tab stop.
+                                Text {
+                                    visible: navEntry.modelData.heading === true
+                                    objectName: "group:" + navEntry.modelData.id.slice(1)
+                                    width: parent.width
+                                    height: visible ? implicitHeight + (navEntry.index > 0 ? Theme.gap : 0) : 0
+                                    verticalAlignment: Text.AlignBottom
+                                    leftPadding: Theme.pad
+                                    bottomPadding: 2
+                                    renderType: Theme.pixelType ? Text.NativeRendering : Text.QtRendering
+                                    elide: Text.ElideRight
+                                    color: Theme.dim
+                                    font.family: Theme.fam(text, Theme.families)
+                                    font.pixelSize: Theme.fsCaption
+                                    font.weight: Theme.wBold
+                                    font.capitalization: Font.AllUppercase
+                                    font.letterSpacing: 0.6
+                                    text: I18n.tr(navEntry.modelData.label)
+                                    Accessible.role: Accessible.Heading
+                                    Accessible.name: text
+                                }
                                 RoundBox {
                                     id: entry
+                                    visible: navEntry.modelData.heading !== true
                                     readonly property bool on: !win.searching && navEntry.modelData.id === (win.current === "@modnew" ? "@mods" : win.current)
                                     // A mod's page (K25) shows its state: a filled dot = on, a hollow ring = loaded, off.
                                     // The shape carries it; the colour (color.status.*) only repeats it.
@@ -859,13 +908,8 @@ ShellRoot {
                                     border.width: on && Theme.outlineW > 0 ? Theme.outlineW : 0
                                     border.color: Theme.line
                                     HoverHandler { id: navHover }
-                                    // A Material Symbols icon per core page (none for mods and the views without one).
-                                    readonly property string icon: ({
-                                        layout: "toolbar", appearance: "palette", fonts: "text_fields", accessibility: "accessibility_new", motion: "animation",
-                                        island: "toggle_on", notifications: "notifications", launcher: "apps",
-                                        clock: "schedule", desktop: "desktop_windows", power: "power_settings_new", dock: "dock_to_bottom", sidebar: "side_navigation", keys: "keyboard", "@changed": "history",
-                                        "@mods": "extension", "@profiles": "person"
-                                    })[navEntry.modelData.id] || ""
+                                    // A Material Symbols icon per page: the schema catalogue's, a mod's manifest's (W102, I573).
+                                    readonly property string icon: navEntry.modelData.icon || ""
                                     activeFocusOnTab: true
                                     Keys.onReturnPressed: event => { entry.open(); event.accepted = true }
                                     Keys.onEnterPressed: event => { entry.open(); event.accepted = true }
@@ -882,7 +926,7 @@ ShellRoot {
                                     // The selected page is a tonal pill with a bold label, so the choice is not colour alone.
                                     Label {
                                         id: navIcon
-                                        visible: Theme.iconFamily !== "" && entry.icon !== "" && !entry.isMod
+                                        visible: Theme.iconFamily !== "" && entry.icon !== ""
                                         x: Theme.pad
                                         anchors.verticalCenter: parent.verticalCenter
                                         font.family: Theme.iconFamily
@@ -891,21 +935,26 @@ ShellRoot {
                                         color: entry.on ? Theme.fgOnSelected : Theme.dim
                                         text: entry.icon
                                     }
+                                    // A mod's state (K25), at the row's end since W102 (I573: its icon stands in front): a filled
+                                    // dot = on, a ring = loaded, off. The shape carries it; the colour only repeats it. Without the
+                                    // icon font it stands in front, as before.
                                     Rectangle {
+                                        id: modDot
+                                        objectName: "moddot:" + navEntry.modelData.mod
                                         visible: entry.isMod
-                                        x: Theme.pad
+                                        x: navIcon.visible ? parent.width - Theme.pad - width - (fold.visible ? fold.width : 0) : Theme.pad
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: 10
-                                        height: 10
-                                        radius: 5
+                                        width: navIcon.visible ? 8 : 10
+                                        height: width
+                                        radius: width / 2
                                         color: entry.modOn ? Theme.statusOn : "transparent"
-                                        border.width: 2
+                                        border.width: navIcon.visible ? 1.5 : 2
                                         border.color: entry.modOn ? Theme.statusOn : Theme.statusOff
                                     }
                                     Label {
-                                        x: entry.isMod ? Theme.pad + 18 : (navIcon.visible ? Theme.pad + 28 : Theme.pad)
+                                        x: navIcon.visible ? Theme.pad + 28 : (entry.isMod ? Theme.pad + 18 : Theme.pad)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width - x - Theme.pad
+                                        width: parent.width - x - Theme.pad - (entry.isMod && navIcon.visible ? modDot.width + Theme.gap : 0)
                                         elide: Text.ElideRight
                                         color: entry.on ? Theme.fgOnSelected : Theme.dim
                                         font.weight: entry.on ? Theme.wBold : Theme.wMedium
@@ -1046,6 +1095,8 @@ ShellRoot {
                         output: win.output
                         onJumpRequested: (targetPage, row, byKeyboard) => win.jump(targetPage, row, byKeyboard)
                         onPageRequested: id => win.page = id
+                        // W102: what a page opened is on screen; a sheet steps aside (it is modal over it).
+                        onSurfaceOpened: if (root.host === "sheet") root.closeUser()
                     }
                     ChangedPage {
                         id: changedPage

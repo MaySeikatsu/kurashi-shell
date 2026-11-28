@@ -140,7 +140,7 @@ Column {
         }
         Label {
             id: monthText
-            width: view.width - prevMonth.width - nextMonth.width - todayBtn.width - 3 * Theme.gap
+            width: view.width - prevMonth.width - nextMonth.width - todayBtn.width - calSettings.width - 4 * Theme.gap
             height: prevMonth.height
             font.weight: Theme.wMedium
             horizontalAlignment: Text.AlignHCenter
@@ -170,6 +170,8 @@ Column {
             enabled: view.valid
             onClicked: view.goToday()
         }
+        // W102: the calendar's settings (first day of the week, week numbers) in Settings.
+        SettingsLink { id: calSettings; side: Math.max(28, Theme.fs + 12); key: "clock.week_start" }
     }
 
     // The month grid is one focus stop (Tab). Its keys move the selected day; the selected day is the ring.

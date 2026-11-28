@@ -2,7 +2,7 @@ import QtQuick
 import "../../core"
 
 // The screen recorder (svc.recorder, K47): records or not, since when, and why it cannot (no recorder program). No page:
-// its settings are on the Power page of Settings. The bar's `recorder` module shows a recording that runs. W70: the logic
+// its settings are on the Quick settings page of Settings (W102). The bar's `recorder` module shows a recording that runs. W70: the logic
 // QuickPanel held.
 Control {
     id: c
@@ -10,7 +10,7 @@ Control {
     // W71 (f): its own page, the recorder's card (RecorderPage); a click on its module while it records stops it.
     page: "recorder"
     clickStops: true
-    settingsPage: "power"
+    settingsPage: "quick"
     Watch { doc: "svc.recorder"; active: c.live }
     readonly property var d: Store.docs["svc.recorder"] || ({})
     readonly property bool recording: d.recording === true

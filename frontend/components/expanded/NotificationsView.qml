@@ -56,7 +56,7 @@ Column {
         width: view.width
         spacing: Theme.gap
         Label {
-            width: view.width - clearAll.width - Theme.gap
+            width: view.width - clearAll.width - notifSettings.width - 2 * Theme.gap
             height: clearAll.height
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: Theme.fsTitle
@@ -71,6 +71,8 @@ Column {
             enabled: view.items.length > 0
             onClicked: view.act("notify.dismiss", {}, "island.notifications.failed")
         }
+        // W102: this card's page in Settings.
+        SettingsLink { id: notifSettings; page: "notifications" }
     }
     StaleNote { face: "notifications" }
 
