@@ -31,7 +31,10 @@ PanelWindow {
     // launcher, which are Overlay)
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "kurashi-settings-dock"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // K171: while the sidebar it rests in was toggled out by a bind or an action, the dock takes the keyboard outright (its
+    // column then does not grab it: frontend Sidebar.qml), so typing searches at once; else on demand (a click gives it).
+    property bool takeKeys: false
+    WlrLayershell.keyboardFocus: takeKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     anchors.top: true
     anchors.left: true
     margins.top: place ? place.y : 0
