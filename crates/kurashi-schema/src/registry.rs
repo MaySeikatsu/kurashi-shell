@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::Value;
 
+use crate::catalogue::Catalogue;
 use crate::error::{SchemaError, ValidationError};
 use crate::leaf::{Ctx, KurashiNode};
 use crate::meta::{Coupling, KeyMeta, Ty};
@@ -13,6 +14,8 @@ pub struct Registry {
     version: u32,
     keys: Vec<KeyMeta>,
     index: HashMap<String, usize>,
+    /// How Settings shows the pages and sections (W102); `None` for a mod's keys and tests.
+    catalogue: Option<&'static Catalogue>,
 }
 
 impl Registry {
@@ -36,6 +39,7 @@ impl Registry {
             version,
             keys,
             index,
+            catalogue: None,
         };
         for m in &reg.keys {
             let table = format!("{}.", m.key);
@@ -104,6 +108,23 @@ impl Registry {
 
     pub fn version(&self) -> u32 {
         self.version
+    }
+
+    /// The registry with Settings' page catalogue, checked against the keys (W102): every problem, not the first.
+    pub fn with_catalogue(
+        mut self,
+        catalogue: &'static Catalogue,
+    ) -> Result<Self, Vec<SchemaError>> {
+        let errors = catalogue.check(&self.keys);
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        self.catalogue = Some(catalogue);
+        Ok(self)
+    }
+
+    pub fn catalogue(&self) -> Option<&'static Catalogue> {
+        self.catalogue
     }
 
     pub fn get(&self, key: &str) -> Option<&KeyMeta> {

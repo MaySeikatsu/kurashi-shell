@@ -5,6 +5,7 @@
 
 use std::sync::OnceLock;
 
+use crate::catalogue::{Catalogue, Group, Open, Page, Section};
 use crate::{Color, FontFamilies, KurashiSchema, ModuleGroups, MotionCurve, Registry, strings};
 
 pub const VERSION: u32 = 8;
@@ -14,9 +15,281 @@ pub fn registry() -> &'static Registry {
     static REG: OnceLock<Registry> = OnceLock::new();
     REG.get_or_init(|| {
         Registry::build::<Config>(VERSION)
+            .and_then(|reg| reg.with_catalogue(&CATALOGUE))
             .unwrap_or_else(|errs| panic!("schema v{VERSION} is inconsistent: {errs:?}"))
     })
 }
+
+// --- Settings' page catalogue (W102, docs/ux/settings-rework.md) -------------------------------------------------
+// How the pages and sections the keys name are shown: groups, order, names, icons, related pages and what a page opens.
+// A key's place stays its own `#[kurashi(page, section)]`; `Catalogue::check` keeps the two in step.
+
+const fn page(
+    id: &'static str,
+    group: &'static str,
+    text: &'static str,
+    icon: &'static str,
+    related: &'static [&'static str],
+    open: Option<Open>,
+) -> Page {
+    Page {
+        id,
+        group,
+        text,
+        icon,
+        related,
+        open,
+    }
+}
+
+const fn open(action: &'static str, args: &'static str) -> Option<Open> {
+    Some(Open { action, args })
+}
+
+const fn section(
+    id: &'static str,
+    page: &'static str,
+    text: &'static str,
+    icon: &'static str,
+) -> Section {
+    Section {
+        id,
+        page,
+        text,
+        icon,
+    }
+}
+
+/// Settings' groups, pages and sections, in the order the sidebar and the pages show them.
+pub const CATALOGUE: Catalogue = Catalogue {
+    groups: &[
+        Group {
+            id: "look",
+            text: "Look",
+        },
+        Group {
+            id: "shell",
+            text: "Shell",
+        },
+        Group {
+            id: "system",
+            text: "System",
+        },
+    ],
+    pages: &[
+        page(
+            "appearance",
+            "look",
+            "Appearance",
+            "palette",
+            &["effects", "fonts", "motion", "accessibility"],
+            open("appearance.open", "{}"),
+        ),
+        page(
+            "effects",
+            "look",
+            "Effects",
+            "auto_awesome",
+            &["appearance", "motion", "accessibility"],
+            None,
+        ),
+        page(
+            "fonts",
+            "look",
+            "Fonts",
+            "text_fields",
+            &["appearance", "accessibility"],
+            None,
+        ),
+        page(
+            "motion",
+            "look",
+            "Motion",
+            "animation",
+            &["appearance", "accessibility"],
+            None,
+        ),
+        page(
+            "layout",
+            "shell",
+            "Bars and layout",
+            "toolbar",
+            &["dock", "sidebar", "windows"],
+            None,
+        ),
+        page(
+            "island",
+            "shell",
+            "Island",
+            "toggle_on",
+            &["notifications", "quick"],
+            open("island.expand", "{}"),
+        ),
+        page(
+            "quick",
+            "shell",
+            "Quick settings",
+            "tune",
+            &["sidebar", "island"],
+            open("quick.toggle", "{}"),
+        ),
+        page(
+            "sidebar",
+            "shell",
+            "Sidebars",
+            "side_navigation",
+            &["layout", "quick"],
+            None,
+        ),
+        page(
+            "dock",
+            "shell",
+            "Dock",
+            "dock_to_bottom",
+            &["layout"],
+            open("layout.toggle", r#"{"target":"dock"}"#),
+        ),
+        page(
+            "desktop",
+            "shell",
+            "Desktop",
+            "desktop_windows",
+            &["appearance"],
+            None,
+        ),
+        page(
+            "launcher",
+            "shell",
+            "Launcher",
+            "apps",
+            &["keys"],
+            open("launcher.toggle", "{}"),
+        ),
+        page(
+            "notifications",
+            "shell",
+            "Notifications",
+            "notifications",
+            &["island"],
+            open("notifications.center", "{}"),
+        ),
+        page(
+            "windows",
+            "system",
+            "Windows and apps",
+            "web_asset",
+            &["appearance", "layout"],
+            None,
+        ),
+        page(
+            "power",
+            "system",
+            "Power",
+            "power_settings_new",
+            &["quick"],
+            None,
+        ),
+        page(
+            "accessibility",
+            "system",
+            "Accessibility",
+            "accessibility_new",
+            &["appearance", "motion"],
+            None,
+        ),
+        page(
+            "keys",
+            "system",
+            "Keys",
+            "keyboard",
+            &["launcher", "sidebar"],
+            None,
+        ),
+    ],
+    sections: &[
+        section("colors", "appearance", "Colours", "palette"),
+        section("shape", "appearance", "Shape", "rounded_corner"),
+        section("material", "appearance", "Surfaces and shadows", "blur_on"),
+        section("controls", "appearance", "Controls and density", "tune"),
+        section("title_bars", "appearance", "Title bars", "web_asset"),
+        section("lock_screen", "appearance", "Lock screen", "lock"),
+        section("sounds", "appearance", "Sounds", "volume_up"),
+        section("texture", "effects", "Texture", "texture"),
+        section("light", "effects", "Light", "light_mode"),
+        section("pen", "effects", "Hand-drawn lines", "ink_pen"),
+        section("gradient", "effects", "Gradient", "gradient"),
+        section("colour_flow", "effects", "Colour flow", "water_drop"),
+        section(
+            "media_colours",
+            "effects",
+            "Colours from what plays",
+            "music_note",
+        ),
+        section(
+            "wallpaper_grade",
+            "effects",
+            "Wallpaper colour grade",
+            "wallpaper",
+        ),
+        section("pointer_fx", "effects", "Pointer effects", "mouse"),
+        section("typography", "fonts", "Typography", "text_fields"),
+        section("font_mix", "fonts", "Font mix", "draw"),
+        section("text_effects", "fonts", "Text effects", "auto_awesome"),
+        section("profiles", "motion", "Profiles", "animation"),
+        section("animation_style", "motion", "Animation style", "category"),
+        section("timing", "motion", "Timing", "speed"),
+        section("advanced_curves", "motion", "Advanced curves", "tune"),
+        section("choreography", "motion", "Choreography", "stack"),
+        section("windows", "motion", "Windows", "web_asset"),
+        section("top_edge", "layout", "Top edge", "toolbar"),
+        section("bottom_edge", "layout", "Bottom edge", "toolbar"),
+        section("left_edge", "layout", "Left edge", "toolbar"),
+        section("right_edge", "layout", "Right edge", "toolbar"),
+        section("layout", "layout", "Layout", "view_quilt"),
+        section("frame", "layout", "Frame", "filter_frames"),
+        section("bar_cards", "layout", "Cards from the bar", "tab"),
+        section("hover", "layout", "On hover", "mouse"),
+        section("groups", "layout", "Groups", "stack"),
+        section("main", "island", "Faces", "toggle_on"),
+        section("clock", "island", "Calendar", "calendar_month"),
+        section("media", "island", "Media", "music_note"),
+        section("tiles", "quick", "Tiles", "tune"),
+        section("tile_clicks", "quick", "Clicks on the tiles", "mouse"),
+        section("recorder", "quick", "Screen recorder", "screen_record"),
+        section(
+            "right_sidebar",
+            "sidebar",
+            "Right sidebar",
+            "side_navigation",
+        ),
+        section("left_sidebar", "sidebar", "Left sidebar", "side_navigation"),
+        section("top_sidebar", "sidebar", "Top sidebar", "side_navigation"),
+        section(
+            "bottom_sidebar",
+            "sidebar",
+            "Bottom sidebar",
+            "side_navigation",
+        ),
+        section("sidebar", "sidebar", "Both sides", "side_navigation"),
+        section("dock", "dock", "Dock", "dock_to_bottom"),
+        section("widgets", "desktop", "Widgets", "widgets"),
+        section("apps", "launcher", "Apps", "apps"),
+        section("launcher_button", "launcher", "The bar's button", "toolbar"),
+        section("server", "notifications", "Notifications", "notifications"),
+        section("osd", "notifications", "On-screen display", "volume_up"),
+        section("workspaces", "windows", "Workspaces", "tab"),
+        section("window_list", "windows", "Window list", "web_asset"),
+        section("window_look", "windows", "Windows", "window"),
+        section("apps_follow", "windows", "Apps that follow", "brush"),
+        section("cursor", "windows", "Pointer", "mouse"),
+        section("settings_app", "windows", "Settings app", "settings"),
+        section("idle", "power", "Idle", "bedtime"),
+        section("night_light", "power", "Night light", "nightlight"),
+        section("location", "power", "Location", "location_on"),
+        section("modes", "accessibility", "Modes", "accessibility_new"),
+        section("shortcuts", "keys", "Shortcuts", "keyboard"),
+    ],
+};
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 pub struct Config {
@@ -111,34 +384,34 @@ pub struct Keys {
     #[kurashi(default = String::new(), requires = "keys.write == true")]
     pub webdock: String,
     /// Top bar
-    #[kurashi(default = String::new(), requires = "keys.write == true")]
+    #[kurashi(default = String::new(), requires = "keys.write == true", advanced)]
     pub bar_top: String,
     /// Bottom bar
-    #[kurashi(default = String::new(), requires = "keys.write == true")]
+    #[kurashi(default = String::new(), requires = "keys.write == true", advanced)]
     pub bar_bottom: String,
     /// Left bar
-    #[kurashi(default = String::new(), requires = "keys.write == true")]
+    #[kurashi(default = String::new(), requires = "keys.write == true", advanced)]
     pub bar_left: String,
     /// Right bar
-    #[kurashi(default = String::new(), requires = "keys.write == true")]
+    #[kurashi(default = String::new(), requires = "keys.write == true", advanced)]
     pub bar_right: String,
     /// Dock
-    #[kurashi(default = String::new(), requires = "keys.write == true")]
+    #[kurashi(default = String::new(), requires = "keys.write == true", advanced)]
     pub dock: String,
     /// Volume up
-    #[kurashi(default = "XF86AudioRaiseVolume".to_owned(), requires = "keys.write == true")]
+    #[kurashi(default = "XF86AudioRaiseVolume".to_owned(), requires = "keys.write == true", advanced)]
     pub volume_up: String,
     /// Volume down
-    #[kurashi(default = "XF86AudioLowerVolume".to_owned(), requires = "keys.write == true")]
+    #[kurashi(default = "XF86AudioLowerVolume".to_owned(), requires = "keys.write == true", advanced)]
     pub volume_down: String,
     /// Mute
-    #[kurashi(default = "XF86AudioMute".to_owned(), requires = "keys.write == true")]
+    #[kurashi(default = "XF86AudioMute".to_owned(), requires = "keys.write == true", advanced)]
     pub mute: String,
     /// Brightness up
-    #[kurashi(default = "XF86MonBrightnessUp".to_owned(), requires = "keys.write == true")]
+    #[kurashi(default = "XF86MonBrightnessUp".to_owned(), requires = "keys.write == true", advanced)]
     pub brightness_up: String,
     /// Brightness down
-    #[kurashi(default = "XF86MonBrightnessDown".to_owned(), requires = "keys.write == true")]
+    #[kurashi(default = "XF86MonBrightnessDown".to_owned(), requires = "keys.write == true", advanced)]
     pub brightness_down: String,
 }
 
@@ -154,7 +427,7 @@ pub enum SettingsWindow {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(page = "appearance", section = "settings_app")]
+#[kurashi(page = "windows", section = "settings_app")]
 pub struct SettingsApp {
     /// Settings opens as
     /// A normal window the compositor places and tiles, or a sheet the shell draws in the middle of the screen over a
@@ -227,7 +500,7 @@ pub struct Layout {
     /// Reveal delay
     /// How long the pointer rests on an edge before what shows on hover comes out; an edge another screen touches waits
     /// twice as long.
-    #[kurashi(default = 250, range = 0..=1000, step = 50, unit = "ms", since = 3)]
+    #[kurashi(default = 250, range = 0..=1000, step = 50, unit = "ms", since = 3, advanced)]
     pub reveal_delay: u32,
     #[kurashi(nested, section = "frame")]
     pub frame: Frame,
@@ -251,7 +524,12 @@ pub struct Frame {
     pub thickness: u32,
     /// Windows keep clear of the frame
     /// Windows tile inside the frame. Off: the frame is drawn over the windows' edges.
-    #[kurashi(default = true, requires = "layout.frame.enabled == true", since = 3)]
+    #[kurashi(
+        default = true,
+        requires = "layout.frame.enabled == true",
+        since = 3,
+        advanced
+    )]
     pub reserve: bool,
 }
 
@@ -265,64 +543,64 @@ pub struct Bar {
     /// Cards open
     /// Where the card a bar module opens comes out: under the module that was clicked, or at the bar's centre, under
     /// the island.
-    #[kurashi(default = PopupPlace::Module, since = 7)]
+    #[kurashi(default = PopupPlace::Module, since = 7, section = "bar_cards")]
     pub popups: PopupPlace,
     /// Modules that open the other way
     /// These modules' cards open at the bar's centre while cards open under their module, or under their module while
     /// cards open at the centre.
-    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "bar_cards", advanced)]
     pub popups_other: Vec<String>,
     /// Cards follow the pointer
     /// A card that a click, a key or the command line opened moves to the screen the pointer goes to and opens there
     /// again, under the same module where that screen's bar has it. What a hover opened closes as the pointer leaves, and
     /// sidebars stay on their screen.
-    #[kurashi(default = true, since = 7)]
+    #[kurashi(default = true, since = 7, section = "bar_cards", advanced)]
     pub popups_follow: bool,
     /// Card height at most
     /// The tallest a card grows, as a share of its screen's height; what it holds beyond that scrolls inside it.
-    #[kurashi(default = 50, range = 20..=100, step = 5, unit = "%", since = 7)]
+    #[kurashi(default = 50, range = 20..=100, step = 5, unit = "%", since = 7, section = "bar_cards")]
     pub card_max_height: u32,
     /// Card width at most
     /// The widest a card grows, as a share of its screen's width; a card never gets narrower than its content needs to
     /// stay usable, so on a narrow screen this can be exceeded.
-    #[kurashi(default = 33, range = 20..=100, step = 1, unit = "%", since = 7)]
+    #[kurashi(default = 33, range = 20..=100, step = 1, unit = "%", since = 7, section = "bar_cards")]
     pub card_max_width: u32,
     /// Large card width
     /// How wide a large card is, as a share of its screen's width. A large card opens at the bar's centre: a module's
     /// card that asks for the room (the wallpaper picker), and the modules listed under "Modules that open large".
-    #[kurashi(default = 60, range = 30..=100, step = 5, unit = "%", advanced)]
+    #[kurashi(default = 60, range = 30..=100, step = 5, unit = "%", advanced, section = "bar_cards")]
     pub card_large_width: u32,
     /// Large card height
     /// How tall a large card is, as a share of its screen's height.
-    #[kurashi(default = 45, range = 20..=95, step = 5, unit = "%", advanced)]
+    #[kurashi(default = 45, range = 20..=95, step = 5, unit = "%", advanced, section = "bar_cards")]
     pub card_large_height: u32,
     /// Modules that open large
     /// These modules' cards open as a large card at the bar's centre instead of at their usual size.
-    #[kurashi(default = strings(&[]), choices_from = "modules", advanced)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", advanced, section = "bar_cards")]
     pub popups_large: Vec<String>,
     /// Keep a closed card ready
     /// A card that has closed keeps what it showed for a minute, off screen, so it opens again at once and at its
     /// size. It costs its memory for that minute, and what it watches stays watched. Off: a closed card is gone at once
     /// and is made again each time it opens.
-    #[kurashi(default = true, since = 7)]
+    #[kurashi(default = true, since = 7, section = "bar_cards", advanced)]
     pub card_keep_loaded: bool,
     /// On hover
     /// What resting the pointer on a bar module opens: its small preview, its card (a module without a card shows its
     /// preview), or its menu, as a right click does. What a hover opened closes when the pointer has left the module
     /// and what it opened; what a click opened stays.
-    #[kurashi(default = BarHover::Preview, since = 7)]
+    #[kurashi(default = BarHover::Preview, since = 7, section = "hover")]
     pub hover: BarHover,
     /// Modules that show their preview on hover
     /// These modules show their preview whatever the bar does on hover. A module's menu sets it too (On hover).
-    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "hover", advanced)]
     pub hover_preview: Vec<String>,
     /// Modules that open their card on hover
     /// These modules open their card whatever the bar does on hover.
-    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "hover", advanced)]
     pub hover_card: Vec<String>,
     /// Modules that open their menu on hover
     /// These modules open their menu whatever the bar does on hover.
-    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7)]
+    #[kurashi(default = strings(&[]), choices_from = "modules", since = 7, section = "hover", advanced)]
     pub hover_menu: Vec<String>,
 }
 
@@ -388,7 +666,7 @@ macro_rules! edge {
             pub reserve: KeepSpace,
             /// Draw mode
             /// Automatic follows the layout's draw mode.
-            #[kurashi(default = DrawChoice::Auto, per_output, since = 3)]
+            #[kurashi(default = DrawChoice::Auto, per_output, advanced, since = 3)]
             pub draw: DrawChoice,
             /// Start
             /// The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods'
@@ -465,13 +743,13 @@ pub struct Theme {
     /// Style
     /// A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a
     /// style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how
-    /// things look, never where they are (K53).
+    /// things look, never where they are.
     #[kurashi(appearance = "style", default = "washi".to_owned(), choices_from = "styles", section = "colors")]
     pub style: String,
     /// Look
     /// The form and feel of the interface without its colours: chrome, corners, material, motion, type and its
     /// art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to
-    /// override it (K53).
+    /// override it.
     #[kurashi(appearance = "style", default = "kanso".to_owned(), choices_from = "looks", section = "colors")]
     pub look: String,
     #[kurashi(nested, section = "colors")]
@@ -484,7 +762,7 @@ pub struct Theme {
     /// sidebars; cards that float, toasts, and the keys, tiles and fields inside a card follow too. Rounded, cut
     /// straight across, stepped as pixels, a drop, or square. The screen's own corners stay as set above; a pill
     /// stays a pill.
-    #[kurashi(default = JoinCorner::Round, section = "shape", since = 7)]
+    #[kurashi(default = JoinCorner::Round, section = "shape", since = 7, advanced)]
     pub join_corner: JoinCorner,
     /// Cards join their bar
     /// How a card meets the bar it opens from — its draw mode, apart from the chrome, as the bars, the dock and the
@@ -499,7 +777,7 @@ pub struct Theme {
     /// Chrome
     /// How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow
     /// they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or
-    /// bevels, light and dark edges that press in (K42, K45, K80); a glowing outline; grounds painted with a brush; or
+    /// bevels, light and dark edges that press in; a glowing outline; grounds painted with a brush; or
     /// sheets of torn paper.
     // K80 amends K42: under high contrast a bevel stays (its lines carry pressed and sunken), drawn in the contrast ink;
     // every other chrome is forced flat (`except`: the daemon reads the value beneath the accessibility layer).
@@ -525,7 +803,7 @@ pub struct Theme {
     /// Outline ink
     /// The colour of every outline the shell draws — blocks, the frame, the shapes joined to it: the chrome's own, the
     /// text's ink (as a hand-drawn look outlines its blocks), or the accent. Looks set it with the rest of their outline.
-    #[kurashi(default = OutlineInk::Outline, section = "shape", since = 7)]
+    #[kurashi(default = OutlineInk::Outline, section = "shape", since = 7, advanced)]
     pub outline_ink: OutlineInk,
     /// Sliders
     /// How every slider is drawn, in the shell and in Settings. Automatic: the look's own. Line: a thin track and a
@@ -544,27 +822,27 @@ pub struct Theme {
     pub motion: Motion,
     /// Density
     /// Scales spacing and control sizes everywhere.
-    #[kurashi(appearance = "style", default = Density::Regular, section = "layout")]
+    #[kurashi(appearance = "style", default = Density::Regular, section = "controls")]
     pub density: Density,
     #[kurashi(nested, page = "fonts", section = "typography")]
     pub typography: Typography,
-    #[kurashi(nested, section = "texture")]
+    #[kurashi(nested, section = "texture", page = "effects")]
     pub texture: Texture,
-    #[kurashi(nested, section = "light")]
+    #[kurashi(nested, section = "light", page = "effects")]
     pub light: Light,
-    #[kurashi(nested, section = "pen")]
+    #[kurashi(nested, section = "pen", page = "effects")]
     pub pen: Pen,
     /// Sounds
     /// Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher
-    /// opens or closes: the style's own set, original sounds in the spirit of what it recreates (K80). Off: nothing is
+    /// opens or closes: the style's own set, original sounds in the spirit of what it recreates. Off: nothing is
     /// loaded or played.
     #[kurashi(default = false, section = "sounds", since = 7)]
     pub sounds: bool,
     /// Apps that follow
     /// Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors,
-    /// browsers, Discord, Spotify, Obsidian and the compositors (K49). Each one needs one line in its own config to
+    /// browsers, Discord, Spotify, Obsidian and the compositors. Each one needs one line in its own config to
     /// read the file; Settings shows it.
-    #[kurashi(appearance = "colours", default = strings(&[]), choices_from = "theme.export", section = "colors")]
+    #[kurashi(appearance = "colours", default = strings(&[]), choices_from = "theme.export", section = "apps_follow", page = "windows")]
     pub export: Vec<String>,
     /// Fonts in apps
     /// The apps that follow take the shell's fonts: its font for GTK, Qt and KDE apps, Vesktop, Obsidian and the interface of
@@ -572,37 +850,40 @@ pub struct Theme {
     /// terminals (Ghostty, Kitty, WezTerm, Foot, Alacritty) and the desktop's code font. Each terminal keeps its size. Apps
     /// whose font lives in a file of your own (Spotify's user.css, Zed's settings) keep theirs, and Settings says so. Off:
     /// every app keeps its own.
-    #[kurashi(default = false, section = "colors")]
+    #[kurashi(default = false, section = "apps_follow", page = "windows")]
     pub export_fonts: bool,
     /// Websites too
     /// Pages in Zen and Firefox use the shell's fonts instead of their own. Sites that draw their icons with a font show
     /// words or boxes where the icons were. After a restart of the browser.
     #[kurashi(
         default = false,
-        section = "colors",
-        requires = "theme.export_fonts == true"
+        section = "apps_follow",
+        requires = "theme.export_fonts == true",
+        page = "windows"
     )]
     pub export_fonts_pages: bool,
     /// Window frames
     /// The compositors that follow (niri, Hyprland, MangoWM, sway) draw a frame round every window: the accent round
     /// the focused one, the outline round the others, as wide as the shell's outline. Off: each keeps its own frame
     /// setting and only takes the colours.
-    #[kurashi(default = false, section = "colors", since = 7)]
+    #[kurashi(default = false, section = "window_look", since = 7, page = "windows")]
     pub window_frame: bool,
     /// Window frame colour
     /// The colour round the focused window, on the compositors that follow (niri, Hyprland, MangoWM, sway): the accent,
     /// the shell's outline ink, so that frames and the shell's outlines are one colour, or a colour of the palette. Unfocused
     /// windows keep the outline; a window asking for attention keeps the error colour.
-    #[kurashi(default = WindowFrameColor::Accent, section = "colors")]
+    #[kurashi(default = WindowFrameColor::Accent, section = "window_look", page = "windows")]
     pub window_frame_color: WindowFrameColor,
     /// Material in browsers
     /// Zen and Firefox take the material on their sidebar and toolbar, as a tile, with the shell's corners. A tile is opaque,
     /// so it is left out while Translucent browser is on. A browser reads its chrome at start: it shows after a restart.
     #[kurashi(
         default = true,
-        section = "colors",
+        section = "apps_follow",
         requires = "theme.texture.kind != none",
-        requires = "theme.browser_translucent == false"
+        requires = "theme.browser_translucent == false",
+        page = "windows",
+        advanced
     )]
     pub browser_material: bool,
     /// Material strength in browsers
@@ -612,50 +893,51 @@ pub struct Theme {
         default = 1.6,
         range = 0.4..=3.0,
         step = 0.1,
-        section = "colors",
+        section = "apps_follow",
         requires = "theme.texture.kind != none",
         requires = "theme.browser_translucent == false",
-        requires = "theme.browser_material == true"
-    )]
+        requires = "theme.browser_material == true", page = "windows", advanced)]
     pub browser_material_strength: f64,
     /// Translucent browser
     /// Zen's and Firefox's own interface lets what is under the window show. Zen needs its transparency setting, written
     /// to a linked profile. After a restart.
-    #[kurashi(default = false, section = "colors")]
+    #[kurashi(default = false, section = "apps_follow", page = "windows")]
     pub browser_translucent: bool,
     /// Translucent pages
     /// Pages without a background of their own show what is under the window too. Many sites assume a white page, so this
     /// is an opt-in of its own. After a restart.
     #[kurashi(
         default = false,
-        section = "colors",
-        requires = "theme.browser_translucent == true"
+        section = "apps_follow",
+        requires = "theme.browser_translucent == true",
+        page = "windows",
+        advanced
     )]
     pub browser_translucent_pages: bool,
     /// See-through unfocused windows
     /// The compositors that follow make every window but the focused one a little transparent (niri, Hyprland and
     /// MangoWM; sway has no setting for it). Off: each keeps its own.
-    #[kurashi(default = false, section = "colors", since = 7)]
+    #[kurashi(default = false, section = "window_look", since = 7, page = "windows")]
     pub inactive_transparent: bool,
     /// Unfocused opacity
     #[kurashi(default = 0.9, range = 0.5..=1.0, step = 0.05, requires = "theme.inactive_transparent == true",
-              section = "colors", since = 7)]
+              section = "window_look", since = 7, page = "windows")]
     pub inactive_opacity: f64,
     /// Window animations
     /// The compositors that follow open, close and move windows with the shell's motion: niri on its springs,
     /// Hyprland and MangoWM on its curve and duration (sway has none). Off: each keeps its own.
-    #[kurashi(default = true, section = "colors", since = 7)]
+    #[kurashi(default = true, section = "windows", since = 7, page = "motion")]
     pub window_animations: bool,
     /// Titlebars
     /// The compositors that draw titlebars give them the shell's colours and font: sway its own, Hyprland through the
     /// hyprbars plugin (it must be loaded). niri and MangoWM draw none: the apps draw theirs, in the colours GTK and
     /// Qt follow. Off: each keeps its own.
-    #[kurashi(default = false, section = "colors", since = 7)]
+    #[kurashi(default = false, section = "window_look", since = 7, page = "windows")]
     pub window_titlebars: bool,
     /// Icons for apps
     /// The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each
-    /// app's own choice (I183).
-    #[kurashi(default = String::new(), choices_from = "icon_themes", section = "colors")]
+    /// app's own choice.
+    #[kurashi(default = String::new(), choices_from = "icon_themes", section = "apps_follow", page = "windows")]
     pub icon_theme: String,
 }
 
@@ -869,7 +1151,7 @@ pub struct MediaColors {
     /// Change of colour
     /// How the shell goes from one track's colours to the next. Round the colour wheel passes through the colours between
     /// them, the short way or the long way.
-    #[kurashi(default = MediaBlend::Fade, requires = "theme.colors.media.follow == true")]
+    #[kurashi(default = MediaBlend::Fade, requires = "theme.colors.media.follow == true", advanced)]
     pub blend: MediaBlend,
     /// Length of the change
     /// The colour wheel takes half as long again, as it has further to go.
@@ -879,8 +1161,7 @@ pub struct MediaColors {
         step = 100,
         unit = "ms",
         requires = "theme.colors.media.follow == true",
-        requires = "theme.colors.media.blend != direct"
-    )]
+        requires = "theme.colors.media.blend != direct", advanced)]
     pub blend_ms: u32,
     /// Now Playing card
     /// The card with the cover and the titles keeps the cover's own colours and changes with the track at once. Or it
@@ -939,7 +1220,7 @@ pub struct WallpaperGrade {
     pub strength: f64,
     /// Follow the theme's brightness
     /// Off keeps the picture's own light and dark. Higher lets a dark theme darken the picture and a light one brighten it.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.colors.wallpaper_grade.enabled == true")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.colors.wallpaper_grade.enabled == true", advanced)]
     pub lightness: f64,
 }
 
@@ -961,12 +1242,12 @@ pub enum WallpaperGradeMode {
 pub struct Colors {
     /// Palette
     /// Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to
-    /// override it (K53).
+    /// override it.
     #[kurashi(appearance = "colours", default = "wa-iro".to_owned(), choices_from = "palettes")]
     pub palette: String,
     /// Light or dark
     /// Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a
-    /// style makes it follow the style; "Back to …" returns to your own choice (K55).
+    /// style makes it follow the style; "Back to …" returns to your own choice.
     #[kurashi(appearance = "colours", default = Scheme::Auto, module = "darkmode")]
     pub scheme: Scheme,
     /// Wallpaper colours
@@ -974,7 +1255,7 @@ pub struct Colors {
     /// same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for
     /// ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the
     /// shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts
-    /// these hues (I455).
+    /// these hues.
     #[kurashi(appearance = "wallpaper", appearance = "colours", default = Extraction::ToneMatched, requires = "theme.colors.palette == wallpaper")]
     pub extraction: Extraction,
     /// Colours on the controls
@@ -994,17 +1275,17 @@ pub struct Colors {
     /// made it, the 16 terminal colours included, instead of colours derived from the shell's: the palette the shell
     /// wears when it has such colours, else the published one closest to the shell's colours. Off under high contrast
     /// and the colour-blind aids, which need the shell's own colours.
-    #[kurashi(default = false)]
+    #[kurashi(default = false, section = "apps_follow", page = "windows")]
     pub real_palettes: bool,
     /// Chrome fill
     /// What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the
     /// palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so
-    /// they stay legible. The gradient below can run over either (I456).
+    /// they stay legible. The gradient below can run over either.
     #[kurashi(default = ChromeFill::Neutral)]
     pub chrome_fill: ChromeFill,
-    #[kurashi(nested)]
+    #[kurashi(nested, section = "gradient", page = "effects")]
     pub gradient: ChromeGradient,
-    #[kurashi(nested, section = "colour_flow")]
+    #[kurashi(nested, section = "colour_flow", page = "effects")]
     pub flow: ColourFlow,
     /// Contrast
     /// Raises the contrast between surfaces and text.
@@ -1019,9 +1300,9 @@ pub struct Colors {
     /// solar terms. It shifts every palette's accents, a wallpaper's too, so they can look unlike the picture.
     #[kurashi(default = false, advanced)]
     pub season: bool,
-    #[kurashi(nested)]
+    #[kurashi(nested, section = "media_colours", page = "effects")]
     pub media: MediaColors,
-    #[kurashi(nested)]
+    #[kurashi(nested, section = "wallpaper_grade", page = "effects")]
     pub wallpaper_grade: WallpaperGrade,
     /// Pure black (OLED)
     /// Pure-black grounds on dark schemes.
@@ -1033,7 +1314,7 @@ pub struct Colors {
     pub oled: bool,
     /// Text colour
     /// The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a
-    /// colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted (K60).
+    /// colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted.
     #[kurashi(default = Ink::Palette)]
     pub ink: Ink,
     /// Your text colour
@@ -1094,17 +1375,28 @@ pub struct ColourFlow {
         default = true,
         requires = "theme.colors.flow.on == true",
         requires = "theme.colors.gradient.on == true",
-        since = 7
+        since = 7,
+        advanced
     )]
     pub gradient: bool,
     /// Frame outline
     /// The frame's outline and the outline of what is joined to it move through the colours; a hand-drawn stroke keeps
     /// its strokes and takes the colour.
-    #[kurashi(default = true, requires = "theme.colors.flow.on == true", since = 7)]
+    #[kurashi(
+        default = true,
+        requires = "theme.colors.flow.on == true",
+        since = 7,
+        advanced
+    )]
     pub outline: bool,
     /// Glow
     /// The frame's glow and the Glow chrome's light move through the colours.
-    #[kurashi(default = true, requires = "theme.colors.flow.on == true", since = 7)]
+    #[kurashi(
+        default = true,
+        requires = "theme.colors.flow.on == true",
+        since = 7,
+        advanced
+    )]
     pub glow: bool,
     /// Speed
     /// 1 is one round in about twelve seconds.
@@ -1152,7 +1444,7 @@ pub enum FlowColours {
 pub struct ChromeGradient {
     /// Gradient
     /// The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or
-    /// every screen), in the pattern below; text stays legible over all of it (I460).
+    /// every screen), in the pattern below; text stays legible over all of it.
     #[kurashi(appearance = "effects", default = false)]
     pub on: bool,
     /// Gradient colours
@@ -1172,7 +1464,8 @@ pub struct ChromeGradient {
     #[kurashi(
         default = true,
         requires = "theme.colors.gradient.on == true",
-        requires = "theme.colors.gradient.pattern == linear"
+        requires = "theme.colors.gradient.pattern == linear",
+        advanced
     )]
     pub auto_angle: bool,
     /// Angle
@@ -1195,12 +1488,11 @@ pub struct ChromeGradient {
         step = 1,
         unit = "%",
         requires = "theme.colors.gradient.on == true",
-        requires = "theme.colors.gradient.colours == tones"
-    )]
+        requires = "theme.colors.gradient.colours == tones", advanced)]
     pub spread: u32,
     /// Softness
     /// How gently one colour runs into the next (under the wallpaper pattern: how much the picture is blurred).
-    #[kurashi(default = 85, range = 0..=100, step = 5, unit = "%", requires = "theme.colors.gradient.on == true")]
+    #[kurashi(default = 85, range = 0..=100, step = 5, unit = "%", requires = "theme.colors.gradient.on == true", advanced)]
     pub softness: u32,
     /// Pool size
     /// How large the watercolour's pools are.
@@ -1210,12 +1502,15 @@ pub struct ChromeGradient {
         step = 20,
         unit = "px",
         requires = "theme.colors.gradient.on == true",
-        requires = "theme.colors.gradient.pattern == watercolour"
-    )]
+        requires = "theme.colors.gradient.pattern == watercolour", advanced)]
     pub size: u32,
     /// Across all screens
     /// One gradient over every screen together, as they stand side by side; off, each screen has its own.
-    #[kurashi(default = true, requires = "theme.colors.gradient.on == true")]
+    #[kurashi(
+        default = true,
+        requires = "theme.colors.gradient.on == true",
+        advanced
+    )]
     pub span_outputs: bool,
 }
 
@@ -1362,7 +1657,7 @@ pub enum TextureScope {
 pub struct Texture {
     /// Material
     /// A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and
-    /// shade from the light below, never colours of its own (K59).
+    /// shade from the light below, never colours of its own.
     #[kurashi(appearance = "material", default = TextureKind::None, overridden_by = "a11y.high_contrast => none",
               overridden_by = "a11y.reduce_transparency => none")]
     pub kind: TextureKind,
@@ -1384,49 +1679,49 @@ pub struct Texture {
     pub strength: f64,
     /// Depth
     /// How steep the relief is: deeper grain, threads and rulings, with longer shadows when the light is low.
-    #[kurashi(default = 1.0, range = 0.5..=3.0, step = 0.05, requires = "theme.texture.kind != none")]
+    #[kurashi(default = 1.0, range = 0.5..=3.0, step = 0.05, requires = "theme.texture.kind != none", advanced)]
     pub depth: f64,
     /// Relief shadows
     /// Grain, threads and rulings cast short shadows away from the light, longer when the light is low. Auto: on for
     /// materials with real height (oil paint, brush strokes) and for styles that ask for it.
-    #[kurashi(default = TextureShadows::Auto, requires = "theme.texture.kind != none")]
+    #[kurashi(default = TextureShadows::Auto, requires = "theme.texture.kind != none", advanced)]
     pub shadows: TextureShadows,
     /// Scale
     /// The size of the material's grain, weave or rulings.
-    #[kurashi(default = 1.0, range = 0.5..=3.0, step = 0.05, requires = "theme.texture.kind != none")]
+    #[kurashi(default = 1.0, range = 0.5..=3.0, step = 0.05, requires = "theme.texture.kind != none", advanced)]
     pub scale: f64,
     /// Wrinkles
     /// Crumples the material: folds and creases, as in crumpled paper or creased leather.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.kind != none")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.kind != none", advanced)]
     pub wrinkles: f64,
     /// Cracks
     /// Breaks the material: a network of fine cracks, as in old stone or broken glass.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.kind != none")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.kind != none", advanced)]
     pub cracks: f64,
     /// Crack pattern
     /// Stone: jagged, branching cracks. Glass: straight-edged shards.
-    #[kurashi(default = CrackStyle::Stone, requires = "theme.texture.kind != none")]
+    #[kurashi(default = CrackStyle::Stone, requires = "theme.texture.kind != none", advanced)]
     pub crack_style: CrackStyle,
     /// Ink and colour
     /// Print the rulings, dots and grain in faint colours of the palette. Off: relief only — rulings are pressed into
     /// the sheet, nothing is coloured.
-    #[kurashi(default = true, requires = "theme.texture.kind != none")]
+    #[kurashi(default = true, requires = "theme.texture.kind != none", advanced)]
     pub tint: bool,
     /// Texture over text
     /// Let the relief run through text and icons too, as ink sinks into paper or is pressed into leather. Off keeps
     /// them crisp on the material.
-    #[kurashi(default = false, requires = "theme.texture.kind != none")]
+    #[kurashi(default = false, requires = "theme.texture.kind != none", advanced)]
     pub text: bool,
     /// Texture over controls
     /// Let the relief run over buttons, sliders, switches and icons too, so the material reads through the whole
     /// interface. Pictures — album covers, wallpapers, avatars — stay untouched.
-    #[kurashi(default = false, requires = "theme.texture.kind != none")]
+    #[kurashi(default = false, requires = "theme.texture.kind != none", advanced)]
     pub controls: bool,
     /// Sheet
     /// How the material sits on surfaces that move. Carried: a panel takes its texture along as it slides or grows and
     /// lands on the one continuous sheet. Fixed: the sheet stays put and surfaces slide over it. Separate: every surface
     /// is a sheet of its own.
-    #[kurashi(default = TextureSheet::Carried, requires = "theme.texture.kind != none")]
+    #[kurashi(default = TextureSheet::Carried, requires = "theme.texture.kind != none", advanced)]
     pub sheet: TextureSheet,
     #[kurashi(nested)]
     pub wallpaper: WallpaperTexture,
@@ -1439,33 +1734,34 @@ pub struct WallpaperTexture {
     #[kurashi(
         default = false,
         requires = "theme.texture.scope != shell",
-        requires = "theme.texture.scope != everything"
+        requires = "theme.texture.scope != everything",
+        advanced
     )]
     pub own: bool,
     /// Wallpaper material
     /// The relief baked into the wallpaper.
     #[kurashi(default = TextureKind::Paper, requires = "theme.texture.wallpaper.own == true",
-              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything")]
+              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything", advanced)]
     pub kind: TextureKind,
     /// Wallpaper strength
     /// How strongly the wallpaper's relief reads.
     #[kurashi(default = 0.5, range = 0.0..=2.0, step = 0.05, requires = "theme.texture.wallpaper.own == true",
-              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything")]
+              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything", advanced)]
     pub strength: f64,
     /// Wallpaper scale
     /// The size of the wallpaper material's grain.
     #[kurashi(default = 1.0, range = 0.5..=3.0, step = 0.05, requires = "theme.texture.wallpaper.own == true",
-              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything")]
+              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything", advanced)]
     pub scale: f64,
     /// Wallpaper wrinkles
     /// Crumples the wallpaper's material.
     #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.wallpaper.own == true",
-              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything")]
+              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything", advanced)]
     pub wrinkles: f64,
     /// Wallpaper cracks
     /// Cracks in the wallpaper's material (the pattern is the shell's).
     #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, requires = "theme.texture.wallpaper.own == true",
-              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything")]
+              requires = "theme.texture.scope != shell", requires = "theme.texture.scope != everything", advanced)]
     pub cracks: f64,
 }
 
@@ -1513,8 +1809,8 @@ pub struct Light {
     /// Light
     /// Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces;
     /// elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right,
-    /// warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour (K59) — or a
-    /// spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer (K61).
+    /// warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour — or a
+    /// spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer.
     #[kurashi(appearance = "effects", default = LightMode::Static, requires = "theme.texture.kind != none")]
     pub mode: LightMode,
     /// Direction
@@ -1528,7 +1824,7 @@ pub struct Light {
     pub elevation: u32,
     /// Beam width
     /// How wide the spotlight's beam is: narrow lights a small pool round the pointer, wide most of the screen.
-    #[kurashi(default = 35, range = 10..=80, step = 1, unit = "°", requires = "theme.light.mode == spotlight")]
+    #[kurashi(default = 35, range = 10..=80, step = 1, unit = "°", requires = "theme.light.mode == spotlight", advanced)]
     pub beam: u32,
     /// Monitors it reaches
     /// Where the pointer's light and the shadows it turns act: on the monitor the pointer is on, or on all of them, from
@@ -1537,8 +1833,7 @@ pub struct Light {
         default = LightOutputs::Pointer,
         requires = "theme.light.mode != static",
         requires = "theme.light.mode != daytime",
-        requires = "theme.light.mode != wallpaper"
-    )]
+        requires = "theme.light.mode != wallpaper", advanced)]
     pub outputs: LightOutputs,
     /// Light colour
     /// The colour of the light's highlights. Natural: white, the sun's own, or the wallpaper's.
@@ -1595,19 +1890,19 @@ pub struct Pen {
     pub wobble: f64,
     /// Text: pen pressure
     /// Letters and icons swell and thin, as written with a fountain pen.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
     pub text_pressure: f64,
     /// Text: skips
     /// Small breaks in letters and icons where the pen skipped.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
     pub text_breaks: f64,
     /// Text: ink flow
     /// Letters and icons vary a little in opacity, as ink does.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
     pub text_fade: f64,
     /// Text: hand
     /// Letters and icons wander a little off the straight line, as if written by hand.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
     pub text_wobble: f64,
 }
 
@@ -1628,14 +1923,14 @@ pub struct Shape {
     /// Screen corners follow the radius
     /// The screen's corners follow the frame's: its corner radius plus its thickness on a framed screen, so the band keeps
     /// one width round the corner (a square look leaves them square). Off: they take their own size below.
-    #[kurashi(default = true, since = 5)]
+    #[kurashi(default = true, since = 5, advanced)]
     pub screen_corners_follow: bool,
     /// Screen corners
     /// Rounds the corners of every screen by this many pixels (0 = square, as the panel is).
-    #[kurashi(default = 0, range = 0..=48, step = 2, unit = "px", requires = "theme.shape.screen_corners_follow == false")]
+    #[kurashi(default = 0, range = 0..=48, step = 2, unit = "px", requires = "theme.shape.screen_corners_follow == false", advanced)]
     pub screen_corners: u32,
     /// Corner radius
-    /// The one radius every corner follows (K74, K96): panels, cards, the island's views, the frame, merging corners,
+    /// The one radius every corner follows: panels, cards, the island's views, the frame, merging corners,
     /// windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A
     /// surface below can take its own.
     #[kurashi(default = 18, range = 0..=48, step = 1, unit = "px", requires = "theme.shape.corners != none", since = 4)]
@@ -1643,30 +1938,30 @@ pub struct Shape {
     /// Frame corners
     /// The corners of the window cut into the frame. The screen's outer corners go with them, this much plus the
     /// frame's thickness. Auto: the corner radius.
-    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none")]
+    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none", advanced)]
     pub radius_frame: i32,
     /// Merging corners
     /// The concave corners where a surface merges into a bar or the frame: the dock, the sidebars, the island, menus.
     /// Auto: the corner radius.
-    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none")]
+    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none", advanced)]
     pub radius_joins: i32,
     /// Window corners
     /// The corners of the compositor's windows (niri, Hyprland, MangoWM; sway has none). Auto: the corner radius.
-    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none")]
+    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none", section = "window_look", page = "windows")]
     pub radius_windows: i32,
     /// Desktop widget corners
     /// The corners of the widgets on the desktop. Auto: the corner radius.
-    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none")]
+    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none", advanced)]
     pub radius_widgets: i32,
     /// Dock corners
     /// The dock's own corners, floating or joined. Auto: the corner radius.
-    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none")]
+    #[kurashi(default = -1, range = -1..=64, step = 1, unit = "px", requires = "theme.shape.corners != none", advanced)]
     pub radius_dock: i32,
     /// Squircle curve
     /// How far a squircle's corners reach toward square: 0 is nearly round, 1 nearly square.
     // I300. Step 0.01, not 0.05: the default 0.77 is today's curve (k 0.88 in corner.js) and is off a 0.05 grid.
     #[kurashi(default = 0.77, range = 0.0..=1.0, step = 0.01, requires = "theme.shape.corners == squircle",
-              since = 7)]
+              since = 7, advanced)]
     pub squircle: f64,
 }
 
@@ -1681,8 +1976,8 @@ pub enum MaterialKind {
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 pub struct Material {
-    /// Material
-    /// Surface material of shell chrome.
+    /// Surfaces
+    /// Whether the bars, cards and panels are solid or let what is behind them show through.
     #[kurashi(appearance = "material", default = MaterialKind::Translucent,
               overridden_by = "a11y.reduce_transparency => solid",
               overridden_by = "a11y.high_contrast => solid")]
@@ -1711,7 +2006,7 @@ pub struct Material {
     /// Shadow direction
     /// Where shadows fall, in degrees round the screen: 180 straight down, 135 down to the right.
     #[kurashi(default = 180, range = 0..=359, step = 1, unit = "°", requires = "theme.material.shadow_follow == false",
-              requires = "theme.chrome != flat", requires = "theme.chrome != line")]
+              requires = "theme.chrome != flat", requires = "theme.chrome != line", advanced)]
     pub shadow_angle: u32,
     /// Shadows follow the light
     /// Shadows fall away from the material's light, longer when it stands low. A light that follows the pointer casts
@@ -1720,7 +2015,8 @@ pub struct Material {
         default = false,
         requires = "theme.texture.kind != none",
         requires = "theme.chrome != flat",
-        requires = "theme.chrome != line"
+        requires = "theme.chrome != line",
+        advanced
     )]
     pub shadow_follow: bool,
     /// Elevation
@@ -1733,12 +2029,12 @@ pub struct Material {
     /// What the frame, the bars, the sidebars and the dock cast onto what lies beside them. Automatic: as Elevation.
     /// Follow the light, or Static along the shadow direction. Inward: evenly all round into the window cut into the
     /// frame, with no direction. Off: none.
-    #[kurashi(default = SheetShadow::Auto, overridden_by = "a11y.high_contrast => off")]
+    #[kurashi(default = SheetShadow::Auto, overridden_by = "a11y.high_contrast => off", advanced)]
     pub sheet_shadow: SheetShadow,
     /// Elevation strength
     /// How deep the surfaces' shadows are, the frame's and the panels' too: 0 none, 1 the look's own, 2 twice as far and
     /// dark (the blocks' shadows have their own strength above).
-    #[kurashi(default = 1.0, range = 0.0..=2.0, step = 0.05, since = 7)]
+    #[kurashi(default = 1.0, range = 0.0..=2.0, step = 0.05, since = 7, advanced)]
     pub elevation_strength: f64,
     /// Elevation follows the pointer
     /// While the light follows the pointer or the spotlight aims at it, the surfaces' shadows turn away from it too,
@@ -1747,14 +2043,15 @@ pub struct Material {
         default = false,
         since = 7,
         requires = "theme.material.elevation == follow",
-        overridden_by = "a11y.reduce_motion => false"
+        overridden_by = "a11y.reduce_motion => false",
+        advanced
     )]
     pub elevation_pointer: bool,
     /// Scroll edges
     /// Where a list or a page is cut by the edge of its card or sidebar: Blur fades the text out and blurs it toward
     /// the edge, as glass does; Fade only fades it; Cut shows it cut. Only an edge with something cut beyond it is
     /// drawn so, and nothing is redrawn while nothing scrolls.
-    #[kurashi(appearance = "material", default = ScrollEdges::Blur, since = 7)]
+    #[kurashi(appearance = "material", default = ScrollEdges::Blur, since = 7, advanced)]
     pub scroll_edges: ScrollEdges,
 }
 
@@ -2058,7 +2355,7 @@ pub struct Typography {
     #[kurashi(appearance = "fonts", default = FontFamilies::of(&["Inter", "Noto Sans CJK JP", "sans-serif"]))]
     pub family: FontFamilies,
     /// Japanese font family
-    /// Fallback chain for Japanese text; the first installed family wins (K60).
+    /// Fallback chain for Japanese text; the first installed family wins.
     #[kurashi(default = FontFamilies::of(&["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "sans-serif"]),
               advanced)]
     pub family_jp: FontFamilies,
@@ -2092,11 +2389,11 @@ pub struct TextFx {
     /// Applies to
     /// Headings alone (card and page titles, the bar's clock, notifications, desktop widgets), or all text a surface
     /// shows as it opens — every label, row and value in it.
-    #[kurashi(default = TextFxScope::Titles, since = 7)]
+    #[kurashi(default = TextFxScope::Titles, since = 7, advanced)]
     pub scope: TextFxScope,
     /// Speed of fresh text
     /// 1 writes a short heading in about a third of a second.
-    #[kurashi(default = 1.0, range = 0.25..=3.0, step = 0.25, requires = "theme.typography.fx.spawn != none", since = 7)]
+    #[kurashi(default = 1.0, range = 0.25..=3.0, step = 0.25, requires = "theme.typography.fx.spawn != none", since = 7, advanced)]
     pub spawn_speed: f64,
 }
 
@@ -2155,7 +2452,7 @@ pub struct FontMix {
     pub preset: FontMixPreset,
     /// How many fonts
     /// How many of the fonts to mix, from the first. Two is the quietest.
-    #[kurashi(default = 3, range = 2..=8, step = 1, requires = "theme.typography.mix.preset != off", since = 7)]
+    #[kurashi(default = 3, range = 2..=8, step = 1, requires = "theme.typography.mix.preset != off", since = 7, advanced)]
     pub count: u32,
     /// Fonts to mix
     /// The fonts, in order. Any installed font, your own too.
@@ -2237,8 +2534,8 @@ pub struct IslandInstance {
     #[kurashi(default = true, module = "island")]
     pub system_events: bool,
     /// Draw mode
-    /// How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode (K71).
-    #[kurashi(default = DrawChoice::Auto, module = "island", since = 3)]
+    /// How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode.
+    #[kurashi(default = DrawChoice::Auto, module = "island", since = 3, advanced)]
     pub draw: DrawChoice,
 }
 
@@ -2283,10 +2580,10 @@ pub struct Osd {
     /// Edge
     /// Attached: the edge it slides out of, joined to it as the shell's cards join their bar (on the left or right it
     /// stands upright).
-    #[kurashi(default = OsdEdge::Right, since = 7)]
+    #[kurashi(default = OsdEdge::Right, since = 7, advanced)]
     pub edge: OsdEdge,
     /// How long it stays (ms)
-    #[kurashi(default = 1500, range = 600..=5000, step = 100, since = 7)]
+    #[kurashi(default = 1500, range = 600..=5000, step = 100, since = 7, advanced)]
     pub timeout_ms: u32,
     /// Volume
     #[kurashi(default = true, since = 7)]
@@ -2395,11 +2692,16 @@ pub struct Desktop {
     /// Moving level bars
     /// The now-playing card's bars move with the sound. Each move redraws the whole desktop on every screen — on two
     /// large screens about a core's quarter each while music plays — so by default they stand as a still "playing" mark.
-    #[kurashi(default = false, requires = "desktop.media == true", since = 7)]
+    #[kurashi(
+        default = false,
+        requires = "desktop.media == true",
+        since = 7,
+        advanced
+    )]
     pub media_bars: bool,
     /// Cards on the right
     /// The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards.
-    /// A card the left column names stands there instead. The desk's edit mode writes it too (K48, K71).
+    /// A card the left column names stands there instead. The desk's edit mode writes it too.
     #[kurashi(default = strings(&["clock", "calendar", "media"]), choices_from = "desktop.cards",
               requires = "desktop.enabled == true", since = 3)]
     pub right: Vec<String>,
@@ -2460,21 +2762,21 @@ pub struct Launcher {
     /// Across
     /// How far across the screen it stands: 0 at the left edge, 100 at the right.
     #[kurashi(default = 50, range = 0..=100, step = 5, unit = "%", requires = "launcher.place == fixed",
-              module = "launcher", since = 7)]
+              module = "launcher", since = 7, advanced)]
     pub place_x: u32,
     /// Down
     /// How far down the screen it stands: 0 at the top edge, 100 at the bottom.
     #[kurashi(default = 50, range = 0..=100, step = 5, unit = "%", requires = "launcher.place == fixed",
-              module = "launcher", since = 7)]
+              module = "launcher", since = 7, advanced)]
     pub place_y: u32,
     /// Appearance menu opens
     /// Where the menu of wallpaper, colours and style that the launcher finds opens: in the launcher, whose card turns
     /// into the menu, or as a card of its own.
-    #[kurashi(default = AppearanceOpens::Launcher, module = "launcher", since = 7)]
+    #[kurashi(default = AppearanceOpens::Launcher, module = "launcher", since = 7, advanced)]
     pub appearance_opens: AppearanceOpens,
     /// Appearance menu preview
     /// A miniature of the desktop at the top of the appearance menu, showing a choice before it is kept.
-    #[kurashi(default = true, since = 7)]
+    #[kurashi(default = true, since = 7, advanced)]
     pub appearance_preview: bool,
     /// Terminal command
     /// Prefix for apps that need a terminal, e.g. foot -e.
@@ -2491,16 +2793,16 @@ pub struct Launcher {
     /// Launcher button logo
     /// What the bar's launcher button shows: the look's own mark (or the plain apps icon), your OS's logo (from
     /// os-release; a look may tint it, the PS2 look in its four colours), or an image of your own below.
-    #[kurashi(default = ButtonLogo::Look, module = "launcher", since = 7)]
+    #[kurashi(default = ButtonLogo::Look, module = "launcher", since = 7, section = "launcher_button")]
     pub button_logo: ButtonLogo,
     /// Your image
     /// A PNG or SVG (an absolute path or `~/…`) for the launcher button. It stays on this machine.
-    #[kurashi(default = String::new(), requires = "launcher.button_logo == own", since = 7)]
+    #[kurashi(default = String::new(), requires = "launcher.button_logo == own", since = 7, section = "launcher_button")]
     pub button_icon: String,
     /// Logo colour
     /// The OS logo or your image as the look draws it, as it is, in the text's colour, in the palette's colours as
     /// sectors (as the PS2 look does with its four), or in the palette's tones (its drawing kept, dark to light).
-    #[kurashi(default = LogoTint::Look, requires = "launcher.button_logo != look", module = "launcher")]
+    #[kurashi(default = LogoTint::Look, requires = "launcher.button_logo != look", module = "launcher", section = "launcher_button")]
     pub logo_tint: LogoTint,
 }
 
@@ -2584,7 +2886,7 @@ pub struct WorkspacesModule {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(section = "windows")]
+#[kurashi(section = "window_list")]
 pub struct WindowsModule {
     /// Most windows shown
     /// The rest go under "+N". 0: as many as the bar has room for.
@@ -2600,7 +2902,7 @@ pub struct WindowsModule {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(page = "layout")]
+#[kurashi(page = "windows")]
 pub struct Modules {
     #[kurashi(nested)]
     pub workspaces: WorkspacesModule,
@@ -2725,7 +3027,7 @@ pub enum RecorderBackend {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(page = "power", section = "recorder")]
+#[kurashi(page = "quick", section = "recorder")]
 pub struct Recorder {
     /// Folder
     /// Where recordings are saved; empty = your Videos folder.
@@ -2765,7 +3067,7 @@ pub struct Dock {
     pub edge: DockEdge,
     /// Visibility
     /// Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover
-    /// only, or hidden until a key or `layout.toggle` brings it out (K71).
+    /// only, or hidden until a key or `layout.toggle` brings it out.
     #[kurashi(default = Visibility::EmptyDesktop, requires = "dock.enabled == true", since = 3)]
     pub visibility: Visibility,
     /// Keep space
@@ -2775,7 +3077,7 @@ pub struct Dock {
     pub reserve: KeepSpace,
     /// Draw mode
     /// Automatic follows the layout's draw mode.
-    #[kurashi(default = DrawChoice::Auto, requires = "dock.enabled == true", since = 3)]
+    #[kurashi(default = DrawChoice::Auto, requires = "dock.enabled == true", since = 3, advanced)]
     pub draw: DrawChoice,
     /// Pinned apps
     /// Desktop entry ids (e.g. firefox, org.gnome.Nautilus), in order. Right-click an app in the dock to pin it.
@@ -2820,7 +3122,7 @@ macro_rules! sidebar_side {
             pub mode: SidebarMode,
             /// Width
             /// Drag the sidebar's inner edge to change it: each monitor keeps its own width.
-            #[kurashi(default = 420, range = 320..=640, step = 10, unit = "px", per_output, since = 3)]
+            #[kurashi(default = 420, range = 320..=640, step = 10, unit = "px", per_output, advanced, since = 3)]
             pub width: u32,
             /// Visibility
             /// Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the
@@ -2830,18 +3132,18 @@ macro_rules! sidebar_side {
             /// Pinned
             /// Kept open, the windows beside it, while pinned (the pin in the sidebar's corner); unpinned, it goes back to
             /// the visibility above, which pinning leaves as it is.
-            #[kurashi(default = false, module = $module, per_output, since = 7)]
+            #[kurashi(default = false, module = $module, per_output, advanced, since = 7)]
             pub pinned: bool,
             /// Keep space
             /// Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps
             /// space while it is open on hover.
-            #[kurashi(default = KeepSpace::Auto, requires = $hidden, since = 3)]
+            #[kurashi(default = KeepSpace::Auto, requires = $hidden, advanced, since = 3)]
             pub reserve: KeepSpace,
             /// Draw mode
             /// Dynamic: from the bar (or the screen edge) to the far edge, flush to its side, joined to the bar by
             /// rounded fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow.
             /// Automatic follows the layout's draw mode.
-            #[kurashi(default = DrawChoice::Auto, module = $module, since = 3)]
+            #[kurashi(default = DrawChoice::Auto, module = $module, advanced, since = 3)]
             pub draw: DrawChoice,
         }
     };
@@ -2919,16 +3221,16 @@ pub struct Sidebar {
     pub top: SidebarTop,
     #[kurashi(nested)]
     pub bottom: SidebarBottom,
-    /// Quick settings opens the right sidebar
-    /// The bar's quick settings button opens the right sidebar instead of the quick settings card. The sidebars' own
-    /// buttons stay; put them in the bar or take them out below.
-    #[kurashi(default = false, module = "quick")]
+    /// Quick settings button opens the sidebar
+    /// The bar's quick settings button opens the right sidebar, where the same tiles can stand, instead of the quick
+    /// settings card. Each sidebar's own button in the bar is set on its page (Sidebars).
+    #[kurashi(default = false, module = "quick", section = "tiles", page = "quick")]
     pub from_bar: bool,
     /// Keep a closed sidebar ready
     /// A sidebar that has closed keeps its window and content for a minute, off screen, so it opens again at once. It
     /// costs its memory for that minute, and what its sections watch stays watched. Off: a closed sidebar is gone at
     /// once and is made again each time it opens.
-    #[kurashi(default = true, since = 7)]
+    #[kurashi(default = true, since = 7, advanced)]
     pub keep_loaded: bool,
 }
 
@@ -2963,21 +3265,21 @@ pub enum QuickStyle {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(page = "layout", section = "control_centre")]
+#[kurashi(page = "quick", section = "tiles")]
 pub struct Quick {
-    /// Control centre look
+    /// Card look
     /// A card as the shell's other cards: joined to its bar, in the look's material and outline (a look may draw its own
     /// flyout instead). Or a phone: a status row with the time, a greeting and keycap tiles inside a phone's frame.
     #[kurashi(default = QuickStyle::Card, module = "quick", advanced, since = 7)]
     pub style: QuickStyle,
-    /// Control centre tiles
-    /// The controls the control centre shows as tiles, in order. Each is also a module of its own that a bar, a side
-    /// bar or an edge group can show. The centre's edit key changes this list too. Mods' tiles follow these. The levels
+    /// Tiles
+    /// The controls quick settings shows as tiles, in order. Each is also a module of its own that a bar, a side
+    /// bar or an edge group can show. The card's edit key changes this list too. Mods' tiles follow these. The levels
     /// and the session row are wide tiles, drawn after the others in their own order. `audio` is the old name of `volume`
     /// (sound) and still places it.
     #[kurashi(default = strings(&QUICK_TILES), choices_from = "quick.tiles", since = 7)]
     pub tiles: Vec<String>,
-    #[kurashi(nested)]
+    #[kurashi(nested, section = "tile_clicks")]
     pub click: QuickClicks,
     #[kurashi(nested)]
     pub value: QuickValues,
@@ -3018,48 +3320,48 @@ pub enum QuickClick {
 pub struct QuickClicks {
     /// A click on Wi-Fi
     /// Opens its card (the networks), or switches the radio on or off.
-    #[kurashi(default = QuickClick::Card, module = "wifi", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "wifi", since = 7, advanced)]
     pub wifi: QuickClick,
     /// A click on Bluetooth
     /// Opens its card (the devices), or switches the adapter on or off.
-    #[kurashi(default = QuickClick::Card, module = "bluetooth", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "bluetooth", since = 7, advanced)]
     pub bluetooth: QuickClick,
     /// A click on Focus
     /// Opens its card (how long), or switches do not disturb on or off.
-    #[kurashi(default = QuickClick::Card, module = "focus", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "focus", since = 7, advanced)]
     pub focus: QuickClick,
     /// A click on sound
     /// Opens its card (outputs, inputs, what plays), or mutes and unmutes the output, as the media key does.
-    #[kurashi(default = QuickClick::Card, module = "volume", module = "audio", module = "volume_level", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "volume", module = "audio", module = "volume_level", since = 7, advanced)]
     pub volume: QuickClick,
     /// A click on the microphone
     /// Opens its card (the inputs), or mutes and unmutes the microphone.
-    #[kurashi(default = QuickClick::Card, module = "mic", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "mic", since = 7, advanced)]
     pub mic: QuickClick,
     /// A click on power
     /// Opens its card (the battery and the profiles), or switches the power saver on or off.
-    #[kurashi(default = QuickClick::Card, module = "power", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "power", since = 7, advanced)]
     pub power: QuickClick,
     /// A click on keep awake
     /// Opens its card, or keeps the screen awake and lets it sleep again.
-    #[kurashi(default = QuickClick::Card, module = "caffeine", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "caffeine", since = 7, advanced)]
     pub caffeine: QuickClick,
     /// A click on night light
     /// Opens its card (the warmth and the schedule), or switches the night light on or off.
-    #[kurashi(default = QuickClick::Card, module = "nightlight", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "nightlight", since = 7, advanced)]
     pub nightlight: QuickClick,
     /// A click on dark mode
     /// Opens its card, or switches between light and dark.
-    #[kurashi(default = QuickClick::Card, module = "darkmode", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "darkmode", since = 7, advanced)]
     pub darkmode: QuickClick,
     /// A click on airplane mode
     /// Opens its card (with Wi-Fi), or switches every radio off or on.
-    #[kurashi(default = QuickClick::Card, module = "airplane", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "airplane", since = 7, advanced)]
     pub airplane: QuickClick,
     /// A click on the recorder
     /// Opens its card (start and stop, which screen, the sound, where the file goes), also while a recording runs; or
     /// starts and stops recording at once.
-    #[kurashi(default = QuickClick::Card, module = "recorder", since = 7)]
+    #[kurashi(default = QuickClick::Card, module = "recorder", since = 7, advanced)]
     pub recorder: QuickClick,
 }
 
@@ -3112,16 +3414,16 @@ pub struct TitleBar {
     #[kurashi(default = TitleButtons::Full, since = 7)]
     pub buttons: TitleButtons,
     /// Close button
-    #[kurashi(default = TitleAction::Close, requires = "title_bar.buttons != off", since = 7)]
+    #[kurashi(default = TitleAction::Close, requires = "title_bar.buttons != off", since = 7, advanced)]
     pub close: TitleAction,
     /// Maximize button
     /// Full screen: the card grows to the largest size the screen has room for.
-    #[kurashi(default = TitleAction::FullScreen, requires = "title_bar.buttons == full", since = 7)]
+    #[kurashi(default = TitleAction::FullScreen, requires = "title_bar.buttons == full", since = 7, advanced)]
     pub maximize: TitleAction,
     /// Minimize button
     /// The app's menu: the menu its tray icon opens, where the card belongs to an app that has one (a player); every
     /// other card hides, back to the island.
-    #[kurashi(default = TitleAction::AppMenu, requires = "title_bar.buttons == full", since = 7)]
+    #[kurashi(default = TitleAction::AppMenu, requires = "title_bar.buttons == full", since = 7, advanced)]
     pub minimize: TitleAction,
 }
 
@@ -3142,7 +3444,7 @@ pub enum CursorDecoration {
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
-#[kurashi(page = "appearance", section = "cursor")]
+#[kurashi(page = "windows", section = "cursor")]
 pub struct Cursor {
     /// The style's pointer
     /// The pointer the style brings, set as the compositor's cursor theme (niri: `kurashi-cursor.kdl`, included from
@@ -3155,6 +3457,6 @@ pub struct Cursor {
     /// Pointer decoration
     /// A trail behind the pointer, sparkles or a ring round it, drawn over everything while the pointer moves and gone
     /// when it rests. Where the compositor does not say where the pointer is, none is drawn.
-    #[kurashi(appearance = "effects", default = CursorDecoration::Off, since = 7)]
+    #[kurashi(appearance = "effects", default = CursorDecoration::Off, since = 7, section = "pointer_fx", page = "effects")]
     pub decoration: CursorDecoration,
 }

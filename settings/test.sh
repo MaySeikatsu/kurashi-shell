@@ -1383,10 +1383,10 @@ shot 8-keyboard-focus
 echo "keyboard K1: Tab to toggle:layout.frame.enabled, Space flipped it (the frame's rows are no longer inert)"
 
 # K2. the sidebar, keyboard only: Tab to the Layout entry, then Return opens each page in turn from there (every page,
-#     mods included; a mod whose name sorts before "Layout" sits above it and is opened in step 19)
+#     mods included; W102: the Look group stands above it; the mods follow in their group)
 Q goto layout
 Q focusList >/dev/null
-tab_to "Layout"
+tab_to "Bars and layout"
 IFS=, read -ra all <<< "$(Q navOrder)"
 nav=()
 for id in "${all[@]}"; do [ "$id" = layout ] || [ ${#nav[@]} -gt 0 ] && nav+=("$id"); done
@@ -1663,7 +1663,8 @@ Q mod media false
 for _ in $(seq 50); do [[ "$(K '{"t":"cfg.get","id":"m1","key":"mods.enabled"}')" != *media* ]] && break; sleep 0.2; done
 [[ "$(K '{"t":"cfg.get","id":"m1","key":"mods.enabled"}')" != *media* ]] || fail "mods: media is still on after mod.disable"
 # W59.0 added the motion page (K83); media sorts before it by name.
-want="mods.demo-blur,layout,appearance,mods.media,motion,fonts,accessibility,island,notifications,launcher,desktop,power,dock,sidebar,keys,@changed,@mods,@profiles"
+# W102: the core pages in their groups (the schema's catalogue), then Manage mods and the mods' pages by name.
+want="appearance,effects,fonts,motion,layout,island,quick,sidebar,dock,desktop,launcher,notifications,windows,power,accessibility,keys,@mods,mods.demo-blur,mods.media,@changed,@profiles"
 for _ in $(seq 50); do [ "$(Q navOrder)" = "$want" ] && break; sleep 0.2; done
 [ "$(Q navOrder)" = "$want" ] || fail "sidebar: order is $(Q navOrder), expected $want"
 Q goto layout
@@ -2038,8 +2039,9 @@ echo "page link L4: settings.open {page} jumped to keys and to mod:records; 'nop
 
 # S1. section cards (K48 (5), I104): each section of a page is a card with its icon and title, in the schema's order.
 Q goto power
-for _ in $(seq 20); do [ "$(Q sections)" = "power.idle,power.night_light,power.location,power.recorder" ] && break; sleep 0.2; done
-[ "$(Q sections)" = "power.idle,power.night_light,power.location,power.recorder" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
+# (W102: the recorder moved to Quick settings)
+for _ in $(seq 20); do [ "$(Q sections)" = "power.idle,power.night_light,power.location" ] && break; sleep 0.2; done
+[ "$(Q sections)" = "power.idle,power.night_light,power.location" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
 shot 28-cards-power
 Q advanced true
 Q goto desktop
@@ -2253,6 +2255,12 @@ K '{"t":"apply","id":"k3","ops":[{"reset":"keys.quick"},{"reset":"keys.write"}]}
 lshot() { sleep 1; mkdir -p "$SHOTS/layout"; grim -o HEADLESS-1 "$SHOTS/layout/$1.png"; [ -s "$SHOTS/layout/$1.png" ]; }
 # Tabs from the start of the window's focus order (the list first) to the named item.
 lfocus() { Q focusList >/dev/null; tab_to "$1" 200; }
+# W102 (I598): the screen's strips are the radio group that picks the edge: Tab reaches the picked strip, Right walks on.
+pick_edge() {
+  lfocus "edge:$(Q layoutEdge)"
+  for _ in 1 2 3 4; do [ "$(Q layoutEdge)" = "$1" ] && return 0; kp right; sleep 0.4; done
+  [ "$(Q layoutEdge)" = "$1" ] || fail "strips: the arrows did not pick the $1 edge ($(Q layoutEdge))"
+}
 # Waits (up to 5 s) for a key to hold the value given, as the daemon's `val` prints it (JSON), else fails.
 wait_val() {
   local key=$1 want=$2
@@ -2323,22 +2331,23 @@ wait_val edges.top.end '["clock"]'
 echo "layout W4: an unplaced module is offered back to a zone (Add to …)"
 
 # W5. a problem entry: the left edge's centre list names an id no module answers to; the row says why, and Delete removes it.
-lfocus "Left edge"
-kp space
-[ "$(Q layoutEdge)" = left ] || fail "radio: Space on the left edge did not pick its section ($(Q layoutEdge))"
+pick_edge left
 lfocus "pickrow:clok"
 lshot washi-dark-problem
 kp delete
 wait_val edges.left.center '["island"]'
 echo "layout W5: a problem entry shows its reason and Delete removes it from its list"
 
-# W5b. the screen's strip toggles an edge's bar (Space); on the left edge (empty start list), a module is added from the zone's
-#      Add… list, a second one goes above it with Alt+Up, and Delete removes one.
-lfocus "edge:right"
+# W5b. the right edge's own Bar switch (W102: the strips pick, the section switches) turns its bar on and off; on the left
+#      edge (empty start list), a module is added from the zone's Add… list, a second one goes above it with Alt+Up, and
+#      Delete removes one.
+pick_edge right
+lfocus "toggle:edges.right.bar"
 kp space
 wait_val edges.right.bar true
 kp space
 wait_val edges.right.bar false
+pick_edge left
 lfocus "Add…"
 kp space
 kp return
@@ -2353,27 +2362,23 @@ wait_val edges.left.start '["windows","workspaces"]'
 lfocus "pickrow:windows"
 kp delete
 wait_val edges.left.start '["workspaces"]'
-echo "layout W5b: a strip toggles its edge's bar; a module is added from Add…, moved up with Alt+Up and removed with Delete"
+echo "layout W5b: the edge's Bar switch turns its bar on and off; a module is added from Add…, moved up with Alt+Up and removed with Delete"
 
 # W5c. a bar with no modules in any zone is an empty strip, and the note under its edge's header says so (UX brief, States).
 #      The right edge has no zones: its bar, switched on, is empty; switched off, the note goes. The left edge is picked again.
-lfocus "Right edge"
-kp space
-[ "$(Q layoutEdge)" = right ] || fail "radio: Space on the right edge did not pick its section ($(Q layoutEdge))"
-lfocus "edge:right"
+pick_edge right
+lfocus "toggle:edges.right.bar"
 kp space
 wait_val edges.right.bar true
 for _ in $(seq 25); do [ "$(Q present empty-bar:right)" = yes ] && break; sleep 0.2; done
 [ "$(Q present empty-bar:right)" = yes ] || fail "empty bar: the right edge's bar has no modules, and Settings does not say so"
 lshot washi-dark-empty-bar
-lfocus "edge:right"
+lfocus "toggle:edges.right.bar"
 kp space
 wait_val edges.right.bar false
 for _ in $(seq 25); do [ "$(Q present empty-bar:right)" = no ] && break; sleep 0.2; done
 [ "$(Q present empty-bar:right)" = no ] || fail "empty bar: the note stayed after the bar was switched off"
-lfocus "Left edge"
-kp space
-[ "$(Q layoutEdge)" = left ] || fail "radio: Space on the left edge did not pick its section ($(Q layoutEdge))"
+pick_edge left
 echo "layout W5c: a bar with no modules says so under its edge's header; switched off, the note goes"
 
 # W6. an inert keep-space row names the document's reason (a hidden part never keeps space) and the setting that hides it.
@@ -2393,6 +2398,8 @@ lshot washi-dark-preset
 echo "layout W7: the preset's modes in one line"
 
 # W8. the sidebar's width: its help names the inner edge to drag, and its Reset takes a value of yours back to the default.
+#     (W102: the width is Advanced: the header's switch shows it)
+Q advanced true
 Q goto sidebar
 K '{"t":"apply","id":"sw1","ops":[{"set":"sidebar.right.width","value":400}]}' | grep -q applied || fail "sidebar: the width was refused"
 for _ in $(seq 25); do [ "$(Q present reset:sidebar.right.width)" = yes ] && break; sleep 0.2; done
@@ -2403,6 +2410,7 @@ lfocus "reset:sidebar.right.width"
 kp return
 kp return
 [ "$(src sidebar.right.width)" = default ] || fail "sidebar: Reset did not take the width back to its default ($(src sidebar.right.width))"
+Q advanced false
 echo "layout W8: the width row names the drag, and its Reset takes the value back"
 
 # W9. back to the baseline the steps after this one expect: the edges at their defaults, the appearance as A7 left it.

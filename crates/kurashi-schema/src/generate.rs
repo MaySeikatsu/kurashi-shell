@@ -72,7 +72,28 @@ fn pages(reg: &Registry, include_hidden: bool) -> Vec<Page<'_>> {
             None => sections.push((&m.section, vec![m])),
         }
     }
+    // W102: with a catalogue, pages and sections stand in its order (a stable sort: unlisted ones keep theirs, last).
+    if let Some(cat) = reg.catalogue() {
+        out.sort_by_key(|(p, _)| cat.page_rank(p));
+        for (_, sections) in &mut out {
+            sections.sort_by_key(|(s, _)| cat.section_rank(s));
+        }
+    }
     out
+}
+
+/// A page's English name: the catalogue's, else its id made readable.
+fn page_text(reg: &Registry, id: &str) -> String {
+    reg.catalogue()
+        .and_then(|c| c.page(id))
+        .map_or_else(|| humanize(id), |p| p.text.to_owned())
+}
+
+/// A section's English name: the catalogue's, else its id made readable.
+fn section_text(reg: &Registry, id: &str) -> String {
+    reg.catalogue()
+        .and_then(|c| c.section(id))
+        .map_or_else(|| humanize(id), |s| s.text.to_owned())
 }
 
 /// Settings page metadata for the frontend. Wire shape (to be frozen by the lead):
@@ -84,24 +105,51 @@ fn pages(reg: &Registry, include_hidden: bool) -> Vec<Page<'_>> {
 ///       couplings: [ {kind: requires|capability|overridden_by, reason, ...} ] } ] } ] } ] }
 /// ```
 /// `label`/`help`/`reason` are i18n keys. `couplings` lets the UI say *why* a control is inert.
+///
+/// W102: with a page catalogue (the core schema's) the document also has `groups: [{id, label}]`, each page `group`,
+/// `icon`, `related: [page ids]` and `open?: {action, args}` (what the page configures, on screen), each section
+/// `icon`; pages and sections come in the catalogue's order. A mod's keys have no catalogue and none of these.
 pub fn settings_meta(reg: &Registry) -> Value {
+    let cat = reg.catalogue();
     let pages: Vec<Value> = pages(reg, false)
         .into_iter()
         .map(|(page, sections)| {
             let sections: Vec<Value> = sections
                 .into_iter()
                 .map(|(section, rows)| {
-                    json!({
+                    let mut s = json!({
                         "id": section,
                         "label": format!("settings.section.{section}"),
                         "rows": rows.into_iter().map(row).collect::<Vec<_>>(),
-                    })
+                    });
+                    if let Some(info) = cat.and_then(|c| c.section(section)) {
+                        s["icon"] = json!(info.icon);
+                    }
+                    s
                 })
                 .collect();
-            json!({ "id": page, "label": format!("settings.page.{page}"), "sections": sections })
+            let mut p = json!({ "id": page, "label": format!("settings.page.{page}"), "sections": sections });
+            if let Some(info) = cat.and_then(|c| c.page(page)) {
+                p["group"] = json!(info.group);
+                p["icon"] = json!(info.icon);
+                p["related"] = json!(info.related);
+                if let Some(open) = info.open {
+                    let args: Value = serde_json::from_str(open.args).unwrap_or_else(|_| json!({}));
+                    p["open"] = json!({ "action": open.action, "args": args });
+                }
+            }
+            p
         })
         .collect();
-    json!({ "schema_version": reg.version(), "pages": pages })
+    let mut doc = json!({ "schema_version": reg.version(), "pages": pages });
+    if let Some(cat) = cat {
+        doc["groups"] = cat
+            .groups
+            .iter()
+            .map(|g| json!({ "id": g.id, "label": format!("settings.group.{}", g.id) }))
+            .collect();
+    }
+    doc
 }
 
 fn row(m: &KeyMeta) -> Value {
@@ -374,9 +422,9 @@ pub fn docs_markdown(reg: &Registry) -> String {
     );
     let code = |s: &str| format!("`{s}`");
     for (page, sections) in pages(reg, true) {
-        let _ = write!(out, "\n## {}\n", humanize(page));
+        let _ = write!(out, "\n## {}\n", page_text(reg, page));
         for (section, keys) in sections {
-            let _ = write!(out, "\n### {}\n", humanize(section));
+            let _ = write!(out, "\n### {}\n", section_text(reg, section));
             for m in keys {
                 let _ = write!(out, "\n#### `{}` — {}\n\n", m.key, m.text.label);
                 if let Some(help) = &m.text.help {
@@ -407,10 +455,18 @@ pub fn i18n_en(reg: &Registry) -> String {
             entries.push((k.to_owned(), v.to_owned()));
         }
     };
+    if let Some(cat) = reg.catalogue() {
+        for g in cat.groups {
+            push(&format!("settings.group.{}", g.id), g.text);
+        }
+    }
     for (page, sections) in pages(reg, true) {
-        push(&format!("settings.page.{page}"), &humanize(page));
+        push(&format!("settings.page.{page}"), &page_text(reg, page));
         for (section, _) in sections {
-            push(&format!("settings.section.{section}"), &humanize(section));
+            push(
+                &format!("settings.section.{section}"),
+                &section_text(reg, section),
+            );
         }
     }
     for m in reg.iter() {

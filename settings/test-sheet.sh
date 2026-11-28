@@ -10,7 +10,7 @@
 # keeps the page; Ctrl+F reaches the search before and after a re-host; a search landing on a row with its own picker
 # (material cards, ink swatches) focuses the picker; Esc on an open dropdown closes the dropdown only, Esc on a slider's
 # preview puts it back only, the next Esc closes the sheet (the process ends); a click on the backdrop closes it; the close
-# button closes it. The material (K63 phase 2): the sidebar's ground varies under kami and is flat under a style without a
+# button closes it. The material (K63 phase 2): the sheet's ground (its header's empty stretch) varies under kami and is flat under a style without a
 # texture; the spotlight's beam follows the pointer over the sheet (a patch reads stronger with the pointer on it).
 # Shots: the sheet over the desktop with the bar under the styles kami (line chrome; light and dark), oil paint under the
 # spotlight, leather, sekai (keycap) and aqua (soft); the window host's own sheet (kami); and the wave 32 rows (K61, K62)
@@ -117,8 +117,10 @@ read -r x y w h out sw shh <<< "$(geom)"
   || fail "the sheet is ${w}x$h on ${sw}x$shh"
 [ $(( 2 * x + w - sw )) -ge -2 ] && [ $(( 2 * x + w - sw )) -le 2 ] && [ $(( 2 * y + h - shh )) -ge -2 ] && [ $(( 2 * y + h - shh )) -le 2 ] \
   || fail "the sheet is not centred: $x,$y ${w}x$h on ${sw}x$shh"
+# (W102: waits for the condition — a sheet opened on a page that makes its cards first, Effects, draws a moment later)
+sheet_drawn() {
 grim -t ppm -o HEADLESS-1 "$R/open.ppm"
-python3 -I - "$R/open.ppm" "$x" "$y" "$w" "$h" <<'PY' || fail "the desktop round the sheet is not dimmed, or the sheet not drawn"
+python3 -I - "$R/open.ppm" "$x" "$y" "$w" "$h" <<'PY'
 import sys
 p, x, y, w, h = sys.argv[1], *map(int, sys.argv[2:])
 d = open(p, "rb").read()
@@ -138,6 +140,9 @@ dimmed = all(c < b * 0.8 for c, b in zip(corner, bg))
 print(f"desktop {bg} -> {corner} under the scrim; sheet ground {inside}")
 sys.exit(0 if dimmed and inside != corner else 1)
 PY
+}
+for _ in $(seq 25); do sheet_drawn >/dev/null && break; sleep 0.2; done
+sheet_drawn || fail "the desktop round the sheet is not dimmed, or the sheet not drawn"
 # The material is on the sheet (K63): a patch of the sidebar's empty lower part varies (the style kami's dotted paper);
 # step 8 checks the same patch is flat under a style without a texture.
 grain() {   # <ppm> <x> <y>: the standard deviation of a 32×32 patch's luminance
@@ -162,9 +167,10 @@ m = sum(v) / len(v)
 print(f"{(sum((a - m) ** 2 for a in v) / len(v)) ** 0.5:.2f}")
 PY
 }
-g=$(grain "$R/open.ppm" $((x + 24)) $((y + h - 64)))
+# (W102: the grouped sidebar fills its column, so the patch is the header's empty stretch left of the close button)
+g=$(grain "$R/open.ppm" $((x + w - 200)) $((y + 8)))
 python3 -I -c "import sys; sys.exit(0 if float('$g') > 0.5 else 1)" || fail "the sheet's sidebar shows no material (luminance deviation $g)"
-echo "material: the sidebar's ground varies by $g (kami's dotted paper)"
+echo "material: the header's ground varies by $g (kami's dotted paper)"
 echo "layer surface: kurashi-settings, Overlay, anchored on all edges, exclusive keyboard; ${w}x$h at $x,$y on $out ${sw}x$shh"
 shot kami-light
 
@@ -177,8 +183,8 @@ echo "idle: 0 frames in 3 s with the sheet open"
 # --- 3. a deep link through the daemon jumps the open sheet ------------------------------------------------------------
 Q goto layout
 K settings theme.pen.line | grep -q "moved to" || fail "kurashi settings did not reach the open sheet"
-for _ in $(seq 25); do [ "$(Q current)" = appearance ] && break; sleep 0.2; done
-[ "$(Q current)" = appearance ] || fail "the deep link did not open the pen's page ($(Q current))"
+for _ in $(seq 25); do [ "$(Q current)" = effects ] && break; sleep 0.2; done
+[ "$(Q current)" = effects ] || fail "the deep link did not open the pen's page ($(Q current))"
 [ "$(Q scrollY)" -gt 0 ] || fail "the deep link did not scroll to the pen's row"
 crop w32-pen
 echo "deep link: kurashi settings theme.pen.line jumped the open sheet (scroll $(Q scrollY))"
@@ -190,14 +196,14 @@ K set settings.window '"window"' | grep -q '^applied' || fail "settings.window w
 for _ in $(seq 50); do [ "$(Q host)" = window ] && break; sleep 0.2; done
 [ "$(Q host)" = window ] || fail "no re-host to the window ($(Q host))"
 sleep 0.5
-[ "$(Q current)" = appearance ] && [ "$(Q scrollY)" = "$y0" ] || fail "the window is on $(Q current) at $(Q scrollY), not appearance at $y0"
+[ "$(Q current)" = effects ] && [ "$(Q scrollY)" = "$y0" ] || fail "the window is on $(Q current) at $(Q scrollY), not effects at $y0"
 K set settings.window '"sheet"' | grep -q '^applied' || fail "settings.window sheet refused"
 for _ in $(seq 50); do [[ "$(Q host)" == sheet* ]] && break; sleep 0.2; done
 [[ "$(Q host)" == sheet* ]] || fail "no re-host back to the sheet ($(Q host))"
 sleep 0.5
-[ "$(Q current)" = appearance ] && [ "$(Q scrollY)" = "$y0" ] || fail "the sheet came back on $(Q current) at $(Q scrollY)"
+[ "$(Q current)" = effects ] && [ "$(Q scrollY)" = "$y0" ] || fail "the sheet came back on $(Q current) at $(Q scrollY)"
 kill -0 "$qs_pid" 2>/dev/null || fail "the app ended on a re-host"
-echo "re-host: sheet → window → sheet, the same process on appearance at scroll $y0"
+echo "re-host: sheet → window → sheet, the same process on effects (W102: the pen's page) at scroll $y0"
 
 # --- 5. the wave 32 rows in the sheet ---------------------------------------------------------------------------------
 apply '[{"set":"theme.texture.kind","value":"brush"},{"set":"theme.light.mode","value":"spotlight"},{"set":"theme.light.angle","value":20},{"set":"theme.light.beam","value":30},{"set":"theme.light.color","value":"warm"}]'
@@ -252,7 +258,7 @@ search_lands() {   # <expected focus prefix> <keys…>
 }
 search_lands texture: t e x t u r e period k i n d   # by its key: "Material" also names the blur's section row
 search_lands ink: t e x t space c o l o u r
-Q goto appearance
+Q goto effects   # W102: the pen is on Effects
 Q openChoice theme.pen.line
 sleep 0.5
 kp escape
@@ -299,19 +305,19 @@ apply '[{"set":"theme.texture.kind","value":"paint"},{"set":"theme.light.mode","
 rm -f "$R/pointer.fifo"; mkfifo "$R/pointer.fifo"
 timeout 120 python3 -I tools/bench/wl_pointer.py --serve < "$R/pointer.fifo" > "$R/pointer.log" 2>&1 & pids+=("$!")
 exec 4> "$R/pointer.fifo"
-# The beam follows the pointer: a patch of the sidebar's ground reads stronger with the pointer on it than with the pointer
+# The beam follows the pointer: a patch of the header's ground reads stronger with the pointer on it than with the pointer
 # on the other side of the sheet (outside the beam the relief keeps 30 %).
-px=$((x + 40)); py=$((y + h - 48))   # the sidebar's empty lower part: relief and nothing else
+px=$((x + w - 184)); py=$((y + 24))   # the header's empty stretch (W102: the sidebar is full): relief and nothing else
 echo "move $px $py" >&4
 sleep 1.5
 grim -t ppm -o HEADLESS-1 "$R/beam-on.ppm"
-echo "move $((x + w - 40)) $((y + 70))" >&4
+echo "move $((x + 40)) $((y + h - 40))" >&4   # the opposite corner
 sleep 1.5
 grim -t ppm -o HEADLESS-1 "$R/beam-off.ppm"
 on=$(grain "$R/beam-on.ppm" $((px - 16)) $((py - 16))); off=$(grain "$R/beam-off.ppm" $((px - 16)) $((py - 16)))
 python3 -I -c "import sys; sys.exit(0 if float('$on') > 1.3 * float('$off') else 1)" \
   || fail "the spotlight does not follow the pointer over the sheet (relief $on under the pointer, $off away from it)"
-echo "spotlight: the sidebar's relief reads $on under the pointer, $off with the pointer away"
+echo "spotlight: the header's relief reads $on under the pointer, $off with the pointer away"
 echo "move $((x + w * 2 / 3)) $((y + h / 2))" >&4
 sleep 1.5
 shot paint-spotlight
@@ -334,8 +340,8 @@ for style in sekai aqua; do
   shot "$style"
   if [ "$style" = sekai ]; then   # no texture in sekai: the same patch is flat
     grim -t ppm -o HEADLESS-1 "$R/flat.ppm"
-    g=$(grain "$R/flat.ppm" $((x + 24)) $((y + h - 64)))
-    python3 -I -c "import sys; sys.exit(0 if float('$g') < 0.3 else 1)" || fail "the sidebar varies by $g under sekai, which has no texture"
+    g=$(grain "$R/flat.ppm" $((x + w - 200)) $((y + 8)))
+    python3 -I -c "import sys; sys.exit(0 if float('$g') < 0.3 else 1)" || fail "the header varies by $g under sekai, which has no texture"
     echo "material: none under sekai (deviation $g)"
   fi
 done

@@ -56,3 +56,4 @@ ColorFade 1.0 ColorFade.qml
 TextFx 1.0 TextFx.qml
 TextSpawnAll 1.0 TextSpawnAll.qml
 MenuCard 1.0 MenuCard.qml
+SettingsLink 1.0 SettingsLink.qml

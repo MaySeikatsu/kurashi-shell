@@ -2047,3 +2047,16 @@ Home-Manager: `programs.kurashi.anki.enable` (Anki with AnkiConnect, mpv), `pack
 user unit, hidden unless `service.hidden = false`); evaluated by `nix/tests/anki-eval.nix`. `preview = true` until a
 real collection has been used (open points in the brief's "Built").
 
+## K173 — Settings sorted: a page catalogue in the schema, groups, Advanced per card (session 37, W102, I595 I596 I598 I573)
+**Settings has a page catalogue in the schema** (W102). Groups, the pages' order, names, icons, related pages and the
+action a page opens, and the sections' order, names and icons live in `kurashi_schema::v1::CATALOGUE`, checked against
+the keys at build (a key may only name a listed page and section; a listed one must be used). Keys keep their place in
+their own `#[kurashi(page, section, advanced)]`. `schema.settings` publishes `groups`, a page's `group`, `icon`,
+`related`, `open`, a section's `icon`. Settings draws its sidebar, icons and related links from it and keeps no map of its
+own. The tree: Look (Appearance, Effects, Fonts, Motion), Shell (Bars and layout, Island, Quick settings, Sidebars,
+Dock, Desktop, Launcher, Notifications), System (Windows and apps, Power, Accessibility, Keys), Mods. A tuning knob is
+Advanced; a card opens its own Advanced rows ("More settings (n)"); search shows Advanced hits and tags them.
+Evidence: KDE System Settings' headed categories, macOS's per-pane "Advanced…", Windows/COSMIC "related settings"
+(§2); the inbox lines I595, I596, I598.
+**Contract.** `schema.settings` gains `groups`, pages' `group`/`icon`/`related`/`open`, sections' `icon` (PROTOCOL, golden fixture). Every old page id still opens.
+

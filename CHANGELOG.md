@@ -8,6 +8,8 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-11-28
+
 ### Added
 - **Anki, a new mod (work in progress).** Review your due cards from the bar, the sidebar, a card or the Island by
   keyboard (Space shows the answer, 1–4 grade, U undoes), drawn as Anki draws them — readings over kanji, cloze, colours,
@@ -15,6 +17,14 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   editing in place, Add with Anki's duplicate check (`> anki add <word>`), the clock's day marks. The mod starts Anki
   hidden when needed and syncs after a session; Home-Manager's `programs.kurashi.anki` ships Anki with AnkiConnect and
   can run it as a user service.
+
+### Changed
+- **Settings, sorted.** The pages stand in groups — Look, Shell, System, Mods — with Effects, Quick settings and Windows
+  and apps as pages of their own; tuning knobs are under Advanced, and every section ends with "More settings (n)" for
+  its own Advanced rows. Search finds Advanced settings too and tags them. Pages open what they set up ("Open the
+  island's card"), and cards link to their settings. The Sidebars page is one line per side (its button, Open, its key);
+  Bars and layout picks the edge from the screen's strips. A mod's page shows its icon; mod panels in lists read by
+  name. Old page names still open the right page.
 
 ### Fixed
 - **A card or sidebar opened by a key bind takes the keyboard.** Notes, tasks, the AI's prompt, the timer's minutes and

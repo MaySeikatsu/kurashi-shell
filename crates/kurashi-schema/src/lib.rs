@@ -37,6 +37,7 @@
 
 extern crate self as kurashi_schema;
 
+mod catalogue;
 mod error;
 mod generate;
 mod leaf;
@@ -48,6 +49,7 @@ pub mod v1;
 #[doc(hidden)]
 pub mod __private;
 
+pub use catalogue::{Catalogue, Group, Open, Page, Section};
 pub use error::{SchemaError, ValidationError};
 pub use generate::{control_kind, docs_markdown, example_toml, i18n_en, settings_meta, toml_value};
 pub use kurashi_schema_derive::KurashiSchema;

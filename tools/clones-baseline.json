@@ -157,10 +157,10 @@
    "settings/pages/ChangedPage.qml": 2,
    "settings/pages/ModsPage.qml": 3,
    "settings/pages/ProfilesPage.qml": 3,
-   "settings/pages/SettingsPages.qml": 3,
+   "settings/pages/SettingsPages.qml": 2,
    "settings/shell.qml": 2
   },
-  "windows": 1111
+  "windows": 1110
  },
  "rs": {
   "files": {

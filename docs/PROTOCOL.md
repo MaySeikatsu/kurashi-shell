@@ -200,6 +200,14 @@ fillet goes. Fixture: `fixtures/ipc/server/snap_runtime_layout.json`.
   rows, control kinds, couplings). Shape owned by `kurashi-schema`, frozen with it.
   Mod settings (K22) add one page per enabled mod with settings: id `mods.<id>`, `label` = the
   manifest name (i18n key or plain text); a disabled mod's keys carry `reason: "mods.disabled"`.
+  W102 (the schema's page catalogue, `kurashi_schema::v1::CATALOGUE`; docs/ux/settings-rework.md): the document gains
+  `groups: [{id, label}]` (the sidebar's headings in order: `look`, `shell`, `system`; `label` = `settings.group.<id>`);
+  each core page `group`, `icon` (a Material Symbols name), `related: [page ids]` and, where the page configures a
+  surface, `open: {action, args}` (the action that shows it: `appearance.open`, `island.expand`, `quick.toggle`,
+  `layout.toggle {target: "dock"}`, `launcher.toggle`, `notifications.center`); each core section `icon`. Pages and
+  sections come in the catalogue's order. A mod's page has none of these (Settings puts it in its Mods group). New page
+  ids `effects`, `quick`, `windows`; every earlier page id stays. Pinned by
+  `crates/kurashi-schema/tests/golden/settings_meta.json`.
 - **`mods` document** (K25, session 5 — implemented in wave 10): entries gain `running: bool` and, for
   enabled native mods, `qml: {"<provide>": "<file url>"}` (K26); `state` `disabled` means *loaded, off*.
   Loaded/on are config lists `mods.loaded` / `mods.enabled` (MODS.md "States"); actions `mod.load`,

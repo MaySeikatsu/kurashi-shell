@@ -176,6 +176,17 @@ Singleton {
         return out
     }
     // Whether a mod is on (`enabled`); a loaded mod that is off, and a mod not loaded, are not.
+    // A list entry no offer names now (W102 review): a mod's panel or widget (`mod:<id>[:<part>]`) whose mod is off reads as
+    // the mod's name ("AI", or "Tasks › today" for a part not named after the mod), as the Add… list names it while the mod
+    // is on; anything else as it is.
+    function entryName(v) {
+        var m = /^mod:([^:]+)(?::(.+))?$/.exec(String(v))
+        if (!m) return String(v)
+        var e = modEntry(m[1])
+        var name = e && e.name ? I18n.tr(e.name)
+            : I18n.has("mods." + m[1] + ".name") ? I18n.tr("mods." + m[1] + ".name") : m[1]
+        return m[2] && m[2] !== m[1] ? name + " › " + m[2] : name
+    }
     function modEntry(id) {
         var list = (mods && mods.mods) || []
         for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]
@@ -306,7 +317,7 @@ Singleton {
         var h = rowOf("edges.top.start")
         var ch = h && h.row.choices ? h.row.choices : []
         for (var i = 0; i < ch.length; i++) if (ch[i].value === id) return I18n.tr(ch[i].label)
-        return String(id)
+        return entryName(id)
     }
     // The edges that have no bar on an output (where `layout.bar.move` can take the bar).
     function freeEdges(output) {

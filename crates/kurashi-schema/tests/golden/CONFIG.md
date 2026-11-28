@@ -4,652 +4,41 @@
 
 Keys are flat and dotted; in `config.toml` the last segment is the key and the rest is the table (`bar.height` → `[bar] height = …`). Per-output keys may also be set under `[outputs."<name>".<table>]`.
 
-## Layout
-
-### Layout
-
-#### `layout.draw` — Draw mode
-
-How the bars, the dock, the sidebars and the island meet the screen's edges and each other. Floating: a gap away from everything, every corner rounded, with the look's shadow. Dynamic: flush on the edge (or the frame, or a bar), joined to it by rounded fillets. Connected: flush and joined with straight corners. A component set to its own mode keeps it.
-
-- type: `choice` · default: `"dynamic"`
-- choices: `"floating"` | `"dynamic"` | `"connected"`
-- since schema v3
-
-#### `layout.reveal_delay` — Reveal delay
-
-How long the pointer rests on an edge before what shows on hover comes out; an edge another screen touches waits twice as long.
-
-- type: `int` · default: `250`
-- range: `0..=1000`, step `50` (ms)
-- since schema v3
-
-#### `bar.height` — Bar height
-
-Thickness of every bar in logical pixels (its width on a left or right edge), and of an edge's modules.
-
-- type: `int` · default: `32`
-- range: `16..=96`, step `2` (px)
-- per-output
-
-#### `bar.popups` — Cards open
-
-Where the card a bar module opens comes out: under the module that was clicked, or at the bar's centre, under the island.
-
-- type: `choice` · default: `"module"`
-- choices: `"module"` | `"centre"`
-- since schema v7
-
-#### `bar.popups_other` — Modules that open the other way
-
-These modules' cards open at the bar's centre while cards open under their module, or under their module while cards open at the centre.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- since schema v7
-
-#### `bar.popups_follow` — Cards follow the pointer
-
-A card that a click, a key or the command line opened moves to the screen the pointer goes to and opens there again, under the same module where that screen's bar has it. What a hover opened closes as the pointer leaves, and sidebars stay on their screen.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `bar.card_max_height` — Card height at most
-
-The tallest a card grows, as a share of its screen's height; what it holds beyond that scrolls inside it.
-
-- type: `int` · default: `50`
-- range: `20..=100`, step `5` (%)
-- since schema v7
-
-#### `bar.card_max_width` — Card width at most
-
-The widest a card grows, as a share of its screen's width; a card never gets narrower than its content needs to stay usable, so on a narrow screen this can be exceeded.
-
-- type: `int` · default: `33`
-- range: `20..=100`, step `1` (%)
-- since schema v7
-
-#### `bar.card_large_width` — Large card width
-
-How wide a large card is, as a share of its screen's width. A large card opens at the bar's centre: a module's card that asks for the room (the wallpaper picker), and the modules listed under "Modules that open large".
-
-- type: `int` · default: `60`
-- range: `30..=100`, step `5` (%)
-- advanced
-
-#### `bar.card_large_height` — Large card height
-
-How tall a large card is, as a share of its screen's height.
-
-- type: `int` · default: `45`
-- range: `20..=95`, step `5` (%)
-- advanced
-
-#### `bar.popups_large` — Modules that open large
-
-These modules' cards open as a large card at the bar's centre instead of at their usual size.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- advanced
-
-#### `bar.card_keep_loaded` — Keep a closed card ready
-
-A card that has closed keeps what it showed for a minute, off screen, so it opens again at once and at its size. It costs its memory for that minute, and what it watches stays watched. Off: a closed card is gone at once and is made again each time it opens.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `bar.hover` — On hover
-
-What resting the pointer on a bar module opens: its small preview, its card (a module without a card shows its preview), or its menu, as a right click does. What a hover opened closes when the pointer has left the module and what it opened; what a click opened stays.
-
-- type: `choice` · default: `"preview"`
-- choices: `"preview"` | `"card"` | `"menu"`
-- since schema v7
-
-#### `bar.hover_preview` — Modules that show their preview on hover
-
-These modules show their preview whatever the bar does on hover. A module's menu sets it too (On hover).
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- since schema v7
-
-#### `bar.hover_card` — Modules that open their card on hover
-
-These modules open their card whatever the bar does on hover.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- since schema v7
-
-#### `bar.hover_menu` — Modules that open their menu on hover
-
-These modules open their menu whatever the bar does on hover.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- since schema v7
-
-### Frame
-
-#### `layout.frame.enabled` — Screen frame
-
-A band round the screen that the bars, the dock and the sidebars stand on, its inner corners rounded.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v3
-
-#### `layout.frame.thickness` — Frame thickness
-
-- type: `int` · default: `8`
-- range: `2..=32`, step `1` (px)
-- only while `layout.frame.enabled == true`
-- since schema v3
-
-#### `layout.frame.reserve` — Windows keep clear of the frame
-
-Windows tile inside the frame. Off: the frame is drawn over the windows' edges.
-
-- type: `bool` · default: `true`
-- only while `layout.frame.enabled == true`
-- since schema v3
-
-### Groups
-
-#### `layout.groups` — Groups
-
-Modules and sections that stand together: on a bar one framed block, in a one-column sidebar one card, with pages one tab. A bar zone or a sidebar names a group as `group:<id>` in its list; its members are the ids it holds, in order. Accordion: on a bar the group shows its first member until the pointer or the keyboard comes to it.
-
-- type: `records` · default: `[]`
-- since schema v7
-
-### Top edge
-
-#### `edges.top.bar` — Bar
-
-A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
-
-- type: `bool` · default: `true`
-- per-output
-- since schema v3
-
-#### `edges.top.visibility` — Visibility
-
-Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
-
-- type: `choice` · default: `"always"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- per-output
-- since schema v3
-
-#### `edges.top.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `edges.top.visibility != "hidden"`
-- per-output
-- since schema v3
-
-#### `edges.top.draw` — Draw mode
-
-Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- per-output
-- since schema v3
-
-#### `edges.top.start` — Start
-
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
-
-- type: `string_list` · default: `["sidebar_left", "workspaces", "windows"]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.top.center` — Centre
-
-The modules in the middle of the edge, in order.
-
-- type: `string_list` · default: `["island"]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.top.end` — End
-
-The modules at the end of the edge (the right, or the bottom of a side edge), in order.
-
-- type: `string_list` · default: `["volume", "mods", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-### Bottom edge
-
-#### `edges.bottom.bar` — Bar
-
-A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v3
-
-#### `edges.bottom.visibility` — Visibility
-
-Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
-
-- type: `choice` · default: `"always"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- per-output
-- since schema v3
-
-#### `edges.bottom.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `edges.bottom.visibility != "hidden"`
-- per-output
-- since schema v3
-
-#### `edges.bottom.draw` — Draw mode
-
-Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- per-output
-- since schema v3
-
-#### `edges.bottom.start` — Start
-
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.bottom.center` — Centre
-
-The modules in the middle of the edge, in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.bottom.end` — End
-
-The modules at the end of the edge (the right, or the bottom of a side edge), in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-### Left edge
-
-#### `edges.left.bar` — Bar
-
-A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v3
-
-#### `edges.left.visibility` — Visibility
-
-Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
-
-- type: `choice` · default: `"always"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- per-output
-- since schema v3
-
-#### `edges.left.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `edges.left.visibility != "hidden"`
-- per-output
-- since schema v3
-
-#### `edges.left.draw` — Draw mode
-
-Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- per-output
-- since schema v3
-
-#### `edges.left.start` — Start
-
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.left.center` — Centre
-
-The modules in the middle of the edge, in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.left.end` — End
-
-The modules at the end of the edge (the right, or the bottom of a side edge), in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-### Right edge
-
-#### `edges.right.bar` — Bar
-
-A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v3
-
-#### `edges.right.visibility` — Visibility
-
-Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
-
-- type: `choice` · default: `"always"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- per-output
-- since schema v3
-
-#### `edges.right.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `edges.right.visibility != "hidden"`
-- per-output
-- since schema v3
-
-#### `edges.right.draw` — Draw mode
-
-Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- per-output
-- since schema v3
-
-#### `edges.right.start` — Start
-
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.right.center` — Centre
-
-The modules in the middle of the edge, in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-#### `edges.right.end` — End
-
-The modules at the end of the edge (the right, or the bottom of a side edge), in order.
-
-- type: `string_list` · default: `[]`
-- choices: from `modules` (resolved at runtime)
-- per-output
-- since schema v3
-
-### Workspaces
-
-#### `modules.workspaces.empty` — Show empty workspaces
-
-Off: only the workspaces with windows and the one you are on.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `modules.workspaces.marks` — Marks
-
-- type: `choice` · default: `"look"`
-- choices: `"look"` | `"numbers"` | `"dots"`
-- since schema v7
-
-#### `modules.workspaces.motion` — Switching animation
-
-The lit mark travels to the workspace you switch to: liquid (it draws out and flows over), stretch (its front runs ahead, its back catches up) or slide. The wobble follows the motion settings.
-
-- type: `choice` · default: `"goo"`
-- choices: `"goo"` | `"stretch"` | `"slide"` | `"off"`
-- since schema v7
-
-#### `modules.workspaces.scroll` — Scroll to switch
-
-The mouse wheel over the workspaces moves to the next or the previous one.
-
-- type: `bool` · default: `false`
-- since schema v7
-
-#### `modules.workspaces.previews` — Hover previews
-
-Resting on a workspace shows what it held when you last saw it. The pictures stay in memory, for this session.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-### Windows
-
-#### `modules.windows.max` — Most windows shown
-
-The rest go under "+N". 0: as many as the bar has room for.
-
-- type: `int` · default: `0`
-- range: `0..=24`, step `1`
-- since schema v7
-
-#### `modules.windows.middle_close` — Middle click closes
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `modules.windows.previews` — Hover previews
-
-Resting on a window shows it as you last saw it, with its title. The pictures stay in memory, for this session.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-### Control centre
-
-#### `quick.style` — Control centre look
-
-A card as the shell's other cards: joined to its bar, in the look's material and outline (a look may draw its own flyout instead). Or a phone: a status row with the time, a greeting and keycap tiles inside a phone's frame.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"phone"`
-- advanced
-- since schema v7
-
-#### `quick.tiles` — Control centre tiles
-
-The controls the control centre shows as tiles, in order. Each is also a module of its own that a bar, a side bar or an edge group can show. The centre's edit key changes this list too. Mods' tiles follow these. The levels and the session row are wide tiles, drawn after the others in their own order. `audio` is the old name of `volume` (sound) and still places it.
-
-- type: `string_list` · default: `["wifi", "bluetooth", "focus", "volume", "power", "brightness", "caffeine", "nightlight", "recorder", "darkmode", "volume_level", "brightness_level", "session"]`
-- choices: from `quick.tiles` (resolved at runtime)
-- since schema v7
-
-#### `quick.click.wifi` — A click on Wi-Fi
-
-Opens its card (the networks), or switches the radio on or off.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.bluetooth` — A click on Bluetooth
-
-Opens its card (the devices), or switches the adapter on or off.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.focus` — A click on Focus
-
-Opens its card (how long), or switches do not disturb on or off.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.volume` — A click on sound
-
-Opens its card (outputs, inputs, what plays), or mutes and unmutes the output, as the media key does.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.mic` — A click on the microphone
-
-Opens its card (the inputs), or mutes and unmutes the microphone.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.power` — A click on power
-
-Opens its card (the battery and the profiles), or switches the power saver on or off.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.caffeine` — A click on keep awake
-
-Opens its card, or keeps the screen awake and lets it sleep again.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.nightlight` — A click on night light
-
-Opens its card (the warmth and the schedule), or switches the night light on or off.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.darkmode` — A click on dark mode
-
-Opens its card, or switches between light and dark.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.airplane` — A click on airplane mode
-
-Opens its card (with Wi-Fi), or switches every radio off or on.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.click.recorder` — A click on the recorder
-
-Opens its card (start and stop, which screen, the sound, where the file goes), also while a recording runs; or starts and stops recording at once.
-
-- type: `choice` · default: `"card"`
-- choices: `"card"` | `"switch"`
-- since schema v7
-
-#### `quick.value.wifi` — Wi-Fi shows the network
-
-The network's name beside the Wi-Fi mark on the bar.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `quick.value.volume` — Sound shows the level
-
-The output's level beside the sound mark on the bar.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `quick.value.power` — Power shows the charge
-
-The battery's charge beside the power mark on the bar.
-
-- type: `bool` · default: `true`
-- since schema v7
-
 ## Appearance
 
-### Colors
+### Colours
 
 #### `theme.style` — Style
 
-A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how things look, never where they are (K53).
+A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how things look, never where they are.
 
 - type: `string` · default: `"washi"`
 - choices: from `styles` (resolved at runtime)
 
 #### `theme.look` — Look
 
-The form and feel of the interface without its colours: chrome, corners, material, motion, type and its art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to override it (K53).
+The form and feel of the interface without its colours: chrome, corners, material, motion, type and its art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to override it.
 
 - type: `string` · default: `"kanso"`
 - choices: from `looks` (resolved at runtime)
 
 #### `theme.colors.palette` — Palette
 
-Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to override it (K53).
+Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to override it.
 
 - type: `string` · default: `"wa-iro"`
 - choices: from `palettes` (resolved at runtime)
 
 #### `theme.colors.scheme` — Light or dark
 
-Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a style makes it follow the style; "Back to …" returns to your own choice (K55).
+Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a style makes it follow the style; "Back to …" returns to your own choice.
 
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"wallpaper"` | `"dark"` | `"light"`
 
 #### `theme.colors.extraction` — Wallpaper colours
 
-How the wallpaper's colours become the palette. Tone-matched builds calm tones around its main colour; Vibrant the same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts these hues (I455).
+How the wallpaper's colours become the palette. Tone-matched builds calm tones around its main colour; Vibrant the same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts these hues.
 
 - type: `choice` · default: `"tone_matched"`
 - choices: `"tone_matched"` | `"vibrant"` | `"prominent"` | `"mixed"`
@@ -669,91 +58,12 @@ The icons of apps in the dock, the bar's window list, the tray, the launcher and
 - type: `choice` · default: `"original"`
 - choices: `"original"` | `"ink"` | `"tones"` | `"palette"`
 
-#### `theme.colors.real_palettes` — Terminals keep their own palette
-
-Terminals and the tools that run in them (fzf, Neovim, Helix, Zellij) wear a published theme as its authors made it, the 16 terminal colours included, instead of colours derived from the shell's: the palette the shell wears when it has such colours, else the published one closest to the shell's colours. Off under high contrast and the colour-blind aids, which need the shell's own colours.
-
-- type: `bool` · default: `false`
-
 #### `theme.colors.chrome_fill` — Chrome fill
 
-What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so they stay legible. The gradient below can run over either (I456).
+What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so they stay legible. The gradient below can run over either.
 
 - type: `choice` · default: `"neutral"`
 - choices: `"neutral"` | `"strong"`
-
-#### `theme.colors.gradient.on` — Gradient
-
-The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or every screen), in the pattern below; text stays legible over all of it (I460).
-
-- type: `bool` · default: `false`
-
-#### `theme.colors.gradient.colours` — Gradient colours
-
-Tones: the strong colour from darker to lighter. Colours: the palette's accent, secondary and tertiary run into each other (with the wallpaper's Mixed colours, the picture's own).
-
-- type: `choice` · default: `"tones"`
-- choices: `"tones"` | `"colours"`
-- only while `theme.colors.gradient.on == true`
-
-#### `theme.colors.gradient.pattern` — Pattern
-
-Linear runs from one edge to the other; radial from the middle out; watercolour lays large soft pools that bleed into each other; the wallpaper under it gives every spot the colour of the picture right behind it, softened.
-
-- type: `choice` · default: `"linear"`
-- choices: `"linear"` | `"radial"` | `"watercolour"` | `"wallpaper"`
-- only while `theme.colors.gradient.on == true`
-
-#### `theme.colors.gradient.auto_angle` — Angle from the wallpaper
-
-The gradient turns so its darker side lies where the wallpaper is lighter and its lighter side where the wallpaper is darker, so the chrome stands out from the picture behind it (no dark on dark, no light on light). Without a wallpaper picture the angle below is used.
-
-- type: `bool` · default: `true`
-- only while `theme.colors.gradient.on == true`
-- only while `theme.colors.gradient.pattern == "linear"`
-
-#### `theme.colors.gradient.angle` — Angle
-
-The direction a linear gradient runs in.
-
-- type: `int` · default: `35`
-- range: `0..=359`, step `5` (°)
-- only while `theme.colors.gradient.on == true`
-- only while `theme.colors.gradient.pattern == "linear"`
-- only while `theme.colors.gradient.auto_angle == false`
-
-#### `theme.colors.gradient.spread` — Range of tones
-
-How far the darker and the lighter tone lie apart; text stays legible on both.
-
-- type: `int` · default: `12`
-- range: `2..=30`, step `1` (%)
-- only while `theme.colors.gradient.on == true`
-- only while `theme.colors.gradient.colours == "tones"`
-
-#### `theme.colors.gradient.softness` — Softness
-
-How gently one colour runs into the next (under the wallpaper pattern: how much the picture is blurred).
-
-- type: `int` · default: `85`
-- range: `0..=100`, step `5` (%)
-- only while `theme.colors.gradient.on == true`
-
-#### `theme.colors.gradient.size` — Pool size
-
-How large the watercolour's pools are.
-
-- type: `int` · default: `420`
-- range: `120..=1600`, step `20` (px)
-- only while `theme.colors.gradient.on == true`
-- only while `theme.colors.gradient.pattern == "watercolour"`
-
-#### `theme.colors.gradient.span_outputs` — Across all screens
-
-One gradient over every screen together, as they stand side by side; off, each screen has its own.
-
-- type: `bool` · default: `true`
-- only while `theme.colors.gradient.on == true`
 
 #### `theme.colors.contrast` — Contrast
 
@@ -777,83 +87,6 @@ The colours lean a little toward the season's own — winter blue, sakura, fresh
 - type: `bool` · default: `false`
 - advanced
 
-#### `theme.colors.media.follow` — Dynamic Media Color
-
-The shell and the apps that follow its theme take the colours of the track playing now. Your palette and light or dark stay as they are: turn this off and they are back.
-
-- type: `bool` · default: `false`
-
-#### `theme.colors.media.apps` — Apps follow too
-
-Apps cannot blend, so each track changes their colours at once and some of them reload. Off, only the shell takes the track's colours and the apps keep your palette.
-
-- type: `bool` · default: `true`
-- only while `theme.colors.media.follow == true`
-
-#### `theme.colors.media.tone` — Light or dark
-
-The cover's own colours, as the Now Playing card shows them, or your light or dark in the cover's hue. Text is kept readable either way.
-
-- type: `choice` · default: `"cover"`
-- choices: `"cover"` | `"keep"`
-- only while `theme.colors.media.follow == true`
-
-#### `theme.colors.media.blend` — Change of colour
-
-How the shell goes from one track's colours to the next. Round the colour wheel passes through the colours between them, the short way or the long way.
-
-- type: `choice` · default: `"fade"`
-- choices: `"fade"` | `"wheel_closest"` | `"wheel_furthest"` | `"direct"`
-- only while `theme.colors.media.follow == true`
-
-#### `theme.colors.media.blend_ms` — Length of the change
-
-The colour wheel takes half as long again, as it has further to go.
-
-- type: `int` · default: `1200`
-- range: `200..=4000`, step `100` (ms)
-- only while `theme.colors.media.follow == true`
-- only while `theme.colors.media.blend != "direct"`
-
-#### `theme.colors.media.card` — Now Playing card
-
-The card with the cover and the titles keeps the cover's own colours and changes with the track at once. Or it changes over the same time as the shell does; or it takes the shell's colours instead of the cover's.
-
-- type: `choice` · default: `"cover"`
-- choices: `"cover"` | `"blend"` | `"theme"`
-- only while `theme.colors.media.follow == true`
-- advanced
-
-#### `theme.colors.wallpaper_grade.enabled` — Wallpaper Color Grade
-
-Recolours the wallpaper to the theme's colours whenever they change, by Dynamic Media Color too. The picture's detail stays and the file itself is never changed: turn this off and it is back. Needs the Wallpaper mod.
-
-- type: `bool` · default: `false`
-
-#### `theme.colors.wallpaper_grade.mode` — How it recolours
-
-Automatic matches a colourful picture's colours to the theme's, and runs a nearly colourless one through them from shadows to highlights.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"match"` | `"balance"` | `"gradient"` | `"palette"`
-- only while `theme.colors.wallpaper_grade.enabled == true`
-
-#### `theme.colors.wallpaper_grade.strength` — Strength
-
-From the original picture to fully recoloured.
-
-- type: `float` · default: `1.0`
-- range: `0.0..=1.0`, step `0.05`
-- only while `theme.colors.wallpaper_grade.enabled == true`
-
-#### `theme.colors.wallpaper_grade.lightness` — Follow the theme's brightness
-
-Off keeps the picture's own light and dark. Higher lets a dark theme darken the picture and a light one brighten it.
-
-- type: `float` · default: `0.0`
-- range: `0.0..=1.0`, step `0.05`
-- only while `theme.colors.wallpaper_grade.enabled == true`
-
 #### `theme.colors.oled` — Pure black (OLED)
 
 Pure-black grounds on dark schemes.
@@ -863,7 +96,7 @@ Pure-black grounds on dark schemes.
 
 #### `theme.colors.ink` — Text colour
 
-The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted (K60).
+The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted.
 
 - type: `choice` · default: `"palette"`
 - choices: `"palette"` | `"blue"` | `"black"` | `"sepia"` | `"red"` | `"green"` | `"violet"` | `"custom"`
@@ -874,178 +107,6 @@ Used in light and dark alike, adjusted only as far as legibility needs.
 
 - type: `color` · default: `"#2b4a8b"`
 - only while `theme.colors.ink == "custom"`
-
-#### `theme.export` — Apps that follow
-
-Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors, browsers, Discord, Spotify, Obsidian and the compositors (K49). Each one needs one line in its own config to read the file; Settings shows it.
-
-- type: `string_list` · default: `[]`
-- choices: from `theme.export` (resolved at runtime)
-
-#### `theme.export_fonts` — Fonts in apps
-
-The apps that follow take the shell's fonts: its font for GTK, Qt and KDE apps, Vesktop, Obsidian and the interface of Zen and Firefox (and the fonts their pages fall back to); its monospaced font (Monospaced font in Fonts) for the terminals (Ghostty, Kitty, WezTerm, Foot, Alacritty) and the desktop's code font. Each terminal keeps its size. Apps whose font lives in a file of your own (Spotify's user.css, Zed's settings) keep theirs, and Settings says so. Off: every app keeps its own.
-
-- type: `bool` · default: `false`
-
-#### `theme.export_fonts_pages` — Websites too
-
-Pages in Zen and Firefox use the shell's fonts instead of their own. Sites that draw their icons with a font show words or boxes where the icons were. After a restart of the browser.
-
-- type: `bool` · default: `false`
-- only while `theme.export_fonts == true`
-
-#### `theme.window_frame` — Window frames
-
-The compositors that follow (niri, Hyprland, MangoWM, sway) draw a frame round every window: the accent round the focused one, the outline round the others, as wide as the shell's outline. Off: each keeps its own frame setting and only takes the colours.
-
-- type: `bool` · default: `false`
-- since schema v7
-
-#### `theme.window_frame_color` — Window frame colour
-
-The colour round the focused window, on the compositors that follow (niri, Hyprland, MangoWM, sway): the accent, the shell's outline ink, so that frames and the shell's outlines are one colour, or a colour of the palette. Unfocused windows keep the outline; a window asking for attention keeps the error colour.
-
-- type: `choice` · default: `"accent"`
-- choices: `"accent"` | `"shell_outline"` | `"secondary"` | `"tertiary"` | `"outline"` | `"on_surface"`
-
-#### `theme.browser_material` — Material in browsers
-
-Zen and Firefox take the material on their sidebar and toolbar, as a tile, with the shell's corners. A tile is opaque, so it is left out while Translucent browser is on. A browser reads its chrome at start: it shows after a restart.
-
-- type: `bool` · default: `true`
-- only while `theme.texture.kind != "none"`
-- only while `theme.browser_translucent == false`
-
-#### `theme.browser_material_strength` — Material strength in browsers
-
-How strongly the tile reads on the browser's chrome, against the shell's own: chrome has little text on it, so it can take more than a terminal. After a restart of the browser.
-
-- type: `float` · default: `1.6`
-- range: `0.4..=3.0`, step `0.1`
-- only while `theme.texture.kind != "none"`
-- only while `theme.browser_translucent == false`
-- only while `theme.browser_material == true`
-
-#### `theme.browser_translucent` — Translucent browser
-
-Zen's and Firefox's own interface lets what is under the window show. Zen needs its transparency setting, written to a linked profile. After a restart.
-
-- type: `bool` · default: `false`
-
-#### `theme.browser_translucent_pages` — Translucent pages
-
-Pages without a background of their own show what is under the window too. Many sites assume a white page, so this is an opt-in of its own. After a restart.
-
-- type: `bool` · default: `false`
-- only while `theme.browser_translucent == true`
-
-#### `theme.inactive_transparent` — See-through unfocused windows
-
-The compositors that follow make every window but the focused one a little transparent (niri, Hyprland and MangoWM; sway has no setting for it). Off: each keeps its own.
-
-- type: `bool` · default: `false`
-- since schema v7
-
-#### `theme.inactive_opacity` — Unfocused opacity
-
-- type: `float` · default: `0.9`
-- range: `0.5..=1.0`, step `0.05`
-- only while `theme.inactive_transparent == true`
-- since schema v7
-
-#### `theme.window_animations` — Window animations
-
-The compositors that follow open, close and move windows with the shell's motion: niri on its springs, Hyprland and MangoWM on its curve and duration (sway has none). Off: each keeps its own.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `theme.window_titlebars` — Titlebars
-
-The compositors that draw titlebars give them the shell's colours and font: sway its own, Hyprland through the hyprbars plugin (it must be loaded). niri and MangoWM draw none: the apps draw theirs, in the colours GTK and Qt follow. Off: each keeps its own.
-
-- type: `bool` · default: `false`
-- since schema v7
-
-#### `theme.icon_theme` — Icons for apps
-
-The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each app's own choice (I183).
-
-- type: `string` · default: `""`
-- choices: from `icon_themes` (resolved at runtime)
-
-### Colour flow
-
-#### `theme.colors.flow.on` — Colour flow
-
-Colours move: the chrome's gradient drifts, the frame's outline and its glow run through colours. It draws frames while it runs, so it is off by default and stops with the motion profile None and with reduced motion.
-
-- type: `bool` · default: `false`
-- only while `theme.motion.profile != "none"`
-- forced to `false` while `a11y.reduce_motion` is on
-- since schema v7
-
-#### `theme.colors.flow.when` — Runs
-
-Always; only while a card, a sidebar or the launcher is open; or only while music plays.
-
-- type: `choice` · default: `"active"`
-- choices: `"always"` | `"active"` | `"media"`
-- only while `theme.colors.flow.on == true`
-- since schema v7
-
-#### `theme.colors.flow.pattern` — Pattern
-
-Drift: the colours travel slowly along the line and across the gradient. Breathe: they swell and fade. Cycle: they turn round the colour wheel. Chase: a light runs along the line.
-
-- type: `choice` · default: `"drift"`
-- choices: `"drift"` | `"breathe"` | `"cycle"` | `"chase"`
-- only while `theme.colors.flow.on == true`
-- since schema v7
-
-#### `theme.colors.flow.colours` — Colours
-
-Tones: the accent from darker to lighter. Palette: the accent, the secondary and the tertiary run into each other. Rainbow: the whole wheel.
-
-- type: `choice` · default: `"palette"`
-- choices: `"tones"` | `"palette"` | `"rainbow"`
-- only while `theme.colors.flow.on == true`
-- since schema v7
-
-#### `theme.colors.flow.gradient` — Gradient
-
-The chrome's gradient moves (while the gradient is on).
-
-- type: `bool` · default: `true`
-- only while `theme.colors.flow.on == true`
-- only while `theme.colors.gradient.on == true`
-- since schema v7
-
-#### `theme.colors.flow.outline` — Frame outline
-
-The frame's outline and the outline of what is joined to it move through the colours; a hand-drawn stroke keeps its strokes and takes the colour.
-
-- type: `bool` · default: `true`
-- only while `theme.colors.flow.on == true`
-- since schema v7
-
-#### `theme.colors.flow.glow` — Glow
-
-The frame's glow and the Glow chrome's light move through the colours.
-
-- type: `bool` · default: `true`
-- only while `theme.colors.flow.on == true`
-- since schema v7
-
-#### `theme.colors.flow.speed` — Speed
-
-1 is one round in about twelve seconds.
-
-- type: `float` · default: `1.0`
-- range: `0.25..=4.0`, step `0.25`
-- only while `theme.colors.flow.on == true`
-- since schema v7
 
 ### Shape
 
@@ -1061,6 +122,7 @@ Corner style of bars, popups and the island.
 The screen's corners follow the frame's: its corner radius plus its thickness on a framed screen, so the band keeps one width round the corner (a square look leaves them square). Off: they take their own size below.
 
 - type: `bool` · default: `true`
+- advanced
 - since schema v5
 
 #### `theme.shape.screen_corners` — Screen corners
@@ -1070,10 +132,11 @@ Rounds the corners of every screen by this many pixels (0 = square, as the panel
 - type: `int` · default: `0`
 - range: `0..=48`, step `2` (px)
 - only while `theme.shape.screen_corners_follow == false`
+- advanced
 
 #### `theme.shape.radius` — Corner radius
 
-The one radius every corner follows (K74, K96): panels, cards, the island's views, the frame, merging corners, windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A surface below can take its own.
+The one radius every corner follows: panels, cards, the island's views, the frame, merging corners, windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A surface below can take its own.
 
 - type: `int` · default: `18`
 - range: `0..=48`, step `1` (px)
@@ -1087,6 +150,7 @@ The corners of the window cut into the frame. The screen's outer corners go with
 - type: `int` · default: `-1`
 - range: `-1..=64`, step `1` (px)
 - only while `theme.shape.corners != "none"`
+- advanced
 
 #### `theme.shape.radius_joins` — Merging corners
 
@@ -1095,14 +159,7 @@ The concave corners where a surface merges into a bar or the frame: the dock, th
 - type: `int` · default: `-1`
 - range: `-1..=64`, step `1` (px)
 - only while `theme.shape.corners != "none"`
-
-#### `theme.shape.radius_windows` — Window corners
-
-The corners of the compositor's windows (niri, Hyprland, MangoWM; sway has none). Auto: the corner radius.
-
-- type: `int` · default: `-1`
-- range: `-1..=64`, step `1` (px)
-- only while `theme.shape.corners != "none"`
+- advanced
 
 #### `theme.shape.radius_widgets` — Desktop widget corners
 
@@ -1111,6 +168,7 @@ The corners of the widgets on the desktop. Auto: the corner radius.
 - type: `int` · default: `-1`
 - range: `-1..=64`, step `1` (px)
 - only while `theme.shape.corners != "none"`
+- advanced
 
 #### `theme.shape.radius_dock` — Dock corners
 
@@ -1119,6 +177,7 @@ The dock's own corners, floating or joined. Auto: the corner radius.
 - type: `int` · default: `-1`
 - range: `-1..=64`, step `1` (px)
 - only while `theme.shape.corners != "none"`
+- advanced
 
 #### `theme.shape.squircle` — Squircle curve
 
@@ -1127,6 +186,7 @@ How far a squircle's corners reach toward square: 0 is nearly round, 1 nearly sq
 - type: `float` · default: `0.77`
 - range: `0.0..=1.0`, step `0.01`
 - only while `theme.shape.corners == "squircle"`
+- advanced
 - since schema v7
 
 #### `theme.join_corner` — Corner shape
@@ -1135,6 +195,7 @@ The shape of the sheet's corners, beside their radius: where joined surfaces mee
 
 - type: `choice` · default: `"round"`
 - choices: `"round"` | `"chamfer"` | `"steps"` | `"bulge"` | `"square"`
+- advanced
 - since schema v7
 
 #### `theme.join` — Cards join their bar
@@ -1147,7 +208,7 @@ How a card meets the bar it opens from — its draw mode, apart from the chrome,
 
 #### `theme.chrome` — Chrome
 
-How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or bevels, light and dark edges that press in (K42, K45, K80); a glowing outline; grounds painted with a brush; or sheets of torn paper.
+How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or bevels, light and dark edges that press in; a glowing outline; grounds painted with a brush; or sheets of torn paper.
 
 - type: `choice` · default: `"flat"`
 - choices: `"flat"` | `"keycap"` | `"soft"` | `"line"` | `"bevel"` | `"glow"` | `"painted"` | `"ripped"`
@@ -1174,13 +235,14 @@ The colour of every outline the shell draws — blocks, the frame, the shapes jo
 
 - type: `choice` · default: `"outline"`
 - choices: `"outline"` | `"text"` | `"accent"`
+- advanced
 - since schema v7
 
-### Material
+### Surfaces and shadows
 
-#### `theme.material.kind` — Material
+#### `theme.material.kind` — Surfaces
 
-Surface material of shell chrome.
+Whether the bars, cards and panels are solid or let what is behind them show through.
 
 - type: `choice` · default: `"translucent"`
 - choices: `"solid"` | `"translucent"`
@@ -1223,6 +285,7 @@ Where shadows fall, in degrees round the screen: 180 straight down, 135 down to 
 - only while `theme.material.shadow_follow == false`
 - only while `theme.chrome != "flat"`
 - only while `theme.chrome != "line"`
+- advanced
 
 #### `theme.material.shadow_follow` — Shadows follow the light
 
@@ -1232,6 +295,7 @@ Shadows fall away from the material's light, longer when it stands low. A light 
 - only while `theme.texture.kind != "none"`
 - only while `theme.chrome != "flat"`
 - only while `theme.chrome != "line"`
+- advanced
 
 #### `theme.material.elevation` — Elevation
 
@@ -1249,6 +313,7 @@ What the frame, the bars, the sidebars and the dock cast onto what lies beside t
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"follow"` | `"static"` | `"inward"` | `"off"`
 - forced to `"off"` while `a11y.high_contrast` is on
+- advanced
 
 #### `theme.material.elevation_strength` — Elevation strength
 
@@ -1256,6 +321,7 @@ How deep the surfaces' shadows are, the frame's and the panels' too: 0 none, 1 t
 
 - type: `float` · default: `1.0`
 - range: `0.0..=2.0`, step `0.05`
+- advanced
 - since schema v7
 
 #### `theme.material.elevation_pointer` — Elevation follows the pointer
@@ -1265,6 +331,7 @@ While the light follows the pointer or the spotlight aims at it, the surfaces' s
 - type: `bool` · default: `false`
 - only while `theme.material.elevation == "follow"`
 - forced to `false` while `a11y.reduce_motion` is on
+- advanced
 - since schema v7
 
 #### `theme.material.scroll_edges` — Scroll edges
@@ -1273,9 +340,10 @@ Where a list or a page is cut by the edge of its card or sidebar: Blur fades the
 
 - type: `choice` · default: `"blur"`
 - choices: `"blur"` | `"fade"` | `"cut"`
+- advanced
 - since schema v7
 
-### Controls
+### Controls and density
 
 #### `theme.slider` — Sliders
 
@@ -1293,8 +361,6 @@ How every switch is drawn, in the shell and in Settings. Automatic: the look's o
 - choices: `"auto"` | `"switch"` | `"expressive"` | `"capsule"` | `"lamp"` | `"stamp"` | `"flip"`
 - since schema v7
 
-### Layout
-
 #### `theme.density` — Density
 
 Scales spacing and control sizes everywhere.
@@ -1302,11 +368,70 @@ Scales spacing and control sizes everywhere.
 - type: `choice` · default: `"regular"`
 - choices: `"compact"` | `"regular"` | `"airy"`
 
+### Title bars
+
+#### `title_bar.buttons` — Title bar buttons
+
+Where the style draws a title bar on its cards (the island's cards, quick settings, menus): no title bar, only the close button, or minimize, maximize and close. A style without title bars draws none either way.
+
+- type: `choice` · default: `"full"`
+- choices: `"off"` | `"close"` | `"full"`
+- since schema v7
+
+#### `title_bar.close` — Close button
+
+- type: `choice` · default: `"close"`
+- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
+- only while `title_bar.buttons != "off"`
+- advanced
+- since schema v7
+
+#### `title_bar.maximize` — Maximize button
+
+Full screen: the card grows to the largest size the screen has room for.
+
+- type: `choice` · default: `"full_screen"`
+- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
+- only while `title_bar.buttons == "full"`
+- advanced
+- since schema v7
+
+#### `title_bar.minimize` — Minimize button
+
+The app's menu: the menu its tray icon opens, where the card belongs to an app that has one (a player); every other card hides, back to the island.
+
+- type: `choice` · default: `"app_menu"`
+- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
+- only while `title_bar.buttons == "full"`
+- advanced
+- since schema v7
+
+### Lock screen
+
+#### `lock.face` — Lock screen
+
+Follow the style: the lock screen its style brings, or the plain one when it brings none. Plain: the shell's own lock screen in every style. Or one lock screen by name, whatever the style.
+
+- type: `string` · default: `"follow"`
+- choices: from `lock.faces` (resolved at runtime)
+- since schema v7
+
+### Sounds
+
+#### `theme.sounds` — Sounds
+
+Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher opens or closes: the style's own set, original sounds in the spirit of what it recreates. Off: nothing is loaded or played.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+## Effects
+
 ### Texture
 
 #### `theme.texture.kind` — Material
 
-A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and shade from the light below, never colours of its own (K59).
+A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and shade from the light below, never colours of its own.
 
 - type: `choice` · default: `"none"`
 - choices: `"none"` | `"paper"` | `"paper_dots"` | `"paper_lines"` | `"paper_grid"` | `"fabric"` | `"wool"` | `"stone"` | `"halftone"` | `"metal"` | `"leather"` | `"wood"` | `"paint"` | `"brush"` | `"display"` | `"tread_plate"` | `"old_paper"` | `"canvas"`
@@ -1343,6 +468,7 @@ How steep the relief is: deeper grain, threads and rulings, with longer shadows 
 - type: `float` · default: `1.0`
 - range: `0.5..=3.0`, step `0.05`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.shadows` — Relief shadows
 
@@ -1351,6 +477,7 @@ Grain, threads and rulings cast short shadows away from the light, longer when t
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"off"` | `"on"`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.scale` — Scale
 
@@ -1359,6 +486,7 @@ The size of the material's grain, weave or rulings.
 - type: `float` · default: `1.0`
 - range: `0.5..=3.0`, step `0.05`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.wrinkles` — Wrinkles
 
@@ -1367,6 +495,7 @@ Crumples the material: folds and creases, as in crumpled paper or creased leathe
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.cracks` — Cracks
 
@@ -1375,6 +504,7 @@ Breaks the material: a network of fine cracks, as in old stone or broken glass.
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.crack_style` — Crack pattern
 
@@ -1383,6 +513,7 @@ Stone: jagged, branching cracks. Glass: straight-edged shards.
 - type: `choice` · default: `"stone"`
 - choices: `"stone"` | `"glass"`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.tint` — Ink and colour
 
@@ -1390,6 +521,7 @@ Print the rulings, dots and grain in faint colours of the palette. Off: relief o
 
 - type: `bool` · default: `true`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.text` — Texture over text
 
@@ -1397,6 +529,7 @@ Let the relief run through text and icons too, as ink sinks into paper or is pre
 
 - type: `bool` · default: `false`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.controls` — Texture over controls
 
@@ -1404,6 +537,7 @@ Let the relief run over buttons, sliders, switches and icons too, so the materia
 
 - type: `bool` · default: `false`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.sheet` — Sheet
 
@@ -1412,6 +546,7 @@ How the material sits on surfaces that move. Carried: a panel takes its texture 
 - type: `choice` · default: `"carried"`
 - choices: `"carried"` | `"fixed"` | `"separate"`
 - only while `theme.texture.kind != "none"`
+- advanced
 
 #### `theme.texture.wallpaper.own` — Own material for the wallpaper
 
@@ -1420,6 +555,7 @@ Give the wallpaper a material of its own instead of the shell's (it is baked int
 - type: `bool` · default: `false`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 #### `theme.texture.wallpaper.kind` — Wallpaper material
 
@@ -1430,6 +566,7 @@ The relief baked into the wallpaper.
 - only while `theme.texture.wallpaper.own == true`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 #### `theme.texture.wallpaper.strength` — Wallpaper strength
 
@@ -1440,6 +577,7 @@ How strongly the wallpaper's relief reads.
 - only while `theme.texture.wallpaper.own == true`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 #### `theme.texture.wallpaper.scale` — Wallpaper scale
 
@@ -1450,6 +588,7 @@ The size of the wallpaper material's grain.
 - only while `theme.texture.wallpaper.own == true`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 #### `theme.texture.wallpaper.wrinkles` — Wallpaper wrinkles
 
@@ -1460,6 +599,7 @@ Crumples the wallpaper's material.
 - only while `theme.texture.wallpaper.own == true`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 #### `theme.texture.wallpaper.cracks` — Wallpaper cracks
 
@@ -1470,12 +610,13 @@ Cracks in the wallpaper's material (the pattern is the shell's).
 - only while `theme.texture.wallpaper.own == true`
 - only while `theme.texture.scope != "shell"`
 - only while `theme.texture.scope != "everything"`
+- advanced
 
 ### Light
 
 #### `theme.light.mode` — Light
 
-Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces; elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right, warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour (K59) — or a spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer (K61).
+Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces; elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right, warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour — or a spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer.
 
 - type: `choice` · default: `"static"`
 - choices: `"static"` | `"pointer"` | `"daytime"` | `"wallpaper"` | `"spotlight"`
@@ -1504,6 +645,7 @@ How wide the spotlight's beam is: narrow lights a small pool round the pointer, 
 - type: `int` · default: `35`
 - range: `10..=80`, step `1` (°)
 - only while `theme.light.mode == "spotlight"`
+- advanced
 
 #### `theme.light.outputs` — Monitors it reaches
 
@@ -1514,6 +656,7 @@ Where the pointer's light and the shadows it turns act: on the monitor the point
 - only while `theme.light.mode != "static"`
 - only while `theme.light.mode != "daytime"`
 - only while `theme.light.mode != "wallpaper"`
+- advanced
 
 #### `theme.light.color` — Light colour
 
@@ -1530,7 +673,7 @@ The highlights' colour.
 - type: `color` · default: `"#ffd9a0"`
 - only while `theme.light.color == "custom"`
 
-### Pen
+### Hand-drawn lines
 
 #### `theme.pen.line` — Outline
 
@@ -1579,6 +722,7 @@ Letters and icons swell and thin, as written with a fountain pen.
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - forced to `0.0` while `a11y.high_contrast` is on
+- advanced
 
 #### `theme.pen.text_breaks` — Text: skips
 
@@ -1587,6 +731,7 @@ Small breaks in letters and icons where the pen skipped.
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - forced to `0.0` while `a11y.high_contrast` is on
+- advanced
 
 #### `theme.pen.text_fade` — Text: ink flow
 
@@ -1595,6 +740,7 @@ Letters and icons vary a little in opacity, as ink does.
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - forced to `0.0` while `a11y.high_contrast` is on
+- advanced
 
 #### `theme.pen.text_wobble` — Text: hand
 
@@ -1603,85 +749,248 @@ Letters and icons wander a little off the straight line, as if written by hand.
 - type: `float` · default: `0.0`
 - range: `0.0..=1.0`, step `0.05`
 - forced to `0.0` while `a11y.high_contrast` is on
+- advanced
 
-### Sounds
+### Gradient
 
-#### `theme.sounds` — Sounds
+#### `theme.colors.gradient.on` — Gradient
 
-Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher opens or closes: the style's own set, original sounds in the spirit of what it recreates (K80). Off: nothing is loaded or played.
-
-- type: `bool` · default: `false`
-- since schema v7
-
-### Settings app
-
-#### `settings.window` — Settings opens as
-
-A normal window the compositor places and tiles, or a sheet the shell draws in the middle of the screen over a dimmed desktop — made of the shell's material and lit by its light, like every shell surface.
-
-- type: `choice` · default: `"window"`
-- choices: `"window"` | `"sheet"`
-
-### Lock screen
-
-#### `lock.face` — Lock screen
-
-Follow the style: the lock screen its style brings, or the plain one when it brings none. Plain: the shell's own lock screen in every style. Or one lock screen by name, whatever the style.
-
-- type: `string` · default: `"follow"`
-- choices: from `lock.faces` (resolved at runtime)
-- since schema v7
-
-### Title bars
-
-#### `title_bar.buttons` — Title bar buttons
-
-Where the style draws a title bar on its cards (the island's cards, quick settings, menus): no title bar, only the close button, or minimize, maximize and close. A style without title bars draws none either way.
-
-- type: `choice` · default: `"full"`
-- choices: `"off"` | `"close"` | `"full"`
-- since schema v7
-
-#### `title_bar.close` — Close button
-
-- type: `choice` · default: `"close"`
-- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
-- only while `title_bar.buttons != "off"`
-- since schema v7
-
-#### `title_bar.maximize` — Maximize button
-
-Full screen: the card grows to the largest size the screen has room for.
-
-- type: `choice` · default: `"full_screen"`
-- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
-- only while `title_bar.buttons == "full"`
-- since schema v7
-
-#### `title_bar.minimize` — Minimize button
-
-The app's menu: the menu its tray icon opens, where the card belongs to an app that has one (a player); every other card hides, back to the island.
-
-- type: `choice` · default: `"app_menu"`
-- choices: `"close"` | `"hide"` | `"full_screen"` | `"app_menu"` | `"none"`
-- only while `title_bar.buttons == "full"`
-- since schema v7
-
-### Cursor
-
-#### `cursor.theme` — The style's pointer
-
-The pointer the style brings, set as the compositor's cursor theme (niri: `kurashi-cursor.kdl`, included from its config). Off: your own cursor theme stays.
+The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or every screen), in the pattern below; text stays legible over all of it.
 
 - type: `bool` · default: `false`
+
+#### `theme.colors.gradient.colours` — Gradient colours
+
+Tones: the strong colour from darker to lighter. Colours: the palette's accent, secondary and tertiary run into each other (with the wallpaper's Mixed colours, the picture's own).
+
+- type: `choice` · default: `"tones"`
+- choices: `"tones"` | `"colours"`
+- only while `theme.colors.gradient.on == true`
+
+#### `theme.colors.gradient.pattern` — Pattern
+
+Linear runs from one edge to the other; radial from the middle out; watercolour lays large soft pools that bleed into each other; the wallpaper under it gives every spot the colour of the picture right behind it, softened.
+
+- type: `choice` · default: `"linear"`
+- choices: `"linear"` | `"radial"` | `"watercolour"` | `"wallpaper"`
+- only while `theme.colors.gradient.on == true`
+
+#### `theme.colors.gradient.auto_angle` — Angle from the wallpaper
+
+The gradient turns so its darker side lies where the wallpaper is lighter and its lighter side where the wallpaper is darker, so the chrome stands out from the picture behind it (no dark on dark, no light on light). Without a wallpaper picture the angle below is used.
+
+- type: `bool` · default: `true`
+- only while `theme.colors.gradient.on == true`
+- only while `theme.colors.gradient.pattern == "linear"`
+- advanced
+
+#### `theme.colors.gradient.angle` — Angle
+
+The direction a linear gradient runs in.
+
+- type: `int` · default: `35`
+- range: `0..=359`, step `5` (°)
+- only while `theme.colors.gradient.on == true`
+- only while `theme.colors.gradient.pattern == "linear"`
+- only while `theme.colors.gradient.auto_angle == false`
+
+#### `theme.colors.gradient.spread` — Range of tones
+
+How far the darker and the lighter tone lie apart; text stays legible on both.
+
+- type: `int` · default: `12`
+- range: `2..=30`, step `1` (%)
+- only while `theme.colors.gradient.on == true`
+- only while `theme.colors.gradient.colours == "tones"`
+- advanced
+
+#### `theme.colors.gradient.softness` — Softness
+
+How gently one colour runs into the next (under the wallpaper pattern: how much the picture is blurred).
+
+- type: `int` · default: `85`
+- range: `0..=100`, step `5` (%)
+- only while `theme.colors.gradient.on == true`
+- advanced
+
+#### `theme.colors.gradient.size` — Pool size
+
+How large the watercolour's pools are.
+
+- type: `int` · default: `420`
+- range: `120..=1600`, step `20` (px)
+- only while `theme.colors.gradient.on == true`
+- only while `theme.colors.gradient.pattern == "watercolour"`
+- advanced
+
+#### `theme.colors.gradient.span_outputs` — Across all screens
+
+One gradient over every screen together, as they stand side by side; off, each screen has its own.
+
+- type: `bool` · default: `true`
+- only while `theme.colors.gradient.on == true`
+- advanced
+
+### Colour flow
+
+#### `theme.colors.flow.on` — Colour flow
+
+Colours move: the chrome's gradient drifts, the frame's outline and its glow run through colours. It draws frames while it runs, so it is off by default and stops with the motion profile None and with reduced motion.
+
+- type: `bool` · default: `false`
+- only while `theme.motion.profile != "none"`
+- forced to `false` while `a11y.reduce_motion` is on
 - since schema v7
 
-#### `cursor.size` — Pointer size
+#### `theme.colors.flow.when` — Runs
 
-- type: `int` · default: `24`
-- range: `16..=64`, step `4` (px)
-- only while `cursor.theme == true`
+Always; only while a card, a sidebar or the launcher is open; or only while music plays.
+
+- type: `choice` · default: `"active"`
+- choices: `"always"` | `"active"` | `"media"`
+- only while `theme.colors.flow.on == true`
 - since schema v7
+
+#### `theme.colors.flow.pattern` — Pattern
+
+Drift: the colours travel slowly along the line and across the gradient. Breathe: they swell and fade. Cycle: they turn round the colour wheel. Chase: a light runs along the line.
+
+- type: `choice` · default: `"drift"`
+- choices: `"drift"` | `"breathe"` | `"cycle"` | `"chase"`
+- only while `theme.colors.flow.on == true`
+- since schema v7
+
+#### `theme.colors.flow.colours` — Colours
+
+Tones: the accent from darker to lighter. Palette: the accent, the secondary and the tertiary run into each other. Rainbow: the whole wheel.
+
+- type: `choice` · default: `"palette"`
+- choices: `"tones"` | `"palette"` | `"rainbow"`
+- only while `theme.colors.flow.on == true`
+- since schema v7
+
+#### `theme.colors.flow.gradient` — Gradient
+
+The chrome's gradient moves (while the gradient is on).
+
+- type: `bool` · default: `true`
+- only while `theme.colors.flow.on == true`
+- only while `theme.colors.gradient.on == true`
+- advanced
+- since schema v7
+
+#### `theme.colors.flow.outline` — Frame outline
+
+The frame's outline and the outline of what is joined to it move through the colours; a hand-drawn stroke keeps its strokes and takes the colour.
+
+- type: `bool` · default: `true`
+- only while `theme.colors.flow.on == true`
+- advanced
+- since schema v7
+
+#### `theme.colors.flow.glow` — Glow
+
+The frame's glow and the Glow chrome's light move through the colours.
+
+- type: `bool` · default: `true`
+- only while `theme.colors.flow.on == true`
+- advanced
+- since schema v7
+
+#### `theme.colors.flow.speed` — Speed
+
+1 is one round in about twelve seconds.
+
+- type: `float` · default: `1.0`
+- range: `0.25..=4.0`, step `0.25`
+- only while `theme.colors.flow.on == true`
+- since schema v7
+
+### Colours from what plays
+
+#### `theme.colors.media.follow` — Dynamic Media Color
+
+The shell and the apps that follow its theme take the colours of the track playing now. Your palette and light or dark stay as they are: turn this off and they are back.
+
+- type: `bool` · default: `false`
+
+#### `theme.colors.media.apps` — Apps follow too
+
+Apps cannot blend, so each track changes their colours at once and some of them reload. Off, only the shell takes the track's colours and the apps keep your palette.
+
+- type: `bool` · default: `true`
+- only while `theme.colors.media.follow == true`
+
+#### `theme.colors.media.tone` — Light or dark
+
+The cover's own colours, as the Now Playing card shows them, or your light or dark in the cover's hue. Text is kept readable either way.
+
+- type: `choice` · default: `"cover"`
+- choices: `"cover"` | `"keep"`
+- only while `theme.colors.media.follow == true`
+
+#### `theme.colors.media.blend` — Change of colour
+
+How the shell goes from one track's colours to the next. Round the colour wheel passes through the colours between them, the short way or the long way.
+
+- type: `choice` · default: `"fade"`
+- choices: `"fade"` | `"wheel_closest"` | `"wheel_furthest"` | `"direct"`
+- only while `theme.colors.media.follow == true`
+- advanced
+
+#### `theme.colors.media.blend_ms` — Length of the change
+
+The colour wheel takes half as long again, as it has further to go.
+
+- type: `int` · default: `1200`
+- range: `200..=4000`, step `100` (ms)
+- only while `theme.colors.media.follow == true`
+- only while `theme.colors.media.blend != "direct"`
+- advanced
+
+#### `theme.colors.media.card` — Now Playing card
+
+The card with the cover and the titles keeps the cover's own colours and changes with the track at once. Or it changes over the same time as the shell does; or it takes the shell's colours instead of the cover's.
+
+- type: `choice` · default: `"cover"`
+- choices: `"cover"` | `"blend"` | `"theme"`
+- only while `theme.colors.media.follow == true`
+- advanced
+
+### Wallpaper colour grade
+
+#### `theme.colors.wallpaper_grade.enabled` — Wallpaper Color Grade
+
+Recolours the wallpaper to the theme's colours whenever they change, by Dynamic Media Color too. The picture's detail stays and the file itself is never changed: turn this off and it is back. Needs the Wallpaper mod.
+
+- type: `bool` · default: `false`
+
+#### `theme.colors.wallpaper_grade.mode` — How it recolours
+
+Automatic matches a colourful picture's colours to the theme's, and runs a nearly colourless one through them from shadows to highlights.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"match"` | `"balance"` | `"gradient"` | `"palette"`
+- only while `theme.colors.wallpaper_grade.enabled == true`
+
+#### `theme.colors.wallpaper_grade.strength` — Strength
+
+From the original picture to fully recoloured.
+
+- type: `float` · default: `1.0`
+- range: `0.0..=1.0`, step `0.05`
+- only while `theme.colors.wallpaper_grade.enabled == true`
+
+#### `theme.colors.wallpaper_grade.lightness` — Follow the theme's brightness
+
+Off keeps the picture's own light and dark. Higher lets a dark theme darken the picture and a light one brighten it.
+
+- type: `float` · default: `0.0`
+- range: `0.0..=1.0`, step `0.05`
+- only while `theme.colors.wallpaper_grade.enabled == true`
+- advanced
+
+### Pointer effects
 
 #### `cursor.decoration` — Pointer decoration
 
@@ -1689,6 +998,105 @@ A trail behind the pointer, sparkles or a ring round it, drawn over everything w
 
 - type: `choice` · default: `"off"`
 - choices: `"off"` | `"style"` | `"trail"` | `"sparkles"` | `"ring"`
+- since schema v7
+
+## Fonts
+
+### Typography
+
+#### `theme.typography.family` — Font family
+
+Fallback chain; the first installed family wins (resolved via fontconfig).
+
+- type: `font` · default: `["Inter", "Noto Sans CJK JP", "sans-serif"]`
+
+#### `theme.typography.family_jp` — Japanese font family
+
+Fallback chain for Japanese text; the first installed family wins.
+
+- type: `font` · default: `["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "sans-serif"]`
+- advanced
+
+#### `theme.typography.mono` — Monospaced font
+
+For terminals and code: fallback chain, the first installed family wins. Apps take it while Monospaced font in apps is on.
+
+- type: `font` · default: `["monospace"]`
+- since schema v7
+
+#### `theme.typography.scale` — Text scale
+
+Multiplies every type size token.
+
+- type: `float` · default: `1.0`
+- range: `0.75..=2.0`, step `0.05`
+- forced to `1.25` while `a11y.large_text` is on
+
+### Font mix
+
+#### `theme.typography.mix.preset` — Font mix
+
+Mixes several fonts letter by letter, so text looks less regular, as handwriting does. Handwriting takes shipped fonts; Custom takes yours. It works with any fonts; the first gives the sizes. Digits and other scripts stay as they are.
+
+- type: `choice` · default: `"off"`
+- choices: `"off"` | `"handwriting"` | `"custom"`
+- since schema v7
+
+#### `theme.typography.mix.count` — How many fonts
+
+How many of the fonts to mix, from the first. Two is the quietest.
+
+- type: `int` · default: `3`
+- range: `2..=8`, step `1`
+- only while `theme.typography.mix.preset != "off"`
+- advanced
+- since schema v7
+
+#### `theme.typography.mix.fonts` — Fonts to mix
+
+The fonts, in order. Any installed font, your own too.
+
+- type: `string_list` · default: `["Kalam", "Patrick Hand", "Handlee"]`
+- choices: from `fonts.installed` (resolved at runtime)
+- only while `theme.typography.mix.preset == "custom"`
+- since schema v7
+
+### Text effects
+
+#### `theme.typography.fx.effect` — Text effect
+
+How headings and labels are lit. Glow: a soft light in the text's own colour. CRT: a phosphor glow with a colour fringe. Candle: a warm light that flickers while something is open. Rainbow: every letter its own colour. Shimmer: a light passes over the text now and then.
+
+- type: `choice` · default: `"none"`
+- choices: `"none"` | `"glow"` | `"crt"` | `"candle"` | `"rainbow"` | `"shimmer"`
+- since schema v7
+
+#### `theme.typography.fx.spawn` — Fresh text
+
+How text appears when its surface opens or its words change. Typed: letter by letter, as in old games. Deciphered: signs settle into the letters. From kana: Japanese letters turn into the ones that belong there. Brushed: painted in from the left. Rise: each letter rises into place. Ink: it soaks into the paper.
+
+- type: `choice` · default: `"none"`
+- choices: `"none"` | `"type"` | `"decipher"` | `"kana"` | `"brush"` | `"rise"` | `"ink"`
+- only while `theme.motion.profile != "none"`
+- since schema v7
+
+#### `theme.typography.fx.scope` — Applies to
+
+Headings alone (card and page titles, the bar's clock, notifications, desktop widgets), or all text a surface shows as it opens — every label, row and value in it.
+
+- type: `choice` · default: `"titles"`
+- choices: `"titles"` | `"all"`
+- advanced
+- since schema v7
+
+#### `theme.typography.fx.spawn_speed` — Speed of fresh text
+
+1 writes a short heading in about a third of a second.
+
+- type: `float` · default: `1.0`
+- range: `0.25..=3.0`, step `0.25`
+- only while `theme.typography.fx.spawn != "none"`
+- advanced
 - since schema v7
 
 ## Motion
@@ -2108,133 +1516,456 @@ Give the compositor's window animations the profile's curves (niri). With its an
 - type: `choice` · default: `"off"`
 - choices: `"off"` | `"follow"` | `"forms"`
 
-## Fonts
+#### `theme.window_animations` — Window animations
 
-### Font mix
+The compositors that follow open, close and move windows with the shell's motion: niri on its springs, Hyprland and MangoWM on its curve and duration (sway has none). Off: each keeps its own.
 
-#### `theme.typography.mix.preset` — Font mix
-
-Mixes several fonts letter by letter, so text looks less regular, as handwriting does. Handwriting takes shipped fonts; Custom takes yours. It works with any fonts; the first gives the sizes. Digits and other scripts stay as they are.
-
-- type: `choice` · default: `"off"`
-- choices: `"off"` | `"handwriting"` | `"custom"`
+- type: `bool` · default: `true`
 - since schema v7
 
-#### `theme.typography.mix.count` — How many fonts
+## Bars and layout
 
-How many of the fonts to mix, from the first. Two is the quietest.
+### Top edge
 
-- type: `int` · default: `3`
-- range: `2..=8`, step `1`
-- only while `theme.typography.mix.preset != "off"`
+#### `edges.top.bar` — Bar
+
+A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
+
+- type: `bool` · default: `true`
+- per-output
+- since schema v3
+
+#### `edges.top.visibility` — Visibility
+
+Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
+
+- type: `choice` · default: `"always"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- per-output
+- since schema v3
+
+#### `edges.top.reserve` — Keep space
+
+Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `edges.top.visibility != "hidden"`
+- per-output
+- since schema v3
+
+#### `edges.top.draw` — Draw mode
+
+Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- per-output
+- advanced
+- since schema v3
+
+#### `edges.top.start` — Start
+
+The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+
+- type: `string_list` · default: `["sidebar_left", "workspaces", "windows"]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.top.center` — Centre
+
+The modules in the middle of the edge, in order.
+
+- type: `string_list` · default: `["island"]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.top.end` — End
+
+The modules at the end of the edge (the right, or the bottom of a side edge), in order.
+
+- type: `string_list` · default: `["volume", "mods", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+### Bottom edge
+
+#### `edges.bottom.bar` — Bar
+
+A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
+
+- type: `bool` · default: `false`
+- per-output
+- since schema v3
+
+#### `edges.bottom.visibility` — Visibility
+
+Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
+
+- type: `choice` · default: `"always"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- per-output
+- since schema v3
+
+#### `edges.bottom.reserve` — Keep space
+
+Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `edges.bottom.visibility != "hidden"`
+- per-output
+- since schema v3
+
+#### `edges.bottom.draw` — Draw mode
+
+Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- per-output
+- advanced
+- since schema v3
+
+#### `edges.bottom.start` — Start
+
+The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.bottom.center` — Centre
+
+The modules in the middle of the edge, in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.bottom.end` — End
+
+The modules at the end of the edge (the right, or the bottom of a side edge), in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+### Left edge
+
+#### `edges.left.bar` — Bar
+
+A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
+
+- type: `bool` · default: `false`
+- per-output
+- since schema v3
+
+#### `edges.left.visibility` — Visibility
+
+Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
+
+- type: `choice` · default: `"always"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- per-output
+- since schema v3
+
+#### `edges.left.reserve` — Keep space
+
+Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `edges.left.visibility != "hidden"`
+- per-output
+- since schema v3
+
+#### `edges.left.draw` — Draw mode
+
+Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- per-output
+- advanced
+- since schema v3
+
+#### `edges.left.start` — Start
+
+The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.left.center` — Centre
+
+The modules in the middle of the edge, in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.left.end` — End
+
+The modules at the end of the edge (the right, or the bottom of a side edge), in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+### Right edge
+
+#### `edges.right.bar` — Bar
+
+A bar stands on this edge and shows its modules. Without one, each part that lists modules shows them on their own at the edge.
+
+- type: `bool` · default: `false`
+- per-output
+- since schema v3
+
+#### `edges.right.visibility` — Visibility
+
+Always shown; shown when the pointer rests on the edge; shown while the desktop is empty, else on hover; or hidden until a key, the command line or `layout.toggle` brings it out.
+
+- type: `choice` · default: `"always"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- per-output
+- since schema v3
+
+#### `edges.right.reserve` — Keep space
+
+Whether windows keep clear of it. Automatic keeps space only while it is always shown; Always keeps it while it hides on hover too.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `edges.right.visibility != "hidden"`
+- per-output
+- since schema v3
+
+#### `edges.right.draw` — Draw mode
+
+Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- per-output
+- advanced
+- since schema v3
+
+#### `edges.right.start` — Start
+
+The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.right.center` — Centre
+
+The modules in the middle of the edge, in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+#### `edges.right.end` — End
+
+The modules at the end of the edge (the right, or the bottom of a side edge), in order.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- per-output
+- since schema v3
+
+### Layout
+
+#### `layout.draw` — Draw mode
+
+How the bars, the dock, the sidebars and the island meet the screen's edges and each other. Floating: a gap away from everything, every corner rounded, with the look's shadow. Dynamic: flush on the edge (or the frame, or a bar), joined to it by rounded fillets. Connected: flush and joined with straight corners. A component set to its own mode keeps it.
+
+- type: `choice` · default: `"dynamic"`
+- choices: `"floating"` | `"dynamic"` | `"connected"`
+- since schema v3
+
+#### `layout.reveal_delay` — Reveal delay
+
+How long the pointer rests on an edge before what shows on hover comes out; an edge another screen touches waits twice as long.
+
+- type: `int` · default: `250`
+- range: `0..=1000`, step `50` (ms)
+- advanced
+- since schema v3
+
+#### `bar.height` — Bar height
+
+Thickness of every bar in logical pixels (its width on a left or right edge), and of an edge's modules.
+
+- type: `int` · default: `32`
+- range: `16..=96`, step `2` (px)
+- per-output
+
+### Frame
+
+#### `layout.frame.enabled` — Screen frame
+
+A band round the screen that the bars, the dock and the sidebars stand on, its inner corners rounded.
+
+- type: `bool` · default: `false`
+- per-output
+- since schema v3
+
+#### `layout.frame.thickness` — Frame thickness
+
+- type: `int` · default: `8`
+- range: `2..=32`, step `1` (px)
+- only while `layout.frame.enabled == true`
+- since schema v3
+
+#### `layout.frame.reserve` — Windows keep clear of the frame
+
+Windows tile inside the frame. Off: the frame is drawn over the windows' edges.
+
+- type: `bool` · default: `true`
+- only while `layout.frame.enabled == true`
+- advanced
+- since schema v3
+
+### Cards from the bar
+
+#### `bar.popups` — Cards open
+
+Where the card a bar module opens comes out: under the module that was clicked, or at the bar's centre, under the island.
+
+- type: `choice` · default: `"module"`
+- choices: `"module"` | `"centre"`
 - since schema v7
 
-#### `theme.typography.mix.fonts` — Fonts to mix
+#### `bar.popups_other` — Modules that open the other way
 
-The fonts, in order. Any installed font, your own too.
+These modules' cards open at the bar's centre while cards open under their module, or under their module while cards open at the centre.
 
-- type: `string_list` · default: `["Kalam", "Patrick Hand", "Handlee"]`
-- choices: from `fonts.installed` (resolved at runtime)
-- only while `theme.typography.mix.preset == "custom"`
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- advanced
 - since schema v7
 
-### Text effects
+#### `bar.popups_follow` — Cards follow the pointer
 
-#### `theme.typography.fx.effect` — Text effect
+A card that a click, a key or the command line opened moves to the screen the pointer goes to and opens there again, under the same module where that screen's bar has it. What a hover opened closes as the pointer leaves, and sidebars stay on their screen.
 
-How headings and labels are lit. Glow: a soft light in the text's own colour. CRT: a phosphor glow with a colour fringe. Candle: a warm light that flickers while something is open. Rainbow: every letter its own colour. Shimmer: a light passes over the text now and then.
-
-- type: `choice` · default: `"none"`
-- choices: `"none"` | `"glow"` | `"crt"` | `"candle"` | `"rainbow"` | `"shimmer"`
+- type: `bool` · default: `true`
+- advanced
 - since schema v7
 
-#### `theme.typography.fx.spawn` — Fresh text
+#### `bar.card_max_height` — Card height at most
 
-How text appears when its surface opens or its words change. Typed: letter by letter, as in old games. Deciphered: signs settle into the letters. From kana: Japanese letters turn into the ones that belong there. Brushed: painted in from the left. Rise: each letter rises into place. Ink: it soaks into the paper.
+The tallest a card grows, as a share of its screen's height; what it holds beyond that scrolls inside it.
 
-- type: `choice` · default: `"none"`
-- choices: `"none"` | `"type"` | `"decipher"` | `"kana"` | `"brush"` | `"rise"` | `"ink"`
-- only while `theme.motion.profile != "none"`
+- type: `int` · default: `50`
+- range: `20..=100`, step `5` (%)
 - since schema v7
 
-#### `theme.typography.fx.scope` — Applies to
+#### `bar.card_max_width` — Card width at most
 
-Headings alone (card and page titles, the bar's clock, notifications, desktop widgets), or all text a surface shows as it opens — every label, row and value in it.
+The widest a card grows, as a share of its screen's width; a card never gets narrower than its content needs to stay usable, so on a narrow screen this can be exceeded.
 
-- type: `choice` · default: `"titles"`
-- choices: `"titles"` | `"all"`
+- type: `int` · default: `33`
+- range: `20..=100`, step `1` (%)
 - since schema v7
 
-#### `theme.typography.fx.spawn_speed` — Speed of fresh text
+#### `bar.card_large_width` — Large card width
 
-1 writes a short heading in about a third of a second.
+How wide a large card is, as a share of its screen's width. A large card opens at the bar's centre: a module's card that asks for the room (the wallpaper picker), and the modules listed under "Modules that open large".
 
-- type: `float` · default: `1.0`
-- range: `0.25..=3.0`, step `0.25`
-- only while `theme.typography.fx.spawn != "none"`
-- since schema v7
-
-### Typography
-
-#### `theme.typography.family` — Font family
-
-Fallback chain; the first installed family wins (resolved via fontconfig).
-
-- type: `font` · default: `["Inter", "Noto Sans CJK JP", "sans-serif"]`
-
-#### `theme.typography.family_jp` — Japanese font family
-
-Fallback chain for Japanese text; the first installed family wins (K60).
-
-- type: `font` · default: `["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "sans-serif"]`
+- type: `int` · default: `60`
+- range: `30..=100`, step `5` (%)
 - advanced
 
-#### `theme.typography.mono` — Monospaced font
+#### `bar.card_large_height` — Large card height
 
-For terminals and code: fallback chain, the first installed family wins. Apps take it while Monospaced font in apps is on.
+How tall a large card is, as a share of its screen's height.
 
-- type: `font` · default: `["monospace"]`
+- type: `int` · default: `45`
+- range: `20..=95`, step `5` (%)
+- advanced
+
+#### `bar.popups_large` — Modules that open large
+
+These modules' cards open as a large card at the bar's centre instead of at their usual size.
+
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- advanced
+
+#### `bar.card_keep_loaded` — Keep a closed card ready
+
+A card that has closed keeps what it showed for a minute, off screen, so it opens again at once and at its size. It costs its memory for that minute, and what it watches stays watched. Off: a closed card is gone at once and is made again each time it opens.
+
+- type: `bool` · default: `true`
+- advanced
 - since schema v7
 
-#### `theme.typography.scale` — Text scale
+### On hover
 
-Multiplies every type size token.
+#### `bar.hover` — On hover
 
-- type: `float` · default: `1.0`
-- range: `0.75..=2.0`, step `0.05`
-- forced to `1.25` while `a11y.large_text` is on
+What resting the pointer on a bar module opens: its small preview, its card (a module without a card shows its preview), or its menu, as a right click does. What a hover opened closes when the pointer has left the module and what it opened; what a click opened stays.
 
-## Accessibility
+- type: `choice` · default: `"preview"`
+- choices: `"preview"` | `"card"` | `"menu"`
+- since schema v7
 
-### Modes
+#### `bar.hover_preview` — Modules that show their preview on hover
 
-#### `a11y.reduce_motion` — Reduce motion
+These modules show their preview whatever the bar does on hover. A module's menu sets it too (On hover).
 
-Replaces movement with short fades: nothing slides, grows, folds or flashes (forces the motion profile to reduced).
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- advanced
+- since schema v7
 
-- type: `bool` · default: `false`
+#### `bar.hover_card` — Modules that open their card on hover
 
-#### `a11y.reduce_transparency` — Reduce transparency
+These modules open their card whatever the bar does on hover.
 
-Makes every surface solid and disables blur.
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- advanced
+- since schema v7
 
-- type: `bool` · default: `false`
+#### `bar.hover_menu` — Modules that open their menu on hover
 
-#### `a11y.high_contrast` — High contrast
+These modules open their menu whatever the bar does on hover.
 
-Solid surfaces and a high-contrast palette.
+- type: `string_list` · default: `[]`
+- choices: from `modules` (resolved at runtime)
+- advanced
+- since schema v7
 
-- type: `bool` · default: `false`
+### Groups
 
-#### `a11y.large_text` — Large text
+#### `layout.groups` — Groups
 
-Raises the text scale to 125 %.
+Modules and sections that stand together: on a bar one framed block, in a one-column sidebar one card, with pages one tab. A bar zone or a sidebar names a group as `group:<id>` in its list; its members are the ids it holds, in order. Accordion: on a bar the group shows its first member until the pointer or the keyboard comes to it.
 
-- type: `bool` · default: `false`
+- type: `records` · default: `[]`
+- since schema v7
 
 ## Island
 
-### Main
+### Faces
 
 #### `island.main.faces` — Faces
 
@@ -2265,10 +1996,11 @@ Volume, brightness, power and Bluetooth changes show on the island for a moment.
 
 #### `island.main.draw` — Draw mode
 
-How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode (K71).
+How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode.
 
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- advanced
 - since schema v3
 
 #### `island.main.input.left` — Left click
@@ -2319,7 +2051,7 @@ How the island meets the bar or the edge it grows out of. Automatic follows the 
 - choices: from `actions` (resolved at runtime)
 - advanced
 
-### Clock
+### Calendar
 
 #### `clock.week_start` — First day of the week
 
@@ -2343,167 +2075,447 @@ A player may name its cover by a web address (a streaming service does). On: the
 - type: `bool` · default: `true`
 - advanced
 
-## Notifications
+## Quick settings
 
-### Server
+### Tiles
 
-#### `notifications.server` — Notification server
+#### `sidebar.from_bar` — Quick settings button opens the sidebar
 
-Receive desktop notifications. Never takes over from another running notification daemon.
-
-- type: `bool` · default: `true`
-- restart required
-
-#### `notifications.dnd` — Do not disturb
-
-Store notifications silently; critical ones still show.
+The bar's quick settings button opens the right sidebar, where the same tiles can stand, instead of the quick settings card. Each sidebar's own button in the bar is set on its page (Sidebars).
 
 - type: `bool` · default: `false`
 
-#### `notifications.history_max` — History size
+#### `quick.style` — Card look
 
-How many notifications are kept.
+A card as the shell's other cards: joined to its bar, in the look's material and outline (a look may draw its own flyout instead). Or a phone: a status row with the time, a greeting and keycap tiles inside a phone's frame.
 
-- type: `int` · default: `200`
-- range: `10..=2000`, step `10`
-- restart required
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"phone"`
 - advanced
-
-### OSD
-
-#### `osd.place` — Where it shows
-
-The OSD answers a key that changes the volume, the brightness, the microphone or the keyboard layout. In the island: the island shows volume and brightness as it did before (the layout and the microphone show at the bottom).
-
-- type: `choice` · default: `"bottom"`
-- choices: `"bottom"` | `"top"` | `"center"` | `"island"` | `"edge"`
 - since schema v7
 
-#### `osd.edge` — Edge
+#### `quick.tiles` — Tiles
 
-Attached: the edge it slides out of, joined to it as the shell's cards join their bar (on the left or right it stands upright).
+The controls quick settings shows as tiles, in order. Each is also a module of its own that a bar, a side bar or an edge group can show. The card's edit key changes this list too. Mods' tiles follow these. The levels and the session row are wide tiles, drawn after the others in their own order. `audio` is the old name of `volume` (sound) and still places it.
 
-- type: `choice` · default: `"right"`
-- choices: `"right"` | `"left"` | `"top"` | `"bottom"`
+- type: `string_list` · default: `["wifi", "bluetooth", "focus", "volume", "power", "brightness", "caffeine", "nightlight", "recorder", "darkmode", "volume_level", "brightness_level", "session"]`
+- choices: from `quick.tiles` (resolved at runtime)
 - since schema v7
 
-#### `osd.timeout_ms` — How long it stays (ms)
+#### `quick.value.wifi` — Wi-Fi shows the network
 
-- type: `int` · default: `1500`
-- range: `600..=5000`, step `100`
-- since schema v7
-
-#### `osd.volume` — Volume
+The network's name beside the Wi-Fi mark on the bar.
 
 - type: `bool` · default: `true`
 - since schema v7
 
-#### `osd.mic` — Microphone mute
+#### `quick.value.volume` — Sound shows the level
+
+The output's level beside the sound mark on the bar.
 
 - type: `bool` · default: `true`
 - since schema v7
 
-#### `osd.brightness` — Brightness
+#### `quick.value.power` — Power shows the charge
+
+The battery's charge beside the power mark on the bar.
 
 - type: `bool` · default: `true`
 - since schema v7
 
-#### `osd.layout` — Keyboard layout
+### Clicks on the tiles
 
-Shown when the layout changes and there is more than one.
+#### `quick.click.wifi` — A click on Wi-Fi
 
-- type: `bool` · default: `true`
-- since schema v7
+Opens its card (the networks), or switches the radio on or off.
 
-## Launcher
-
-### Apps
-
-#### `launcher.place` — Opens
-
-Where it was opened: at the button you clicked, and in the middle of the screen when opened by its key. Out of the island: it grows from the bar's island. A fixed place: where the two sliders below put it.
-
-- type: `choice` · default: `"opened"`
-- choices: `"opened"` | `"centre"` | `"island"` | `"fixed"`
-- since schema v7
-
-#### `launcher.place_x` — Across
-
-How far across the screen it stands: 0 at the left edge, 100 at the right.
-
-- type: `int` · default: `50`
-- range: `0..=100`, step `5` (%)
-- only while `launcher.place == "fixed"`
-- since schema v7
-
-#### `launcher.place_y` — Down
-
-How far down the screen it stands: 0 at the top edge, 100 at the bottom.
-
-- type: `int` · default: `50`
-- range: `0..=100`, step `5` (%)
-- only while `launcher.place == "fixed"`
-- since schema v7
-
-#### `launcher.appearance_opens` — Appearance menu opens
-
-Where the menu of wallpaper, colours and style that the launcher finds opens: in the launcher, whose card turns into the menu, or as a card of its own.
-
-- type: `choice` · default: `"launcher"`
-- choices: `"launcher"` | `"card"`
-- since schema v7
-
-#### `launcher.appearance_preview` — Appearance menu preview
-
-A miniature of the desktop at the top of the appearance menu, showing a choice before it is kept.
-
-- type: `bool` · default: `true`
-- since schema v7
-
-#### `launcher.terminal` — Terminal command
-
-Prefix for apps that need a terminal, e.g. foot -e.
-
-- type: `string_list` · default: `["foot", "-e"]`
-- restart required
-
-#### `launcher.systemd_scope` — Separate app scopes
-
-Start apps in their own systemd scope so they outlive the shell.
-
-- type: `bool` · default: `true`
-- restart required
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
 - advanced
-
-#### `launcher.web_search` — Web search
-
-The address a query is searched at, `{}` standing for the query; empty = no web search row.
-
-- type: `string` · default: `"https://duckduckgo.com/?q={}"`
-
-#### `launcher.button_logo` — Launcher button logo
-
-What the bar's launcher button shows: the look's own mark (or the plain apps icon), your OS's logo (from os-release; a look may tint it, the PS2 look in its four colours), or an image of your own below.
-
-- type: `choice` · default: `"look"`
-- choices: `"look"` | `"os"` | `"own"`
 - since schema v7
 
-#### `launcher.button_icon` — Your image
+#### `quick.click.bluetooth` — A click on Bluetooth
 
-A PNG or SVG (an absolute path or `~/…`) for the launcher button. It stays on this machine.
+Opens its card (the devices), or switches the adapter on or off.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.focus` — A click on Focus
+
+Opens its card (how long), or switches do not disturb on or off.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.volume` — A click on sound
+
+Opens its card (outputs, inputs, what plays), or mutes and unmutes the output, as the media key does.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.mic` — A click on the microphone
+
+Opens its card (the inputs), or mutes and unmutes the microphone.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.power` — A click on power
+
+Opens its card (the battery and the profiles), or switches the power saver on or off.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.caffeine` — A click on keep awake
+
+Opens its card, or keeps the screen awake and lets it sleep again.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.nightlight` — A click on night light
+
+Opens its card (the warmth and the schedule), or switches the night light on or off.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.darkmode` — A click on dark mode
+
+Opens its card, or switches between light and dark.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.airplane` — A click on airplane mode
+
+Opens its card (with Wi-Fi), or switches every radio off or on.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+#### `quick.click.recorder` — A click on the recorder
+
+Opens its card (start and stop, which screen, the sound, where the file goes), also while a recording runs; or starts and stops recording at once.
+
+- type: `choice` · default: `"card"`
+- choices: `"card"` | `"switch"`
+- advanced
+- since schema v7
+
+### Screen recorder
+
+#### `recorder.directory` — Folder
+
+Where recordings are saved; empty = your Videos folder.
 
 - type: `string` · default: `""`
-- only while `launcher.button_logo == "own"`
+
+#### `recorder.audio` — Record sound
+
+The desktop's sound goes into the recording.
+
+- type: `bool` · default: `true`
+
+#### `recorder.backend` — Recorder
+
+The program that records; automatic takes the first one installed.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"gpu_screen_recorder"` | `"wf_recorder"`
+- advanced
+
+## Sidebars
+
+### Right sidebar
+
+#### `sidebar.right.sections` — Sections
+
+Top to bottom: you and the session, the quick tiles, the levels, notifications, the month, what plays, and the mods' panels.
+
+- type: `string_list` · default: `["header", "toggles", "sliders", "notifications", "calendar"]`
+- choices: from `sidebar.sections` (resolved at runtime)
+- since schema v3
+
+#### `sidebar.right.mode` — Layout
+
+One column: every section stacked, scrolled together. Pages with tabs: one section at a time, the tabs above it.
+
+- type: `choice` · default: `"stack"`
+- choices: `"stack"` | `"pages"`
+- since schema v5
+
+#### `sidebar.right.width` — Width
+
+Drag the sidebar's inner edge to change it: each monitor keeps its own width.
+
+- type: `int` · default: `420`
+- range: `320..=640`, step `10` (px)
+- per-output
+- advanced
+- since schema v3
+
+#### `sidebar.right.visibility` — Visibility
+
+Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the screen's side. Always shown: pinned open, the windows beside it.
+
+- type: `choice` · default: `"hidden"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- since schema v3
+
+#### `sidebar.right.pinned` — Pinned
+
+Kept open, the windows beside it, while pinned (the pin in the sidebar's corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
+
+- type: `bool` · default: `false`
+- per-output
+- advanced
 - since schema v7
 
-#### `launcher.logo_tint` — Logo colour
+#### `sidebar.right.reserve` — Keep space
 
-The OS logo or your image as the look draws it, as it is, in the text's colour, in the palette's colours as sectors (as the PS2 look does with its four), or in the palette's tones (its drawing kept, dark to light).
+Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps space while it is open on hover.
 
-- type: `choice` · default: `"look"`
-- choices: `"look"` | `"original"` | `"ink"` | `"palette"` | `"tones"`
-- only while `launcher.button_logo != "look"`
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `sidebar.right.visibility != "hidden"`
+- advanced
+- since schema v3
+
+#### `sidebar.right.draw` — Draw mode
+
+Dynamic: from the bar (or the screen edge) to the far edge, flush to its side, joined to the bar by rounded fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow. Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- advanced
+- since schema v3
+
+### Left sidebar
+
+#### `sidebar.left.sections` — Sections
+
+Top to bottom (or one page each, with pages and tabs): the same sections the right sidebar offers — you and the session, the quick tiles, the levels, notifications, the month, what plays — and the mods' panels (AI chat, tasks, …). A section whose mod is not on is skipped. Empty: no left sidebar.
+
+- type: `string_list` · default: `["mod:ai:ai"]`
+- choices: from `sidebar.sections` (resolved at runtime)
+- since schema v3
+
+#### `sidebar.left.mode` — Layout
+
+One column: every section stacked, scrolled together. Pages with tabs: one section at a time, the tabs above it.
+
+- type: `choice` · default: `"pages"`
+- choices: `"stack"` | `"pages"`
+- since schema v5
+
+#### `sidebar.left.width` — Width
+
+Drag the sidebar's inner edge to change it: each monitor keeps its own width.
+
+- type: `int` · default: `420`
+- range: `320..=640`, step `10` (px)
+- per-output
+- advanced
+- since schema v3
+
+#### `sidebar.left.visibility` — Visibility
+
+Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the screen's side. Always shown: pinned open, the windows beside it.
+
+- type: `choice` · default: `"hidden"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- since schema v3
+
+#### `sidebar.left.pinned` — Pinned
+
+Kept open, the windows beside it, while pinned (the pin in the sidebar's corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
+
+- type: `bool` · default: `false`
+- per-output
+- advanced
+- since schema v7
+
+#### `sidebar.left.reserve` — Keep space
+
+Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps space while it is open on hover.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `sidebar.left.visibility != "hidden"`
+- advanced
+- since schema v3
+
+#### `sidebar.left.draw` — Draw mode
+
+Dynamic: from the bar (or the screen edge) to the far edge, flush to its side, joined to the bar by rounded fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow. Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- advanced
+- since schema v3
+
+### Top sidebar
+
+#### `sidebar.top.sections` — Sections
+
+What this sidebar holds, one page each with tabs above: the same sections the side ones offer, and the mods' panels. Empty: there is no sidebar on this edge.
+
+- type: `string_list` · default: `[]`
+- choices: from `sidebar.sections` (resolved at runtime)
+
+#### `sidebar.top.span` — Width
+
+The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
+
+- type: `choice` · default: `"part"`
+- choices: `"part"` | `"full"`
+
+#### `sidebar.top.length` — Share of the edge
+
+How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
+
+- type: `int` · default: `66`
+- range: `30..=100`, step `1` (%)
+- advanced
+
+#### `sidebar.top.height` — Height
+
+How far it reaches into the screen, as a share of the screen's height.
+
+- type: `int` · default: `45`
+- range: `20..=95`, step `5` (%)
+- advanced
+
+### Bottom sidebar
+
+#### `sidebar.bottom.sections` — Sections
+
+What this sidebar holds, one page each with tabs above: the same sections the side ones offer, and the mods' panels. Empty: there is no sidebar on this edge.
+
+- type: `string_list` · default: `[]`
+- choices: from `sidebar.sections` (resolved at runtime)
+
+#### `sidebar.bottom.span` — Width
+
+The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
+
+- type: `choice` · default: `"part"`
+- choices: `"part"` | `"full"`
+
+#### `sidebar.bottom.length` — Share of the edge
+
+How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
+
+- type: `int` · default: `66`
+- range: `30..=100`, step `1` (%)
+- advanced
+
+#### `sidebar.bottom.height` — Height
+
+How far it reaches into the screen, as a share of the screen's height.
+
+- type: `int` · default: `45`
+- range: `20..=95`, step `5` (%)
+- advanced
+
+### Both sides
+
+#### `sidebar.keep_loaded` — Keep a closed sidebar ready
+
+A sidebar that has closed keeps its window and content for a minute, off screen, so it opens again at once. It costs its memory for that minute, and what its sections watch stays watched. Off: a closed sidebar is gone at once and is made again each time it opens.
+
+- type: `bool` · default: `true`
+- advanced
+- since schema v7
+
+## Dock
+
+### Dock
+
+#### `dock.enabled` — App dock
+
+Your pinned apps and the running ones, at a screen edge.
+
+- type: `bool` · default: `false`
+- per-output
+
+#### `dock.edge` — Edge
+
+- type: `choice` · default: `"bottom"`
+- choices: `"bottom"` | `"top"` | `"left"` | `"right"`
+- only while `dock.enabled == true`
+- per-output
+
+#### `dock.visibility` — Visibility
+
+Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover only, or hidden until a key or `layout.toggle` brings it out.
+
+- type: `choice` · default: `"empty_desktop"`
+- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
+- only while `dock.enabled == true`
+- since schema v3
+
+#### `dock.reserve` — Keep space
+
+Whether windows keep clear of the dock. Automatic keeps space only while it is always shown.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"on"` | `"off"`
+- only while `dock.enabled == true`
+- only while `dock.visibility != "hidden"`
+- since schema v3
+
+#### `dock.draw` — Draw mode
+
+Automatic follows the layout's draw mode.
+
+- type: `choice` · default: `"auto"`
+- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
+- only while `dock.enabled == true`
+- advanced
+- since schema v3
+
+#### `dock.pinned` — Pinned apps
+
+Desktop entry ids (e.g. firefox, org.gnome.Nautilus), in order. Right-click an app in the dock to pin it.
+
+- type: `string_list` · default: `[]`
+- only while `dock.enabled == true`
+
+#### `dock.icon_size` — Icon size
+
+- type: `int` · default: `44`
+- range: `24..=96`, step `2` (px)
+- only while `dock.enabled == true`
+
+#### `dock.show_running` — Running apps
+
+Apps with windows that are not pinned show after the pinned ones.
+
+- type: `bool` · default: `true`
+- only while `dock.enabled == true`
 
 ## Desktop
 
@@ -2561,11 +2573,12 @@ The now-playing card's bars move with the sound. Each move redraws the whole des
 
 - type: `bool` · default: `false`
 - only while `desktop.media == true`
+- advanced
 - since schema v7
 
 #### `desktop.right` — Cards on the right
 
-The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards. A card the left column names stands there instead. The desk's edit mode writes it too (K48, K71).
+The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards. A card the left column names stands there instead. The desk's edit mode writes it too.
 
 - type: `string_list` · default: `["clock", "calendar", "media"]`
 - choices: from `desktop.cards` (resolved at runtime)
@@ -2588,6 +2601,376 @@ Cards the desk leaves out, named as on either side. The desk's edit mode writes 
 - type: `string_list` · default: `[]`
 - only while `desktop.enabled == true`
 - advanced
+
+## Launcher
+
+### Apps
+
+#### `launcher.place` — Opens
+
+Where it was opened: at the button you clicked, and in the middle of the screen when opened by its key. Out of the island: it grows from the bar's island. A fixed place: where the two sliders below put it.
+
+- type: `choice` · default: `"opened"`
+- choices: `"opened"` | `"centre"` | `"island"` | `"fixed"`
+- since schema v7
+
+#### `launcher.place_x` — Across
+
+How far across the screen it stands: 0 at the left edge, 100 at the right.
+
+- type: `int` · default: `50`
+- range: `0..=100`, step `5` (%)
+- only while `launcher.place == "fixed"`
+- advanced
+- since schema v7
+
+#### `launcher.place_y` — Down
+
+How far down the screen it stands: 0 at the top edge, 100 at the bottom.
+
+- type: `int` · default: `50`
+- range: `0..=100`, step `5` (%)
+- only while `launcher.place == "fixed"`
+- advanced
+- since schema v7
+
+#### `launcher.appearance_opens` — Appearance menu opens
+
+Where the menu of wallpaper, colours and style that the launcher finds opens: in the launcher, whose card turns into the menu, or as a card of its own.
+
+- type: `choice` · default: `"launcher"`
+- choices: `"launcher"` | `"card"`
+- advanced
+- since schema v7
+
+#### `launcher.appearance_preview` — Appearance menu preview
+
+A miniature of the desktop at the top of the appearance menu, showing a choice before it is kept.
+
+- type: `bool` · default: `true`
+- advanced
+- since schema v7
+
+#### `launcher.terminal` — Terminal command
+
+Prefix for apps that need a terminal, e.g. foot -e.
+
+- type: `string_list` · default: `["foot", "-e"]`
+- restart required
+
+#### `launcher.systemd_scope` — Separate app scopes
+
+Start apps in their own systemd scope so they outlive the shell.
+
+- type: `bool` · default: `true`
+- restart required
+- advanced
+
+#### `launcher.web_search` — Web search
+
+The address a query is searched at, `{}` standing for the query; empty = no web search row.
+
+- type: `string` · default: `"https://duckduckgo.com/?q={}"`
+
+### The bar's button
+
+#### `launcher.button_logo` — Launcher button logo
+
+What the bar's launcher button shows: the look's own mark (or the plain apps icon), your OS's logo (from os-release; a look may tint it, the PS2 look in its four colours), or an image of your own below.
+
+- type: `choice` · default: `"look"`
+- choices: `"look"` | `"os"` | `"own"`
+- since schema v7
+
+#### `launcher.button_icon` — Your image
+
+A PNG or SVG (an absolute path or `~/…`) for the launcher button. It stays on this machine.
+
+- type: `string` · default: `""`
+- only while `launcher.button_logo == "own"`
+- since schema v7
+
+#### `launcher.logo_tint` — Logo colour
+
+The OS logo or your image as the look draws it, as it is, in the text's colour, in the palette's colours as sectors (as the PS2 look does with its four), or in the palette's tones (its drawing kept, dark to light).
+
+- type: `choice` · default: `"look"`
+- choices: `"look"` | `"original"` | `"ink"` | `"palette"` | `"tones"`
+- only while `launcher.button_logo != "look"`
+
+## Notifications
+
+### Notifications
+
+#### `notifications.server` — Notification server
+
+Receive desktop notifications. Never takes over from another running notification daemon.
+
+- type: `bool` · default: `true`
+- restart required
+
+#### `notifications.dnd` — Do not disturb
+
+Store notifications silently; critical ones still show.
+
+- type: `bool` · default: `false`
+
+#### `notifications.history_max` — History size
+
+How many notifications are kept.
+
+- type: `int` · default: `200`
+- range: `10..=2000`, step `10`
+- restart required
+- advanced
+
+### On-screen display
+
+#### `osd.place` — Where it shows
+
+The OSD answers a key that changes the volume, the brightness, the microphone or the keyboard layout. In the island: the island shows volume and brightness as it did before (the layout and the microphone show at the bottom).
+
+- type: `choice` · default: `"bottom"`
+- choices: `"bottom"` | `"top"` | `"center"` | `"island"` | `"edge"`
+- since schema v7
+
+#### `osd.edge` — Edge
+
+Attached: the edge it slides out of, joined to it as the shell's cards join their bar (on the left or right it stands upright).
+
+- type: `choice` · default: `"right"`
+- choices: `"right"` | `"left"` | `"top"` | `"bottom"`
+- advanced
+- since schema v7
+
+#### `osd.timeout_ms` — How long it stays (ms)
+
+- type: `int` · default: `1500`
+- range: `600..=5000`, step `100`
+- advanced
+- since schema v7
+
+#### `osd.volume` — Volume
+
+- type: `bool` · default: `true`
+- since schema v7
+
+#### `osd.mic` — Microphone mute
+
+- type: `bool` · default: `true`
+- since schema v7
+
+#### `osd.brightness` — Brightness
+
+- type: `bool` · default: `true`
+- since schema v7
+
+#### `osd.layout` — Keyboard layout
+
+Shown when the layout changes and there is more than one.
+
+- type: `bool` · default: `true`
+- since schema v7
+
+## Windows and apps
+
+### Workspaces
+
+#### `modules.workspaces.empty` — Show empty workspaces
+
+Off: only the workspaces with windows and the one you are on.
+
+- type: `bool` · default: `true`
+- since schema v7
+
+#### `modules.workspaces.marks` — Marks
+
+- type: `choice` · default: `"look"`
+- choices: `"look"` | `"numbers"` | `"dots"`
+- since schema v7
+
+#### `modules.workspaces.motion` — Switching animation
+
+The lit mark travels to the workspace you switch to: liquid (it draws out and flows over), stretch (its front runs ahead, its back catches up) or slide. The wobble follows the motion settings.
+
+- type: `choice` · default: `"goo"`
+- choices: `"goo"` | `"stretch"` | `"slide"` | `"off"`
+- since schema v7
+
+#### `modules.workspaces.scroll` — Scroll to switch
+
+The mouse wheel over the workspaces moves to the next or the previous one.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+#### `modules.workspaces.previews` — Hover previews
+
+Resting on a workspace shows what it held when you last saw it. The pictures stay in memory, for this session.
+
+- type: `bool` · default: `true`
+- since schema v7
+
+### Window list
+
+#### `modules.windows.max` — Most windows shown
+
+The rest go under "+N". 0: as many as the bar has room for.
+
+- type: `int` · default: `0`
+- range: `0..=24`, step `1`
+- since schema v7
+
+#### `modules.windows.middle_close` — Middle click closes
+
+- type: `bool` · default: `true`
+- since schema v7
+
+#### `modules.windows.previews` — Hover previews
+
+Resting on a window shows it as you last saw it, with its title. The pictures stay in memory, for this session.
+
+- type: `bool` · default: `true`
+- since schema v7
+
+### Windows
+
+#### `theme.shape.radius_windows` — Window corners
+
+The corners of the compositor's windows (niri, Hyprland, MangoWM; sway has none). Auto: the corner radius.
+
+- type: `int` · default: `-1`
+- range: `-1..=64`, step `1` (px)
+- only while `theme.shape.corners != "none"`
+
+#### `theme.window_frame` — Window frames
+
+The compositors that follow (niri, Hyprland, MangoWM, sway) draw a frame round every window: the accent round the focused one, the outline round the others, as wide as the shell's outline. Off: each keeps its own frame setting and only takes the colours.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+#### `theme.window_frame_color` — Window frame colour
+
+The colour round the focused window, on the compositors that follow (niri, Hyprland, MangoWM, sway): the accent, the shell's outline ink, so that frames and the shell's outlines are one colour, or a colour of the palette. Unfocused windows keep the outline; a window asking for attention keeps the error colour.
+
+- type: `choice` · default: `"accent"`
+- choices: `"accent"` | `"shell_outline"` | `"secondary"` | `"tertiary"` | `"outline"` | `"on_surface"`
+
+#### `theme.inactive_transparent` — See-through unfocused windows
+
+The compositors that follow make every window but the focused one a little transparent (niri, Hyprland and MangoWM; sway has no setting for it). Off: each keeps its own.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+#### `theme.inactive_opacity` — Unfocused opacity
+
+- type: `float` · default: `0.9`
+- range: `0.5..=1.0`, step `0.05`
+- only while `theme.inactive_transparent == true`
+- since schema v7
+
+#### `theme.window_titlebars` — Titlebars
+
+The compositors that draw titlebars give them the shell's colours and font: sway its own, Hyprland through the hyprbars plugin (it must be loaded). niri and MangoWM draw none: the apps draw theirs, in the colours GTK and Qt follow. Off: each keeps its own.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+### Apps that follow
+
+#### `theme.colors.real_palettes` — Terminals keep their own palette
+
+Terminals and the tools that run in them (fzf, Neovim, Helix, Zellij) wear a published theme as its authors made it, the 16 terminal colours included, instead of colours derived from the shell's: the palette the shell wears when it has such colours, else the published one closest to the shell's colours. Off under high contrast and the colour-blind aids, which need the shell's own colours.
+
+- type: `bool` · default: `false`
+
+#### `theme.export` — Apps that follow
+
+Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors, browsers, Discord, Spotify, Obsidian and the compositors. Each one needs one line in its own config to read the file; Settings shows it.
+
+- type: `string_list` · default: `[]`
+- choices: from `theme.export` (resolved at runtime)
+
+#### `theme.export_fonts` — Fonts in apps
+
+The apps that follow take the shell's fonts: its font for GTK, Qt and KDE apps, Vesktop, Obsidian and the interface of Zen and Firefox (and the fonts their pages fall back to); its monospaced font (Monospaced font in Fonts) for the terminals (Ghostty, Kitty, WezTerm, Foot, Alacritty) and the desktop's code font. Each terminal keeps its size. Apps whose font lives in a file of your own (Spotify's user.css, Zed's settings) keep theirs, and Settings says so. Off: every app keeps its own.
+
+- type: `bool` · default: `false`
+
+#### `theme.export_fonts_pages` — Websites too
+
+Pages in Zen and Firefox use the shell's fonts instead of their own. Sites that draw their icons with a font show words or boxes where the icons were. After a restart of the browser.
+
+- type: `bool` · default: `false`
+- only while `theme.export_fonts == true`
+
+#### `theme.browser_material` — Material in browsers
+
+Zen and Firefox take the material on their sidebar and toolbar, as a tile, with the shell's corners. A tile is opaque, so it is left out while Translucent browser is on. A browser reads its chrome at start: it shows after a restart.
+
+- type: `bool` · default: `true`
+- only while `theme.texture.kind != "none"`
+- only while `theme.browser_translucent == false`
+- advanced
+
+#### `theme.browser_material_strength` — Material strength in browsers
+
+How strongly the tile reads on the browser's chrome, against the shell's own: chrome has little text on it, so it can take more than a terminal. After a restart of the browser.
+
+- type: `float` · default: `1.6`
+- range: `0.4..=3.0`, step `0.1`
+- only while `theme.texture.kind != "none"`
+- only while `theme.browser_translucent == false`
+- only while `theme.browser_material == true`
+- advanced
+
+#### `theme.browser_translucent` — Translucent browser
+
+Zen's and Firefox's own interface lets what is under the window show. Zen needs its transparency setting, written to a linked profile. After a restart.
+
+- type: `bool` · default: `false`
+
+#### `theme.browser_translucent_pages` — Translucent pages
+
+Pages without a background of their own show what is under the window too. Many sites assume a white page, so this is an opt-in of its own. After a restart.
+
+- type: `bool` · default: `false`
+- only while `theme.browser_translucent == true`
+- advanced
+
+#### `theme.icon_theme` — Icons for apps
+
+The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each app's own choice.
+
+- type: `string` · default: `""`
+- choices: from `icon_themes` (resolved at runtime)
+
+### Pointer
+
+#### `cursor.theme` — The style's pointer
+
+The pointer the style brings, set as the compositor's cursor theme (niri: `kurashi-cursor.kdl`, included from its config). Off: your own cursor theme stays.
+
+- type: `bool` · default: `false`
+- since schema v7
+
+#### `cursor.size` — Pointer size
+
+- type: `int` · default: `24`
+- range: `16..=64`, step `4` (px)
+- only while `cursor.theme == true`
+- since schema v7
+
+### Settings app
+
+#### `settings.window` — Settings opens as
+
+A normal window the compositor places and tiles, or a sheet the shell draws in the middle of the screen over a dimmed desktop — made of the shell's material and lit by its light, like every shell surface.
+
+- type: `choice` · default: `"window"`
+- choices: `"window"` | `"sheet"`
 
 ## Power
 
@@ -2707,294 +3090,33 @@ What to call it, for example your town. Shown where the shell names the place in
 - type: `string` · default: `""`
 - only while `location.manual == true`
 
-### Recorder
+## Accessibility
 
-#### `recorder.directory` — Folder
+### Modes
 
-Where recordings are saved; empty = your Videos folder.
+#### `a11y.reduce_motion` — Reduce motion
 
-- type: `string` · default: `""`
-
-#### `recorder.audio` — Record sound
-
-The desktop's sound goes into the recording.
-
-- type: `bool` · default: `true`
-
-#### `recorder.backend` — Recorder
-
-The program that records; automatic takes the first one installed.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"gpu_screen_recorder"` | `"wf_recorder"`
-- advanced
-
-## Dock
-
-### Dock
-
-#### `dock.enabled` — App dock
-
-Your pinned apps and the running ones, at a screen edge.
+Replaces movement with short fades: nothing slides, grows, folds or flashes (forces the motion profile to reduced).
 
 - type: `bool` · default: `false`
-- per-output
 
-#### `dock.edge` — Edge
+#### `a11y.reduce_transparency` — Reduce transparency
 
-- type: `choice` · default: `"bottom"`
-- choices: `"bottom"` | `"top"` | `"left"` | `"right"`
-- only while `dock.enabled == true`
-- per-output
-
-#### `dock.visibility` — Visibility
-
-Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover only, or hidden until a key or `layout.toggle` brings it out (K71).
-
-- type: `choice` · default: `"empty_desktop"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- only while `dock.enabled == true`
-- since schema v3
-
-#### `dock.reserve` — Keep space
-
-Whether windows keep clear of the dock. Automatic keeps space only while it is always shown.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `dock.enabled == true`
-- only while `dock.visibility != "hidden"`
-- since schema v3
-
-#### `dock.draw` — Draw mode
-
-Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- only while `dock.enabled == true`
-- since schema v3
-
-#### `dock.pinned` — Pinned apps
-
-Desktop entry ids (e.g. firefox, org.gnome.Nautilus), in order. Right-click an app in the dock to pin it.
-
-- type: `string_list` · default: `[]`
-- only while `dock.enabled == true`
-
-#### `dock.icon_size` — Icon size
-
-- type: `int` · default: `44`
-- range: `24..=96`, step `2` (px)
-- only while `dock.enabled == true`
-
-#### `dock.show_running` — Running apps
-
-Apps with windows that are not pinned show after the pinned ones.
-
-- type: `bool` · default: `true`
-- only while `dock.enabled == true`
-
-## Sidebar
-
-### Right sidebar
-
-#### `sidebar.right.sections` — Sections
-
-Top to bottom: you and the session, the quick tiles, the levels, notifications, the month, what plays, and the mods' panels.
-
-- type: `string_list` · default: `["header", "toggles", "sliders", "notifications", "calendar"]`
-- choices: from `sidebar.sections` (resolved at runtime)
-- since schema v3
-
-#### `sidebar.right.mode` — Layout
-
-One column: every section stacked, scrolled together. Pages with tabs: one section at a time, the tabs above it.
-
-- type: `choice` · default: `"stack"`
-- choices: `"stack"` | `"pages"`
-- since schema v5
-
-#### `sidebar.right.width` — Width
-
-Drag the sidebar's inner edge to change it: each monitor keeps its own width.
-
-- type: `int` · default: `420`
-- range: `320..=640`, step `10` (px)
-- per-output
-- since schema v3
-
-#### `sidebar.right.visibility` — Visibility
-
-Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the screen's side. Always shown: pinned open, the windows beside it.
-
-- type: `choice` · default: `"hidden"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- since schema v3
-
-#### `sidebar.right.pinned` — Pinned
-
-Kept open, the windows beside it, while pinned (the pin in the sidebar's corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v7
-
-#### `sidebar.right.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps space while it is open on hover.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `sidebar.right.visibility != "hidden"`
-- since schema v3
-
-#### `sidebar.right.draw` — Draw mode
-
-Dynamic: from the bar (or the screen edge) to the far edge, flush to its side, joined to the bar by rounded fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow. Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- since schema v3
-
-### Left sidebar
-
-#### `sidebar.left.sections` — Sections
-
-Top to bottom (or one page each, with pages and tabs): the same sections the right sidebar offers — you and the session, the quick tiles, the levels, notifications, the month, what plays — and the mods' panels (AI chat, tasks, …). A section whose mod is not on is skipped. Empty: no left sidebar.
-
-- type: `string_list` · default: `["mod:ai:ai"]`
-- choices: from `sidebar.sections` (resolved at runtime)
-- since schema v3
-
-#### `sidebar.left.mode` — Layout
-
-One column: every section stacked, scrolled together. Pages with tabs: one section at a time, the tabs above it.
-
-- type: `choice` · default: `"pages"`
-- choices: `"stack"` | `"pages"`
-- since schema v5
-
-#### `sidebar.left.width` — Width
-
-Drag the sidebar's inner edge to change it: each monitor keeps its own width.
-
-- type: `int` · default: `420`
-- range: `320..=640`, step `10` (px)
-- per-output
-- since schema v3
-
-#### `sidebar.left.visibility` — Visibility
-
-Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the screen's side. Always shown: pinned open, the windows beside it.
-
-- type: `choice` · default: `"hidden"`
-- choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
-- since schema v3
-
-#### `sidebar.left.pinned` — Pinned
-
-Kept open, the windows beside it, while pinned (the pin in the sidebar's corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
-
-- type: `bool` · default: `false`
-- per-output
-- since schema v7
-
-#### `sidebar.left.reserve` — Keep space
-
-Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps space while it is open on hover.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"on"` | `"off"`
-- only while `sidebar.left.visibility != "hidden"`
-- since schema v3
-
-#### `sidebar.left.draw` — Draw mode
-
-Dynamic: from the bar (or the screen edge) to the far edge, flush to its side, joined to the bar by rounded fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow. Automatic follows the layout's draw mode.
-
-- type: `choice` · default: `"auto"`
-- choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
-- since schema v3
-
-### Top sidebar
-
-#### `sidebar.top.sections` — Sections
-
-What this sidebar holds, one page each with tabs above: the same sections the side ones offer, and the mods' panels. Empty: there is no sidebar on this edge.
-
-- type: `string_list` · default: `[]`
-- choices: from `sidebar.sections` (resolved at runtime)
-
-#### `sidebar.top.span` — Width
-
-The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
-
-- type: `choice` · default: `"part"`
-- choices: `"part"` | `"full"`
-
-#### `sidebar.top.length` — Share of the edge
-
-How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
-
-- type: `int` · default: `66`
-- range: `30..=100`, step `1` (%)
-- advanced
-
-#### `sidebar.top.height` — Height
-
-How far it reaches into the screen, as a share of the screen's height.
-
-- type: `int` · default: `45`
-- range: `20..=95`, step `5` (%)
-- advanced
-
-### Bottom sidebar
-
-#### `sidebar.bottom.sections` — Sections
-
-What this sidebar holds, one page each with tabs above: the same sections the side ones offer, and the mods' panels. Empty: there is no sidebar on this edge.
-
-- type: `string_list` · default: `[]`
-- choices: from `sidebar.sections` (resolved at runtime)
-
-#### `sidebar.bottom.span` — Width
-
-The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
-
-- type: `choice` · default: `"part"`
-- choices: `"part"` | `"full"`
-
-#### `sidebar.bottom.length` — Share of the edge
-
-How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
-
-- type: `int` · default: `66`
-- range: `30..=100`, step `1` (%)
-- advanced
-
-#### `sidebar.bottom.height` — Height
-
-How far it reaches into the screen, as a share of the screen's height.
-
-- type: `int` · default: `45`
-- range: `20..=95`, step `5` (%)
-- advanced
-
-### Sidebar
-
-#### `sidebar.from_bar` — Quick settings opens the right sidebar
-
-The bar's quick settings button opens the right sidebar instead of the quick settings card. The sidebars' own buttons stay; put them in the bar or take them out below.
+Makes every surface solid and disables blur.
 
 - type: `bool` · default: `false`
 
-#### `sidebar.keep_loaded` — Keep a closed sidebar ready
+#### `a11y.high_contrast` — High contrast
 
-A sidebar that has closed keeps its window and content for a minute, off screen, so it opens again at once. It costs its memory for that minute, and what its sections watch stays watched. Off: a closed sidebar is gone at once and is made again each time it opens.
+Solid surfaces and a high-contrast palette.
 
-- type: `bool` · default: `true`
-- since schema v7
+- type: `bool` · default: `false`
+
+#### `a11y.large_text` — Large text
+
+Raises the text scale to 125 %.
+
+- type: `bool` · default: `false`
 
 ## Keys
 
@@ -3055,48 +3177,58 @@ Write these shortcuts into a file the compositor reads (niri: `kurashi-binds.kdl
 
 - type: `string` · default: `""`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.bar_bottom` — Bottom bar
 
 - type: `string` · default: `""`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.bar_left` — Left bar
 
 - type: `string` · default: `""`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.bar_right` — Right bar
 
 - type: `string` · default: `""`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.dock` — Dock
 
 - type: `string` · default: `""`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.volume_up` — Volume up
 
 - type: `string` · default: `"XF86AudioRaiseVolume"`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.volume_down` — Volume down
 
 - type: `string` · default: `"XF86AudioLowerVolume"`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.mute` — Mute
 
 - type: `string` · default: `"XF86AudioMute"`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.brightness_up` — Brightness up
 
 - type: `string` · default: `"XF86MonBrightnessUp"`
 - only while `keys.write == true`
+- advanced
 
 #### `keys.brightness_down` — Brightness down
 
 - type: `string` · default: `"XF86MonBrightnessDown"`
 - only while `keys.write == true`
+- advanced

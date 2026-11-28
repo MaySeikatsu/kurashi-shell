@@ -331,7 +331,7 @@ sleep 1
 K act ui.close >/dev/null
 sleep 1.2
 
-# Notifications: do not disturb by keyboard (Tab x2 to the switch, Space: on, until turned off), then timed to 14:30,
+# Notifications: do not disturb by keyboard (Tab x3 to the switch, past Clear all and W102's Settings link, Space: on, until turned off), then timed to 14:30,
 # then Clear all by keyboard (Tab, Return) to the empty state.
 K act notify.dnd '{"on":false}' >/dev/null
 K mock face notifications >/dev/null
@@ -339,7 +339,7 @@ K act island.expand >/dev/null
 ppm_shot notif-keys 2.5
 open_card notif-keys island notifications 360
 heading_click "$card_x0" "$card_y0"
-keys tab tab space
+keys tab tab tab space
 sleep 1
 jq -e '.dnd == true and (.dnd_until == null)' <<<"$(ipc svc.notifications)" >/dev/null \
   || fail "Space on the do-not-disturb switch did not turn it on"
