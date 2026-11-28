@@ -133,8 +133,10 @@ put() { # put <id> <file|text> <preview>
 }
 # The history's images, made here (the shots under frontend/shots/ are untracked: a fresh worktree has none).
 clip_png() { # clip_png <name> <from colour> <to colour>
-  [ -s "$R/clip-$1.png" ] || magick -size 2560x1440 "gradient:$2-$3" "png:$R/clip-$1.png"
-  echo "$R/clip-$1.png"
+  # (8-bit RGB as a screenshot is: a 16-bit gradient takes the debug daemon too long to decode)
+  # (made once per run: a sandbox of the same name keeps its files from an earlier one)
+  [ -s "$R/clip-$1-$$.png" ] || magick -size 2560x1440 "gradient:$2-$3" -depth 8 "PNG24:$R/clip-$1-$$.png"
+  echo "$R/clip-$1-$$.png"
 }
 fill_history() {
   rm -rf "$DB"; mkdir -p "$DB"
