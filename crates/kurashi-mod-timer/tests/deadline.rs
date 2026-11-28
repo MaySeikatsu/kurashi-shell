@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kurashi_mod_api::{
-    ActionError, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, Registration, Settings, Values,
+    ActionError, Ambient, AmbientLevel, AmbientRole, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, QuietHold,
+    Registration, Settings, Values,
 };
 use kurashi_mod_timer::notify::Recorder as Server;
 use kurashi_mod_timer::shared::Clock;
@@ -50,6 +51,9 @@ impl Wall {
 #[derive(Default)]
 struct Faces {
     updates: Mutex<Vec<FaceUpdate>>,
+    /// W103: the last ambient claim of each name, and the last hold of each name.
+    ambient: Mutex<std::collections::BTreeMap<String, Option<Ambient>>>,
+    quiet: Mutex<std::collections::BTreeMap<String, Option<QuietHold>>>,
 }
 
 impl Hooks for Faces {
@@ -58,6 +62,24 @@ impl Hooks for Faces {
     }
 
     fn choices_changed(&self, _source: &str) {}
+
+    fn ambient(&self, name: &str, claim: Option<Ambient>) {
+        self.ambient.lock().unwrap().insert(name.into(), claim);
+    }
+
+    fn quiet(&self, name: &str, hold: Option<QuietHold>) {
+        self.quiet.lock().unwrap().insert(name.into(), hold);
+    }
+}
+
+impl Faces {
+    fn claim(&self, name: &str) -> Option<Ambient> {
+        self.ambient.lock().unwrap().get(name).cloned().flatten()
+    }
+
+    fn hold(&self, name: &str) -> Option<QuietHold> {
+        self.quiet.lock().unwrap().get(name).cloned().flatten()
+    }
 }
 
 /// One enable of the mod, as the daemon does it: the registrations, the job, and the settings feed (kept alive: its
@@ -134,6 +156,9 @@ fn enable(module: &TimerMod, values: Values) -> Enabled {
         "action:timer.*",
         "job:deadline",
         "island-face:timer",
+        "ambient:session",
+        "ambient:day",
+        "quiet:focus",
     ]
     .map(String::from)
     .to_vec();
@@ -165,6 +190,72 @@ fn module(path: &std::path::Path, wall: &Wall, server: &Arc<Server>) -> TimerMod
 
 const T0: u64 = 1_800_000_000_000;
 const MIN: u64 = 60_000;
+
+#[tokio::test(start_paused = true)]
+async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the_stats() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("timer.json");
+    let wall = Wall::new(T0);
+    let server = Arc::new(Server::default());
+    let e = enable(&module(&path, &wall, &server), settings());
+    let active = Arc::new(Mutex::new(None));
+    let _job = e.start_job(active.clone());
+
+    e.action("timer.focus", json!({"minutes": 10, "label": "Report"}))
+        .unwrap();
+    let hold = e.faces.hold("focus").expect("a focus holds do-not-disturb");
+    assert_eq!(hold.label, "Focus · Report");
+    assert_eq!(hold.until_ms, Some(T0 + 10 * MIN));
+    let edge = e.faces.claim("session").expect("the edge shows the focus");
+    assert_eq!(edge.level, AmbientLevel::Session);
+    assert_eq!(edge.role, AmbientRole::Accent);
+    assert_eq!((edge.start_ms, edge.end_ms), (Some(T0), Some(T0 + 10 * MIN)));
+    assert_eq!(e.document().await["quiet"], true, "the panel says notifications are held");
+
+    tokio::time::sleep(Duration::from_secs(10 * 60 + 1)).await;
+    assert!(e.faces.hold("focus").is_none(), "the end lets notifications through");
+    let end = e.faces.claim("session").expect("the end flashes the edge");
+    assert_eq!(end.level, AmbientLevel::Alert);
+    assert!(end.pulse);
+    assert_eq!(server.shown()[0].body, "Focus done · 10 min");
+    let doc = e.document().await;
+    assert_eq!(doc["stats"]["today"]["sessions"], 1, "a focus that ran out counts");
+    assert_eq!(doc["stats"]["today"]["focus_ms"], 10 * MIN);
+    assert_eq!(doc["stats"]["intents"][0]["label"], "Report");
+
+    // The end face goes down: nothing runs, the edge is clear.
+    tokio::time::sleep(Duration::from_secs(13)).await;
+    assert!(e.faces.claim("session").is_none(), "nothing runs: the edge is clear");
+
+    // A pomodoro's break holds nothing; stop clears it all.
+    let p = e.action("timer.pomodoro.start", json!({"label": "Report"})).unwrap().unwrap();
+    assert!(e.faces.hold("focus").is_some());
+    e.action("timer.skip", json!({"id": p["id"]})).unwrap();
+    assert!(e.faces.hold("focus").is_none(), "a break lets notifications through");
+    assert_eq!(e.faces.claim("session").unwrap().role, AmbientRole::Tertiary);
+    e.action("timer.stop", json!({"id": p["id"]})).unwrap();
+    assert!(e.faces.claim("session").is_none());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_ambient_setting_keeps_the_edge_clear_and_the_quiet_setting_the_notifications_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("timer.json");
+    let wall = Wall::new(T0);
+    let server = Arc::new(Server::default());
+    let mut values = settings();
+    values.insert("ambient".into(), json!(false));
+    values.insert("focus_quiet".into(), json!(false));
+    let e = enable(&module(&path, &wall, &server), values);
+    e.action("timer.focus", json!({"minutes": 5})).unwrap();
+    assert!(e.faces.claim("session").is_none());
+    assert!(e.faces.hold("focus").is_none());
+    assert_eq!(
+        e.action("timer.focus", json!({"until_ms": T0 + 30_000})),
+        Err(ActionError::Invalid("mod-timer.error.duration".into())),
+        "a focus lasts a minute at least"
+    );
+}
 
 #[tokio::test(start_paused = true)]
 async fn a_countdown_ends_with_no_view_open_and_its_plus_one_button_runs_it_again() {

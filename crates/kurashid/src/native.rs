@@ -496,6 +496,26 @@ impl Hooks for Link {
         self.sync_location(name);
     }
 
+    /// W103: the claim goes to the hub's board, which shows one of all mods' claims in `svc.ambient`.
+    fn ambient(&self, name: &str, claim: Option<kurashi_mod_api::Ambient>) {
+        if !self.state.lock().expect("link lock").live {
+            return;
+        }
+        if let Some(hub) = self.hub.upgrade() {
+            hub.ambient.set(&hub, &self.mod_id, name, claim);
+        }
+    }
+
+    /// W103: the hold goes to the hub's holds, which the notification server follows.
+    fn quiet(&self, name: &str, hold: Option<kurashi_mod_api::QuietHold>) {
+        if !self.state.lock().expect("link lock").live {
+            return;
+        }
+        if let Some(hub) = self.hub.upgrade() {
+            hub.quiet.set(&self.mod_id, name, hold);
+        }
+    }
+
     fn slot_reason(&self, slot: &str, reason: Option<&str>) {
         if !self.state.lock().expect("link lock").live {
             return;
@@ -1119,6 +1139,9 @@ impl Native {
         for job in &ledger.jobs {
             job.stop();
         }
+        // W103: its ambient claims and do-not-disturb holds go with it.
+        self.hub.ambient.drop_mod(&self.hub, id);
+        self.hub.quiet.drop_mod(id);
         // K38: a disabled mod's host processes end with it (MODS.md "Host processes").
         for host in &ledger.hosts {
             host.stop();

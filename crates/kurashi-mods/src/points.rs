@@ -137,6 +137,20 @@ pub const POINTS: &[Point] = &[
         false,
     ),
     point(
+        "ambient",
+        Feed,
+        "ambient:<name>",
+        "What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock's peek names it",
+        false,
+    ),
+    point(
+        "quiet",
+        Feed,
+        "quiet:<name>",
+        "A do-not-disturb hold (`ModCtx::quiet`, W103): notifications wait while it lasts; `svc.notifications` names it in `held_by`, and the Focus tile and page say who holds it",
+        false,
+    ),
+    point(
         "surface",
         Variant,
         "surface:<name>",

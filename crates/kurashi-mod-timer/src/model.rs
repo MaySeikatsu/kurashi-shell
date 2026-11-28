@@ -22,6 +22,9 @@ const CATCH_UP_PHASES: u32 = 256;
 pub enum Kind {
     Countdown,
     Pomodoro,
+    /// W103: one focus without breaks ("Focus 50 min", "Focus until the next event"): it ends like a countdown, holds
+    /// do-not-disturb and counts in the stats like a pomodoro's focus.
+    Focus,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +82,26 @@ pub struct State {
     /// The length of the last countdown started: the default of `timer.start` (the "last preset").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_ms: Option<u64>,
+    /// W103: the focus phases that ran to their end (a pomodoro's focus or a focus block), oldest first, kept
+    /// [`LOG_DAYS`] days: the stats are made from it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub log: Vec<Done>,
+}
+
+/// How long the focus log is kept (days): a week's chart and a streak with room to spare.
+pub const LOG_DAYS: u64 = 60;
+const DAY_MS: u64 = 24 * 60 * MINUTE_MS;
+
+/// W103: a focus that ran to its end.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Done {
+    /// When it ended, Unix ms.
+    pub at_ms: u64,
+    /// How long it was.
+    pub ms: u64,
+    /// The intent it carried ("Write the report"), empty when none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
 }
 
 /// The pomodoro cycle in effect (the settings, K73).
@@ -195,6 +218,42 @@ impl State {
         id
     }
 
+    /// W103: a focus block that runs from `now` for `duration_ms`: one focus, no breaks.
+    pub fn start_focus(&mut self, now: u64, duration_ms: u64, label: &str) -> u64 {
+        let id = self.new_id();
+        self.timers.push(Timer {
+            id,
+            kind: Kind::Focus,
+            label: label.to_owned(),
+            duration_ms,
+            status: Status::Running {
+                ends_at_ms: now + duration_ms,
+            },
+            phase: None,
+            round: None,
+            rounds: None,
+            pending_end: false,
+        });
+        id
+    }
+
+    /// W103: the focus that is running now — a pomodoro in its focus phase or a focus block — as (its label, its end).
+    /// The first one, nearest end first; none while only countdowns or breaks run.
+    pub fn running_focus(&self) -> Option<(&Timer, u64)> {
+        self.timers
+            .iter()
+            .filter_map(|t| match t.status {
+                Status::Running { ends_at_ms }
+                    if t.kind == Kind::Focus
+                        || (t.kind == Kind::Pomodoro && t.phase == Some(Phase::Focus)) =>
+                {
+                    Some((t, ends_at_ms))
+                }
+                _ => None,
+            })
+            .min_by_key(|(_, end)| *end)
+    }
+
     /// Running → paused, keeping what is left. A timer that ran out already is not running any more.
     pub fn pause(&mut self, now: u64, id: u64) -> Result<(), Refusal> {
         let t = self.get_mut(id)?;
@@ -238,7 +297,7 @@ impl State {
                     .filter(|e| *e > now)
                     .ok_or(Refusal::TooShort)?;
                 t.status = Status::Running { ends_at_ms: ends };
-                if t.kind == Kind::Countdown {
+                if t.kind != Kind::Pomodoro {
                     t.duration_ms = shifted(t.duration_ms).unwrap_or(t.duration_ms);
                 }
             }
@@ -247,7 +306,7 @@ impl State {
                 t.status = Status::Paused {
                     remaining_ms: remaining,
                 };
-                if t.kind == Kind::Countdown {
+                if t.kind != Kind::Pomodoro {
                     t.duration_ms = shifted(t.duration_ms).unwrap_or(t.duration_ms);
                 }
             }
@@ -260,7 +319,7 @@ impl State {
                     ends_at_ms: now + d,
                 };
                 t.pending_end = false;
-                if t.kind == Kind::Countdown {
+                if t.kind != Kind::Pomodoro {
                     t.duration_ms = d;
                 }
             }
@@ -309,6 +368,11 @@ impl State {
     /// waits in `Ended` at its phase. Returns one `End` per timer that changed, and sets its `pending_end`.
     pub fn reconcile(&mut self, now: u64, cycle: &Cycle) -> Vec<End> {
         let mut ends = Vec::new();
+        // W103: every focus that ran out is logged once, with the moment it ended (also those a catch-up passes).
+        let log = &mut self.log;
+        let before = log.len();
+        log.retain(|d| d.at_ms + LOG_DAYS * DAY_MS > now);
+        let mut pruned = log.len() != before;
         for t in self.timers.iter_mut() {
             let Status::Running { ends_at_ms } = t.status else {
                 continue;
@@ -317,7 +381,17 @@ impl State {
                 continue;
             }
             t.pending_end = true;
-            if t.kind == Kind::Countdown || !cycle.auto_advance {
+            let focus = t.kind == Kind::Focus
+                || (t.kind == Kind::Pomodoro && t.phase.unwrap_or(Phase::Focus) == Phase::Focus);
+            if focus {
+                log.push(Done {
+                    at_ms: ends_at_ms,
+                    ms: t.duration_ms,
+                    label: t.label.trim().to_owned(),
+                });
+                pruned = true;
+            }
+            if t.kind != Kind::Pomodoro || !cycle.auto_advance {
                 t.status = Status::Ended {
                     ended_at_ms: ends_at_ms,
                 };
@@ -349,6 +423,13 @@ impl State {
                     };
                     break;
                 }
+                if phase == Phase::Focus {
+                    log.push(Done {
+                        at_ms: ends,
+                        ms: len,
+                        label: t.label.trim().to_owned(),
+                    });
+                }
                 start = ends;
             }
             t.phase = Some(phase);
@@ -362,7 +443,67 @@ impl State {
                 ended: false,
             });
         }
+        if pruned {
+            log.sort_by_key(|d| d.at_ms);
+        }
         ends
+    }
+
+    /// W103: the stats the panel and the desk card draw (`mod.timer` `stats`), from the focus log. `day` maps a moment to
+    /// its local day (a day number) and `date` a day number to its `YYYY-MM-DD`; the caller passes the local zone's.
+    /// `week` is the seven days up to today, oldest first; `streak` counts the days in a row with a completed focus,
+    /// up to today (or to yesterday while today has none yet); `intents` are this week's top three by time.
+    pub fn stats(
+        &self,
+        now: u64,
+        goal: u32,
+        day: &dyn Fn(u64) -> i64,
+        date: &dyn Fn(i64) -> String,
+    ) -> Value {
+        use std::collections::BTreeMap;
+        let today = day(now);
+        let mut per_day: BTreeMap<i64, (u64, u64)> = BTreeMap::new();
+        let mut intents: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
+        for d in &self.log {
+            let k = day(d.at_ms);
+            let e = per_day.entry(k).or_default();
+            e.0 += 1;
+            e.1 += d.ms;
+            if k > today - 7 && !d.label.is_empty() {
+                let e = intents.entry(d.label.as_str()).or_default();
+                e.0 += 1;
+                e.1 += d.ms;
+            }
+        }
+        let at = |k: i64| per_day.get(&k).copied().unwrap_or((0, 0));
+        let week: Vec<Value> = (today - 6..=today)
+            .map(|k| {
+                let (n, ms) = at(k);
+                json!({"date": date(k), "sessions": n, "focus_ms": ms})
+            })
+            .collect();
+        let mut from = if at(today).0 > 0 { today } else { today - 1 };
+        let mut streak = 0;
+        while at(from).0 > 0 {
+            streak += 1;
+            from -= 1;
+        }
+        let mut top: Vec<(&str, (u64, u64))> = intents.into_iter().collect();
+        top.sort_by(|a, b| b.1.1.cmp(&a.1.1).then(a.0.cmp(b.0)));
+        let top: Vec<Value> = top
+            .into_iter()
+            .take(3)
+            .map(|(label, (n, ms))| json!({"label": label, "sessions": n, "focus_ms": ms}))
+            .collect();
+        let (n, ms) = at(today);
+        json!({
+            "today": {"sessions": n, "focus_ms": ms},
+            "goal": goal,
+            "streak": streak,
+            "week": week,
+            "intents": top,
+            "total": self.log.len(),
+        })
     }
 
     /// The earliest end of a running timer: the one deadline the daemon sleeps to. None while nothing runs.
@@ -448,6 +589,7 @@ fn timer_json(t: &Timer) -> Value {
         json!(match t.kind {
             Kind::Countdown => "countdown",
             Kind::Pomodoro => "pomodoro",
+            Kind::Focus => "focus",
         }),
     );
     o.insert("label".into(), json!(t.label));
@@ -803,6 +945,104 @@ mod tests {
             Value::Object(o) => o.values().any(contains_null),
             _ => false,
         }
+    }
+
+    fn utc_day(ms: u64) -> i64 {
+        (ms / DAY_MS) as i64
+    }
+
+    fn day_name(k: i64) -> String {
+        format!("d{k}")
+    }
+
+    #[test]
+    fn every_focus_that_runs_out_is_logged_once_breaks_are_not() {
+        let c = cycle();
+        let mut s = State::default();
+        let id = s.start_pomodoro(T0, &c, "Report");
+        // Focus (25) and its break (5) and the next focus (25) pass: two focus phases ran out.
+        s.reconcile(T0 + 56 * MINUTE_MS, &c);
+        assert_eq!(s.log.len(), 2, "{:?}", s.log);
+        assert_eq!(s.log[0].at_ms, T0 + 25 * MINUTE_MS);
+        assert_eq!(s.log[1].at_ms, T0 + 55 * MINUTE_MS);
+        assert!(s.log.iter().all(|d| d.label == "Report" && d.ms == 25 * MINUTE_MS));
+        s.reconcile(T0 + 57 * MINUTE_MS, &c);
+        assert_eq!(s.log.len(), 2, "nothing twice");
+        // A skipped focus does not count; a focus block does.
+        s.skip(T0 + 57 * MINUTE_MS, id, &c).unwrap();
+        assert_eq!(s.log.len(), 2);
+        s.stop(id).unwrap();
+        let f = s.start_focus(T0 + 60 * MINUTE_MS, 50 * MINUTE_MS, "Deep work");
+        s.reconcile(T0 + 110 * MINUTE_MS, &c);
+        assert_eq!(s.log.len(), 3);
+        assert_eq!(s.timer(f).unwrap().status, Status::Ended { ended_at_ms: T0 + 110 * MINUTE_MS });
+        // A countdown never counts.
+        s.start_countdown(T0 + 110 * MINUTE_MS, MINUTE_MS, "tea");
+        s.reconcile(T0 + 112 * MINUTE_MS, &c);
+        assert_eq!(s.log.len(), 3);
+    }
+
+    #[test]
+    fn the_running_focus_is_a_focus_phase_or_block_never_a_break_or_a_pause() {
+        let c = cycle();
+        let mut s = State::default();
+        assert!(s.running_focus().is_none());
+        let p = s.start_pomodoro(T0, &c, "Report");
+        assert_eq!(s.running_focus().map(|(t, e)| (t.id, e)), Some((p, T0 + 25 * MINUTE_MS)));
+        s.skip(T0, p, &c).unwrap();
+        assert!(s.running_focus().is_none(), "a break is not a focus");
+        let f = s.start_focus(T0, 10 * MINUTE_MS, "");
+        assert_eq!(s.running_focus().unwrap().0.id, f);
+        s.pause(T0 + 1, f).unwrap();
+        assert!(s.running_focus().is_none(), "a paused focus holds nothing");
+    }
+
+    #[test]
+    fn stats_count_today_the_week_the_streak_and_the_top_intents() {
+        let mut s = State::default();
+        let day0 = 20_000 * DAY_MS; // a day boundary in UTC
+        let push = |s: &mut State, day: u64, min: u64, label: &str| {
+            s.log.push(Done {
+                at_ms: day0 + day * DAY_MS + 10 * 60 * MINUTE_MS,
+                ms: min * MINUTE_MS,
+                label: label.into(),
+            })
+        };
+        // Days 0..=4 have focus; day 5 (today) none yet.
+        for d in 0..5 {
+            push(&mut s, d, 25, "Report");
+        }
+        push(&mut s, 4, 50, "Deep work");
+        push(&mut s, 4, 25, "");
+        let now = day0 + 5 * DAY_MS + MINUTE_MS;
+        let st = s.stats(now, 8, &utc_day, &day_name);
+        assert_eq!(st["today"]["sessions"], 0);
+        assert_eq!(st["streak"], 5, "today has none yet: the streak runs to yesterday");
+        assert_eq!(st["week"].as_array().unwrap().len(), 7);
+        assert_eq!(st["week"][6]["date"], day_name(utc_day(now)), "today last");
+        assert_eq!(st["week"][5]["sessions"], 3);
+        assert_eq!(st["intents"][0]["label"], "Report", "by time this week: 5 × 25 over 50");
+        assert_eq!(st["intents"][1]["label"], "Deep work");
+        assert_eq!(st["intents"].as_array().unwrap().len(), 2, "no empty intent");
+        assert_eq!(st["goal"], 8);
+        push(&mut s, 5, 25, "Report");
+        let st = s.stats(now + MINUTE_MS, 8, &utc_day, &day_name);
+        assert_eq!(st["streak"], 6);
+        assert_eq!(st["today"]["focus_ms"], 25 * MINUTE_MS);
+        // A gap breaks it.
+        let later = day0 + 8 * DAY_MS;
+        assert_eq!(s.stats(later, 8, &utc_day, &day_name)["streak"], 0);
+    }
+
+    #[test]
+    fn the_log_keeps_sixty_days() {
+        let c = cycle();
+        let mut s = State::default();
+        s.log.push(Done { at_ms: T0, ms: MINUTE_MS, label: String::new() });
+        s.reconcile(T0 + LOG_DAYS * DAY_MS - 1, &c);
+        assert_eq!(s.log.len(), 1);
+        s.reconcile(T0 + LOG_DAYS * DAY_MS, &c);
+        assert!(s.log.is_empty());
     }
 
     #[test]

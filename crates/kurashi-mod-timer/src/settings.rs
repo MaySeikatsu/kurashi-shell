@@ -18,6 +18,14 @@ pub struct Cfg {
     pub cycle: Cycle,
     /// The notification plays its sound (the `suppress-sound` hint is its negation).
     pub sound: bool,
+    /// W103: do-not-disturb is held while a focus runs.
+    pub focus_quiet: bool,
+    /// W103: the mod drives the shell's ambient time (the frame's edge, the bar).
+    pub ambient: bool,
+    /// W103: completed focus sessions a day the stats count towards.
+    pub goal: u32,
+    /// W103: the workday's span in minutes from local midnight (`09:00-17:30`), drawn as the day's arc; none = off.
+    pub workday: Option<(u32, u32)>,
 }
 
 impl Cfg {
@@ -39,6 +47,10 @@ impl Cfg {
                 auto_advance: flag("auto_advance", true),
             },
             sound: flag("sound", true),
+            focus_quiet: flag("focus_quiet", true),
+            ambient: flag("ambient", true),
+            goal: int("daily_goal", 8, 1, 24) as u32,
+            workday: settings.text("workday").as_deref().and_then(parse_workday),
         }
     }
 
@@ -49,6 +61,19 @@ impl Cfg {
             _ => self.presets.first().copied().unwrap_or(DEFAULT_PRESETS[0]),
         }
     }
+}
+
+/// W103: `"09:00-17:30"` → minutes from midnight `(540, 1050)`; the end after the start, both on one day. Anything else
+/// (an empty text included) means off.
+pub fn parse_workday(text: &str) -> Option<(u32, u32)> {
+    let (a, b) = text.trim().split_once('-')?;
+    let hm = |t: &str| -> Option<u32> {
+        let (h, m) = t.trim().split_once(':')?;
+        let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
+        (h <= 24 && m < 60 && h * 60 + m <= 24 * 60).then_some(h * 60 + m)
+    };
+    let (from, to) = (hm(a)?, hm(b)?);
+    (from < to).then_some((from, to))
 }
 
 /// "5, 10, 25" → `[5, 10, 25]`: whole minutes from 1 to 1440, in the order given, each once, at most [`MAX_PRESETS`].
@@ -94,6 +119,16 @@ mod tests {
     }
 
     #[test]
+    fn a_workday_is_two_clock_times_in_order() {
+        assert_eq!(parse_workday("09:00-17:30"), Some((540, 1050)));
+        assert_eq!(parse_workday(" 8:15 - 12:00 "), Some((495, 720)));
+        assert_eq!(parse_workday(""), None);
+        assert_eq!(parse_workday("17:00-09:00"), None, "the end after the start");
+        assert_eq!(parse_workday("9-17"), None);
+        assert_eq!(parse_workday("09:60-10:00"), None);
+    }
+
+    #[test]
     fn the_default_countdown_is_the_last_one_started_or_the_first_preset() {
         let cfg = Cfg {
             presets: vec![15, 5],
@@ -105,6 +140,10 @@ mod tests {
                 auto_advance: true,
             },
             sound: true,
+            focus_quiet: true,
+            ambient: true,
+            goal: 8,
+            workday: None,
         };
         assert_eq!(cfg.default_minutes(None), 15);
         assert_eq!(cfg.default_minutes(Some(3 * MINUTE_MS)), 3);

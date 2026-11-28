@@ -250,6 +250,8 @@ async fn run() -> anyhow::Result<()> {
         },
     );
     kurashid::location::wire(&hub, config.as_ref());
+    // W103: what the frame and bars show of the mods (svc.ambient), before the mods that claim it.
+    kurashid::ambient::register(&hub);
     kurashid::wiring::nightlight(&hub, &mut actions, config.clone());
     kurashid::wiring::recorder(
         &hub,

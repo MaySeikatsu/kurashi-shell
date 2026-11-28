@@ -93,6 +93,30 @@ pub fn pomodoro_start(s: &Shared, settings: &Settings, args: &Value) -> Reply {
     Ok(Some(json!({ "id": id })))
 }
 
+/// W103: `timer.focus {minutes? | until_ms?, label?}`: one focus without breaks, for `minutes` (the pomodoro's focus
+/// length by default) or until a moment ("Focus until Standup"). It holds do-not-disturb and counts in the stats.
+pub fn focus(s: &Shared, settings: &Settings, args: &Value) -> Reply {
+    let cfg = Cfg::read(settings);
+    let label = label_arg(args)?;
+    let until = match args.get("until_ms") {
+        None => None,
+        Some(v) => Some(v.as_u64().ok_or_else(|| invalid(ERR_DURATION))?),
+    };
+    let requested = amount(args)?;
+    let id = s.with_state(&cfg, |inner, now| {
+        let ms = match (until, requested) {
+            (Some(at), _) => at as i64 - now as i64,
+            (None, Some(ms)) => ms,
+            (None, None) => cfg.cycle.focus_ms as i64,
+        };
+        if ms < MINUTE_MS as i64 || ms as u64 > MAX_DURATION_MS {
+            return Err(invalid(ERR_DURATION));
+        }
+        Ok(inner.state.start_focus(now, ms as u64, &label))
+    })?;
+    Ok(Some(json!({ "id": id })))
+}
+
 /// `timer.pause {id}` and `timer.resume {id}`.
 pub fn pause(s: &Shared, settings: &Settings, args: &Value) -> Reply {
     let (cfg, id) = (Cfg::read(settings), id_arg(args)?);
