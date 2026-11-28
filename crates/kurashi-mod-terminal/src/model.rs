@@ -477,6 +477,9 @@ impl Model {
     pub fn place(&mut self, p: Place, rest: Option<Rest>, closed: bool, fresh: bool) {
         if closed {
             self.held = false;
+            if p == Place::Card {
+                self.keys = self.dropdown && self.keys;
+            }
             self.open.retain(|q| *q != p);
             self.rests.remove(&p);
             if p == Place::Dropdown {
@@ -493,6 +496,12 @@ impl Model {
         if fresh || !self.open.contains(&p) {
             self.raise(p);
             self.ensure_tab();
+            // K171: a card opened from a bind or an action is typed into at once, as the drop-down is (its click-away
+            // closes it and gives the keys back). A sidebar may stay out beside the work: it waits for a click.
+            if fresh && p == Place::Card {
+                self.focus += 1;
+                self.keys = true;
+            }
         }
     }
 
@@ -501,7 +510,7 @@ impl Model {
         if self.open.contains(&p) {
             self.raise(p);
             self.focus += 1;
-            self.keys = p == Place::Dropdown;
+            self.keys = matches!(p, Place::Dropdown | Place::Card);
         }
     }
 
@@ -734,7 +743,13 @@ impl Model {
         if self.pointer {
             d.insert("pointer".into(), json!(true));
         }
-        if self.keys && self.dropdown {
+        // The place on top takes the keys while `keys` holds: the drop-down, or a card (K171).
+        let top_keyed = match self.open.last() {
+            Some(Place::Dropdown) => self.dropdown,
+            Some(Place::Card) => true,
+            _ => false,
+        };
+        if self.keys && top_keyed {
             d.insert("keys".into(), json!(true));
         }
         if self.held {
@@ -924,7 +939,8 @@ mod tests {
         m.place(Place::Dropdown, Some(r), false, true);
         assert_eq!(m.doc()["rests"]["dropdown"]["width"], 300);
         m.bring(Place::Dropdown);
-        assert_eq!(m.doc()["focus"], 3);
+        // Two shows, the fresh card (K171: it takes the keys) and the bring.
+        assert_eq!(m.doc()["focus"], 4);
     }
 
     #[test]
@@ -1034,6 +1050,25 @@ mod tests {
         let run = m.launcher_rows("htop", true);
         assert_eq!(run[0], LaunchRow::Run("htop".into()));
         assert_eq!(m.launcher_rows("", true).len(), 1);
+    }
+
+    #[test]
+    fn a_card_opened_fresh_takes_the_keys_and_gives_them_back_when_it_closes() {
+        let (_h, mut m) = model();
+        let rest = Rest {
+            output: "o".into(),
+            x: 0,
+            y: 0,
+            width: 400,
+            height: 300,
+        };
+        m.place(Place::Card, Some(rest.clone()), false, true);
+        assert_eq!(m.doc()["keys"], true);
+        m.place(Place::Card, None, true, false);
+        assert!(m.doc().get("keys").is_none());
+        // A sidebar waits for a click.
+        m.place(Place::Sidebar, Some(rest), false, true);
+        assert!(m.doc().get("keys").is_none());
     }
 
     #[test]

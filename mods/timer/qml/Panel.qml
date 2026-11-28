@@ -15,6 +15,8 @@ Item {
     required property var theme
     required property var i18n
     id: p
+    // K171: the minutes field takes the keys when a bind or an action opens the panel (type 10, Return).
+    readonly property Item focusTarget: input
 
     Watch { doc: "mod.timer" }
 

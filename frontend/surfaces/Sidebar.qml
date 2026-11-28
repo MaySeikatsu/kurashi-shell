@@ -506,7 +506,11 @@ Scope {
                     color: "transparent"
                     WlrLayershell.layer: WlrLayer.Top
                     WlrLayershell.namespace: "kurashi-sidebar"
-                    WlrLayershell.keyboardFocus: col.wanted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+                    // K171: a column a bind or an action toggled out takes the keyboard at once (on demand it had none on niri,
+                    // and the typing went to the window behind); its click-away closes it and gives the keys back. One that
+                    // came out on hover or is pinned waits for a click, so a pointer at the edge never takes the app's keys.
+                    WlrLayershell.keyboardFocus: col.toggledHere && !col.pinned ? WlrKeyboardFocus.Exclusive
+                        : col.wanted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
                     mask: Region {
                         item: catchArea
                         Region { item: inputRect }
@@ -958,8 +962,35 @@ Scope {
                                     event.accepted = true
                                 }
                                 // A toggled column takes the keyboard; one that came out on hover or is pinned waits for a
-                                // click (a pointer resting on the edge must not take the app's focus).
-                                Component.onCompleted: if (col.toggledHere) Qt.callLater(function () { content.forceActiveFocus() })
+                                // click (a pointer resting on the edge must not take the app's focus). K171: the keys go to
+                                // the first section that names a `focusTarget` (the notes' editor, the AI's prompt …), else
+                                // to the column; each time it is toggled out, not only the first (the column is kept made).
+                                function targetIn(it, depth) {
+                                    if (!it || depth > 14 || it.visible === false) return null
+                                    // (only a section that says so: other items use the name for their own rows)
+                                    if (it.takesKeys === true) return it.focusTarget
+                                    var kids = it.children || []
+                                    for (var i = 0; i < kids.length; i++) {
+                                        var t = targetIn(kids[i], depth + 1)
+                                        if (t) return t
+                                    }
+                                    return null
+                                }
+                                property int keyTries: 0
+                                function takeKeys() {
+                                    if (!col.toggledHere) return
+                                    var t = targetIn(colLoader.item, 0)
+                                    if (t) { t.forceActiveFocus(); return }
+                                    content.forceActiveFocus()
+                                    // A section made asynchronously may name its field a moment later.
+                                    if (keyTries < 4) { keyTries++; keyRetry.restart() }
+                                }
+                                Timer { id: keyRetry; interval: 120; onTriggered: content.takeKeys() }
+                                Connections {
+                                    target: col
+                                    function onToggledHereChanged() { if (col.toggledHere) { content.keyTries = 0; Qt.callLater(content.takeKeys) } }
+                                }
+                                Component.onCompleted: if (col.toggledHere) Qt.callLater(takeKeys)
                                 Accessible.role: Accessible.Pane
                                 Accessible.name: I18n.tr(sb.side === "left" ? "sidebar.a11y.left" : "sidebar.a11y.right")
 

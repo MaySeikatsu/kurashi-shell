@@ -43,6 +43,9 @@ Item {
     Accessible.role: Accessible.Pane
     Accessible.name: I18n.tr("mod-tasks.panel.title")
 
+    // K171: what takes the keys when the card or the sidebar opens it — the note on the notes tab, else the add field.
+    readonly property Item focusTarget: p.tab === "notes" ? noteEdit : addField.input
+
     Component.onCompleted: {
         var want = T.intent
         T.intent = ""
