@@ -59,7 +59,7 @@ Column {
     }
     function nameOf(v) {
         var o = l.free ? null : offer(v)
-        return o ? I18n.tr(o.label) : String(v)
+        return o ? I18n.tr(o.label) : (l.free ? String(v) : Store.entryName(v))
     }
     function remaining() {
         // A group's member is listed (inside its group): not offered again.

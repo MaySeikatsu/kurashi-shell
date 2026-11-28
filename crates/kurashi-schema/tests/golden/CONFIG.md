@@ -10,35 +10,35 @@ Keys are flat and dotted; in `config.toml` the last segment is the key and the r
 
 #### `theme.style` — Style
 
-A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how things look, never where they are (K53).
+A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how things look, never where they are.
 
 - type: `string` · default: `"washi"`
 - choices: from `styles` (resolved at runtime)
 
 #### `theme.look` — Look
 
-The form and feel of the interface without its colours: chrome, corners, material, motion, type and its art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to override it (K53).
+The form and feel of the interface without its colours: chrome, corners, material, motion, type and its art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to override it.
 
 - type: `string` · default: `"kanso"`
 - choices: from `looks` (resolved at runtime)
 
 #### `theme.colors.palette` — Palette
 
-Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to override it (K53).
+Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to override it.
 
 - type: `string` · default: `"wa-iro"`
 - choices: from `palettes` (resolved at runtime)
 
 #### `theme.colors.scheme` — Light or dark
 
-Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a style makes it follow the style; "Back to …" returns to your own choice (K55).
+Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a style makes it follow the style; "Back to …" returns to your own choice.
 
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"wallpaper"` | `"dark"` | `"light"`
 
 #### `theme.colors.extraction` — Wallpaper colours
 
-How the wallpaper's colours become the palette. Tone-matched builds calm tones around its main colour; Vibrant the same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts these hues (I455).
+How the wallpaper's colours become the palette. Tone-matched builds calm tones around its main colour; Vibrant the same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts these hues.
 
 - type: `choice` · default: `"tone_matched"`
 - choices: `"tone_matched"` | `"vibrant"` | `"prominent"` | `"mixed"`
@@ -60,7 +60,7 @@ The icons of apps in the dock, the bar's window list, the tray, the launcher and
 
 #### `theme.colors.chrome_fill` — Chrome fill
 
-What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so they stay legible. The gradient below can run over either (I456).
+What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so they stay legible. The gradient below can run over either.
 
 - type: `choice` · default: `"neutral"`
 - choices: `"neutral"` | `"strong"`
@@ -96,7 +96,7 @@ Pure-black grounds on dark schemes.
 
 #### `theme.colors.ink` — Text colour
 
-The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted (K60).
+The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted.
 
 - type: `choice` · default: `"palette"`
 - choices: `"palette"` | `"blue"` | `"black"` | `"sepia"` | `"red"` | `"green"` | `"violet"` | `"custom"`
@@ -136,7 +136,7 @@ Rounds the corners of every screen by this many pixels (0 = square, as the panel
 
 #### `theme.shape.radius` — Corner radius
 
-The one radius every corner follows (K74, K96): panels, cards, the island's views, the frame, merging corners, windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A surface below can take its own.
+The one radius every corner follows: panels, cards, the island's views, the frame, merging corners, windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A surface below can take its own.
 
 - type: `int` · default: `18`
 - range: `0..=48`, step `1` (px)
@@ -208,7 +208,7 @@ How a card meets the bar it opens from — its draw mode, apart from the chrome,
 
 #### `theme.chrome` — Chrome
 
-How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or bevels, light and dark edges that press in (K42, K45, K80); a glowing outline; grounds painted with a brush; or sheets of torn paper.
+How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or bevels, light and dark edges that press in; a glowing outline; grounds painted with a brush; or sheets of torn paper.
 
 - type: `choice` · default: `"flat"`
 - choices: `"flat"` | `"keycap"` | `"soft"` | `"line"` | `"bevel"` | `"glow"` | `"painted"` | `"ripped"`
@@ -420,7 +420,7 @@ Follow the style: the lock screen its style brings, or the plain one when it bri
 
 #### `theme.sounds` — Sounds
 
-Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher opens or closes: the style's own set, original sounds in the spirit of what it recreates (K80). Off: nothing is loaded or played.
+Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher opens or closes: the style's own set, original sounds in the spirit of what it recreates. Off: nothing is loaded or played.
 
 - type: `bool` · default: `false`
 - since schema v7
@@ -431,7 +431,7 @@ Short sounds when you unlock, when something goes wrong, when a notification arr
 
 #### `theme.texture.kind` — Material
 
-A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and shade from the light below, never colours of its own (K59).
+A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and shade from the light below, never colours of its own.
 
 - type: `choice` · default: `"none"`
 - choices: `"none"` | `"paper"` | `"paper_dots"` | `"paper_lines"` | `"paper_grid"` | `"fabric"` | `"wool"` | `"stone"` | `"halftone"` | `"metal"` | `"leather"` | `"wood"` | `"paint"` | `"brush"` | `"display"` | `"tread_plate"` | `"old_paper"` | `"canvas"`
@@ -616,7 +616,7 @@ Cracks in the wallpaper's material (the pattern is the shell's).
 
 #### `theme.light.mode` — Light
 
-Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces; elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right, warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour (K59) — or a spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer (K61).
+Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces; elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right, warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour — or a spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer.
 
 - type: `choice` · default: `"static"`
 - choices: `"static"` | `"pointer"` | `"daytime"` | `"wallpaper"` | `"spotlight"`
@@ -755,7 +755,7 @@ Letters and icons wander a little off the straight line, as if written by hand.
 
 #### `theme.colors.gradient.on` — Gradient
 
-The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or every screen), in the pattern below; text stays legible over all of it (I460).
+The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or every screen), in the pattern below; text stays legible over all of it.
 
 - type: `bool` · default: `false`
 
@@ -1012,7 +1012,7 @@ Fallback chain; the first installed family wins (resolved via fontconfig).
 
 #### `theme.typography.family_jp` — Japanese font family
 
-Fallback chain for Japanese text; the first installed family wins (K60).
+Fallback chain for Japanese text; the first installed family wins.
 
 - type: `font` · default: `["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "sans-serif"]`
 - advanced
@@ -1996,7 +1996,7 @@ Volume, brightness, power and Bluetooth changes show on the island for a moment.
 
 #### `island.main.draw` — Draw mode
 
-How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode (K71).
+How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode.
 
 - type: `choice` · default: `"auto"`
 - choices: `"auto"` | `"floating"` | `"dynamic"` | `"connected"`
@@ -2470,7 +2470,7 @@ Your pinned apps and the running ones, at a screen edge.
 
 #### `dock.visibility` — Visibility
 
-Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover only, or hidden until a key or `layout.toggle` brings it out (K71).
+Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover only, or hidden until a key or `layout.toggle` brings it out.
 
 - type: `choice` · default: `"empty_desktop"`
 - choices: `"always"` | `"hover"` | `"empty_desktop"` | `"hidden"`
@@ -2578,7 +2578,7 @@ The now-playing card's bars move with the sound. Each move redraws the whole des
 
 #### `desktop.right` — Cards on the right
 
-The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards. A card the left column names stands there instead. The desk's edit mode writes it too (K48, K71).
+The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards. A card the left column names stands there instead. The desk's edit mode writes it too.
 
 - type: `string_list` · default: `["clock", "calendar", "media"]`
 - choices: from `desktop.cards` (resolved at runtime)
@@ -2888,7 +2888,7 @@ Terminals and the tools that run in them (fzf, Neovim, Helix, Zellij) wear a pub
 
 #### `theme.export` — Apps that follow
 
-Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors, browsers, Discord, Spotify, Obsidian and the compositors (K49). Each one needs one line in its own config to read the file; Settings shows it.
+Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors, browsers, Discord, Spotify, Obsidian and the compositors. Each one needs one line in its own config to read the file; Settings shows it.
 
 - type: `string_list` · default: `[]`
 - choices: from `theme.export` (resolved at runtime)
@@ -2942,7 +2942,7 @@ Pages without a background of their own show what is under the window too. Many 
 
 #### `theme.icon_theme` — Icons for apps
 
-The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each app's own choice (I183).
+The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each app's own choice.
 
 - type: `string` · default: `""`
 - choices: from `icon_themes` (resolved at runtime)

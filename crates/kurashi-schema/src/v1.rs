@@ -743,13 +743,13 @@ pub struct Theme {
     /// Style
     /// A fixed preset that recreates one aesthetic: a look, a palette, the scheme, density and motion. Applying a
     /// style resets your appearance changes; what you change afterwards shows as a difference from it. It changes how
-    /// things look, never where they are (K53).
+    /// things look, never where they are.
     #[kurashi(appearance = "style", default = "washi".to_owned(), choices_from = "styles", section = "colors")]
     pub style: String,
     /// Look
     /// The form and feel of the interface without its colours: chrome, corners, material, motion, type and its
     /// art — sekai's toy keycaps, washi's paper and ink, win95's bevels. The style picks one; pick another to
-    /// override it (K53).
+    /// override it.
     #[kurashi(appearance = "style", default = "kanso".to_owned(), choices_from = "looks", section = "colors")]
     pub look: String,
     #[kurashi(nested, section = "colors")]
@@ -777,7 +777,7 @@ pub struct Theme {
     /// Chrome
     /// How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and a hard shadow
     /// they sink into when pressed; soft blocks with a faint rim and a soft shadow; ink lines; or
-    /// bevels, light and dark edges that press in (K42, K45, K80); a glowing outline; grounds painted with a brush; or
+    /// bevels, light and dark edges that press in; a glowing outline; grounds painted with a brush; or
     /// sheets of torn paper.
     // K80 amends K42: under high contrast a bevel stays (its lines carry pressed and sunken), drawn in the contrast ink;
     // every other chrome is forced flat (`except`: the daemon reads the value beneath the accessibility layer).
@@ -834,13 +834,13 @@ pub struct Theme {
     pub pen: Pen,
     /// Sounds
     /// Short sounds when you unlock, when something goes wrong, when a notification arrives and when the launcher
-    /// opens or closes: the style's own set, original sounds in the spirit of what it recreates (K80). Off: nothing is
+    /// opens or closes: the style's own set, original sounds in the spirit of what it recreates. Off: nothing is
     /// loaded or played.
     #[kurashi(default = false, section = "sounds", since = 7)]
     pub sounds: bool,
     /// Apps that follow
     /// Write the shell's colours for these apps whenever the theme changes: GTK, Qt, KDE, terminals, editors,
-    /// browsers, Discord, Spotify, Obsidian and the compositors (K49). Each one needs one line in its own config to
+    /// browsers, Discord, Spotify, Obsidian and the compositors. Each one needs one line in its own config to
     /// read the file; Settings shows it.
     #[kurashi(appearance = "colours", default = strings(&[]), choices_from = "theme.export", section = "apps_follow", page = "windows")]
     pub export: Vec<String>,
@@ -936,7 +936,7 @@ pub struct Theme {
     pub window_titlebars: bool,
     /// Icons for apps
     /// The icon theme the apps that follow use (GTK, Qt, KDE), written with their colours. "Leave as is" keeps each
-    /// app's own choice (I183).
+    /// app's own choice.
     #[kurashi(default = String::new(), choices_from = "icon_themes", section = "apps_follow", page = "windows")]
     pub icon_theme: String,
 }
@@ -1242,12 +1242,12 @@ pub enum WallpaperGradeMode {
 pub struct Colors {
     /// Palette
     /// Colours only: the roles every surface is painted with, in light and dark. A style picks one; pick another to
-    /// override it (K53).
+    /// override it.
     #[kurashi(appearance = "colours", default = "wa-iro".to_owned(), choices_from = "palettes")]
     pub palette: String,
     /// Light or dark
     /// Every palette has both. Follow the system's preference, the wallpaper's brightness, or pick one. Applying a
-    /// style makes it follow the style; "Back to …" returns to your own choice (K55).
+    /// style makes it follow the style; "Back to …" returns to your own choice.
     #[kurashi(appearance = "colours", default = Scheme::Auto, module = "darkmode")]
     pub scheme: Scheme,
     /// Wallpaper colours
@@ -1255,7 +1255,7 @@ pub struct Colors {
     /// same, more saturated; Prominent takes the colours that are in the picture as they are (its dark and light for
     /// ground and text, its strongest hues as accents); Mixed spreads all of the picture's prominent colours over the
     /// shell (ground, cards, lines, accents). Text stays legible in every mode. The seasonal tint, when on, still shifts
-    /// these hues (I455).
+    /// these hues.
     #[kurashi(appearance = "wallpaper", appearance = "colours", default = Extraction::ToneMatched, requires = "theme.colors.palette == wallpaper")]
     pub extraction: Extraction,
     /// Colours on the controls
@@ -1280,7 +1280,7 @@ pub struct Colors {
     /// Chrome fill
     /// What the bar, frame, panels and cards — and the apps that follow the theme — are filled with. Neutral: the
     /// palette's grey, black or white. Strong colour: the palette's strong colour. Text and controls are chosen again so
-    /// they stay legible. The gradient below can run over either (I456).
+    /// they stay legible. The gradient below can run over either.
     #[kurashi(default = ChromeFill::Neutral)]
     pub chrome_fill: ChromeFill,
     #[kurashi(nested, section = "gradient", page = "effects")]
@@ -1314,7 +1314,7 @@ pub struct Colors {
     pub oled: bool,
     /// Text colour
     /// The colour of text and icons: the palette's own, or an ink — each with a shade for light and for dark — or a
-    /// colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted (K60).
+    /// colour of your own. It is kept legible on every surface; the theme notes say when it had to be adjusted.
     #[kurashi(default = Ink::Palette)]
     pub ink: Ink,
     /// Your text colour
@@ -1444,7 +1444,7 @@ pub enum FlowColours {
 pub struct ChromeGradient {
     /// Gradient
     /// The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or
-    /// every screen), in the pattern below; text stays legible over all of it (I460).
+    /// every screen), in the pattern below; text stays legible over all of it.
     #[kurashi(appearance = "effects", default = false)]
     pub on: bool,
     /// Gradient colours
@@ -1657,7 +1657,7 @@ pub enum TextureScope {
 pub struct Texture {
     /// Material
     /// A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and
-    /// shade from the light below, never colours of its own (K59).
+    /// shade from the light below, never colours of its own.
     #[kurashi(appearance = "material", default = TextureKind::None, overridden_by = "a11y.high_contrast => none",
               overridden_by = "a11y.reduce_transparency => none")]
     pub kind: TextureKind,
@@ -1809,8 +1809,8 @@ pub struct Light {
     /// Light
     /// Where the material's light comes from: a fixed direction, a lamp at the pointer (over the shell's surfaces;
     /// elsewhere it rests at the fixed direction), the sun of the day — sunrise from the left, sunset from the right,
-    /// warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour (K59) — or a
-    /// spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer (K61).
+    /// warm when it is low — the wallpaper's own light: a lamp at its brightest place, in its colour — or a
+    /// spotlight: a lamp pinned at the screen's edge in the light's direction, its beam aimed at the pointer.
     #[kurashi(appearance = "effects", default = LightMode::Static, requires = "theme.texture.kind != none")]
     pub mode: LightMode,
     /// Direction
@@ -1930,7 +1930,7 @@ pub struct Shape {
     #[kurashi(default = 0, range = 0..=48, step = 2, unit = "px", requires = "theme.shape.screen_corners_follow == false", advanced)]
     pub screen_corners: u32,
     /// Corner radius
-    /// The one radius every corner follows (K74, K96): panels, cards, the island's views, the frame, merging corners,
+    /// The one radius every corner follows: panels, cards, the island's views, the frame, merging corners,
     /// windows, the dock and desktop widgets, so they match; buttons, toggles and smaller parts take steps of it. A
     /// surface below can take its own.
     #[kurashi(default = 18, range = 0..=48, step = 1, unit = "px", requires = "theme.shape.corners != none", since = 4)]
@@ -2355,7 +2355,7 @@ pub struct Typography {
     #[kurashi(appearance = "fonts", default = FontFamilies::of(&["Inter", "Noto Sans CJK JP", "sans-serif"]))]
     pub family: FontFamilies,
     /// Japanese font family
-    /// Fallback chain for Japanese text; the first installed family wins (K60).
+    /// Fallback chain for Japanese text; the first installed family wins.
     #[kurashi(default = FontFamilies::of(&["Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "sans-serif"]),
               advanced)]
     pub family_jp: FontFamilies,
@@ -2534,7 +2534,7 @@ pub struct IslandInstance {
     #[kurashi(default = true, module = "island")]
     pub system_events: bool,
     /// Draw mode
-    /// How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode (K71).
+    /// How the island meets the bar or the edge it grows out of. Automatic follows the layout's draw mode.
     #[kurashi(default = DrawChoice::Auto, module = "island", since = 3, advanced)]
     pub draw: DrawChoice,
 }
@@ -2701,7 +2701,7 @@ pub struct Desktop {
     pub media_bars: bool,
     /// Cards on the right
     /// The cards in the right column, top to bottom: the clock, the month, what plays and the mods' cards.
-    /// A card the left column names stands there instead. The desk's edit mode writes it too (K48, K71).
+    /// A card the left column names stands there instead. The desk's edit mode writes it too.
     #[kurashi(default = strings(&["clock", "calendar", "media"]), choices_from = "desktop.cards",
               requires = "desktop.enabled == true", since = 3)]
     pub right: Vec<String>,
@@ -3067,7 +3067,7 @@ pub struct Dock {
     pub edge: DockEdge,
     /// Visibility
     /// Shown while the desktop is empty and else when the pointer rests on its edge (as before), always, on hover
-    /// only, or hidden until a key or `layout.toggle` brings it out (K71).
+    /// only, or hidden until a key or `layout.toggle` brings it out.
     #[kurashi(default = Visibility::EmptyDesktop, requires = "dock.enabled == true", since = 3)]
     pub visibility: Visibility,
     /// Keep space
