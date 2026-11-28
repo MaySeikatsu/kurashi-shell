@@ -4,6 +4,7 @@
 //! they read the document and send the actions, and they interpolate from `ends_at_ms`.
 
 pub mod actions;
+pub mod family;
 mod job;
 pub mod model;
 mod service;
@@ -27,7 +28,7 @@ use kurashi_mod_api::{FaceSpec, ModCtx, ModError, NativeMod};
 pub use model::State;
 pub use settings::Cfg;
 
-use shared::{Clock, Shared};
+use shared::{Clock, Family, Shared};
 
 /// The timer mod. `new()` is what the daemon links; `with` is for the tests (a state file, a clock, a notifier).
 #[derive(Clone)]
@@ -76,6 +77,12 @@ impl NativeMod for TimerMod {
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
         let face = ctx.face("timer", FaceSpec::RELEVANCE)?;
+        // W103: the time family — the frame's edge (a session, the workday's arc) and a focus's do-not-disturb.
+        let family = Family {
+            session: ctx.ambient("session")?,
+            day: ctx.ambient("day")?,
+            quiet: ctx.quiet("focus")?,
+        };
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let path = self.state_path.clone().unwrap_or_else(store::default_path);
@@ -90,6 +97,7 @@ impl NativeMod for TimerMod {
             texts,
             self.notifier.clone(),
             Some(face),
+            Some(family),
             loaded,
         ));
         // The ends that passed while the daemon was down are reconciled now; the job announces them once it runs.
@@ -117,6 +125,7 @@ impl NativeMod for TimerMod {
             "mod-timer.action.pomodoro",
             actions::pomodoro_start
         );
+        act!("timer.focus", "mod-timer.action.focus", actions::focus);
         act!("timer.pause", "mod-timer.action.pause", actions::pause);
         act!("timer.resume", "mod-timer.action.resume", actions::resume);
         act!("timer.add", "mod-timer.action.add", actions::add);

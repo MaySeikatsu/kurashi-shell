@@ -12,3 +12,6 @@
 "edge-modules.clock.a11y" = "{time}、{date}（{weekday}）"
 "edge-modules.clock.no_time" = "時刻はまだ分かりません"
 "edge-modules.clock.week" = "第{n}週"
+"edge-modules.clock.ambient" = "縁に表示中：{label}（{by}）"
+"edge-modules.clock.ambient.hidden" = "{label}（{by}）· 時間の気配がオフのため非表示"
+"edge-modules.clock.ambient.then" = "次に：{label}"

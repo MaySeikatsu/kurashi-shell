@@ -19,7 +19,7 @@ PeekLines {
 
     function tr(key) { return peek.i18n.tr(key) }
     function defaultName(t) {
-        return t.kind === "pomodoro" ? tr("mod-timer.name.pomodoro") : tr("mod-timer.name.timer")
+        return t.kind === "pomodoro" ? tr("mod-timer.name.pomodoro") : t.kind === "focus" ? tr("mod-timer.name.focus") : tr("mod-timer.name.timer")
     }
 
     lines: {
@@ -40,6 +40,15 @@ PeekLines {
                 out.push(T.fill(tr("mod-timer.peek.line.ended"), { label: name }))
             }
         }
+        // W103: today against the goal, and whether a focus holds Do not disturb.
+        var st = d.stats || {}
+        if ((st.total || 0) > 0 && st.today) {
+            out.push(T.fill(tr(st.today.sessions >= st.goal ? "mod-timer.stats.goal_met" : "mod-timer.stats.today"), {
+                n: st.today.sessions, goal: st.goal,
+                time: T.length(st.today.focus_ms, tr("mod-timer.unit.h"), tr("mod-timer.unit.min"))
+            }))
+        }
+        if (d.quiet === true) out.push(tr("mod-timer.panel.quiet"))
         return out
     }
 }

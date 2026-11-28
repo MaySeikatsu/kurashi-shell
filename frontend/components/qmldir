@@ -57,3 +57,5 @@ TextFx 1.0 TextFx.qml
 TextSpawnAll 1.0 TextSpawnAll.qml
 MenuCard 1.0 MenuCard.qml
 SettingsLink 1.0 SettingsLink.qml
+AmbientEdge 1.0 AmbientEdge.qml
+AmbientFill 1.0 AmbientFill.qml

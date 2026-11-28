@@ -190,6 +190,16 @@ Scope {
                 NumberAnimation { duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
             }
         }
+
+        // W103 (docs/ux/time-and-weather.md "Ambient time"): the ambient ring round the window cut, this strip's part of it.
+        AmbientEdge {
+            anchors.fill: parent
+            shown: strip.host.on
+            hole: strip.hole
+            origin: Qt.point(strip.ox, strip.oy)
+            sw: strip.host.modelData ? strip.host.modelData.width : 0
+            sh: strip.host.modelData ? strip.host.modelData.height : 0
+        }
     }
 
     LazyLoader {

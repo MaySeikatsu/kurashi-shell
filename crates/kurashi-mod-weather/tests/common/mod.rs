@@ -29,6 +29,8 @@ pub struct Recorder {
     pub slots: Mutex<Vec<String>>,
     /// W92: how often the mod said its place changed.
     pub places: Mutex<usize>,
+    /// W103: the sky's claims on the frame's edge, one line each (`show <label>` or `clear`).
+    pub sky: Mutex<Vec<String>>,
 }
 
 impl Recorder {
@@ -51,6 +53,11 @@ impl Hooks for Recorder {
     }
 
     fn choices_changed(&self, _source: &str) {}
+
+    fn ambient(&self, _name: &str, claim: Option<kurashi_mod_api::Ambient>) {
+        let line = claim.map_or("clear".to_owned(), |a| format!("show {}", a.label));
+        self.sky.lock().expect("sky").push(line);
+    }
 
     fn slot_reason(&self, slot: &str, reason: Option<&str>) {
         self.slots
@@ -88,6 +95,7 @@ pub fn enable(m: &WeatherMod, values: Values) -> Enabled {
         "job:rain",
         "slot:clock.expanded.aside",
         "location:weather",
+        "ambient:sky",
     ]
     .iter()
     .map(|s| (*s).to_owned())

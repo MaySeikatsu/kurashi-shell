@@ -59,6 +59,8 @@ pub struct Event {
     pub exdates: Vec<Stamp>,
     pub recurrence_id: Option<Stamp>,
     pub cancelled: bool,
+    /// W103: `TRANSP:TRANSPARENT` — the event does not make the user busy (a free slot, a reminder).
+    pub free: bool,
 }
 
 /// One STANDARD or DAYLIGHT part of a VTIMEZONE.
@@ -353,6 +355,7 @@ struct EventDraft {
     exdates: Vec<Stamp>,
     recurrence_id: Option<Stamp>,
     cancelled: bool,
+    free: bool,
 }
 
 #[derive(Default)]
@@ -482,6 +485,7 @@ pub fn parse(text: &str) -> Result<Calendar, Error> {
                 "EXDATE" => d.exdates.extend(stamps_of(&line)),
                 "RECURRENCE-ID" => d.recurrence_id = stamp_of(&line),
                 "STATUS" => d.cancelled = value.eq_ignore_ascii_case("CANCELLED"),
+                "TRANSP" => d.free = value.trim().eq_ignore_ascii_case("TRANSPARENT"),
                 _ => {}
             }
         } else if inner == Some("VCALENDAR") {
@@ -527,6 +531,7 @@ fn finish_event(cal: &mut Calendar, d: EventDraft, anon: &mut usize) {
         exdates: d.exdates,
         recurrence_id: d.recurrence_id,
         cancelled: d.cancelled,
+        free: d.free,
     });
 }
 
@@ -563,6 +568,18 @@ mod tests {
                 secs: 12 * 3600,
                 zone: Zone::Id("Europe/Berlin".into())
             }
+        );
+    }
+
+    #[test]
+    fn transparent_events_are_free_and_opaque_ones_busy() {
+        let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261021T120000Z\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTART:20261021T130000Z\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTART:20261021T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let c = parse(text).unwrap();
+        let free: Vec<bool> = c.events.iter().map(|e| e.free).collect();
+        assert_eq!(
+            free,
+            [true, false, false],
+            "busy unless it says transparent (RFC 5545 default)"
         );
     }
 

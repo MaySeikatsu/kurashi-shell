@@ -119,6 +119,10 @@ pub enum Provide {
     Location(String),
     /// State of the mod's own that a saved profile carries (K167, `ModCtx::profile`).
     Profile(String),
+    /// W103: what the shell's frame and bars show of the mod (`ModCtx::ambient`, `svc.ambient`).
+    Ambient(String),
+    /// W103: a do-not-disturb hold (`ModCtx::quiet`, `svc.notifications` `held_by`).
+    Quiet(String),
     I18n,
 }
 
@@ -165,6 +169,8 @@ impl Provide {
             "desk" => Self::Desk(id),
             "location" => Self::Location(id),
             "profile" => Self::Profile(id),
+            "ambient" => Self::Ambient(id),
+            "quiet" => Self::Quiet(id),
             _ => return Err("provide_unknown_kind"),
         })
     }
@@ -190,6 +196,8 @@ impl Provide {
             | (Self::Host(_), Self::Host(_))
             | (Self::Location(_), Self::Location(_))
             | (Self::Profile(_), Self::Profile(_))
+            | (Self::Ambient(_), Self::Ambient(_))
+            | (Self::Quiet(_), Self::Quiet(_))
             | (Self::I18n, Self::I18n)
             | (Self::Launcher(_), Self::Launcher(_)) => false,
             _ => self == other,
@@ -217,6 +225,8 @@ impl fmt::Display for Provide {
             Self::Desk(i) => write!(f, "desk:{i}"),
             Self::Location(i) => write!(f, "location:{i}"),
             Self::Profile(i) => write!(f, "profile:{i}"),
+            Self::Ambient(i) => write!(f, "ambient:{i}"),
+            Self::Quiet(i) => write!(f, "quiet:{i}"),
             Self::I18n => write!(f, "i18n"),
         }
     }

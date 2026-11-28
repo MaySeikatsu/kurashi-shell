@@ -50,6 +50,10 @@ pub struct Hub {
     pub launcher_mods: crate::launcher_mods::LauncherMods,
     /// Session 33 (I527): the OSD — the audio, brightness and keyboard paths report to it, it publishes `runtime.osd`.
     pub osd: crate::osd::Osd,
+    /// W103: the mods' ambient claims (`ambient:`), published as `svc.ambient`.
+    pub ambient: crate::ambient::Board,
+    /// W103: the mods' do-not-disturb holds (`quiet:`), followed by the notification server.
+    pub quiet: crate::ambient::Quiet,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -67,6 +71,8 @@ impl Hub {
             me: me.clone(),
             launcher_mods: Default::default(),
             osd: Default::default(),
+            ambient: Default::default(),
+            quiet: Default::default(),
         })
     }
 

@@ -1570,6 +1570,17 @@
 #
 # Week numbers — Show ISO week numbers beside the calendar's rows.
 # week_numbers = false
+#
+# Ambient time — Where a running timer, the next event or the coming rain is shown: along
+# the frame's inner edge (a line round the window cut while the frame is on, else along each
+# bar), as the bar's background filling, or nowhere. The clock's card says what is shown;
+# each mod has its own switch.
+#   choices: "edge" | "fill" | "off"
+# ambient = "edge"
+#
+# Ambient line width — How thick the ambient line along the edge is.
+#   range: 1..=6, step 1 (px) · only while clock.ambient == "edge" · advanced
+# ambient_width = 3
 
 # [desktop]
 #
@@ -2326,6 +2337,21 @@
 #   range: 1..=60 · unit: min
 # peek_minutes = 10
 #
+# Show events on the frame — Shortly before a timed event its start fills the frame's edge, the
+# start flashes it once, and the event runs along it while it lasts. A running timer is shown over
+# it.
+# ambient = true
+#
+# Start filling this early
+#   range: 1..=60 · unit: min
+# ambient_minutes = 10
+#
+# Do not disturb during events — Hold Do not disturb while a timed event runs. Busy events skips
+# those marked free. The Focus tile says which event holds it, and Let through ends it for that
+# event.
+#   choices: "off" | "busy" | "all"
+# quiet = "off"
+#
 
 # [mods.easter-eggs]
 #
@@ -2754,7 +2780,8 @@
 
 # [mods.timer]
 #
-# Timer — Countdown timers and a pomodoro cycle. The end is announced with every view closed.
+# Timer — Countdowns, focus sessions and a Pomodoro cycle with stats. A focus can hold Do not
+# disturb and fills the frame's edge as it runs.
 #
 # Presets — Minutes separated by commas, in the order of the buttons (up to eight). Empty or
 # invalid entries are dropped.
@@ -2779,6 +2806,22 @@
 # Move on by itself — A pomodoro's next phase starts when the one before ends. Off: it waits for
 # Next phase.
 # auto_advance = true
+#
+# Quiet while focusing — Do not disturb is held while a focus runs and lets notifications through
+# at the break. The Focus tile says who holds it.
+# focus_quiet = true
+#
+# Show on the frame — A running timer fills the frame's edge or the bar (Settings › Island ›
+# Clock › Ambient time says where), and the end flashes it once.
+# ambient = true
+#
+# Daily goal — Focus sessions a day the stats count towards.
+#   range: 1..=24
+# daily_goal = 8
+#
+# Workday — Two clock times, such as 09:00-17:30: the frame fills faintly as the workday passes,
+# when nothing else is shown. Empty: off.
+# workday = ""
 #
 # Sound — The end's notification plays its sound, when the notification server allows one.
 # sound = true
@@ -2866,6 +2909,10 @@
 # Rain-soon alerts — Shows a short Island note when rain starts within the hour. Runs one light
 # request per refresh even when nothing is open.
 # rain_alerts = false
+#
+# Show rain and storms on the frame — With rain alerts on: rain within the hour fills the frame's
+# edge as it comes, and a thunderstorm in the next three hours marks it. Fair weather shows nothing.
+# ambient = true
 #
 # Bar text — Text of the bar widget. Use {glyph} for the condition, {temp} for the temperature and
 # {feels} for the feels-like value.

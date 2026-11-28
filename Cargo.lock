@@ -1247,6 +1247,7 @@ version = "0.7.0"
 dependencies = [
  "jiff",
  "kurashi-mod-api",
+ "kurashi-mod-kit",
  "notify",
  "serde_json",
  "tempfile",
@@ -1428,6 +1429,7 @@ version = "0.7.0"
 dependencies = [
  "chrono",
  "kurashi-mod-api",
+ "kurashi-mod-kit",
  "serde",
  "serde_json",
  "thiserror",

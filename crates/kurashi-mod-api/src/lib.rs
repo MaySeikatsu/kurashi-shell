@@ -316,6 +316,12 @@ pub trait Hooks: Send + Sync {
     fn slot_reason(&self, _slot: &str, _reason: Option<&str>) {}
     /// W92: the place a mod's `location:<name>` reads changed; the daemon asks its function again.
     fn location_changed(&self, _name: &str) {}
+    /// W103: the mod's ambient claim `name` (`ambient:<name>`) is now `claim`, or taken back (`None`). The daemon
+    /// arbitrates the claims of every mod and publishes the winner in `svc.ambient`.
+    fn ambient(&self, _name: &str, _claim: Option<Ambient>) {}
+    /// W103: the mod's do-not-disturb hold `name` (`quiet:<name>`) is now `hold`, or released (`None`). The
+    /// notification server keeps do-not-disturb on while a hold that is not waived lasts.
+    fn quiet(&self, _name: &str, _hold: Option<QuietHold>) {}
     /// A read-only feed of document `doc` (K154 step 5, W91): its data now, then every change. The daemon counts the
     /// receiver as a subscriber of the document until it and its clones are dropped (the document's service runs for
     /// it, Ma). A document that is not there answers [`unavailable`]. A `Hooks` without a hub answers that always.
@@ -455,6 +461,181 @@ pub struct LocationHandle {
 impl LocationHandle {
     pub fn changed(&self) {
         self.hooks.location_changed(&self.name);
+    }
+}
+
+/// W103 (docs/ux/time-and-weather.md "Ambient time"): how much an ambient claim matters. The daemon shows one claim at a
+/// time: the highest level, then the newest. A mod picks the level that says what the claim is, never a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AmbientLevel {
+    /// A background condition: the sky, the workday's arc.
+    Sky,
+    /// From the user's schedule: an event soon or now.
+    Schedule,
+    /// A session the user started: a focus, a timer.
+    Session,
+    /// Something ended or needs the user now. Short: it must carry `until_ms`, and the daemon cuts it to
+    /// [`AMBIENT_ALERT_MAX_MS`] from its raise.
+    Alert,
+}
+
+impl AmbientLevel {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Sky => "sky",
+            Self::Schedule => "schedule",
+            Self::Session => "session",
+            Self::Alert => "alert",
+        }
+    }
+}
+
+/// The colour role an ambient claim is drawn in: a theme token, never a colour (rule 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AmbientRole {
+    Accent,
+    Secondary,
+    Tertiary,
+    Warning,
+    Error,
+}
+
+impl AmbientRole {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Accent => "accent",
+            Self::Secondary => "secondary",
+            Self::Tertiary => "tertiary",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+/// The longest an [`AmbientLevel::Alert`] claim stays, from its raise (ms).
+pub const AMBIENT_ALERT_MAX_MS: u64 = 60_000;
+
+/// W103: what a mod asks the shell's frame and bars to show (`ambient:<name>`, [`ModCtx::ambient`]). Times are Unix
+/// milliseconds. With `start_ms` and `end_ms` the edge fills with the share of the span that has passed (the views
+/// interpolate); with `value` it holds that share (0..1); with neither it is a mark (the whole edge, faint).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ambient {
+    pub level: AmbientLevel,
+    pub role: AmbientRole,
+    /// What the edge shows, in the user's language ("Focus · Write the report"). Required: the shell names it.
+    pub label: String,
+    /// A Material Symbols name for the line that names it; may be empty.
+    pub icon: String,
+    pub start_ms: Option<u64>,
+    pub end_ms: Option<u64>,
+    pub value: Option<f64>,
+    /// Flash it (an alert); a steady highlight under reduced motion.
+    pub pulse: bool,
+    /// The claim ends by itself then.
+    pub until_ms: Option<u64>,
+}
+
+impl Ambient {
+    /// A claim without a span or a value (a mark); set the fields that apply.
+    pub fn new(level: AmbientLevel, role: AmbientRole, label: impl Into<String>) -> Self {
+        Self {
+            level,
+            role,
+            label: label.into(),
+            icon: String::new(),
+            start_ms: None,
+            end_ms: None,
+            value: None,
+            pulse: false,
+            until_ms: None,
+        }
+    }
+
+    pub fn icon(mut self, icon: &str) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    /// The edge fills from `start_ms` to `end_ms` (at least a millisecond apart).
+    pub fn span(mut self, start_ms: u64, end_ms: u64) -> Self {
+        self.start_ms = Some(start_ms);
+        self.end_ms = Some(end_ms.max(start_ms + 1));
+        self
+    }
+
+    pub fn value(mut self, share: f64) -> Self {
+        self.value = Some(share.clamp(0.0, 1.0));
+        self
+    }
+
+    pub fn pulse(mut self) -> Self {
+        self.pulse = true;
+        self
+    }
+
+    pub fn until(mut self, until_ms: u64) -> Self {
+        self.until_ms = Some(until_ms);
+        self
+    }
+}
+
+/// W103: a do-not-disturb hold a mod asks for (`quiet:<name>`, [`ModCtx::quiet`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuietHold {
+    /// Why, in the user's language ("Focus · Write the report"): the Focus tile and page name it.
+    pub label: String,
+    /// When the hold ends by itself (Unix ms); `None` = until released.
+    pub until_ms: Option<u64>,
+}
+
+/// Shows and clears one ambient claim of a mod (W103). Cheap to clone; a claim while the mod is off does nothing,
+/// and the mod's claims go when it is switched off.
+#[derive(Clone)]
+pub struct AmbientHandle {
+    hooks: Arc<dyn Hooks>,
+    name: String,
+}
+
+impl AmbientHandle {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The claim is now `claim` (it replaces the one before).
+    pub fn show(&self, claim: Ambient) {
+        self.hooks.ambient(&self.name, Some(claim));
+    }
+
+    pub fn clear(&self) {
+        self.hooks.ambient(&self.name, None);
+    }
+}
+
+/// Holds and releases one do-not-disturb hold of a mod (W103). Cheap to clone; released when the mod goes off.
+#[derive(Clone)]
+pub struct QuietHandle {
+    hooks: Arc<dyn Hooks>,
+    name: String,
+}
+
+impl QuietHandle {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Holds do-not-disturb for `label` until `until_ms` (Unix ms) or until released.
+    pub fn hold(&self, label: impl Into<String>, until_ms: Option<u64>) {
+        self.hooks.quiet(
+            &self.name,
+            Some(QuietHold {
+                label: label.into(),
+                until_ms,
+            }),
+        );
+    }
+
+    pub fn release(&self) {
+        self.hooks.quiet(&self.name, None);
     }
 }
 
@@ -1009,6 +1190,25 @@ impl ModCtx {
         })
     }
 
+    /// W103: ambient claim `name` (declared as `ambient:<name>`): what the shell's frame and bars show of the mod
+    /// (docs/ux/time-and-weather.md). The daemon shows one claim of all mods at a time.
+    pub fn ambient(&mut self, name: &str) -> Result<AmbientHandle, ModError> {
+        self.claim("ambient", name)?;
+        Ok(AmbientHandle {
+            hooks: self.hooks.clone(),
+            name: name.into(),
+        })
+    }
+
+    /// W103: do-not-disturb hold `name` (declared as `quiet:<name>`): notifications wait while it is held.
+    pub fn quiet(&mut self, name: &str) -> Result<QuietHandle, ModError> {
+        self.claim("quiet", name)?;
+        Ok(QuietHandle {
+            hooks: self.hooks.clone(),
+            name: name.into(),
+        })
+    }
+
     /// The registrations for the daemon to apply, or the first refused one. Jobs not taken with
     /// [`ModCtx::take_jobs`] refuse the enable: they would never run.
     pub fn finish(self) -> Result<Vec<Registration>, ModError> {
@@ -1089,6 +1289,20 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push(format!("slot {slot} {reason:?}"));
+        }
+
+        fn ambient(&self, name: &str, claim: Option<Ambient>) {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("ambient {name} {claim:?}"));
+        }
+
+        fn quiet(&self, name: &str, hold: Option<QuietHold>) {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("quiet {name} {hold:?}"));
         }
     }
 
@@ -1414,6 +1628,38 @@ mod tests {
             ]
         );
         assert!(c.slot("quick.tiles").is_err(), "not declared");
+    }
+
+    #[test]
+    fn ambient_and_quiet_handles_need_their_provide_and_reach_the_hooks() {
+        let rec = Arc::new(Record::default());
+        let provides = ["ambient:focus".to_string(), "quiet:focus".to_string()];
+        let (_, rx) = watch::channel(Values::new());
+        let mut c = ModCtx::new(&provides, Settings::new(rx), rec.clone());
+        let amb = c.ambient("focus").unwrap();
+        let quiet = c.quiet("focus").unwrap();
+        amb.show(
+            Ambient::new(AmbientLevel::Session, AmbientRole::Accent, "Focus")
+                .span(10, 5)
+                .icon("timer"),
+        );
+        amb.clear();
+        quiet.hold("Focus", Some(99));
+        quiet.release();
+        let calls = rec.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 4, "{calls:?}");
+        assert!(
+            calls[0].contains("end_ms: Some(11)"),
+            "a span is at least a ms long: {}",
+            calls[0]
+        );
+        assert_eq!(calls[1], "ambient focus None");
+        assert!(calls[2].starts_with("quiet focus Some"));
+        assert_eq!(calls[3], "quiet focus None");
+        assert!(c.ambient("other").is_err(), "not declared");
+        assert!(c.quiet("focus").is_err(), "once each");
+        assert!(AmbientLevel::Alert > AmbientLevel::Session);
+        assert!(AmbientLevel::Schedule > AmbientLevel::Sky);
     }
 
     /// Records what a host handle and a settings writer ask of the daemon.

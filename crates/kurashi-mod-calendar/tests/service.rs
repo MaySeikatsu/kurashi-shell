@@ -97,6 +97,9 @@ fn enable(m: &CalendarMod, values: Values) -> Enabled {
         "slot:clock.expanded.daymark",
         "desk:agenda",
         "widget:calendar",
+        "ambient:moments",
+        "quiet:events",
+        "job:moments",
     ]
     .iter()
     .map(|s| (*s).to_owned())
@@ -106,8 +109,13 @@ fn enable(m: &CalendarMod, values: Values) -> Enabled {
     let mut ctx = ModCtx::new(&provides, Settings::new(rx), hooks.clone());
     m.enable(&mut ctx).expect("enables");
     let mut jobs = ctx.take_jobs();
-    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs.len(), 2, "the peek and the moments (W103)");
     assert_eq!(jobs[0].wanted_by, "peek");
+    assert_eq!(jobs[1].name, "moments");
+    assert_eq!(
+        jobs[1].wanted_by, "",
+        "no gate: it says itself when it has nothing to do"
+    );
     Enabled {
         regs: ctx.finish().expect("no refused registration"),
         tx,

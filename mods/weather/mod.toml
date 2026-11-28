@@ -20,6 +20,8 @@ provides = [
     "slot:clock.expanded.daymark",
     "location:weather",
     "desk:weather",
+    # W103 (docs/ux/time-and-weather.md): rain soon and storms ahead on the frame's edge.
+    "ambient:sky",
 ]
 capabilities = ["network", "fs:scoped"]
 cost = "low"
@@ -55,6 +57,13 @@ type = "bool"
 default = false
 label = "mods.weather.rain_alerts"
 help = "mods.weather.rain_alerts.help"
+
+[[setting]]
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.weather.ambient"
+help = "mods.weather.ambient.help"
 
 [[setting]]
 key = "bar_template"

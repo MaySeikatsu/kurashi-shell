@@ -132,6 +132,8 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 | `launcher` | reach | `launcher:<name>` | A launcher provider with an optional prefix (K150): rows that run the mod's own actions |
 | `location` | feed | `location:<name>` | A place the mod knows (`ModCtx::location`): the shell's `svc.location` carries it while no place is set by hand — the night light's sun schedule and the light's daytime read it |
 | `profile` | feed | `profile:<name>` | State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures |
+| `ambient` | feed | `ambient:<name>` | What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock card names it |
+| `quiet` | feed | `quiet:<name>` | A do-not-disturb hold (`ModCtx::quiet`, W103): notifications wait while it lasts; `svc.notifications` names it in `held_by`, and the Focus tile and page say who holds it |
 | `surface` | variant | `surface:<name>` | A layer-shell surface of the mod's own, one per output (`qml/surfaces/<name>.qml`) |
 | `clock.expanded.aside` | slot | `slot:clock.expanded.aside` | Beside the clock view's month, 140 px wide |
 | `clock.expanded.day` | slot | `slot:clock.expanded.day` | Under the month: the chosen day (`extra.date`) |
@@ -304,6 +306,15 @@ A native mod is first-party code shipped with kurashi: Rust linked into `kurashi
   `reason` (an i18n key) in `running_reasons` while it runs. A job with nothing to do says so with `JobCtx::set_active(false)` (I48): it keeps running, but its reason leaves `running_reasons` until it calls `set_active(true)` (sysmon's paused watch, weather's rain watch without a saved place). A job whose body returns or panics stops
   running; a `wanted_by` that is not a bool setting of the mod refuses the enable. An empty `wanted_by` has no gate: the job runs while the mod is on (row 500, done: the timer's deadline). Weather's rain alerts and sysmon's trouble watch are jobs; a poll the user can see is never a
   bare task.
+- **Ambient time and quiet (W103, docs/ux/time-and-weather.md):** `ctx.ambient(name)` for manifest `ambient:<name>` gives
+  an `AmbientHandle`: `show(Ambient::new(level, role, label).span(start_ms, end_ms) | .value(share) | (a mark), .icon(),
+  .pulse(), .until(ms))` and `clear()`. The daemon shows one claim of all mods in `svc.ambient` — `Alert` > `Session` >
+  `Schedule` > `Sky`, then the newest; an alert is cut to a minute — and the frame's edge and the bars draw it where
+  `clock.ambient` says; the clock's peek names it. `ctx.quiet(name)` for `quiet:<name>` gives a `QuietHandle`:
+  `hold(label, until_ms?)` keeps do-not-disturb on (named in `svc.notifications` `held_by`, the Focus tile and page) and
+  `release()` lets it go; the user's "Let through" waives it until it changes. Both go with the mod when it is switched
+  off. The timer (focus, sessions, the workday's arc), the calendar (events soon and now, meetings' quiet) and the weather
+  (rain soon, storms ahead) use them.
 - **Not offered without code (B15, I281):** a native mod whose manifest declares daemon code (`service:`,
   `action:`, `island-face:`, `choices:`, `job:`, `host:`) is not offered when this build links no `NativeMod` for it:
   the daemon drops it from the registry at start (no `mods` entry, no settings page, no switch that cannot work;

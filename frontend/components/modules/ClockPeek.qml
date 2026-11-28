@@ -33,6 +33,14 @@ PeekLines {
         if (!day) return [I18n.tr("edge-modules.clock.no_time")]
         out.push(day.toLocaleDateString(loc, dayFmt))
         out.push(fill(I18n.tr("edge-modules.clock.week"), { n: isoWeek(day) }))
+        // W103 (docs/ux/time-and-weather.md "Ambient time"): what the frame's edge shows, and who asked (Shōjiki): the
+        // edge is decoration with this line as its text twin. The next claim in line, when one waits.
+        if (Ambient.claimed) {
+            var vars = { label: Ambient.label, by: Ambient.modName(Ambient.by) }
+            out.push(fill(I18n.tr(Ambient.on ? "edge-modules.clock.ambient" : "edge-modules.clock.ambient.hidden"), vars))
+            if (Ambient.others.length > 0)
+                out.push(fill(I18n.tr("edge-modules.clock.ambient.then"), { label: String(Ambient.others[0].label || "") }))
+        }
         return out
     }
 }

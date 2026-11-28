@@ -131,9 +131,14 @@ TOML
 }
 
 start_shell() {
+  # W55 (conditions, not sleeps): the shell loaded, drew something and the screen settled — a fixed 5 s was too short for
+  # a run whose locale the machine lacks (ja: Qt falls back to C.UTF-8 and starts slower), so its first click missed.
+  local since bare
+  since=$(log_size "$R/qs.log")
+  bare=$(screen_hash)
   env -u KURASHI_SOCKET LC_ALL="$LOCALE_RUN.UTF-8" LANG="$LOCALE_RUN.UTF-8" qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   SHPID=$!
-  sleep "${SHELL_WAIT:-5}"
+  wait_frontend "$R/qs.log" "$since" "${SHELL_WAIT:-15}" 0.6 "$bare" || echo "test-timer: the frontend did not load" >&2
 }
 
 run_one() { # run_one <decor> <scheme> <locale>
@@ -155,22 +160,26 @@ run_one() { # run_one <decor> <scheme> <locale>
   click_at 2410 15
   check "$(cli_snap runtime.ui 'd.get("panel") == "mod:timer:timer"' && echo 1 || echo 0)" "$tag glance: a click on the running glance opens the panel"
   shot "panel-pointer-$tag" "$PANEL_GEOM"
-  click_at 2269 201
+  # W103: the focus card stands above the timers now (its idle form: the intent, the cycle, two starts); the rows, the
+  # presets and the custom field are measured from panel-pointer-{washi,sekai}-light.png: washi's rows are 58 px apart,
+  # the first at y 301; sekai's controls are taller (62 px apart, the first at y 311).
+  local row=301 pitch=58 px=2417 addx=2469 stopx=2522 fieldy=447
+  if [ "$decor" = sekai ]; then row=311; pitch=62; px=2397; addx=2455; stopx=2512; fieldy=470; fi
+  [ "$locale" = ja ] && px=$((px + 26))
+  click_at 2281 349
   check "$(cli_snap mod.timer 'len(T) == 2 and any(t["duration_ms"] == 600000 for t in T)' && echo 1 || echo 0)" "$tag panel: a click on the 10 min preset starts it"
-  click_at 2280 323
+  click_at 2327 "$fieldy"
   type_keys 1 colon 3 0 return
   check "$(cli_snap mod.timer 'len(T) == 3 and any(t["duration_ms"] == 90000 for t in T)' && echo 1 || echo 0)" "$tag panel: the custom field takes 1:30 and Enter starts it"
   # Pause and resume stand before "+1 min", whose width follows the language ("+1 分" is narrower than "+1 min").
-  local px=2404
-  [ "$locale" = ja ] && px=2430
-  click_at "$px" 132
+  click_at "$px" "$row"
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "paused" for t in T)' && echo 1 || echo 0)" "$tag panel: pause"
-  # Paused, the timer sorts after the running ones: it is the third row now (rows are 58 px apart, the first at y 132).
-  click_at "$px" 248
+  # Paused, the timer sorts after the running ones: it is the third row now (the row pitch of the look, measured above).
+  click_at "$px" $((row + 2 * pitch))
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: resume"
-  click_at 2456 132
+  click_at "$addx" "$row"
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 150000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: +1 min"
-  click_at 2510 131
+  click_at "$stopx" "$row"
   check "$(cli_snap mod.timer 'len(T) == 2 and not any(t["duration_ms"] == 150000 for t in T)' && echo 1 || echo 0)" "$tag panel: stop removes the row"
   K act ui.close '{}' >/dev/null 2>&1 || true
   K act timer.stop_all '{}' >/dev/null 2>&1 || true
@@ -182,6 +191,11 @@ run_one() { # run_one <decor> <scheme> <locale>
   check "$(doc_is 'len(d["timers"]) == 2 and d["timers"][0]["label"] == "Tea" and d["timers"][0]["state"] == "running" and d["timers"][1]["kind"] == "pomodoro" and d["timers"][1]["phase"] == "focus" and d["timers"][1]["round"] == 1' && echo 1 || echo 0)" "$tag start: Tea (nearest) and a focus round 1"
   check "$(doc_is 'd["timers"][0]["ends_at_ms"] > 0 and d["timers"][0]["duration_ms"] == 600000' && echo 1 || echo 0)" "$tag start: the deadline is set from the duration"
   shot "glance-running-$tag" "$BAR_GEOM"
+
+  echo "-- W103: the focus on the frame's edge (svc.ambient) and holding Do not disturb (svc.notifications held_by)"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; c = d.get('current', {}); sys.exit(0 if c.get('by') == 'timer:session' and c.get('level') == 'session' and c.get('role') == 'accent' and c.get('end_ms', 0) > c.get('start_ms', 0) else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag ambient: the focus fills the edge (a session in the accent, with its span)"
+  check "$(ipc svc.notifications | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; h = d.get('held_by', []); sys.exit(0 if d.get('dnd') is True and d.get('dnd_own') is False and any(x.get('by') == 'timer:focus' for x in h) else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag quiet: the focus holds Do not disturb, named, the user's switch untouched"
+  check "$(doc_is 'd.get("quiet") is True and d.get("stats", {}).get("goal") == 8' && echo 1 || echo 0)" "$tag quiet: the document says notifications are held, and carries the stats"
 
   echo "-- peek on the glance"
   K act ui.peek "{\"source\": \"mod:timer:timer\", \"output\": \"HEADLESS-1\", \"x\": $GLANCE_X, \"w\": 220}" >/dev/null || true
@@ -219,6 +233,8 @@ run_one() { # run_one <decor> <scheme> <locale>
   K act mod.panel.open '{"id": "timer", "panel": "timer"}' >/dev/null || true
   wait_doc 'any(t.get("phase") == "short_break" for t in d.get("timers", []))' 10
   check "$(doc_is 'any(t.get("phase") == "short_break" and t.get("state") == "running" for t in d["timers"])' && echo 1 || echo 0)" "$tag break: the pomodoro is in its short break"
+  check "$(ipc svc.notifications | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if d.get('dnd') is False and 'held_by' not in d else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag break: notifications come through again (no hold)"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if d.get('current', {}).get('role') == 'tertiary' else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag break: the edge draws the break in the tertiary colour"
   shot "panel-break-$tag" "$PANEL_GEOM"
   K act ui.close '{}' >/dev/null 2>&1 || true
 
@@ -229,6 +245,7 @@ run_one() { # run_one <decor> <scheme> <locale>
   sleep 1
   check "$(notified 'Eggs' && echo 1 || echo 0)" "$tag end: a notification names Eggs"
   check "$(toasted 'Eggs' && echo 1 || echo 0)" "$tag end: a toast names Eggs"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; c = d.get('current', {}); sys.exit(0 if c.get('level') == 'alert' and c.get('pulse') is True and 'Eggs' in c.get('label', '') and c.get('until_ms', 0) > 0 else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag end: the edge flashes for Eggs (an alert with its end)"
   # The toast lives about five seconds: its shots are taken right after the end, before it goes.
   WAIT=0.5 shot "toast-end-$tag" "$TOAST_GEOM"
   grim -g "0,0 2560x1440" "$OUT/full-end-$tag.png"

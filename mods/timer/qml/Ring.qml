@@ -1,4 +1,5 @@
 import QtQuick
+import qs.core
 import "Timer.js" as T
 
 // The timer's ring: the remaining `share` (0..1) of a circle, drawn from 12 o'clock clockwise in `stroke` (the accent for a
@@ -9,8 +10,8 @@ import "Timer.js" as T
 Canvas {
     id: ring
     property real share: 0
-    property color stroke: "#c9404b"
-    property color track: "#5a5560"
+    property color stroke: Theme.accent
+    property color track: Theme.outline
     // The dim full circle under the arc: the track colour at this alpha.
     property real trackAlpha: 0.3
     property real lineWidth: 2

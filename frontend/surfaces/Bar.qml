@@ -813,6 +813,29 @@ Scope {
                         }
                     }
 
+                    // W103 (docs/ux/time-and-weather.md "Ambient time"): the ambient claim on this bar, under its modules — the
+                    // ground filling (`clock.ambient = fill`), or, with no frame on this output, a line along the inner edge
+                    // (`edge`; with the frame the ring round the window cut is the strips' and the carrying bars').
+                    AmbientFill {
+                        anchors.fill: parent
+                        vertical: bar.vertical
+                        radius: bar.drawFloating ? Math.min(width, height) / 2 : 0
+                        // (a clear strip — the groups float — has no ground: the line stands in for the fill)
+                        shown: bb.live && !bb.clearStrip
+                    }
+                    AmbientEdge {
+                        anchors.fill: parent
+                        line: true
+                        forFill: bb.clearStrip
+                        shown: bb.live && (!bar.frameOn || (bb.clearStrip && Ambient.fill))
+                        readonly property real inset: bar.drawFloating ? Math.min(width, height) / 2 : 0
+                        readonly property real h: w / 2
+                        ax: bar.vertical ? (bar.edge === "left" ? width - h : h) : inset
+                        ay: bar.vertical ? inset : (bar.edge === "top" ? height - h : h)
+                        bx: bar.vertical ? ax : width - inset
+                        by: bar.vertical ? height - inset : ay
+                    }
+
                     // One layout is active at a time: a row on top and bottom bars, a column on left and right. Nothing is made while
                     // the bar is out of sight, so its modules hold no subscriptions (Ma).
                     Loader {
@@ -857,6 +880,15 @@ Scope {
                 active: bar.carries
                 readonly property bool rule: true
                 sourceComponent: carriedPieces
+            }
+            // W103: the ambient ring round the window cut, the part on this carrying bar's band (the strips draw the rest).
+            AmbientEdge {
+                anchors.fill: parent
+                shown: bar.carries && bar.shownAmt > 0
+                hole: win.sheetHole
+                origin: win.sheetOrigin
+                sw: bar.scr ? bar.scr.width : 0
+                sh: bar.scr ? bar.scr.height : 0
             }
         }
     }

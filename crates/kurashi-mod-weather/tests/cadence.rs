@@ -275,6 +275,21 @@ async fn rain_alerts_watch_the_nowcast_without_a_subscriber_and_raise_once_per_o
         ],
         "one raise per onset, taken back when the rain starts, never while it rains"
     );
+    // W103: the frame's edge follows the same onsets — rain coming fills it, the rain itself clears it.
+    let sky = recorder.sky.lock().expect("sky").clone();
+    assert_eq!(
+        sky.first().map(String::as_str),
+        Some("show Rain in 60 min · light"),
+        "{sky:?}"
+    );
+    assert!(
+        sky.contains(&"clear".to_owned()),
+        "raining: the edge is clear: {sky:?}"
+    );
+    assert!(
+        sky.last().is_some_and(|l| l.starts_with("show Rain")),
+        "the next onset: {sky:?}"
+    );
 
     // Disabling the mod ends its settings feed: the job stops with it.
     drop(on);

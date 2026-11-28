@@ -1517,6 +1517,45 @@ pub fn notifications_with_facts(
         None => Arc::default(),
     };
     let get = move || slot.lock().expect("notify lock").cmds.clone();
+    // W103: the mods' do-not-disturb holds (`quiet:`) reach the server once it is up, and on every change. A forced
+    // `notifications.dnd` holds the switch alone (K66): the holds wait while the force lasts.
+    {
+        let (get, held, mut rx) = (get.clone(), held.clone(), hub.quiet.watch());
+        if let Ok(rt) = tokio::runtime::Handle::try_current() {
+            rt.spawn(async move {
+                loop {
+                    let holds: std::collections::BTreeMap<String, kurashi_notify::Hold> =
+                        if held.load(Ordering::Relaxed) {
+                            Default::default()
+                        } else {
+                            rx.borrow_and_update()
+                                .iter()
+                                .map(|(k, h)| {
+                                    (
+                                        k.clone(),
+                                        kurashi_notify::Hold {
+                                            label: h.label.clone(),
+                                            until_ms: h.until_ms,
+                                        },
+                                    )
+                                })
+                                .collect()
+                        };
+                    match get() {
+                        Some(c) => c.set_holds(&holds),
+                        // The server is not up yet: look again shortly (it comes up once, early).
+                        None => {
+                            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                            continue;
+                        }
+                    }
+                    if rx.changed().await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    }
     notify_actions_held(actions, get, move || held.load(Ordering::Relaxed));
 }
 
@@ -1671,6 +1710,10 @@ pub fn notify_actions_held(
                 ActionError::Unavailable("notification server not running".into())
             })?;
             let on = v["on"].as_bool().unwrap_or(true);
+            // W103: off is "let notifications through": the mods' holds there are now are waived too.
+            if !on {
+                c.waive_holds();
+            }
             match v.get("until") {
                 None => c.set_dnd(on),
                 Some(until) => {

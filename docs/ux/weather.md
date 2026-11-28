@@ -1,5 +1,5 @@
 # Weather (mod) — UX brief
-Status: agreed (lead, session 5) — implementation card W12-weather (revised from this brief)
+Status: agreed (lead, session 5) — implementation card W12-weather (revised from this brief); W103 adds rain soon and storms ahead on the frame's edge (`time-and-weather.md`)
 
 ## Job
 Know what the sky does *today and in the next hours* without opening anything, and see it where it matters: next to
