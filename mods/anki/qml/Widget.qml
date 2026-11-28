@@ -10,12 +10,13 @@ import "Anki.js" as A
 // alone. Vertical (a side bar): mark over number. It watches `mod.anki` only while it shows (Ma).
 Item {
     id: w
-    // Handed in by ModLoader (K26 loader contract).
-    required property var store
-    required property var theme
-    required property var i18n
-    property bool compact: false
+    // Set by the bar: the short form, and a side bar's column (B48).
     property bool vertical: false
+    property bool compact: false
+    // Handed in by ModLoader (K26 loader contract).
+    required property var i18n
+    required property var theme
+    required property var store
 
     Watch { doc: "mod.anki"; active: w.visible }
     readonly property var d: Store.docs["mod.anki"] || ({})
@@ -27,12 +28,18 @@ Item {
     readonly property var streak: d.streak || ({})
     readonly property bool showStreak: !w.compact && (d.glance || {}).streak === true && (streak.days || 0) > 0
     function tr(k) { return I18n.tr(k) }
-    function primary() { Store.act("anki.review", {}, function () {}) }
+    // A click opens the reviewer, or puts the open panel away (as every module's glance does).
+    readonly property bool open: (Store.docs["runtime.ui"] || {}).panel === "mod:anki:anki"
+    function primary() {
+        if (w.open) Store.act("mod.panel.open", { id: "anki", panel: "anki" }, function () {})
+        else Store.act("anki.review", {}, function () {})
+    }
 
-    implicitWidth: w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
-    implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
-    readonly property real fullWidth: row.implicitWidth + Theme.gap * 2
+    // The bar's fit (K112): one width whatever the room.
+    readonly property real fullWidth: Theme.gap * 2 + row.implicitWidth
     readonly property real compactWidth: fullWidth
+    implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
+    implicitWidth: w.vertical ? Theme.barH : fullWidth
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: {

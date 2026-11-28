@@ -22,7 +22,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kurashi_mod_api::{FaceSpec, JobCtx, LauncherSpec, ModCtx, ModError, NativeMod, Publish, Settings};
+use kurashi_mod_api::{
+    FaceSpec, JobCtx, LauncherSpec, ModCtx, ModError, NativeMod, Publish, Settings,
+};
 use kurashi_mod_kit::http::{Http, Ureq};
 use kurashi_mod_kit::secret::{SecretTool, Secrets};
 use kurashi_mod_kit::texts::Texts;
@@ -85,8 +87,18 @@ fn cache_file() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state"));
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")
+        });
     base.join("kurashi").join("anki.json")
+}
+
+/// Publishes `doc` when it differs from the last one published.
+fn publish_new(publish: &Publish, last: &mut Value, doc: Value) {
+    if *last != doc {
+        *last = doc;
+        publish(last.clone());
+    }
 }
 
 /// `mod.anki`: Anki read on the first subscriber, after every change and every `refresh` minutes while a view watches.
@@ -97,11 +109,7 @@ async fn run_doc(s: Arc<Shared>, publish: Publish, mut settings: Settings) {
     let mut cfg = Cfg::read(&settings);
     s.refresh(&cfg).await;
     loop {
-        let doc = s.document(&cfg);
-        if doc != last {
-            publish(doc.clone());
-            last = doc;
-        }
+        publish_new(&publish, &mut last, s.document(&cfg));
         let wait = Duration::from_secs(cfg.refresh_min * 60);
         tokio::select! {
             changed = version.changed() => if changed.is_err() { return },
@@ -124,11 +132,7 @@ async fn run_review(s: Arc<Shared>, publish: Publish, mut settings: Settings) {
     let mut last = Value::Null;
     loop {
         let cfg = Cfg::read(&settings);
-        let doc = s.review_document(&cfg);
-        if doc != last {
-            publish(doc.clone());
-            last = doc;
-        }
+        publish_new(&publish, &mut last, s.review_document(&cfg));
         tokio::select! {
             changed = version.changed() => if changed.is_err() { return },
             changed = settings.changed() => if !changed { return },
@@ -192,7 +196,9 @@ impl NativeMod for AnkiMod {
         let initial_review = shared.review_document(&cfg);
 
         let s = shared.clone();
-        ctx.service("anki", initial, move |publish, settings| run_doc(s.clone(), publish, settings))?;
+        ctx.service("anki", initial, move |publish, settings| {
+            run_doc(s.clone(), publish, settings)
+        })?;
         let s = shared.clone();
         ctx.service("anki.review", initial_review, move |publish, settings| {
             run_review(s.clone(), publish, settings)
@@ -200,6 +206,7 @@ impl NativeMod for AnkiMod {
 
         let uses = actions::Uses {
             panel: ctx.calls("mod.panel.open")?,
+            ui: ctx.follow("runtime.ui")?,
             writer: ctx.settings_writer(),
         };
         actions::register(ctx, &shared, Arc::new(uses))?;
@@ -216,7 +223,9 @@ impl NativeMod for AnkiMod {
         ctx.launcher(
             "anki",
             LauncherSpec {
-                prefix: Arc::new(move || Some(Cfg::read(&prefix_settings).prefix).filter(|p| !p.is_empty())),
+                prefix: Arc::new(move || {
+                    Some(Cfg::read(&prefix_settings).prefix).filter(|p| !p.is_empty())
+                }),
                 query: Arc::new(move |q| {
                     let with_prefix = !Cfg::read(&settings).prefix.is_empty();
                     s.launcher_rows(q, with_prefix)

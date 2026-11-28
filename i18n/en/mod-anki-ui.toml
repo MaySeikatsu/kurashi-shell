@@ -68,8 +68,8 @@
 
 "mod-anki.ui.no_decks" = "No decks yet. Add a word, or make a deck in Anki."
 "mod-anki.ui.search" = "Search your notes (Anki's search)"
-"mod-anki.ui.found" = "{n} notes"
-"mod-anki.ui.found.some" = "{n} notes, the newest {shown} shown"
+"mod-anki.ui.found" = "Notes found: {n}"
+"mod-anki.ui.found.some" = "Notes found: {n}, the newest {shown} shown"
 "mod-anki.ui.found.none" = "Nothing found."
 "mod-anki.ui.save" = "Save"
 "mod-anki.ui.cancel" = "Cancel"

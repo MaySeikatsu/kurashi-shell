@@ -5,8 +5,8 @@ import "Anki.js" as A
 
 // The Anki panel (W101, docs/ux/anki.md "panel:anki"): a Stage card, a sidebar section, or a card of its own on the screen
 // (`panel_place`, K102), large when asked (`large`, K164). On top, where Anki is and how fresh (started by the shell or
-// by you, hidden or shown, synced when), with Sync now and Show Anki. Then the tabs Review · Decks · Browse · Add: Tab
-// reaches the row, Left and Right move along it, Return or Space opens one. The panel opens on the tab an action asked
+// by you, hidden or shown, synced when), with Sync now and Show Anki. Then the tabs Review · Decks · Browse · Add as
+// pills (the review's due count on its own): Tab reaches them, Left and Right move along, Return or Space opens one. The panel opens on the tab an action asked
 // for (`mod.anki.view`: `anki.review`, `anki.find`, `anki.compose`), and the keys go at once to what that tab is for
 // (`focusTarget`, K171): the reviewer, the search field, Add's field. Only the open tab is made (Ma).
 Item {
@@ -40,6 +40,16 @@ Item {
     Timer { interval: 60000; repeat: true; running: p.visible; onTriggered: p.now = Date.now() }
     function tr(k) { return I18n.tr(k) }
     function act(name, args) { Store.act(name, args || {}, function () {}) }
+    // How fresh it all is: the sync, when a shell-started Anki closes, the age of counts read before Anki closed.
+    readonly property string fresh: {
+        var parts = []
+        if (p.sync.state === "syncing") parts.push(p.tr("mod-anki.ui.syncing"))
+        else if (p.sync.state === "failed") parts.push(p.tr(p.sync.reason || "mod-anki.sync.failed"))
+        else if (p.sync.at_ms) parts.push(A.fill(p.tr("mod-anki.ui.synced"), { age: A.ago(p.sync.at_ms, p.now, p.tr) }))
+        if (p.anki.closes_ms) parts.push(A.fill(p.tr("mod-anki.ui.closes"), { when: A.inMin(p.anki.closes_ms, p.now, p.tr) }))
+        if (p.anki.state !== "ready" && (p.d.due || {}).at_ms) parts.push(A.fill(p.tr("mod-anki.ui.counts_from"), { age: A.ago(p.d.due.at_ms, p.now, p.tr) }))
+        return parts.join(" · ")
+    }
     // An action asked for a tab (and a search, a word to add): follow it once per ask.
     function follow() {
         if (view.seq === undefined || view.seq === p.seenSeq) return
@@ -66,119 +76,66 @@ Item {
         width: p.width - Theme.pad - Theme.xs
         spacing: Theme.pad
 
-        // ---- Where Anki is.
-        Item {
+        // ---- Where Anki is: one line in words, its freshness under it, Sync and Show Anki at the end.
+        Row {
             width: parent.width
-            height: Math.max(where.implicitHeight, tools.implicitHeight)
+            spacing: Theme.gap
             Column {
                 id: where
-                width: parent.width - tools.width - Theme.gap
+                width: parent.width - syncBtn.width - showBtn.width - 2 * Theme.gap
                 spacing: 2
                 Text {
-                    width: parent.width
+                    width: where.width
                     wrapMode: Text.Wrap
-                    text: p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
-                        : p.tr("mod-anki.ui.where." + (p.anki.by || "user") + (p.anki.by === "shell" ? "." + (p.anki.window || "hidden") : ""))
-                    color: p.anki.state === "error" || p.anki.state === "old" ? Theme.error : Theme.fg
                     font.pixelSize: Theme.fsLabel
                     font.family: Theme.fam(text, Theme.families)
+                    color: p.anki.state === "error" || p.anki.state === "old" ? Theme.error : Theme.fg
+                    text: p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
+                        : p.tr("mod-anki.ui.where." + (p.anki.by || "user") + (p.anki.by === "shell" ? "." + (p.anki.window || "hidden") : ""))
                 }
                 Text {
-                    width: parent.width
+                    width: where.width
                     wrapMode: Text.Wrap
-                    visible: text !== ""
-                    text: {
-                        var parts = []
-                        if (p.sync.state === "syncing") parts.push(p.tr("mod-anki.ui.syncing"))
-                        else if (p.sync.state === "failed") parts.push(p.tr(p.sync.reason || "mod-anki.sync.failed"))
-                        else if (p.sync.at_ms) parts.push(A.fill(p.tr("mod-anki.ui.synced"), { age: A.ago(p.sync.at_ms, p.now, p.tr) }))
-                        if (p.anki.closes_ms) parts.push(A.fill(p.tr("mod-anki.ui.closes"), { when: A.inMin(p.anki.closes_ms, p.now, p.tr) }))
-                        if (p.anki.state !== "ready" && (p.d.due || {}).at_ms) parts.push(A.fill(p.tr("mod-anki.ui.counts_from"), { age: A.ago(p.d.due.at_ms, p.now, p.tr) }))
-                        return parts.join(" · ")
-                    }
-                    color: p.sync.state === "failed" ? Theme.error : Theme.dim
                     font.pixelSize: Theme.fsCaption
                     font.family: Theme.fam(text, Theme.families)
+                    color: p.sync.state === "failed" ? Theme.error : Theme.dim
+                    visible: p.fresh !== ""
+                    text: p.fresh
                 }
             }
-            Row {
-                id: tools
-                anchors.right: parent.right
-                spacing: Theme.xs
-                IconButton {
-                    icon: "sync"
-                    glyph: "↻"
-                    lit: p.sync.state === "syncing"
-                    a11y: p.tr("mod-anki.action.sync")
-                    onClicked: p.act("anki.sync")
-                }
-                IconButton {
-                    icon: "open_in_new"
-                    glyph: "⧉"
-                    a11y: p.tr("mod-anki.menu.show_anki")
-                    onClicked: p.act("anki.start", { window: "shown" })
-                }
+            IconButton {
+                id: syncBtn
+                icon: "sync"
+                glyph: "↻"
+                lit: p.sync.state === "syncing"
+                a11y: p.tr("mod-anki.action.sync")
+                onClicked: p.act("anki.sync")
+            }
+            IconButton {
+                id: showBtn
+                icon: "open_in_new"
+                glyph: "⧉"
+                a11y: p.tr("mod-anki.menu.show_anki")
+                onClicked: p.act("anki.start", { window: "shown" })
             }
         }
 
-        // ---- The tabs.
-        Item {
-            width: parent.width
-            height: tabRow.height + 1
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: Qt.alpha(Theme.outline, 0.6)
-            }
-            Row {
-                id: tabRow
-                spacing: Theme.pad + Theme.xs
-                Repeater {
-                    id: tabRep
-                    model: p.tabs
-                    Item {
-                        id: tabItem
-                        required property var modelData
-                        required property int index
-                        readonly property bool on: p.tab === modelData
-                        width: tabText.implicitWidth
-                        height: tabText.implicitHeight + Theme.gap + 3
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.PageTab
-                        Accessible.name: tabText.text
-                        Accessible.selected: on
-                        Keys.onLeftPressed: p.select(index - 1)
-                        Keys.onRightPressed: p.select(index + 1)
-                        Keys.onReturnPressed: p.tab = modelData
-                        Keys.onEnterPressed: p.tab = modelData
-                        Keys.onSpacePressed: p.tab = modelData
-                        Text {
-                            id: tabText
-                            y: Theme.xs
-                            text: p.tr("mod-anki.ui.tab." + tabItem.modelData)
-                                + (tabItem.modelData === "review" && (p.d.due || {}).total > 0 ? "  " + p.d.due.total : "")
-                            color: tabItem.on ? Theme.fg : Theme.dim
-                            font.pixelSize: Theme.fsLabel
-                            font.weight: tabItem.on ? Theme.wMedium : Theme.wRegular
-                            font.family: Theme.fam(text, Theme.families)
-                        }
-                        Rectangle {
-                            visible: tabItem.on
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: -1
-                            width: parent.width
-                            height: 2
-                            radius: 1
-                            color: Theme.fg
-                        }
-                        FocusRing { anchors.fill: parent; anchors.margins: -Theme.xs; shown: tabItem.activeFocus; corner: Theme.rSm }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: p.tab = tabItem.modelData
-                        }
-                    }
+        // ---- The tabs, as pills: Tab reaches them, Left and Right move along, Return or Space opens one.
+        Row {
+            spacing: Theme.xs + 2
+            Repeater {
+                id: tabRep
+                model: p.tabs
+                Pick {
+                    required property var modelData
+                    required property int index
+                    text: p.tr("mod-anki.ui.tab." + modelData)
+                    count: modelData === "review" ? ((p.d.due || {}).total || 0) : -1
+                    on: p.tab === modelData
+                    Accessible.role: Accessible.PageTab
+                    Keys.onLeftPressed: p.select(index - 1)
+                    Keys.onRightPressed: p.select(index + 1)
+                    onPicked: p.tab = modelData
                 }
             }
         }

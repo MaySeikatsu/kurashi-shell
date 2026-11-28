@@ -72,22 +72,18 @@ exit 0
 SH
 chmod +x "$FAKEBIN/anki" "$FAKEBIN/systemd-run" "$FAKEBIN/mpv"
 
+# The config in dotted keys: no idle lock, sekai dark with motion off, the glance in the top bar's end zone, the mod
+# pointed at the stand-in and told not to start Anki (step 1; step 2 switches it to `auto`).
 cat > "$XDG_CONFIG_HOME/kurashi/config.toml" <<TOML
-[idle]
-enabled = false
-[theme]
-style = "sekai"
-[theme.colors]
-scheme = "dark"
-[theme.motion]
-profile = "none"
-[edges.top]
-start = ["workspaces"]
-center = ["island"]
-end = ["mod:anki:anki", "clock"]
-[mods.anki]
-url = "http://127.0.0.1:$PORT"
-start = "ask"
+idle.enabled = false
+theme.style = "sekai"
+theme.colors.scheme = "dark"
+theme.motion.profile = "none"
+edges.top.start = ["workspaces"]
+edges.top.center = ["island"]
+edges.top.end = ["mod:anki:anki", "clock"]
+mods.anki.url = "http://127.0.0.1:$PORT"
+mods.anki.start = "ask"
 TOML
 env PATH="$FAKEBIN:$PATH" LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
   PULSE_SERVER="unix:$R/no-pulse/native" "$W/kurashid" >> "$R/kurashid.log" 2>&1 &

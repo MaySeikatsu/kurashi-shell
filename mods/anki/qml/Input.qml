@@ -52,15 +52,15 @@ Column {
             Keys.onDownPressed: f.downPressed()
         }
         Text {
-            visible: field.text === "" && !field.activeFocus
-            anchors.verticalCenter: parent.verticalCenter
-            x: Theme.pad
-            width: parent.width - 2 * Theme.pad
-            elide: Text.ElideRight
             text: f.placeholder
+            visible: field.text === "" && !field.activeFocus
             color: Theme.dim
             font.pixelSize: Theme.fs
             font.family: Theme.fam(text, Theme.families)
+            elide: Text.ElideRight
+            x: Theme.pad
+            width: parent.width - 2 * Theme.pad
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 }

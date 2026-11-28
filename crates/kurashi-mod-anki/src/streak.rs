@@ -30,7 +30,7 @@ pub fn parse(rows: &Value) -> Vec<(NaiveDate, u32)> {
             (n > 0).then_some((day, n))
         })
         .collect();
-    out.sort_by(|a, b| b.0.cmp(&a.0));
+    out.sort_by_key(|d| std::cmp::Reverse(d.0));
     out.dedup_by(|a, b| a.0 == b.0);
     out
 }
@@ -43,7 +43,11 @@ pub fn streak(days: &[(NaiveDate, u32)], today: NaiveDate) -> Streak {
         ..Streak::default()
     };
     // The current run: from today (or yesterday) back while every day has reviews.
-    let start = if has_today { today } else { today - Duration::days(1) };
+    let start = if has_today {
+        today
+    } else {
+        today - Duration::days(1)
+    };
     let mut want = start;
     for (day, _) in days.iter().skip_while(|d| d.0 > start) {
         if *day == want {
@@ -103,8 +107,14 @@ mod tests {
     #[test]
     fn a_streak_counts_back_from_today_and_the_best_anywhere() {
         let days = parse(&json!([
-            ["2026-11-28", 40], ["2026-11-27", 12], ["2026-11-26", 3], ["2026-11-24", 9],
-            ["2026-10-03", 1], ["2026-10-02", 1], ["2026-10-01", 1], ["2026-09-30", 1]
+            ["2026-11-28", 40],
+            ["2026-11-27", 12],
+            ["2026-11-26", 3],
+            ["2026-11-24", 9],
+            ["2026-10-03", 1],
+            ["2026-10-02", 1],
+            ["2026-10-01", 1],
+            ["2026-09-30", 1]
         ]));
         let s = streak(&days, d("2026-11-28"));
         assert_eq!((s.days, s.today, s.best, s.learned), (3, true, 4, 8));
@@ -126,7 +136,11 @@ mod tests {
         let days = parse(&json!([["not a day", 3], ["2026-11-28", 0], 7]));
         assert!(days.is_empty());
         assert_eq!(streak(&days, d("2026-11-28")), Streak::default());
-        let recent_days = recent(&parse(&json!([["2026-11-28", 4], ["2026-01-01", 2]])), d("2026-11-28"), 30);
+        let recent_days = recent(
+            &parse(&json!([["2026-11-28", 4], ["2026-01-01", 2]])),
+            d("2026-11-28"),
+            30,
+        );
         assert_eq!(recent_days, json!({"2026-11-28": 4}));
     }
 }

@@ -68,13 +68,21 @@ impl Fake {
             next_id: 1_700_000_000_000,
             ..State::default()
         };
-        let mut add = |id: i64, model: &str, deck: &str, fields: &[(&str, &str)], queue: i64, due_now: bool| {
+        let mut add = |id: i64,
+                       model: &str,
+                       deck: &str,
+                       fields: &[(&str, &str)],
+                       queue: i64,
+                       due_now: bool| {
             s.notes.insert(
                 id,
                 Note {
                     id,
                     model: model.into(),
-                    fields: fields.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                    fields: fields
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect(),
                     tags: vec![],
                 },
             );
@@ -89,11 +97,58 @@ impl Fake {
                 reps: if queue == 0 { 0 } else { 3 },
             });
         };
-        add(100, "Japanese", "日本語", &[("Expression", "猫"), ("Reading", "猫[ねこ]"), ("Meaning", "cat")], 2, true);
-        add(200, "Japanese", "日本語", &[("Expression", "犬"), ("Reading", "犬[いぬ]"), ("Meaning", "dog")], 1, true);
-        add(300, "Japanese", "日本語", &[("Expression", "鳥"), ("Reading", "鳥[とり]"), ("Meaning", "bird [sound:tori.mp3]")], 0, false);
-        add(400, "Cloze", "日本語::文法", &[("Text", "{{c1::食べる::verb}} to eat"), ("Extra", "")], 2, true);
-        add(500, "Basic", "Deutsch", &[("Front", "Haus"), ("Back", "house")], 2, false);
+        add(
+            100,
+            "Japanese",
+            "日本語",
+            &[
+                ("Expression", "猫"),
+                ("Reading", "猫[ねこ]"),
+                ("Meaning", "cat"),
+            ],
+            2,
+            true,
+        );
+        add(
+            200,
+            "Japanese",
+            "日本語",
+            &[
+                ("Expression", "犬"),
+                ("Reading", "犬[いぬ]"),
+                ("Meaning", "dog"),
+            ],
+            1,
+            true,
+        );
+        add(
+            300,
+            "Japanese",
+            "日本語",
+            &[
+                ("Expression", "鳥"),
+                ("Reading", "鳥[とり]"),
+                ("Meaning", "bird [sound:tori.mp3]"),
+            ],
+            0,
+            false,
+        );
+        add(
+            400,
+            "Cloze",
+            "日本語::文法",
+            &[("Text", "{{c1::食べる::verb}} to eat"), ("Extra", "")],
+            2,
+            true,
+        );
+        add(
+            500,
+            "Basic",
+            "Deutsch",
+            &[("Front", "Haus"), ("Back", "house")],
+            2,
+            false,
+        );
         s.reviewed_before = vec![("2026-11-27".into(), 30), ("2026-11-26".into(), 12)];
         Fake(Arc::new(Mutex::new(s)))
     }
@@ -113,7 +168,12 @@ impl Fake {
         let r: Result<Value, String> = match action {
             "multi" => {
                 drop(s);
-                let out: Vec<Value> = p["actions"].as_array().unwrap().iter().map(|a| self.handle(a)).collect();
+                let out: Vec<Value> = p["actions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| self.handle(a))
+                    .collect();
                 return json!({"result": out, "error": null});
             }
             "version" => Ok(json!(6)),
@@ -126,12 +186,34 @@ impl Fake {
             }
             "getDeckStats" => {
                 let mut out = serde_json::Map::new();
-                for (i, name) in p["decks"].as_array().unwrap().iter().filter_map(Value::as_str).enumerate() {
-                    let inside = |c: &&Card| c.deck == name || c.deck.starts_with(&format!("{name}::"));
+                for (i, name) in p["decks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .enumerate()
+                {
+                    let inside =
+                        |c: &&Card| c.deck == name || c.deck.starts_with(&format!("{name}::"));
                     let now = s.now_s;
-                    let n = s.cards.iter().filter(inside).filter(|c| c.queue == 0).count();
-                    let l = s.cards.iter().filter(inside).filter(|c| c.queue == 1 && c.due <= now).count();
-                    let r = s.cards.iter().filter(inside).filter(|c| c.queue == 2 && c.due_now).count();
+                    let n = s
+                        .cards
+                        .iter()
+                        .filter(inside)
+                        .filter(|c| c.queue == 0)
+                        .count();
+                    let l = s
+                        .cards
+                        .iter()
+                        .filter(inside)
+                        .filter(|c| c.queue == 1 && c.due <= now)
+                        .count();
+                    let r = s
+                        .cards
+                        .iter()
+                        .filter(inside)
+                        .filter(|c| c.queue == 2 && c.due_now)
+                        .count();
                     let t = s.cards.iter().filter(inside).count();
                     out.insert(
                         (i + 1).to_string(),
@@ -152,15 +234,28 @@ impl Fake {
             "getNumCardsReviewedToday" => Ok(json!(s.answered.len())),
             "getMediaDirPath" => Ok(json!(s.media.to_string_lossy())),
             "modelNames" => Ok(json!(["Basic", "Cloze", "Japanese"])),
-            "findModelsByName" => Ok(json!(p["modelNames"].as_array().unwrap().iter().filter_map(|n| model(n.as_str()?)).collect::<Vec<_>>())),
+            "findModelsByName" => Ok(json!(
+                p["modelNames"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(|n| model(n.as_str()?))
+                    .collect::<Vec<_>>()
+            )),
             "findCards" => {
                 let q = p["query"].as_str().unwrap_or("");
-                let deck = q.strip_prefix("deck:\"").and_then(|r| r.split('"').next()).map(|d| d.replace('\\', ""));
+                let deck = q
+                    .strip_prefix("deck:\"")
+                    .and_then(|r| r.split('"').next())
+                    .map(|d| d.replace('\\', ""));
                 let now = s.now_s;
                 let ids: Vec<i64> = s
                     .cards
                     .iter()
-                    .filter(|c| deck.as_ref().is_none_or(|d| c.deck == *d || c.deck.starts_with(&format!("{d}::"))))
+                    .filter(|c| {
+                        deck.as_ref()
+                            .is_none_or(|d| c.deck == *d || c.deck.starts_with(&format!("{d}::")))
+                    })
                     .filter(|c| {
                         if q.contains("is:new") {
                             c.queue == 0
@@ -183,7 +278,13 @@ impl Fake {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .map(|id| s.cards.iter().find(|c| Some(c.id) == id.as_i64()).map(|c| card_info(c, &s.notes[&c.nid])).unwrap_or(json!({})))
+                    .map(|id| {
+                        s.cards
+                            .iter()
+                            .find(|c| Some(c.id) == id.as_i64())
+                            .map(|c| card_info(c, &s.notes[&c.nid]))
+                            .unwrap_or(json!({}))
+                    })
                     .collect();
                 Ok(json!(out))
             }
@@ -228,7 +329,12 @@ impl Fake {
                 Ok(json!(true))
             }
             "suspend" => {
-                for id in p["cards"].as_array().unwrap().iter().filter_map(Value::as_i64) {
+                for id in p["cards"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter_map(Value::as_i64)
+                {
                     if let Some(c) = s.cards.iter_mut().find(|c| c.id == id) {
                         c.queue = -1;
                     }
@@ -264,9 +370,19 @@ impl Fake {
                     .collect();
                 Ok(json!(ids))
             }
-            "notesInfo" => Ok(json!(p["notes"].as_array().unwrap().iter().map(|id| {
-                s.notes.get(&id.as_i64().unwrap()).map(note_info).unwrap_or(json!({}))
-            }).collect::<Vec<_>>())),
+            "notesInfo" => Ok(json!(
+                p["notes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|id| {
+                        s.notes
+                            .get(&id.as_i64().unwrap())
+                            .map(note_info)
+                            .unwrap_or(json!({}))
+                    })
+                    .collect::<Vec<_>>()
+            )),
             "updateNote" => {
                 let n = &p["note"];
                 let id = n["id"].as_i64().unwrap();
@@ -278,7 +394,10 @@ impl Fake {
                             }
                         }
                         if let Some(t) = n["tags"].as_array() {
-                            note.tags = t.iter().filter_map(|t| t.as_str().map(String::from)).collect();
+                            note.tags = t
+                                .iter()
+                                .filter_map(|t| t.as_str().map(String::from))
+                                .collect();
                         }
                         Ok(Value::Null)
                     }
@@ -310,7 +429,15 @@ impl Fake {
                                 (k, v)
                             })
                             .collect();
-                        s.notes.insert(id, Note { id, model: m, fields, tags: vec![] });
+                        s.notes.insert(
+                            id,
+                            Note {
+                                id,
+                                model: m,
+                                fields,
+                                tags: vec![],
+                            },
+                        );
                         s.cards.push(Card {
                             id: id + 1,
                             nid: id,
@@ -335,21 +462,39 @@ impl Fake {
 }
 
 fn dupe(s: &State, n: &Value) -> Option<String> {
-    let first = n["fields"].as_object()?.values().next()?.as_str()?.to_string();
+    let first = n["fields"]
+        .as_object()?
+        .values()
+        .next()?
+        .as_str()?
+        .to_string();
     if first.trim().is_empty() {
         return Some("cannot create note because it is empty".into());
     }
     let deck = n["deckName"].as_str()?;
     s.notes
         .values()
-        .any(|x| x.fields.first().map(|f| f.1.as_str()) == Some(first.as_str()) && s.cards.iter().any(|c| c.nid == x.id && c.deck == deck))
+        .any(|x| {
+            x.fields.first().map(|f| f.1.as_str()) == Some(first.as_str())
+                && s.cards.iter().any(|c| c.nid == x.id && c.deck == deck)
+        })
         .then(|| "cannot create note because it is a duplicate".into())
 }
 
 pub fn model(name: &str) -> Option<Value> {
     let (fields, q, a, kind): (&[&str], &str, &str, i64) = match name {
-        "Basic" => (&["Front", "Back"], "{{Front}}", "{{FrontSide}}<hr id=answer>{{Back}}", 0),
-        "Cloze" => (&["Text", "Extra"], "{{cloze:Text}}", "{{cloze:Text}}<br>{{Extra}}", 1),
+        "Basic" => (
+            &["Front", "Back"],
+            "{{Front}}",
+            "{{FrontSide}}<hr id=answer>{{Back}}",
+            0,
+        ),
+        "Cloze" => (
+            &["Text", "Extra"],
+            "{{cloze:Text}}",
+            "{{cloze:Text}}<br>{{Extra}}",
+            1,
+        ),
         "Japanese" => (
             &["Expression", "Reading", "Meaning"],
             "<span class=jp>{{Expression}}</span>",
@@ -374,7 +519,11 @@ fn furigana(s: &str) -> String {
         let before = &rest[..o];
         let start = before.rfind(' ').map(|i| i + 1).unwrap_or(0);
         out.push_str(&before[..start]);
-        out.push_str(&format!("<ruby><rb>{}</rb><rt>{}</rt></ruby>", &before[start..], &rest[o + 1..o + c]));
+        out.push_str(&format!(
+            "<ruby><rb>{}</rb><rt>{}</rt></ruby>",
+            &before[start..],
+            &rest[o + 1..o + c]
+        ));
         rest = &rest[o + c + 1..];
     }
     out.push_str(rest);
@@ -382,7 +531,13 @@ fn furigana(s: &str) -> String {
 }
 
 fn card_info(c: &Card, n: &Note) -> Value {
-    let f = |k: &str| n.fields.iter().find(|f| f.0 == k).map(|f| f.1.clone()).unwrap_or_default();
+    let f = |k: &str| {
+        n.fields
+            .iter()
+            .find(|f| f.0 == k)
+            .map(|f| f.1.clone())
+            .unwrap_or_default()
+    };
     let sound = |s: String| -> String {
         // Anki replaces `[sound:…]` by its play marks in the rendered side.
         let mut i = 0;
@@ -400,13 +555,23 @@ fn card_info(c: &Card, n: &Note) -> Value {
     let (q, a) = match n.model.as_str() {
         "Japanese" => {
             let q = format!("<span class=jp>{}</span>", f("Expression"));
-            (q.clone(), format!("{q}<hr id=answer><span class=jp>{}</span><br>{}", furigana(&f("Reading")), sound(f("Meaning"))))
+            (
+                q.clone(),
+                format!(
+                    "{q}<hr id=answer><span class=jp>{}</span><br>{}",
+                    furigana(&f("Reading")),
+                    sound(f("Meaning"))
+                ),
+            )
         }
         "Cloze" => (
             "<span class=cloze>[verb]</span> to eat".to_string(),
             "<span class=cloze>食べる</span> to eat<br>".to_string(),
         ),
-        _ => (f("Front"), format!("{}<hr id=answer>{}", f("Front"), f("Back"))),
+        _ => (
+            f("Front"),
+            format!("{}<hr id=answer>{}", f("Front"), f("Back")),
+        ),
     };
     let fields: serde_json::Map<String, Value> = n
         .fields

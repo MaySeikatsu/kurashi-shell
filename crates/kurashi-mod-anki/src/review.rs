@@ -30,7 +30,12 @@ impl Model {
             .get("flds")?
             .as_array()?
             .iter()
-            .filter_map(|f| Some((f.get("ord")?.as_i64()?, f.get("name")?.as_str()?.to_string())))
+            .filter_map(|f| {
+                Some((
+                    f.get("ord")?.as_i64()?,
+                    f.get("name")?.as_str()?.to_string(),
+                ))
+            })
             .collect();
         fields.sort();
         let mut templates: Vec<(i64, String, String)> = v
@@ -51,10 +56,30 @@ impl Model {
             name,
             fields: fields.into_iter().map(|f| f.1).collect(),
             templates: templates.into_iter().map(|t| (t.1, t.2)).collect(),
-            css: v.get("css").and_then(Value::as_str).unwrap_or("").to_string(),
+            css: v
+                .get("css")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
             cloze: v.get("type").and_then(Value::as_i64) == Some(1),
         })
     }
+}
+
+/// AnkiConnect's list of ids (`findCards`, `findNotes`); anything else is none.
+pub fn ids(v: &Value) -> Vec<i64> {
+    v.as_array()
+        .map(|a| a.iter().filter_map(Value::as_i64).collect())
+        .unwrap_or_default()
+}
+
+/// AnkiConnect's list of names (`deckNames`, `modelNames`); anything else is none.
+pub fn names(v: &Value) -> Vec<String> {
+    let list = v.as_array().map(Vec::as_slice).unwrap_or_default();
+    list.iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The three counts Anki shows, in its colours (new blue, learning red, review green).
@@ -97,13 +122,20 @@ impl Deck {
 /// The counts of `deck` ("" = every top-level deck added up).
 pub fn counts_of(decks: &[Deck], deck: &str) -> Counts {
     if deck.is_empty() {
-        decks.iter().filter(|d| d.depth() == 0).fold(Counts::default(), |a, d| Counts {
-            new: a.new + d.due.new,
-            learn: a.learn + d.due.learn,
-            review: a.review + d.due.review,
-        })
+        decks
+            .iter()
+            .filter(|d| d.depth() == 0)
+            .fold(Counts::default(), |a, d| Counts {
+                new: a.new + d.due.new,
+                learn: a.learn + d.due.learn,
+                review: a.review + d.due.review,
+            })
     } else {
-        decks.iter().find(|d| d.name == deck).map(|d| d.due).unwrap_or_default()
+        decks
+            .iter()
+            .find(|d| d.name == deck)
+            .map(|d| d.due)
+            .unwrap_or_default()
     }
 }
 
@@ -117,7 +149,10 @@ pub fn decks_from(stats: &Value) -> Vec<Deck> {
             let n = |k: &str| d.get(k).and_then(Value::as_u64).unwrap_or(0) as u32;
             Some(Deck {
                 name: d.get("name")?.as_str()?.to_string(),
-                id: id.parse().ok().or_else(|| d.get("deck_id").and_then(Value::as_i64))?,
+                id: id
+                    .parse()
+                    .ok()
+                    .or_else(|| d.get("deck_id").and_then(Value::as_i64))?,
                 due: Counts {
                     new: n("new_count"),
                     learn: n("learn_count"),
@@ -127,7 +162,7 @@ pub fn decks_from(stats: &Value) -> Vec<Deck> {
             })
         })
         .collect();
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|d| d.name.to_lowercase());
     out
 }
 
@@ -205,12 +240,16 @@ pub fn card_from(info: &Value, model: Option<&Model>, media: Option<&Path>) -> O
             (
                 f.get("order").and_then(Value::as_i64).unwrap_or(0),
                 name.clone(),
-                f.get("value").and_then(Value::as_str).unwrap_or("").to_string(),
+                f.get("value")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             )
         })
         .collect();
     fields.sort_by_key(|f| f.0);
-    let by_name: BTreeMap<String, String> = fields.iter().map(|f| (f.1.clone(), f.2.clone())).collect();
+    let by_name: BTreeMap<String, String> =
+        fields.iter().map(|f| (f.1.clone(), f.2.clone())).collect();
     let ord = info.get("ord").and_then(Value::as_i64).unwrap_or(0) as usize;
     let (qfmt, afmt) = model
         .and_then(|m| m.templates.get(if m.cloze { 0 } else { ord }))
@@ -238,19 +277,24 @@ pub fn card_from(info: &Value, model: Option<&Model>, media: Option<&Path>) -> O
     Some(Card {
         id,
         note: info.get("note").and_then(Value::as_i64).unwrap_or(0),
-        deck: info.get("deckName").and_then(Value::as_str).unwrap_or("").to_string(),
-        model: info.get("modelName").and_then(Value::as_str).unwrap_or("").to_string(),
-        kind: Kind::of_queue(info.get("queue").and_then(Value::as_i64).unwrap_or(2)).unwrap_or(Kind::Review),
+        deck: info
+            .get("deckName")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        model: info
+            .get("modelName")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        kind: Kind::of_queue(info.get("queue").and_then(Value::as_i64).unwrap_or(2))
+            .unwrap_or(Kind::Review),
         reps: info.get("reps").and_then(Value::as_i64).unwrap_or(0),
         q,
         a,
         q_sounds,
         a_sounds,
-        intervals: info
-            .get("nextReviews")
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
-            .unwrap_or_default(),
+        intervals: info.get("nextReviews").map(names).unwrap_or_default(),
         fields: fields.into_iter().map(|f| (f.1, f.2)).collect(),
         expected,
     })
@@ -289,26 +333,43 @@ fn expected_answer(spec: &str, fields: &BTreeMap<String, String>, ord: usize) ->
 
 /// A typed answer against the expected one: equal after trimming and folding case and width-insensitive spaces.
 pub fn typed_matches(typed: &str, expected: &str) -> bool {
-    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let fold = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
     fold(typed) == fold(expected)
 }
 
 /// The queue for a session: learning due now, then the reviews with the new cards spread among them, within `limits`.
-pub async fn build_queue(conn: &Conn, deck: &str, limits: Counts) -> Result<VecDeque<i64>, ConnError> {
+pub async fn build_queue(
+    conn: &Conn,
+    deck: &str,
+    limits: Counts,
+) -> Result<VecDeque<i64>, ConnError> {
     let dq = deck_query(deck);
     let found = conn
         .multi(vec![
-            ("findCards", json!({"query": format!("{dq}is:due is:learn")})),
-            ("findCards", json!({"query": format!("{dq}is:due -is:learn")})),
-            ("findCards", json!({"query": format!("{dq}is:new -is:suspended -is:buried")})),
+            (
+                "findCards",
+                json!({"query": format!("{dq}is:due is:learn")}),
+            ),
+            (
+                "findCards",
+                json!({"query": format!("{dq}is:due -is:learn")}),
+            ),
+            (
+                "findCards",
+                json!({"query": format!("{dq}is:new -is:suspended -is:buried")}),
+            ),
         ])
         .await?;
-    let ids = |i: usize| -> Vec<i64> {
+    let ids = |i: usize| {
         found
             .get(i)
             .and_then(|r| r.as_ref().ok())
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
+            .map(ids)
             .unwrap_or_default()
     };
     let learn = ids(0);
@@ -341,9 +402,12 @@ pub fn mix(learn: Vec<i64>, review: Vec<i64>, new: Vec<i64>) -> VecDeque<i64> {
 pub async fn learning_later(conn: &Conn, deck: &str) -> Result<Vec<(i64, i64)>, ConnError> {
     let dq = deck_query(deck);
     let ids = conn
-        .call("findCards", json!({"query": format!("{dq}is:learn -is:suspended -is:buried")}))
+        .call(
+            "findCards",
+            json!({"query": format!("{dq}is:learn -is:suspended -is:buried")}),
+        )
         .await?;
-    let ids: Vec<i64> = ids.as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
+    let ids = self::ids(&ids);
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -396,7 +460,10 @@ mod tests {
     fn the_type_in_answer_comes_from_its_field_or_the_cards_cloze() {
         let fields: BTreeMap<String, String> = [
             ("Reading".to_string(), "<b>ねこ</b>".to_string()),
-            ("Text".to_string(), "{{c1::猫::animal}} and {{c2::犬}}".to_string()),
+            (
+                "Text".to_string(),
+                "{{c1::猫::animal}} and {{c2::犬}}".to_string(),
+            ),
         ]
         .into();
         assert_eq!(expected_answer("Reading", &fields, 0), "ねこ");

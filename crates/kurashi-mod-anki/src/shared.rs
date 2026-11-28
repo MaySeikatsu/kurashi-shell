@@ -117,7 +117,10 @@ impl IndexRow {
     /// the same word with brackets (a "Reading" field); the meaning from the next field that says something else.
     pub fn of(id: i64, fields: &[String]) -> Self {
         let first = fields.first().map(|f| render::plain(f)).unwrap_or_default();
-        let own = fields.first().map(|f| render::reading(f)).unwrap_or_default();
+        let own = fields
+            .first()
+            .map(|f| render::reading(f))
+            .unwrap_or_default();
         let reading = if own != first {
             own
         } else {
@@ -269,7 +272,11 @@ impl Shared {
     pub async fn store_key(&self, key: &str) -> Result<(), &'static str> {
         let attrs = KEY_ATTRS.iter().map(|s| s.to_string()).collect();
         self.secrets
-            .store(attrs, "Kurashi: AnkiConnect key".into(), ApiKey::new(key.to_string()))
+            .store(
+                attrs,
+                "Kurashi: AnkiConnect key".into(),
+                ApiKey::new(key.to_string()),
+            )
             .await
             .map_err(|_| "mod-anki.error.keyring")?;
         self.conn.set_key(Some(key.to_string()));
@@ -328,7 +335,10 @@ impl Shared {
                 return;
             }
         };
-        let version = parts.first().and_then(|r| r.as_ref().ok()).and_then(Value::as_u64);
+        let version = parts
+            .first()
+            .and_then(|r| r.as_ref().ok())
+            .and_then(Value::as_u64);
         if version.is_none_or(|v| v < VERSION) {
             let mut st = self.lock();
             st.anki.state = "old";
@@ -338,14 +348,21 @@ impl Shared {
             self.changed();
             return;
         }
-        let names: Vec<String> = parts
+        let names = parts
             .get(1)
             .and_then(|r| r.as_ref().ok())
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+            .map(review::names)
             .unwrap_or_default();
-        let days = parts.get(2).and_then(|r| r.as_ref().ok()).map(streak::parse).unwrap_or_default();
-        let today = parts.get(3).and_then(|r| r.as_ref().ok()).and_then(Value::as_u64).unwrap_or(0) as u32;
+        let days = parts
+            .get(2)
+            .and_then(|r| r.as_ref().ok())
+            .map(streak::parse)
+            .unwrap_or_default();
+        let today = parts
+            .get(3)
+            .and_then(|r| r.as_ref().ok())
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32;
         let need_media = self.lock().media.is_none();
         let need_models = self.lock().models.is_empty();
         let mut second = vec![("getDeckStats", json!({"decks": names}))];
@@ -356,19 +373,25 @@ impl Shared {
             second.push(("modelNames", json!({})));
         }
         let rest = self.conn.multi(second).await.unwrap_or_default();
-        let decks = rest.first().and_then(|r| r.as_ref().ok()).map(review::decks_from).unwrap_or_default();
+        let decks = rest
+            .first()
+            .and_then(|r| r.as_ref().ok())
+            .map(review::decks_from)
+            .unwrap_or_default();
         let mut at = 1;
         let media = if need_media {
             at += 1;
-            rest.get(1).and_then(|r| r.as_ref().ok()).and_then(Value::as_str).map(PathBuf::from)
+            rest.get(1)
+                .and_then(|r| r.as_ref().ok())
+                .and_then(Value::as_str)
+                .map(PathBuf::from)
         } else {
             None
         };
         let model_names: Vec<String> = if need_models {
             rest.get(at)
                 .and_then(|r| r.as_ref().ok())
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
+                .map(review::names)
                 .unwrap_or_default()
         } else {
             Vec::new()
@@ -389,7 +412,8 @@ impl Shared {
         let now = (self.now)();
         let renamed = {
             let st = self.lock();
-            st.decks.len() != decks.len() || st.decks.iter().zip(&decks).any(|(a, b)| a.name != b.name)
+            st.decks.len() != decks.len()
+                || st.decks.iter().zip(&decks).any(|(a, b)| a.name != b.name)
         };
         {
             let mut st = self.lock();
@@ -399,7 +423,11 @@ impl Shared {
             st.anki.version = version;
             st.anki.checked_ms = now;
             if st.anki.by.is_none() {
-                st.anki.by = Some(if cfg.start == Start::Service { By::Service } else { By::User });
+                st.anki.by = Some(if cfg.start == Start::Service {
+                    By::Service
+                } else {
+                    By::User
+                });
             }
             st.decks = decks;
             st.due_at_ms = now;
@@ -423,7 +451,12 @@ impl Shared {
     /// The `deck` setting's choices: every deck, and "" for all of them.
     pub fn deck_choices(&self) -> Vec<kurashi_mod_api::Choice> {
         let mut out = vec![kurashi_mod_api::Choice::new("", "mod-anki.deck.all")];
-        out.extend(self.lock().decks.iter().map(|d| kurashi_mod_api::Choice::new(&d.name, &d.name)));
+        out.extend(
+            self.lock()
+                .decks
+                .iter()
+                .map(|d| kurashi_mod_api::Choice::new(&d.name, &d.name)),
+        );
         out
     }
 
@@ -609,7 +642,9 @@ impl Shared {
                         "mod-anki.sync.login"
                     } else if detail.contains("Sync status") || detail.contains("full") {
                         "mod-anki.sync.full"
-                    } else if detail.to_lowercase().contains("network") || detail.contains("connect") {
+                    } else if detail.to_lowercase().contains("network")
+                        || detail.contains("connect")
+                    {
                         "mod-anki.sync.offline"
                     } else {
                         "mod-anki.sync.failed"
@@ -636,7 +671,11 @@ impl Shared {
         let deck = deck.unwrap_or_else(|| cfg.deck.clone());
         {
             let mut st = self.lock();
-            if st.session.as_ref().is_some_and(|s| s.deck == deck && !s.finished && s.card.is_some()) {
+            if st
+                .session
+                .as_ref()
+                .is_some_and(|s| s.deck == deck && !s.finished && s.card.is_some())
+            {
                 return Ok(());
             }
             st.session = Some(Session {
@@ -697,7 +736,9 @@ impl Shared {
             let id = match id {
                 Some(id) => id,
                 None => {
-                    let later = review::learning_later(&self.conn, &deck).await.unwrap_or_default();
+                    let later = review::learning_later(&self.conn, &deck)
+                        .await
+                        .unwrap_or_default();
                     let limit = (self.now)() / 1000 + cfg.learn_ahead_min as i64 * 60;
                     match later.first() {
                         Some((id, due)) if *due <= limit => *id,
@@ -755,10 +796,23 @@ impl Shared {
         if review::Kind::of_queue(queue).is_none() {
             return Ok(None);
         }
-        let model_name = info.get("modelName").and_then(Value::as_str).unwrap_or("").to_string();
+        let model_name = info
+            .get("modelName")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         if !self.lock().models.contains_key(&model_name) {
-            if let Ok(v) = self.conn.call("findModelsByName", json!({"modelNames": [model_name]})).await {
-                for m in v.as_array().into_iter().flatten().filter_map(Model::from_anki) {
+            if let Ok(v) = self
+                .conn
+                .call("findModelsByName", json!({"modelNames": [model_name]}))
+                .await
+            {
+                for m in v
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Model::from_anki)
+                {
                     self.lock().models.insert(m.name.clone(), m);
                 }
             }
@@ -781,7 +835,12 @@ impl Shared {
             let Some(card) = s.card.as_ref() else {
                 return Err("mod-anki.review.none");
             };
-            let back: Vec<String> = card.a_sounds.iter().skip(card.q_sounds.len()).cloned().collect();
+            let back: Vec<String> = card
+                .a_sounds
+                .iter()
+                .skip(card.q_sounds.len())
+                .cloned()
+                .collect();
             s.revealed = true;
             s.typed = typed;
             back
@@ -806,10 +865,17 @@ impl Shared {
         };
         let r = self
             .conn
-            .call("answerCards", json!({"answers": [{"cardId": id, "ease": ease}]}))
+            .call(
+                "answerCards",
+                json!({"answers": [{"cardId": id, "ease": ease}]}),
+            )
             .await;
         match r {
-            Ok(v) if v.as_array().and_then(|a| a.first()).and_then(Value::as_bool) == Some(true) => {}
+            Ok(v)
+                if v.as_array()
+                    .and_then(|a| a.first())
+                    .and_then(Value::as_bool)
+                    == Some(true) => {}
             Ok(_) => {
                 if let Some(s) = self.lock().session.as_mut() {
                     s.reason = Some("mod-anki.review.busy");
@@ -862,7 +928,11 @@ impl Shared {
                 st.today = n.as_u64().unwrap_or(0) as u32;
             }
             st.due_at_ms = (self.now)();
-            let deck = st.session.as_ref().map(|s| s.deck.clone()).unwrap_or_default();
+            let deck = st
+                .session
+                .as_ref()
+                .map(|s| s.deck.clone())
+                .unwrap_or_default();
             let left = review::counts_of(&st.decks, &deck);
             if let Some(s) = st.session.as_mut() {
                 s.left = left;
@@ -956,10 +1026,19 @@ impl Shared {
             let st = self.lock();
             let s = st.session.as_ref().ok_or("mod-anki.review.none")?;
             let card = s.card.as_ref().ok_or("mod-anki.review.none")?;
-            let side: Vec<String> = if s.revealed { card.a_sounds.clone() } else { card.q_sounds.clone() };
+            let side: Vec<String> = if s.revealed {
+                card.a_sounds.clone()
+            } else {
+                card.q_sounds.clone()
+            };
             match n {
                 Some(i) => side.get(i).cloned().into_iter().collect(),
-                None if s.revealed => card.a_sounds.iter().skip(card.q_sounds.len()).cloned().collect(),
+                None if s.revealed => card
+                    .a_sounds
+                    .iter()
+                    .skip(card.q_sounds.len())
+                    .cloned()
+                    .collect(),
                 None => side,
             }
         };
@@ -1000,10 +1079,14 @@ impl Shared {
         }
         self.changed();
         self.ensure(cfg).await?;
-        let q = if query.trim().is_empty() { "deck:*".to_string() } else { query.to_string() };
+        let q = if query.trim().is_empty() {
+            "deck:*".to_string()
+        } else {
+            query.to_string()
+        };
         let r = async {
             let ids = self.conn.call("findNotes", json!({"query": q})).await?;
-            let ids: Vec<i64> = ids.as_array().into_iter().flatten().filter_map(Value::as_i64).collect();
+            let ids = review::ids(&ids);
             let total = ids.len();
             // The newest first, as Anki's browser sorts by default when nothing else is asked.
             let mut shown = ids;
@@ -1075,7 +1158,10 @@ impl Shared {
         {
             let mut st = self.lock();
             let row = note_json(n, &st.models);
-            if let (Some(row), Some(list)) = (row, st.browse.get_mut("notes").and_then(Value::as_array_mut)) {
+            if let (Some(row), Some(list)) = (
+                row,
+                st.browse.get_mut("notes").and_then(Value::as_array_mut),
+            ) {
                 for r in list.iter_mut() {
                     if r["id"] == json!(id) {
                         *r = row.clone();
@@ -1093,12 +1179,24 @@ impl Shared {
         if self.lock().anki.state != "ready" {
             return;
         }
-        let first = fields.values().next().and_then(Value::as_str).unwrap_or("").to_string();
+        let first = fields
+            .values()
+            .next()
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let note = json!({"deckName": deck, "modelName": model, "fields": fields,
             "options": {"duplicateScope": "deck"}});
-        let r = self.conn.call("canAddNotesWithErrorDetail", json!({"notes": [note]})).await;
+        let r = self
+            .conn
+            .call("canAddNotesWithErrorDetail", json!({"notes": [note]}))
+            .await;
         let v = match r {
-            Ok(v) => v.as_array().and_then(|a| a.first()).cloned().unwrap_or(json!({})),
+            Ok(v) => v
+                .as_array()
+                .and_then(|a| a.first())
+                .cloned()
+                .unwrap_or(json!({})),
             Err(_) => return,
         };
         let ok = v.get("canAdd").and_then(Value::as_bool).unwrap_or(false);
@@ -1138,8 +1236,10 @@ impl Shared {
                 {
                     let mut st = self.lock();
                     st.check = json!({});
-                    let values: Vec<String> =
-                        fields.values().filter_map(|v| v.as_str().map(String::from)).collect();
+                    let values: Vec<String> = fields
+                        .values()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect();
                     if let Some(index) = st.index.as_mut() {
                         index.push(IndexRow::of(id, &values));
                     }
@@ -1149,8 +1249,12 @@ impl Shared {
             }
             Err(ConnError::Anki(e)) if e.contains("duplicate") => Err("mod-anki.add.duplicate"),
             Err(ConnError::Anki(e)) if e.contains("empty") => Err("mod-anki.add.empty"),
-            Err(ConnError::Anki(e)) if e.contains("deck was not found") => Err("mod-anki.add.no_deck"),
-            Err(ConnError::Anki(e)) if e.contains("model was not found") => Err("mod-anki.add.no_model"),
+            Err(ConnError::Anki(e)) if e.contains("deck was not found") => {
+                Err("mod-anki.add.no_deck")
+            }
+            Err(ConnError::Anki(e)) if e.contains("model was not found") => {
+                Err("mod-anki.add.no_model")
+            }
             Err(e) => Err(reason_of(&e)),
         }
     }
@@ -1238,14 +1342,21 @@ impl Shared {
     }
 
     async fn read_index(&self) -> Result<Vec<IndexRow>, ConnError> {
-        let ids = self.conn.call("findNotes", json!({"query": "deck:*"})).await?;
-        let ids: Vec<i64> = ids.as_array().into_iter().flatten().filter_map(Value::as_i64).take(20_000).collect();
+        let ids = self
+            .conn
+            .call("findNotes", json!({"query": "deck:*"}))
+            .await?;
+        let mut ids = review::ids(&ids);
+        ids.truncate(20_000);
         let mut out = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(500) {
             let infos = self.conn.call("notesInfo", json!({"notes": chunk})).await?;
             for n in infos.as_array().into_iter().flatten() {
                 let values: Vec<String> = ordered_fields(n).into_iter().map(|f| f.1).collect();
-                out.push(IndexRow::of(n.get("noteId").and_then(Value::as_i64).unwrap_or(0), &values));
+                out.push(IndexRow::of(
+                    n.get("noteId").and_then(Value::as_i64).unwrap_or(0),
+                    &values,
+                ));
             }
         }
         Ok(out)
@@ -1272,7 +1383,9 @@ impl Shared {
                         0
                     } else if first.starts_with(&lq) || r.reading.starts_with(q) {
                         1
-                    } else if with_prefix && (first.contains(&lq) || r.second.to_lowercase().contains(&lq)) {
+                    } else if with_prefix
+                        && (first.contains(&lq) || r.second.to_lowercase().contains(&lq))
+                    {
                         2
                     } else {
                         return None;
@@ -1322,7 +1435,10 @@ fn ordered_fields(n: &Value) -> Vec<(String, String)> {
             (
                 v.get("order").and_then(Value::as_i64).unwrap_or(0),
                 k.clone(),
-                v.get("value").and_then(Value::as_str).unwrap_or("").to_string(),
+                v.get("value")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
             )
         })
         .collect();

@@ -63,11 +63,7 @@ Column {
                 Item {
                     width: parent.width
                     height: Math.max(word.height, Theme.controlH) + Theme.xs
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.rSm
-                        color: area.containsMouse || row.activeFocus ? Qt.alpha(Theme.fg, 0.06) : "transparent"
-                    }
+                    Hover { active: row.activeFocus; onClicked: br.open = br.open === row.modelData.id ? 0 : row.modelData.id }
                     CardView {
                         id: word
                         x: Theme.gap
@@ -94,14 +90,6 @@ Column {
                         text: row.modelData.model
                         color: Theme.dim
                         font.pixelSize: Theme.fsCaption
-                    }
-                    FocusRing { anchors.fill: parent; shown: row.activeFocus; corner: Theme.rSm }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: br.open = br.open === row.modelData.id ? 0 : row.modelData.id
                     }
                 }
                 Edit {

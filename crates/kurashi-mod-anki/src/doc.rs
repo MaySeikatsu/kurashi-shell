@@ -44,7 +44,8 @@ impl Shared {
             }
         }
         anki["key"] = json!(self.conn.has_key());
-        let mut sync = json!({"state": if st.sync.state.is_empty() { "idle" } else { st.sync.state }});
+        let mut sync =
+            json!({"state": if st.sync.state.is_empty() { "idle" } else { st.sync.state }});
         if let Some(at) = st.sync.at_ms {
             sync["at_ms"] = json!(at);
         }
@@ -71,14 +72,26 @@ impl Shared {
             .values()
             .map(|m| json!({"name": m.name, "fields": m.fields, "cloze": m.cloze}))
             .collect();
-        let add_deck = if cfg.add_deck.is_empty() {
-            st.decks.iter().find(|d| d.depth() == 0 && d.name != "Default").or(st.decks.first())
-                .map(|d| d.name.clone()).unwrap_or_default()
+        // A new note goes where the last one went, else into the deck under review, else the first deck of the user's.
+        let add_deck = if cfg.add_deck.is_empty() && !cfg.deck.is_empty() {
+            cfg.deck.clone()
+        } else if cfg.add_deck.is_empty() {
+            st.decks
+                .iter()
+                .find(|d| d.depth() == 0 && d.name != "Default")
+                .or(st.decks.first())
+                .map(|d| d.name.clone())
+                .unwrap_or_default()
         } else {
             cfg.add_deck.clone()
         };
         let add_model = if cfg.add_model.is_empty() {
-            st.models.keys().find(|k| k.as_str() == "Basic").or(st.models.keys().next()).cloned().unwrap_or_default()
+            st.models
+                .keys()
+                .find(|k| k.as_str() == "Basic")
+                .or(st.models.keys().next())
+                .cloned()
+                .unwrap_or_default()
         } else {
             cfg.add_model.clone()
         };

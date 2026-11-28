@@ -6,11 +6,12 @@ import "../Anki.js" as A
 // of the clock's month that had Anki reviews (`mod.anki.days[date]`), as deep as the day's count against 100, in the
 // review green; nothing for a day without. The count is said in words to a screen reader. The host gives `date`.
 Item {
-    required property var store
-    required property var theme
-    required property var i18n
-    property string date: ""
     id: mark
+    // The day this mark is under (yyyy-mm-dd), from the clock's month.
+    property string date: ""
+    required property var i18n
+    required property var theme
+    required property var store
 
     Watch { doc: "mod.anki"; active: mark.visible }
     readonly property var days: (Store.docs["mod.anki"] || {}).days || ({})

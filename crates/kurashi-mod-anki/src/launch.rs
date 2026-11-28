@@ -54,17 +54,16 @@ impl Launch for System {
         if hidden {
             cmd.env("QT_QPA_PLATFORM", "offscreen");
         }
-        let mut child = cmd
-            .process_group(0)
-            .stdin(Stdio::null())
+        cmd.process_group(0);
+        cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
+        let child = cmd.spawn()?;
         // Reaped on a thread of its own, so a closed Anki leaves no zombie behind the daemon.
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
+        std::thread::Builder::new()
+            .name("anki-reaper".into())
+            .spawn(move || drop(child.wait_with_output()))
+            .map(drop)
     }
 
     fn play(&self, files: Vec<PathBuf>) -> io::Result<()> {

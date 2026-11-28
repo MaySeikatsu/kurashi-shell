@@ -44,11 +44,7 @@ Column {
                 Keys.onSpacePressed: dk.review(modelData.name)
                 Keys.onDownPressed: { var n = list.itemAt(index + 1); if (n) n.forceActiveFocus() }
                 Keys.onUpPressed: { var n = list.itemAt(index - 1); if (n) n.forceActiveFocus() }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.rSm
-                    color: area.containsMouse || row.activeFocus ? Qt.alpha(Theme.fg, 0.06) : "transparent"
-                }
+                Hover { active: row.activeFocus; onClicked: dk.review(row.modelData.name) }
                 Text {
                     x: Theme.gap + row.modelData.depth * Theme.pad * 1.5
                     anchors.verticalCenter: parent.verticalCenter
@@ -67,14 +63,6 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     counts: row.modelData
                     size: Theme.fsLabel
-                }
-                FocusRing { anchors.fill: parent; shown: row.activeFocus; corner: Theme.rSm }
-                MouseArea {
-                    id: area
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: dk.review(row.modelData.name)
                 }
             }
         }

@@ -97,10 +97,15 @@ async fn the_documents_have_the_fixtures_shape() {
     ] {
         let path = root().join(file);
         if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
-            std::fs::write(&path, serde_json::to_string(&envelope(name, data)).unwrap() + "\n").unwrap();
+            std::fs::write(
+                &path,
+                serde_json::to_string(&envelope(name, data)).unwrap() + "\n",
+            )
+            .unwrap();
             continue;
         }
-        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let fixture: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(fixture["doc"], name);
         let mut out = Vec::new();
         missing(&fixture["data"], data, "", &mut out);
@@ -114,9 +119,18 @@ async fn the_moment_is_the_one_the_fixtures_show() {
     assert_eq!(doc["anki"]["by"], "shell");
     assert_eq!(review["state"], "answer");
     assert_eq!(review["card"]["kind"], "review");
-    assert!(review["card"]["a"].as_array().unwrap().iter().any(|b| b["ruby"] == json!(true)));
+    assert!(
+        review["card"]["a"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["ruby"] == json!(true))
+    );
     assert_eq!(doc["browse"]["notes"][0]["fields"][0]["text"], "猫");
     assert_eq!(doc["add"]["check"]["ok"], false);
-    assert!(!doc.to_string().contains("null"), "absent keys, never null (B25)");
+    assert!(
+        !doc.to_string().contains("null"),
+        "absent keys, never null (B25)"
+    );
     assert!(!review.to_string().contains("null"));
 }

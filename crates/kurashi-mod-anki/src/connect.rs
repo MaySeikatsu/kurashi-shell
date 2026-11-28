@@ -103,7 +103,10 @@ impl Conn {
     }
 
     /// Several actions in one request (`multi`): each one's result or its error.
-    pub async fn multi(&self, actions: Vec<(&str, Value)>) -> Result<Vec<Result<Value, ConnError>>, ConnError> {
+    pub async fn multi(
+        &self,
+        actions: Vec<(&str, Value)>,
+    ) -> Result<Vec<Result<Value, ConnError>>, ConnError> {
         // AnkiConnect checks the key of each action inside `multi` too.
         let key = self.key.lock().unwrap().clone();
         let list: Vec<Value> = actions

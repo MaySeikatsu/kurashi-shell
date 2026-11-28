@@ -5,7 +5,7 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use kurashi_mod_api::{ActionError, Call, ModCtx, ModError, Settings, SettingsWriter};
+use kurashi_mod_api::{ActionError, Call, Follow, ModCtx, ModError, Settings, SettingsWriter};
 use serde_json::{Map, Value, json};
 
 use crate::settings::Cfg;
@@ -15,6 +15,8 @@ use crate::shared::Shared;
 #[derive(Clone)]
 pub struct Uses {
     pub panel: Call,
+    /// `runtime.ui`: whether the panel is open already (`mod.panel.open` toggles).
+    pub ui: Follow,
     pub writer: SettingsWriter,
 }
 
@@ -55,7 +57,13 @@ fn tags(args: &Value, default: &str) -> Vec<String> {
 }
 
 /// Registers one action whose body gets the shared state, the settings in effect and the arguments.
-fn on<F, Fut>(ctx: &mut ModCtx, s: &Arc<Shared>, u: &Arc<Uses>, id: &str, f: F) -> Result<(), ModError>
+fn on<F, Fut>(
+    ctx: &mut ModCtx,
+    s: &Arc<Shared>,
+    u: &Arc<Uses>,
+    id: &str,
+    f: F,
+) -> Result<(), ModError>
 where
     F: Fn(Arc<Shared>, Cfg, Arc<Uses>, Value) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = Out> + Send + 'static,
@@ -63,7 +71,10 @@ where
     let s = s.clone();
     let u = u.clone();
     let settings: Settings = ctx.settings().clone();
-    let label = format!("mod-anki.action.{}", id.trim_start_matches("anki.").replace('.', "_"));
+    let label = format!(
+        "mod-anki.action.{}",
+        id.trim_start_matches("anki.").replace('.', "_")
+    );
     let f = Arc::new(f);
     ctx.action(id, &label, move |args| {
         let cfg = Cfg::read(&settings);
@@ -71,10 +82,13 @@ where
     })
 }
 
-/// Opens the panel on `tab` (the Stage card, or wherever the user put it).
+/// Opens the panel on `tab` (the Stage card, or wherever the user put it); an open panel stays open and turns to it.
 async fn open(s: &Shared, u: &Uses, tab: &str, query: Option<String>, text: Option<String>) {
     s.ask_view(tab, query, text);
-    let _ = u.panel.call(json!({"id": "anki", "panel": "anki"})).await;
+    let shown = u.ui.watch().borrow().get("panel").and_then(Value::as_str) == Some("mod:anki:anki");
+    if !shown {
+        let _ = u.panel.call(json!({"id": "anki", "panel": "anki"})).await;
+    }
 }
 
 pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), ModError> {
@@ -101,8 +115,12 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
             .ok_or_else(|| refused("mod-anki.error.ease"))? as u8;
         done(s.answer(&cfg, ease).await)
     })?;
-    on(ctx, s, u, "anki.undo", |s, cfg, _, _| async move { done(s.undo(&cfg).await) })?;
-    on(ctx, s, u, "anki.suspend", |s, cfg, _, _| async move { done(s.suspend(&cfg).await) })?;
+    on(ctx, s, u, "anki.undo", |s, cfg, _, _| async move {
+        done(s.undo(&cfg).await)
+    })?;
+    on(ctx, s, u, "anki.suspend", |s, cfg, _, _| async move {
+        done(s.suspend(&cfg).await)
+    })?;
     on(ctx, s, u, "anki.end", |s, cfg, _, _| async move {
         // The sync after a session runs on: the view closes at once.
         tokio::spawn(async move {
@@ -114,22 +132,34 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
         let n = args.get("n").and_then(Value::as_u64).map(|n| n as usize);
         done(s.replay(n))
     })?;
-    on(ctx, s, u, "anki.sync", |s, cfg, _, _| async move { done(s.sync(&cfg).await) })?;
+    on(ctx, s, u, "anki.sync", |s, cfg, _, _| async move {
+        done(s.sync(&cfg).await)
+    })?;
     on(ctx, s, u, "anki.start", |s, cfg, _, args| async move {
         let shown = text(&args, "window").as_deref() == Some("shown");
         if shown {
             done(s.show_anki(&cfg).await)
         } else {
-            done(s.ensure(&Cfg { start: crate::settings::Start::Auto, ..cfg }).await)
+            done(
+                s.ensure(&Cfg {
+                    start: crate::settings::Start::Auto,
+                    ..cfg
+                })
+                .await,
+            )
         }
     })?;
-    on(ctx, s, u, "anki.close", |s, cfg, _, _| async move { done(s.close_own(&cfg).await) })?;
+    on(ctx, s, u, "anki.close", |s, cfg, _, _| async move {
+        done(s.close_own(&cfg).await)
+    })?;
     on(ctx, s, u, "anki.refresh", |s, cfg, _, _| async move {
         s.refresh(&cfg).await;
         Ok(None)
     })?;
     on(ctx, s, u, "anki.show", |s, _, u, args| async move {
-        let tab = text(&args, "tab").filter(|t| TABS.contains(&t.as_str())).unwrap_or_else(|| "review".into());
+        let tab = text(&args, "tab")
+            .filter(|t| TABS.contains(&t.as_str()))
+            .unwrap_or_else(|| "review".into());
         open(&s, &u, &tab, text(&args, "query"), None).await;
         Ok(None)
     })?;
@@ -138,7 +168,10 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
         if !deck.is_empty() && !s.lock().decks.iter().any(|d| d.name == deck) {
             return Err(refused("mod-anki.error.no_deck"));
         }
-        u.writer.set("deck", json!(deck)).await.map_err(|e| refused_owned(e.i18n_key()))?;
+        u.writer
+            .set("deck", json!(deck))
+            .await
+            .map_err(|e| refused_owned(e.i18n_key()))?;
         Ok(None)
     })?;
     on(ctx, s, u, "anki.find", |s, cfg, u, args| async move {
@@ -147,7 +180,10 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
         done(s.search(&cfg, &q).await)
     })?;
     on(ctx, s, u, "anki.search", |s, cfg, _, args| async move {
-        done(s.search(&cfg, &text(&args, "query").unwrap_or_default()).await)
+        done(
+            s.search(&cfg, &text(&args, "query").unwrap_or_default())
+                .await,
+        )
     })?;
     on(ctx, s, u, "anki.compose", |s, _, u, args| async move {
         let mut t = text(&args, "text");
@@ -183,13 +219,18 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
         Ok(Some(json!({"note": id})))
     })?;
     on(ctx, s, u, "anki.note.save", |s, cfg, _, args| async move {
-        let id = args.get("id").and_then(Value::as_i64).ok_or_else(|| refused("mod-anki.error.note"))?;
+        let id = args
+            .get("id")
+            .and_then(Value::as_i64)
+            .ok_or_else(|| refused("mod-anki.error.note"))?;
         let f = fields(&args)?;
         let t = args.get("tags").map(|_| tags(&args, ""));
         done(s.note_save(&cfg, id, &f, t).await)
     })?;
     on(ctx, s, u, "anki.key", |s, cfg, _, args| async move {
-        let key = text(&args, "key").filter(|k| !k.trim().is_empty()).ok_or_else(|| refused("mod-anki.error.key"))?;
+        let key = text(&args, "key")
+            .filter(|k| !k.trim().is_empty())
+            .ok_or_else(|| refused("mod-anki.error.key"))?;
         s.store_key(key.trim()).await.map_err(refused)?;
         s.refresh(&cfg).await;
         Ok(None)

@@ -34,11 +34,17 @@ pub struct Run {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
-    P { align: char, runs: Vec<Run> },
+    P {
+        align: char,
+        runs: Vec<Run>,
+    },
     Img(String),
     Hr,
     /// The side's `n`-th sound and its file name in the media folder.
-    Sound { n: usize, file: String },
+    Sound {
+        n: usize,
+        file: String,
+    },
     /// `[[type:…]]`: the box the answer is typed into.
     Type,
     /// Something left out, said in words (an i18n key).
@@ -87,7 +93,9 @@ fn parse_css(css: &str) -> Css {
         // An at-rule's own block (`@media … { .x { … } }`) is skipped as a whole: its first inner rule is read as
         // ordinary, which is close enough for a card.
         for sel in selectors.split(',') {
-            let sel = sel.trim().trim_start_matches(|c: char| c == '@' || c.is_alphanumeric());
+            let sel = sel
+                .trim()
+                .trim_start_matches(|c: char| c == '@' || c.is_alphanumeric());
             let sel = sel.trim();
             if sel == ".card" {
                 for (k, v) in &decls {
@@ -103,7 +111,9 @@ fn parse_css(css: &str) -> Css {
                 }
             } else if let Some(class) = sel.strip_prefix('.')
                 && !class.is_empty()
-                && class.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+                && class
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
             {
                 out.classes
                     .entry(class.to_string())
@@ -151,7 +161,10 @@ fn align_of(v: &str) -> Option<char> {
 /// A CSS font size in px; `parent` for relative units.
 fn font_px(v: &str, parent: f32) -> Option<f32> {
     let v = v.trim().to_ascii_lowercase();
-    let num = |suffix: &str| v.strip_suffix(suffix).and_then(|n| n.trim().parse::<f32>().ok());
+    let num = |suffix: &str| {
+        v.strip_suffix(suffix)
+            .and_then(|n| n.trim().parse::<f32>().ok())
+    };
     if let Some(n) = num("px") {
         return Some(n);
     }
@@ -240,14 +253,17 @@ fn hue_index(h: f32) -> u8 {
 
 fn named_color(v: &str) -> Option<u8> {
     Some(match v {
-        "red" | "crimson" | "firebrick" | "darkred" | "maroon" | "pink" | "deeppink" | "hotpink" | "tomato"
-        | "orangered" => 4,
-        "orange" | "darkorange" | "gold" | "yellow" | "coral" | "brown" | "chocolate" | "goldenrod" => 3,
-        "green" | "lime" | "darkgreen" | "olive" | "seagreen" | "forestgreen" | "limegreen" | "teal" => 2,
-        "blue" | "navy" | "royalblue" | "dodgerblue" | "steelblue" | "skyblue" | "cyan" | "aqua" | "purple"
-        | "violet" | "magenta" | "fuchsia" | "indigo" | "darkblue" | "mediumblue" | "slateblue" => 1,
-        "black" | "white" | "gray" | "grey" | "silver" | "darkgray" | "darkgrey" | "lightgray" | "lightgrey"
-        | "inherit" | "initial" | "currentcolor" | "transparent" => 0,
+        "red" | "crimson" | "firebrick" | "darkred" | "maroon" | "pink" | "deeppink"
+        | "hotpink" | "tomato" | "orangered" => 4,
+        "orange" | "darkorange" | "gold" | "yellow" | "coral" | "brown" | "chocolate"
+        | "goldenrod" => 3,
+        "green" | "lime" | "darkgreen" | "olive" | "seagreen" | "forestgreen" | "limegreen"
+        | "teal" => 2,
+        "blue" | "navy" | "royalblue" | "dodgerblue" | "steelblue" | "skyblue" | "cyan"
+        | "aqua" | "purple" | "violet" | "magenta" | "fuchsia" | "indigo" | "darkblue"
+        | "mediumblue" | "slateblue" => 1,
+        "black" | "white" | "gray" | "grey" | "silver" | "darkgray" | "darkgrey" | "lightgray"
+        | "lightgrey" | "inherit" | "initial" | "currentcolor" | "transparent" => 0,
         _ => return None,
     })
 }
@@ -273,7 +289,12 @@ fn rgb_of(v: &str) -> Option<(u8, u8, u8)> {
         .split([',', ' ', '/'])
         .filter(|p| !p.is_empty())
         .take(3)
-        .filter_map(|p| p.trim().parse::<f32>().ok().map(|f| f.clamp(0.0, 255.0) as u8))
+        .filter_map(|p| {
+            p.trim()
+                .parse::<f32>()
+                .ok()
+                .map(|f| f.clamp(0.0, 255.0) as u8)
+        })
         .collect();
     (parts.len() == 3).then(|| (parts[0], parts[1], parts[2]))
 }
@@ -284,8 +305,12 @@ fn apply_decls(st: &mut Style, align: &mut Option<char>, decls: &[(String, Strin
         let lv = v.to_ascii_lowercase();
         match k.as_str() {
             "color" => st.color = data_color(v),
-            "background-color" | "background" => st.hl = data_color(v.split_whitespace().next().unwrap_or("")),
-            "font-weight" => st.b = lv == "bold" || lv == "bolder" || lv.parse::<u32>().is_ok_and(|n| n >= 600),
+            "background-color" | "background" => {
+                st.hl = data_color(v.split_whitespace().next().unwrap_or(""))
+            }
+            "font-weight" => {
+                st.b = lv == "bold" || lv == "bolder" || lv.parse::<u32>().is_ok_and(|n| n >= 600)
+            }
             "font-style" => st.i = lv == "italic" || lv == "oblique",
             "text-decoration" | "text-decoration-line" => st.u = lv.contains("underline"),
             "font-size" => {
@@ -304,12 +329,34 @@ fn apply_decls(st: &mut Style, align: &mut Option<char>, decls: &[(String, Strin
 }
 
 const SKIP: [&str; 16] = [
-    "script", "style", "iframe", "object", "embed", "head", "title", "noscript", "svg", "math", "template", "audio",
-    "video", "canvas", "select", "textarea",
+    "script", "style", "iframe", "object", "embed", "head", "title", "noscript", "svg", "math",
+    "template", "audio", "video", "canvas", "select", "textarea",
 ];
 const BLOCK: [&str; 24] = [
-    "div", "p", "br", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "table", "blockquote", "center",
-    "section", "article", "header", "footer", "dl", "dt", "dd", "pre",
+    "div",
+    "p",
+    "br",
+    "li",
+    "ul",
+    "ol",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "tr",
+    "table",
+    "blockquote",
+    "center",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "dl",
+    "dt",
+    "dd",
+    "pre",
 ];
 
 struct Tag {
@@ -527,7 +574,11 @@ impl<'a> Builder<'a> {
             };
             if let Some(file) = tail[..end].strip_prefix("[sound:") {
                 self.flush();
-                let n = self.blocks.iter().filter(|b| matches!(b, Block::Sound { .. })).count();
+                let n = self
+                    .blocks
+                    .iter()
+                    .filter(|b| matches!(b, Block::Sound { .. }))
+                    .count();
                 self.blocks.push(Block::Sound {
                     n,
                     file: file.to_string(),
@@ -535,7 +586,11 @@ impl<'a> Builder<'a> {
                 rest = &tail[end + 1..];
             } else if let Some(mark) = tail[..end].strip_prefix("[anki:play:") {
                 self.flush();
-                let n: usize = mark.rsplit(':').next().and_then(|n| n.parse().ok()).unwrap_or(0);
+                let n: usize = mark
+                    .rsplit(':')
+                    .next()
+                    .and_then(|n| n.parse().ok())
+                    .unwrap_or(0);
                 if let Some(file) = self.ctx.sounds.get(n) {
                     self.blocks.push(Block::Sound {
                         n,
@@ -572,7 +627,9 @@ impl<'a> Builder<'a> {
                 self.push_run(&rest[..=close], "");
             } else {
                 // The space that delimits the word is not drawn.
-                let lead = before[..base_start].strip_suffix(' ').unwrap_or(&before[..base_start]);
+                let lead = before[..base_start]
+                    .strip_suffix(' ')
+                    .unwrap_or(&before[..base_start]);
                 self.push_run(lead, "");
                 self.push_run(base, reading);
             }
@@ -608,7 +665,11 @@ impl<'a> Builder<'a> {
                 if let Some(c) = tag.attrs.get("color") {
                     st.color = data_color(c);
                 }
-                if let Some(s) = tag.attrs.get("size").and_then(|s| s.trim().parse::<i8>().ok()) {
+                if let Some(s) = tag
+                    .attrs
+                    .get("size")
+                    .and_then(|s| s.trim().parse::<i8>().ok())
+                {
                     st.size = (s - 3).clamp(-1, 3);
                 }
             }
@@ -725,7 +786,10 @@ fn percent_decode(s: &str) -> String {
     while i < bytes.len() {
         if bytes[i] == b'%'
             && i + 2 < bytes.len()
-            && let Ok(b) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"), 16)
+            && let Ok(b) = u8::from_str_radix(
+                std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"),
+                16,
+            )
         {
             out.push(b);
             i += 3;
@@ -872,7 +936,13 @@ fn run_json(r: &Run) -> Value {
         m.insert("r".into(), json!(r.r));
     }
     let st = &r.st;
-    for (k, on) in [("b", st.b), ("i", st.i), ("u", st.u), ("sm", st.small), ("cz", st.cloze)] {
+    for (k, on) in [
+        ("b", st.b),
+        ("i", st.i),
+        ("u", st.u),
+        ("sm", st.small),
+        ("cz", st.cloze),
+    ] {
         if on {
             m.insert(k.into(), json!(true));
         }
@@ -916,7 +986,11 @@ pub fn to_json(blocks: &[Block]) -> Value {
 /// The sounds a template side plays, in order: the `[sound:…]` of each field it shows, in the order it names them
 /// (`{{Audio}}`, `{{furigana:Reading}}`…); `{{FrontSide}}` stands for `front`. Anki's `[anki:play:q:N]` counts the same
 /// way.
-pub fn template_sounds(template: &str, fields: &BTreeMap<String, String>, front: &[String]) -> Vec<String> {
+pub fn template_sounds(
+    template: &str,
+    fields: &BTreeMap<String, String>,
+    front: &[String],
+) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = template;
     while let Some(open) = rest.find("{{") {
@@ -972,7 +1046,9 @@ mod tests {
 
     #[test]
     fn anki_furigana_html_is_ruby_over_its_base() {
-        let b = p("<ruby><rb>日本語</rb><rt>にほんご</rt></ruby>を<ruby><rb>勉強</rb><rt>べんきょう</rt></ruby>する");
+        let b = p(
+            "<ruby><rb>日本語</rb><rt>にほんご</rt></ruby>を<ruby><rb>勉強</rb><rt>べんきょう</rt></ruby>する",
+        );
         assert_eq!(b.len(), 1);
         let r = runs(&b[0]);
         assert_eq!((r[0].t.as_str(), r[0].r.as_str()), ("日本語", "にほんご"));
@@ -984,7 +1060,8 @@ mod tests {
 
     #[test]
     fn ruby_with_rp_and_several_pairs_reads_each_pair() {
-        let b = p("<ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp>字<rp>(</rp><rt>じ</rt><rp>)</rp></ruby>");
+        let b =
+            p("<ruby>漢<rp>(</rp><rt>かん</rt><rp>)</rp>字<rp>(</rp><rt>じ</rt><rp>)</rp></ruby>");
         let r = runs(&b[0]);
         assert_eq!(r.len(), 2);
         assert_eq!((r[0].t.as_str(), r[0].r.as_str()), ("漢", "かん"));
@@ -1002,7 +1079,14 @@ mod tests {
         let pairs: Vec<(&str, &str)> = r.iter().map(|r| (r.t.as_str(), r.r.as_str())).collect();
         assert_eq!(
             pairs,
-            vec![("私", "わたし"), ("は", ""), ("日本語", "にほんご"), ("を", ""), ("話", "はな"), ("す", "")]
+            vec![
+                ("私", "わたし"),
+                ("は", ""),
+                ("日本語", "にほんご"),
+                ("を", ""),
+                ("話", "はな"),
+                ("す", "")
+            ]
         );
         assert_eq!(plain("私[わたし]は 日本語[にほんご]"), "私は日本語");
         assert_eq!(reading("日本語[にほんご]を"), "にほんごを");
@@ -1010,7 +1094,9 @@ mod tests {
 
     #[test]
     fn scripts_styles_and_remote_images_never_get_through() {
-        let b = p("<style>.card{color:red}</style><script>alert(1)</script>Hi<img src=\"https://evil.example/x.png\"><iframe src=x>no</iframe>");
+        let b = p(
+            "<style>.card{color:red}</style><script>alert(1)</script>Hi<img src=\"https://evil.example/x.png\"><iframe src=x>no</iframe>",
+        );
         assert_eq!(runs(&b[0])[0].t, "Hi");
         assert_eq!(b[1], Block::Note(REMOTE_IMAGE));
         assert_eq!(b.len(), 2);
@@ -1024,9 +1110,15 @@ mod tests {
             media: Some(dir.path()),
             ..Ctx::default()
         };
-        let b = blocks("<img src=\"猫 1.jpg\"><img src=\"../secret.jpg\"><img src='gone.png'>", &ctx);
+        let b = blocks(
+            "<img src=\"猫 1.jpg\"><img src=\"../secret.jpg\"><img src='gone.png'>",
+            &ctx,
+        );
         match &b[0] {
-            Block::Img(src) => assert!(src.starts_with("file://") && src.ends_with("%201.jpg"), "{src}"),
+            Block::Img(src) => assert!(
+                src.starts_with("file://") && src.ends_with("%201.jpg"),
+                "{src}"
+            ),
             other => panic!("{other:?}"),
         }
         assert_eq!(b[1], Block::Note(MISSING_IMAGE));
@@ -1044,7 +1136,9 @@ mod tests {
             "<span class=big>猫</span> is <b>a</b> <span class=cloze>[...]</span> <font color=\"blue\">x</font> <span class=accent>y</span>",
             &ctx,
         );
-        let Block::P { align, runs } = &b[0] else { panic!() };
+        let Block::P { align, runs } = &b[0] else {
+            panic!()
+        };
         assert_eq!(*align, 'l');
         assert_eq!(runs[0].st.size, 3);
         assert!(runs.iter().any(|r| r.t == "a" && r.st.b));
@@ -1060,7 +1154,10 @@ mod tests {
             sounds: &sounds,
             ..Ctx::default()
         };
-        let b = blocks("猫[anki:play:a:0]<hr id=answer>cat [sound:x.mp3]<br>[[type:Back]]", &ctx);
+        let b = blocks(
+            "猫[anki:play:a:0]<hr id=answer>cat [sound:x.mp3]<br>[[type:Back]]",
+            &ctx,
+        );
         assert_eq!(runs(&b[0])[0].t, "猫");
         assert_eq!(
             b[1],
@@ -1102,7 +1199,11 @@ mod tests {
         .into();
         let front = template_sounds("{{Word}}", &fields, &[]);
         assert_eq!(front, vec!["neko.mp3"]);
-        let back = template_sounds("{{FrontSide}}<hr id=answer>{{#Meaning}}{{text:Meaning}}{{/Meaning}}", &fields, &front);
+        let back = template_sounds(
+            "{{FrontSide}}<hr id=answer>{{#Meaning}}{{text:Meaning}}{{/Meaning}}",
+            &fields,
+            &front,
+        );
         assert_eq!(back, vec!["neko.mp3", "cat.mp3"]);
     }
 
