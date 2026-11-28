@@ -1893,3 +1893,35 @@ choice (the user pins a site to the bar, not a position).
 **Contract.** Manifest: `advanced` on a setting. `mod.webdock`: a pin's `bar: true` (absent otherwise),
 `bar_sites_max` while a site is on the bar. Action `webdock.bar`.
 
+
+## K167 — A saved profile is a snapshot of the whole shell (session 37, the user's report; K7, K32, K36)
+**Problem.** The user saved a profile on one machine and loaded it on another: "the restore was very inconsistent".
+Causes found: (1) a load was an overlay (K36) — a key the profile left at its default kept the other machine's value,
+and earlier profiles' entries stayed; (2) export left out every per-output value and every place (K32), so the bars of
+an output and the wallpaper folders reset; (3) the wallpaper shown is the mod's state (`wallpaper.json`), not a
+setting, so no profile held it; (4) a palette, style, look or motion pack of the user's own is a file
+(`~/.config/kurashi/<folder>/`), so a profile naming it found nothing on the other machine. The user's wish: a profile
+saves every set option — theme, layout, texture, mod settings, the wallpaper — and recovers them.
+**Decision.** (1) Two kinds, in a reserved `_profile` table: `snapshot` and `overlay`. `profile.save` writes a
+snapshot with the sections it covers; a load of a snapshot treats every key of those sections as set by it (user
+overrides and earlier profile entries go; a key it does not name shows what lies beneath: the look, Nix, the default).
+Bundled profiles stay overlays (K36's story: "roomy" must not wipe a History size). A file without the table is a
+snapshot in the user's profiles folder (only `profile.save` writes there) and an overlay elsewhere. Forced keys keep
+the user's value under them, as before. (2) Export carries every entry and the table; a place under the home folder is
+written `~/…` (every consumer of a path reads `~`). (3) A new feed point `profile:<name>` (`ModCtx::profile(name,
+capture, restore)`): the daemon asks each enabled mod's capture at save and keeps the answer under
+`_profile.state."<mod>:<name>"`; at the load it hands it back — at once while the mod is on, else at the enable the
+load brings (the store keeps it pending). The core names no mod (rule 12). The wallpaper fills it with its pictures and
+pause. (4) `_profile.files` carries the user's own packs the saved theme names (style, look, palette, motion profile)
+and the packs they name; a load writes them before the settings take effect, keeps a different file beside as
+`<file>.bak-<date>`, and refuses a path outside the four pack folders. What did not come back is answered
+(`not_restored`) and shown by Settings and the CLI.
+**Rejected.** Saving every key with its default value (a profile would pin today's defaults forever and hide schema
+changes). Making the wallpaper a setting (every rotation would be an undo step and a config write). Keeping export's
+omissions (the other machine would reset those keys under a snapshot — the inconsistency the user saw). Overwriting a
+user's pack without a backup.
+**Contract.** Profile files: `_profile {kind, sections?, files?, state?}`. `profile.preview`, `profile.load`,
+`profile.import` answer `kind`; the load and the import's apply `not_restored: [{file | state, reason}]`.
+`profile.export`'s `left_out` is always `[]`. Mods: `profile:<name>` (`Provide::Profile`, the points registry).
+`mods/wallpaper/mod.toml` provides `profile:wallpaper`. PROTOCOL §6, MODS.md "Integration contract" and the wallpaper
+section.

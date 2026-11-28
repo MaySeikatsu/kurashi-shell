@@ -491,7 +491,12 @@ fn skipped_lines(label: &str, list: &Value, strings: &HashMap<String, String>) -
         .into_iter()
         .flatten()
         .map(|e| {
-            let key = e["key"].as_str().unwrap_or("?");
+            // K167: what a load did not bring back names a pack file or a mod's state instead of a key.
+            let key = e["key"]
+                .as_str()
+                .or(e["file"].as_str())
+                .or(e["state"].as_str())
+                .unwrap_or("?");
             let at = e["output"].as_str().map(|o| format!("@{o}"));
             let reason = e["reason"].as_str().map(|r| text(strings, r));
             let mut line = format!("{label} {key}{}", at.unwrap_or_default());
@@ -653,6 +658,15 @@ async fn profile(conn: &mut Conn, cmd: ProfileCmd, json: bool) -> Result<Output,
     // The entries a forced layer holds back, and the export's exceptions, in both forms.
     lines.extend(skipped_lines("not applied", &data["not_applied"], &strings));
     lines.extend(skipped_lines("left out", &data["left_out"], &strings));
+    lines.extend(skipped_lines(
+        "not restored",
+        &data["not_restored"],
+        &strings,
+    ));
+    // K167: a snapshot sets every key of its sections; an overlay only the ones it names.
+    if let Some(kind) = data["kind"].as_str() {
+        lines.push(format!("kind: {kind}"));
+    }
     lines.extend(diagnostic_lines(&data["diagnostics"]));
     Ok(Output::ok(lines.join("\n")))
 }

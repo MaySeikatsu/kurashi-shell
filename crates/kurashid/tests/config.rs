@@ -412,7 +412,8 @@ async fn profile_actions_overlay_and_count_the_kept_changes() {
     std::fs::create_dir_all(root.join("config/profiles")).unwrap();
     std::fs::write(
         root.join("config/profiles/kanso.toml"),
-        "schema_version = 1\n[theme.colors]\npalette = \"kanso\"\n",
+        // K167: a file in the user's folder is a snapshot unless it says it is an overlay (K36), as this one does.
+        "schema_version = 1\n[_profile]\nkind = \"overlay\"\n[theme.colors]\npalette = \"kanso\"\n",
     )
     .unwrap();
     let hub = Hub::new();

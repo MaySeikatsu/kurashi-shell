@@ -78,6 +78,8 @@
 "mod-wallpaper.state.set_aside" = "保存されていた壁紙の状態を読めなかったため、退避して空の状態で開始します。"
 "mod-wallpaper.state.write" = "壁紙の状態を保存できませんでした。"
 "mod-wallpaper.image.unreadable" = "画像として読めないファイルです。"
+# K167: a loaded profile names a picture this machine does not have.
+"mod-wallpaper.profile.missing" = "プロファイルの壁紙の画像がこのマシンにありません（ある画像は表示し、ひとつもなければ壁紙はそのままです）"
 
 # 選択画面（mods/wallpaper/qml/Panel.qml）
 "mod-wallpaper.title" = "壁紙"

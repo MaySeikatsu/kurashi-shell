@@ -28,6 +28,7 @@ pub mod os_scheme;
 pub mod osd;
 pub mod palettes_user;
 pub mod previews;
+pub mod profile_extras;
 pub mod server;
 pub mod services;
 pub mod sound;

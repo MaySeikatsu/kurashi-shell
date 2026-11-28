@@ -117,6 +117,8 @@ pub enum Provide {
     Desk(String),
     /// A place the mod knows, for the shell's `svc.location` (W92, `ModCtx::location`).
     Location(String),
+    /// State of the mod's own that a saved profile carries (K167, `ModCtx::profile`).
+    Profile(String),
     I18n,
 }
 
@@ -162,6 +164,7 @@ impl Provide {
             "surface" => Self::Surface(id),
             "desk" => Self::Desk(id),
             "location" => Self::Location(id),
+            "profile" => Self::Profile(id),
             _ => return Err("provide_unknown_kind"),
         })
     }
@@ -186,6 +189,7 @@ impl Provide {
             | (Self::Job(_), Self::Job(_))
             | (Self::Host(_), Self::Host(_))
             | (Self::Location(_), Self::Location(_))
+            | (Self::Profile(_), Self::Profile(_))
             | (Self::I18n, Self::I18n)
             | (Self::Launcher(_), Self::Launcher(_)) => false,
             _ => self == other,
@@ -212,6 +216,7 @@ impl fmt::Display for Provide {
             Self::Surface(i) => write!(f, "surface:{i}"),
             Self::Desk(i) => write!(f, "desk:{i}"),
             Self::Location(i) => write!(f, "location:{i}"),
+            Self::Profile(i) => write!(f, "profile:{i}"),
             Self::I18n => write!(f, "i18n"),
         }
     }

@@ -130,6 +130,13 @@ pub const POINTS: &[Point] = &[
         false,
     ),
     point(
+        "profile",
+        Feed,
+        "profile:<name>",
+        "State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures",
+        false,
+    ),
+    point(
         "surface",
         Variant,
         "surface:<name>",

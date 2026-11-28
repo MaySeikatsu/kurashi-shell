@@ -77,7 +77,7 @@
 
 # プロファイル。
 "settings.ui.profiles" = "プロファイル"
-"settings.ui.profiles_help" = "プロファイルは設定の組み合わせです。読み込む前に、何が変わるかを表示します。"
+"settings.ui.profiles_help" = "保存したプロファイルは、シェルをそのままの姿で残します。すべての設定、自作のパレットとスタイル、そして壁紙などモッドが保つものまで。読み込む前に、何が変わるかを表示します。"
 "settings.ui.profiles_empty" = "プロファイルがありません"
 "settings.ui.origin_bundled" = "同梱"
 "settings.ui.origin_yours" = "自分の"
@@ -87,6 +87,8 @@
 "settings.ui.profile_hide" = "変更を隠す"
 "settings.ui.profile_revert" = "プロファイルに戻す"
 "settings.ui.profile_keep_hint" = "「プロファイルに戻す」は、このプロファイルを読み込みます。プロファイルに書かれていない設定は今の値のまま残り、あなたの変更も、プロファイルが指定していなければ残ります。"
+"settings.ui.profile_snapshot_hint" = "「元に戻す」は、このプロファイルを保存したときの姿に戻します。すべての設定、自作のパレットとスタイル、そして壁紙などモッドが保つものまで。プロファイルが指定しない設定は、ルックの値か既定値に戻ります。"
+"settings.ui.profile_not_restored" = "戻せなかったもの: {what}。"
 "settings.ui.profile_replace" = "上書き"
 "settings.ui.profile_replace_ask" = "「{name}」というプロファイルがあります。「上書き」を押すと、現在の設定で置き換えます。"
 "settings.ui.not_applied_nix" = "反映されません: Nix が設定しています"
@@ -211,7 +213,7 @@
 "settings.ui.not_applied_head" = "反映されない設定"
 "settings.ui.import_skipped" = "ファイルでスキップされた項目"
 "settings.ui.export_head" = "プロファイルをファイルに書き出す"
-"settings.ui.export_help" = "別のマシン用にプロファイルを書き出します。出力ごとの値と、ファイルやフォルダーを指す値はこのマシンに残り、書き出し結果に一覧で示します。"
+"settings.ui.export_help" = "別のマシン用に、プロファイルの中身をすべて書き出します。出力ごとの値、自作のパレットとスタイル、壁紙などモッドが保つものも含みます。ホームフォルダー内のファイルやフォルダーは ~/… と書くので、別のユーザー名でも見つかります。"
 "settings.ui.export_file" = "書き出し先"
 "settings.ui.export" = "書き出す"
 "settings.ui.export_pick" = "書き出すプロファイルを上の一覧から選んでください。"

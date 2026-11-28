@@ -14,6 +14,7 @@ provides = [
     "panel:wallpaper",
     "choices:wallpaper.backends",
     "slot:quick.tiles",
+    "profile:wallpaper",
 ]
 capabilities = ["exec:awww", "exec:swww", "fs:scoped", "network"]
 cost = "low"

@@ -932,6 +932,8 @@ impl Native {
                 Registration::Launcher { name, .. } => (false, format!("launcher:{name}")),
                 // W92: several mods may know a place; the first in order is the one in effect.
                 Registration::Location { name, .. } => (false, format!("location:{name}")),
+                // K167: a mod's state is keyed by its own id; two mods never share one.
+                Registration::Profile { name, .. } => (false, format!("profile:{name}")),
             };
             if taken {
                 return Err(ModError::Duplicate(id));
@@ -1050,6 +1052,15 @@ impl Native {
                         .insert(name.clone(), read);
                     link.sync_location(&name);
                 }
+                Registration::Profile {
+                    name,
+                    capture,
+                    restore,
+                } => {
+                    if let Some(store) = self.config.as_ref().and_then(Weak::upgrade) {
+                        store.set_keeper(&format!("{}:{name}", module.id()), capture, restore);
+                    }
+                }
             }
         }
         // K38: the mod's host processes, made once its registrations are in effect. A host belongs to its mod
@@ -1100,6 +1111,8 @@ impl Native {
         // W92: its places leave `svc.location` with it.
         if let Some(store) = ledger.link.config.as_ref().and_then(Weak::upgrade) {
             store.drop_place_feeds(id);
+            // K167: a mod that is off keeps no state a profile could save.
+            store.drop_keepers(id);
         }
         for job in &ledger.jobs {
             job.stop();

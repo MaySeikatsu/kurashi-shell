@@ -24,6 +24,7 @@ pub const PROVIDES: &[&str] = &[
     "panel:wallpaper",
     "choices:wallpaper.backends",
     "slot:quick.tiles",
+    "profile:wallpaper",
 ];
 
 pub const QUERY_JSON: &str = r#"{"": [
@@ -181,6 +182,8 @@ pub struct Mod {
     settings_rx: watch::Receiver<Values>,
     actions: Vec<(String, ActionFn)>,
     choices: Option<ChoicesFn>,
+    /// K167: what a saved profile asks of the mod, and how a load hands it back.
+    pub profile: Option<(kurashi_mod_api::CaptureFn, kurashi_mod_api::RestoreFn)>,
     pub subscriber: Option<tokio::task::JoinHandle<()>>,
 }
 
@@ -211,11 +214,15 @@ impl Mod {
         let mut service = None;
         let mut actions = Vec::new();
         let mut choices = None;
+        let mut profile = None;
         for r in regs {
             match r {
                 Registration::Service { run, .. } => service = Some(run),
                 Registration::Action { id, handler, .. } => actions.push((id, handler)),
                 Registration::Choices { options, .. } => choices = Some(options),
+                Registration::Profile {
+                    capture, restore, ..
+                } => profile = Some((capture, restore)),
                 Registration::Face { .. }
                 | Registration::Launcher { .. }
                 | Registration::Location { .. } => {}
@@ -231,6 +238,7 @@ impl Mod {
             settings_rx,
             actions,
             choices,
+            profile,
             subscriber: None,
         })
     }

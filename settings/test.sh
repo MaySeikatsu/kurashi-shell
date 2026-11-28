@@ -127,8 +127,11 @@ blur = false
 [mods.records]
 locked = [{ id = "nix", title = "Set by Nix", target = "https://nix.example" }]
 T
-# A profile that sets density too: loading it shows "not applied: set by Nix" for density.
+# A profile that sets density too: loading it shows "not applied: set by Nix" for density. It says it is an overlay
+# (K36): a hand-written file in the user's folder is a snapshot otherwise (K167).
 cat > "$R/cfg/kurashi/profiles/roomy.toml" <<'T'
+[_profile]
+kind = "overlay"
 [theme]
 density = "compact"
 [theme.shape]
@@ -1768,11 +1771,15 @@ rm -rf "$R/data/kurashi/mods/demo-blur"
 sleep 2
 shot 19b-mod-removed-while-on
 
-# P0. a profile of this machine to export: "mine" saves the current settings, so it holds this output's bar height, which
-#     export leaves out (per output, UX brief settings 6). Saved through the same action as the Save button.
+# P0. a profile of this machine to export: "mine" saves the current settings, this output's bar height included, which
+#     the export carries too (K167). Saved through the same action as the Save button.
 K '{"t":"act","id":"sv","action":"profile.save","args":{"name":"mine"}}' | grep -q '"done"' || fail "profile.save mine failed"
 for _ in $(seq 50); do [[ "$(Q profileNames)" == *mine* ]] && break; sleep 0.2; done
 [[ "$(Q profileNames)" == *mine* ]] || fail "profiles: mine is not listed ($(Q profileNames))"
+# K167: a saved profile is a snapshot: its review says so, and the page's hint says what a load restores.
+pvm=$(K '{"t":"act","id":"pvm","action":"profile.preview","args":{"name":"mine"}}')
+[[ "$pvm" == *'"kind":"snapshot"'* ]] || fail "profiles: the saved profile is no snapshot ($pvm)"
+grep -q 'kind = "snapshot"' "$R/cfg/kurashi/profiles/mine.toml" || fail "profiles: mine.toml does not say it is a snapshot"
 
 # P1. export, by keyboard: Tab to Export and Return writes mine.toml to the export folder, and the result lists what
 #     stayed on this machine and why.

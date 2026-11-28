@@ -196,14 +196,47 @@ pub struct Skipped {
     pub forced_by: Option<String>,
 }
 
+/// How a profile file loads (K167). A `snapshot` is the whole state of the sections it was saved with: loading it
+/// sets every key of those sections, the ones it does not name back to what lies beneath (the look, Nix, the
+/// default), so the shell is as it was when it was saved. An `overlay` changes only the keys it sets (K36): a bundled
+/// profile is a story about some settings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileKind {
+    Snapshot,
+    #[default]
+    Overlay,
+}
+
+impl ProfileKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Snapshot => "snapshot",
+            Self::Overlay => "overlay",
+        }
+    }
+}
+
+/// The `_profile` table of a profile file (K167): how it loads, the sections a snapshot covers (`None` = all), and
+/// what the daemon keeps beside the settings (`extras`: the user's own palettes and styles, the mods' state), which
+/// this crate carries without reading. A file without the table is a snapshot when it lies in the user's profiles
+/// folder (only `profile.save` writes there) and an overlay elsewhere.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ProfileMeta {
+    pub kind: ProfileKind,
+    pub sections: Option<Vec<String>>,
+    pub extras: serde_json::Map<String, serde_json::Value>,
+}
+
 /// What loading a profile would do: the effective changes, the entries a forced layer holds back,
-/// and how many of your own changes would stay (`kept_user`): a load keeps every user change whose
-/// key the profile does not set (B13).
+/// and how many of your own changes would stay (`kept_user`): an overlay keeps every user change whose
+/// key the profile does not set (B13); a snapshot keeps only those outside its sections and those a forced layer holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfileReview {
     pub diff: Diff,
     pub not_applied: Vec<Skipped>,
     pub kept_user: usize,
+    pub kind: ProfileKind,
 }
 
 /// A profile load: one undoable transaction, the file's diagnostics, what a forced layer holds back
@@ -214,19 +247,19 @@ pub struct ProfileLoaded {
     pub diagnostics: Vec<Diagnostic>,
     pub not_applied: Vec<Skipped>,
     pub kept_user: usize,
+    pub meta: ProfileMeta,
 }
 
-/// A profile written by [`Config::export_profile`], and the entries it left out.
+/// A profile written by [`Config::export_profile`], and the entries it left out. Since K167 an export carries every
+/// entry (a place in the home folder as `~/…`), so `left_out` is empty; the field stays for protocol v1 clients.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Exported {
     pub path: std::path::PathBuf,
     pub left_out: Vec<Skipped>,
 }
 
-/// Export leaves out a value for one output: it names that machine's output.
-pub const REASON_EXPORT_PER_OUTPUT: &str = "config.export.per_output";
-/// Export leaves out a value that names a file or folder: it names that machine's place.
-pub const REASON_EXPORT_PATH: &str = "config.export.path";
+/// The reserved table of a profile file that holds its [`ProfileMeta`] (K167).
+pub const PROFILE_KEY: &str = "_profile";
 /// Reason of a held entry whose forced layer gave none.
 pub const REASON_FORCED: &str = "config.error.forced";
 

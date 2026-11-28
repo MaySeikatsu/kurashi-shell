@@ -34,8 +34,10 @@ must make that visible without becoming noisy, and treat mods as first-class cit
    its contributions (slots, faces, widgets — "Adds: weather in the clock view, a bar widget") with jump links to
    where they appear; "Changed on disk: Reload" when a manifest changes; enable refused → the error in the page.
 6. **Profiles as stories**: header "Kanso · 3 settings differ — Show / Save / Revert"; profile cards with origin
-   (bundled, yours, imported); load = preview diff → apply; export drops machine-local keys; import reviews first;
-   Nix-forced keys listed as "not applied: set by Nix".
+   (bundled, yours, imported); load = preview diff → apply; a profile saved here is a snapshot (K167): a load restores every setting of its
+   sections, the user's own packs it names and what the mods keep (the wallpaper), and lists what was not restored;
+   export carries everything (home paths as `~/`); import reviews first; Nix-forced keys listed as "not applied: set
+   by Nix".
 7. **Related settings**: footer links between pages that interact (Island ↔ Notifications ↔ Quick settings).
 
 ## Design
