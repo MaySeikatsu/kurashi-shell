@@ -3,7 +3,7 @@ name = "Anki"
 description = "mods.anki.description"
 version = "0.1.0"
 tier = "native"
-kurashi = ">=0.6"
+kurashi = ">=0.0.1"
 # Anki (W101, docs/ux/anki.md): the day's cards reviewed from the bar, the sidebar, a card of its own or the Island, into
 # the user's real collection over AnkiConnect (add-on 2055492159, inside Anki). The crate (`kurashi-mod-anki`) registers
 # the documents `mod.anki` (Anki's state, the decks, the streak, Browse, Add) and `mod.anki.review` (the session), the
