@@ -149,5 +149,23 @@ by the monotonic clock; time held awake is counted and said apart. A private mon
 mod through `kurashi_mod_kit::history`. Evidence: Noctalia's service (no idle handling, 14 days), ActivityWatch's AFK
 back-dating, GNOME 48's "active and not idle".
 
-## Built
-(Filled in at the end of the card.)
+## Built (session 37, W104)
+As planned, with these differences and details:
+- **Checkpoints and the idle take-back.** While a view watches, the document's service credits the running stretch on
+  each minute boundary (so the glance moves); the idle policy's back-dating then may reach before the last checkpoint,
+  so the counter takes that part back out of the history (`Credit { back: true }`, `Day::take`, hour by hour from the
+  end). Without a watcher nothing is checkpointed and the stretch is credited once, when it ends.
+- **The week is stacked by its top four apps**, not five: the theme has four data colours, and an app keeps its colour
+  on every surface by its rank in the week (`week.top`); the hours are drawn in the accent.
+- **A running stretch reaches a document on the minute** (or at once on any change of focus, idle, lock or pause): a
+  subscriber that arrives between two minutes sees the count of the last minute boundary. The views count in minutes.
+- **Panel:** the app list is one keyboard stop (Up/Down, Return opens the app's limits: None, 30m, 1h, 2h —
+  `screentime.limit`); a week's bar opens its day; `[` and `]` step through days or weeks; Forget all asks twice.
+- **Names:** the views name an app by its desktop entry (Quickshell `DesktopEntries`, the window list's `AppIcon`); the
+  daemon's words (reminders, launcher) by the app id's last part, skipping a generic one (`org.telegram.desktop` →
+  Telegram).
+- **Uptime** reads `/proc/stat` `btime` and `/proc/self/stat` once at enable (`fs:read`); the views draw the running
+  time with a minute timer while they show.
+- **Island face and quick tile** are skipped (`[skips]`), as the brief decided.
+- Shots: `mods/screentime/shots/niri/{dark,light}-{bar,peek,day,week,past-day,desk}.png` (nested niri,
+  `mods/screentime/test/shots-niri.sh`, two weeks seeded); suite `mods/screentime/test/test-screentime.sh`.
