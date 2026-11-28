@@ -11,9 +11,9 @@ license = "MIT"
 
 [[version]]
 version = "0.1.0"
-shell = ">=0.6, <0.7"                       # the shell versions it was checked against
+shell = ">=0.7, <0.8"                       # the shell versions it was checked against
 source = { git = "https://example.org/kurashi-tea", rev = "0000000000000000000000000000000000000000" }
-hash = "sha256-tj31/6ZXtUAb7Gk4e1rHjjDQTOFvQgC3VjWho7CCuOU="   # `kurashi mod hash <tree>` = `nix hash path <tree>`
+hash = "sha256-MoZocnvhRaEOmbKM5ZcMFIz0SNRQumOF9RGRmkHqUXo="   # `kurashi mod hash <tree>` = `nix hash path <tree>`
 
 # Written by the index's CI (`tools/mod-index/build.py summary <index> tea`), never by hand.
 [version.summary]

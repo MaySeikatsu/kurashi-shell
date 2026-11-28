@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1081,7 +1081,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-audio"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "kurashi-services",
@@ -1092,7 +1092,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-auth"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-services",
  "pam-client",
@@ -1105,7 +1105,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-compositor"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "niri-ipc",
@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-config"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "dirs",
  "kurashi-core",
@@ -1137,7 +1137,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-ipc"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-core",
  "proptest",
@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-island"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proptest",
  "serde_json",
@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-launcher"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "inotify",
@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-layout"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mock"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-ai"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "kurashi-mod-kit",
@@ -1221,7 +1221,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-anki"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "kurashi-mod-api",
@@ -1234,7 +1234,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde_json",
  "thiserror",
@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-calendar"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "jiff",
  "kurashi-mod-api",
@@ -1256,7 +1256,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-handwriting"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "harfrust",
  "i_overlay",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-health"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64",
  "chrono",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-hello"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "serde_json",
@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-kit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "futures-util",
  "tempfile",
@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-lyrics"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "serde_json",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-sessions"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "niri-ipc",
@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-sysmon"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "kurashi-mod-kit",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-tasks"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "kurashi-mod-api",
@@ -1360,7 +1360,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-terminal"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "serde_json",
@@ -1370,7 +1370,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-timer"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "futures-util",
@@ -1387,7 +1387,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-wallpaper"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "kurashi-mod-api",
@@ -1405,7 +1405,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-weather"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "kurashi-mod-api",
@@ -1418,7 +1418,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mod-webdock"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-mod-api",
  "serde_json",
@@ -1427,7 +1427,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-mods"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64",
  "kurashi-schema",
@@ -1442,7 +1442,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-motion"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proptest",
  "serde_json",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-notify"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-schema"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "kurashi-motion",
  "kurashi-schema-derive",
@@ -1482,7 +1482,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-schema-derive"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1492,7 +1492,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-services"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-testkit"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tempfile",
  "tokio",
@@ -1519,7 +1519,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-texture"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "tempfile",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-theme"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "harfrust",
  "image",
@@ -1545,7 +1545,7 @@ dependencies = [
 
 [[package]]
 name = "kurashi-tray"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -1562,7 +1562,7 @@ dependencies = [
 
 [[package]]
 name = "kurashid"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "chrono",
