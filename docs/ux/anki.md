@@ -229,3 +229,35 @@ FSRS figures (retrievability, the card's stability) in the card's info; a "card 
 image occlusion notes; AnkiConnect's v1 JSON-RPC API once it is released in nixpkgs; reviewing with the shell locked
 (lock.aside slot) — no: reviews want a deliberate open; a pronunciation lookup when adding (Forvo, as
 `yomichan-forvo-server`); the health mod's morning brief naming the due count.
+
+## Proposed decision (for the lead to file as a K-entry)
+**The Anki mod talks to AnkiConnect and draws cards itself.** (1) The data route is AnkiConnect's API 6 over
+`127.0.0.1` (no `Origin` header, so no permission dialog; an `apiKey` goes to the keyring). AnkiConnect has no "next
+card" outside Anki's own reviewer window, so the daemon builds the queue as Anki's v3 scheduler orders it (learning due
+now, reviews with the new cards spread among them within `getDeckStats`' limits, learning cards back when due or up to
+the learn-ahead limit early) and answers through `answerCards`; the intervals are Anki's `nextReviews`; Undo is Anki's
+own (`guiUndo`), checked against the card's `reps`. Rejected: driving Anki's reviewer window (takes over a window the
+user may use, errors are dialogs on a screen they may not see), reading `collection.anki2` (writes behind Anki's back),
+a second scheduler (anki-connect-server). (2) Anki is the user's app: with `start = auto` (default) the mod starts it
+like the launcher starts an app (`systemd-run --user --scope`, own process group), hidden (`QT_QPA_PLATFORM=offscreen`)
+by default, and closes only the Anki it started — synced, through Anki's own close — `close_after` minutes after its last
+use (the `keeper` job); `ask` never starts it; `service` leaves it to Home-Manager's user service. Not a K38 host: a
+host is restarted when it exits unasked, and the user closing their Anki must not bring it back. (3) Cards are HTML +
+CSS that Qt's RichText cannot draw (no `<ruby>`): the daemon turns them into blocks (paragraphs of styled runs with
+readings, images from the media folder, rules, sounds, the type-in box), sanitised (no script, no frame, no remote
+load); the note type's own colours give way to the theme, a field's colour is kept as a data colour by hue. (4) Two
+documents, `mod.anki` (state, decks, streak, browse, add, view) and `mod.anki.review` (the session), so an answer never
+resends the decks.
+
+## Built (session 37, card W101)
+- **Everything in the Design table** but the motion of the answer (the answer replaces the question at once; the
+  brief's short fade is a BACKLOG row) and the Island's daily "N due" reminder, which is built but untested on niri.
+- **Tabs are pills** (the `Pick` the deck and note-type choices use), not the health panel's underlined tabs: the same
+  block in two mods is a shared component not yet written (K153; CONTRACT-CHANGE 825 asks for one).
+- **Edit has no live ruby preview**: a field is edited as Anki keeps it (`猫[ねこ]`); Browse's rows draw the ruby.
+- **Sounds play through `mpv`** from the media folder (the HM option ships it); Anki's own `guiPlayAudio` only works
+  while its reviewer window shows the card.
+- **Untested with a real Anki**: the whole mod was built and checked against stand-ins of AnkiConnect (the crate's
+  in-memory one, the suite's Python one, both read from AnkiConnect 25.11.9.0's source). Open: Anki 26.09 hidden with
+  `QT_QPA_PLATFORM=offscreen` (QtWebEngine offscreen), the exact `nextReviews` labels, `guiUndo` undoing an
+  `answerCards` answer, a full sync's error text. `preview = true` until then.
