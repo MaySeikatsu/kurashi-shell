@@ -132,6 +132,8 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 | `launcher` | reach | `launcher:<name>` | A launcher provider with an optional prefix (K150): rows that run the mod's own actions |
 | `location` | feed | `location:<name>` | A place the mod knows (`ModCtx::location`): the shell's `svc.location` carries it while no place is set by hand — the night light's sun schedule and the light's daytime read it |
 | `profile` | feed | `profile:<name>` | State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures |
+| `ambient` | feed | `ambient:<name>` | What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock card names it |
+| `quiet` | feed | `quiet:<name>` | A do-not-disturb hold (`ModCtx::quiet`, W103): notifications wait while it lasts; `svc.notifications` names it in `held_by`, and the Focus tile and page say who holds it |
 | `surface` | variant | `surface:<name>` | A layer-shell surface of the mod's own, one per output (`qml/surfaces/<name>.qml`) |
 | `clock.expanded.aside` | slot | `slot:clock.expanded.aside` | Beside the clock view's month, 140 px wide |
 | `clock.expanded.day` | slot | `slot:clock.expanded.day` | Under the month: the chosen day (`extra.date`) |

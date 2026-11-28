@@ -52,7 +52,8 @@ QtObject {
     // The span ran out: nothing more to move (set by the clock, so `ticking` does not read `now`).
     property bool done: false
     readonly property bool ticking: spanning && on && viewers > 0 && !done
-    onCurChanged: { now = Date.now(); done = spanning && now >= cur.end_ms }
+    // (read from `cur` itself: `spanning` may not have followed it yet when this runs)
+    onCurChanged: { now = Date.now(); done = cur !== null && cur.end_ms !== undefined && now >= cur.end_ms }
     property Timer tick: Timer {
         interval: Math.max(1000, Math.min(60000, Math.round(amb.span / amb.pathPx)))
         repeat: true

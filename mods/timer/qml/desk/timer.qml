@@ -1,6 +1,6 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 import ".."
 import "../Timer.js" as T
 

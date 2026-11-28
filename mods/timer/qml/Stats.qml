@@ -1,6 +1,6 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 import "Timer.js" as T
 
 // The focus stats (W103, docs/ux/time-and-weather.md "Pomodoro, designed"): today against the daily goal (a dot per

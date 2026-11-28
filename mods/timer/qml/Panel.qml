@@ -1,6 +1,6 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 import "Timer.js" as T
 
 // Panel of the timer mod (K73; W103, docs/ux/time-and-weather.md "Pomodoro, designed"). The Stage card hosts it, a sidebar

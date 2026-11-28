@@ -79,7 +79,7 @@ fills with the elapsed share; views interpolate), a fixed `value` 0..1, or neith
 5. **The user decides the surface:** `clock.ambient` = `edge` (default: the frame's inner edge while the frame is on —
    round the whole window cut, from 12 o'clock clockwise; else a line along each bar's inner edge), `fill` (the bar's
    background fills behind its modules — the user's "fill the bar till the tick is"), `off`. `clock.ambient_width`
-   (advanced, 1–6 px, default 2). Each mod has its own switch for whether it drives the ambient at all.
+   (advanced, 1–6 px, default 3). Each mod has its own switch for whether it drives the ambient at all.
 
 **Multi-output:** every output draws the winner (one document); a bar or strip that is hidden draws nothing.
 **Light/dark, looks:** the role's token in the current palette; the stroke sits on the band (outside the cut), over the
@@ -185,4 +185,19 @@ number (every mod would shout), a full-screen overlay surface (a 4K buffer for a
 cover the band).
 
 ## Built
-(filled at the end of the card)
+As planned, with these differences and notes (session 37, W103):
+- **The clock's peek is not served yet** (CONTRACT-CHANGE row 550: `clock:main`), so the edge's text twin stands in the
+  clock's card (the island's clock face expanded, under the date: "On the edge: Focus · Report (Timer) · Then: Standup at
+  10:30"); the peek's lines are written too and show once row 550 is taken.
+- **Line width 3 px by default** (2 read as a hairline at 1080p on nested niri); an alert draws half as thick again.
+- **`fill` on a bar whose strip is clear** (its groups float: sekai and other lifted looks) has no ground to fill: the
+  line along the inner edge stands in for it.
+- **The calendar's job** wakes at the next boundary, at a refresh, at midnight and — while it has work — at least every
+  15 minutes (a calendar file edited while no view watches it); a file change seen by the service wakes it at once.
+- **Workday arc** is in the timer (`workday`, advanced), not a separate clock mod.
+- **Not built (BACKLOG):** the health mod treating a Pomodoro break as its break; voice; per-output choice of where the
+  ambient shows; a calendar's own colour on the edge; the stopwatch and alarms at a clock time.
+
+Shots (nested niri, 1920×1080): `target/w103-review/out/shots/` — `full-*`, `panel-*` (washi light, washi dark, sekai
+fill, no frame, ja), `fill40`, `top`, `corner`, `end-*` (the alert), `quick-*` (the Focus tile naming its hold),
+`clockcard*`, `line-noframe`, `fill-sekai`, `calendar-soon`; the sway suite's in `mods/timer/shots/`.

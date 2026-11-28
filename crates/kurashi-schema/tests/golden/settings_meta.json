@@ -6611,7 +6611,7 @@
                   "value": "edge"
                 }
               ],
-              "default": 2,
+              "default": 3,
               "help": "config.clock.ambient_width.help",
               "key": "clock.ambient_width",
               "label": "config.clock.ambient_width.label",

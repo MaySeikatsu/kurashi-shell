@@ -70,7 +70,7 @@ pub const POINTS: &[Point] = &[
         "panel",
         Variant,
         "panel:<name>",
-        "The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`",
+        "The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`, `focusTarget` (K171)",
         true,
     ),
     point(
@@ -140,7 +140,7 @@ pub const POINTS: &[Point] = &[
         "ambient",
         Feed,
         "ambient:<name>",
-        "What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock's peek names it",
+        "What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock card names it",
         false,
     ),
     point(
