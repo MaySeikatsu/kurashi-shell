@@ -1298,7 +1298,10 @@ dependencies = [
 name = "kurashi-mod-kit"
 version = "0.7.0"
 dependencies = [
+ "chrono",
  "futures-util",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "toml 0.8.23",
