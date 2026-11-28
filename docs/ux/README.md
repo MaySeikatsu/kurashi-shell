@@ -58,3 +58,4 @@ Ideas deliberately left out, each a BACKLOG row.
 | Health mod (Garmin first) | [health.md](health.md) | draft · decisions in, spike next (Venu 4) |
 | Anki mod (review everywhere) | [anki.md](anki.md) | built against stand-ins (W101, K172) · a real collection next |
 | Screen time mod | [screen-time.md](screen-time.md) | built (W104, K174) · the user's first use next |
+| Automations mod (if this then that) | [automations.md](automations.md) | built (W105, K175) · the user's rules next |

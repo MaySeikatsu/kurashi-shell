@@ -2085,3 +2085,23 @@ daemon's (Shōjiki, one truth), the drawing the shell's (rule 4), and a mod's ow
 number (every mod would shout), a full-screen overlay surface (a 4K buffer for a 2 px line; the strips and bars already
 cover the band).
 
+## K175 — A mod that reaches what the user's rules name: the capability `automate` and the daemon's reach policy (session 37, W105)
+**A mod's reach can be the user's rules** (W105, docs/ux/automations.md "The contract question"). A mod that declares
+the capability `automate` is handed a `Reach` (`ModCtx::reach`): it follows any document, read-only and counted as a
+subscriber while held (Ma), and calls any registered action with its declared arguments checked — except the
+daemon's `never` class (the mods' own switches and authoring, `profile.import`, the test hooks, the frontend's
+reports), which the daemon refuses (`mods.reach.never`) whatever the mod says. The `ask` class (power off, log out,
+reboot, suspend, close a window, clear the clipboard, record the screen, export a profile) is the mod's to confirm
+with the user before every call; the catalogue (`Reach::catalogue`) carries each action's class, so an editor offers
+only what exists and draws what cannot run with its reason. The policy is one list in `kurashi_mods::contract`
+(`reach_class`), tested. Settings asks before the first enable of a mod with `automate` (as for a host program, K155).
+A host program cannot hold `automate` in this version (`automate_host`). Rejected: a wildcard `uses = ["action:*"]`
+(it would make "declared" mean nothing and tell the user nothing) and rules' targets in the manifest (the user's config
+would edit the mod). Evidence: Apple Shortcuts' personal automations ask per automation ("Run After Confirmation") and
+list a fixed set of triggers; Home Assistant's automation modes and its `max_exceeded` guard; Android routines'
+per-routine undo.
+**Contract.** `kurashi-mod-api`: `ModCtx::reach`, `Reach`, `Reachable`, `ReachClass`, `AUTOMATE`, `REACH_NEVER`, the
+`Hooks` methods `reach_follow`, `reach_call`, `reach_catalogue` (defaults reach nothing). `kurashi-mods`: the
+capability `automate`, `contract::{AUTOMATE, ReachClass, REACH_NEVER, REACH_ASK, reach_class}`, the manifest error
+`automate_host`. kurashid `native.rs`: `Link` implements the reach for a manifest with `automate`. No wire message
+changes (PROTOCOL §6 names the new documents and the refusal; MODS.md "Reach", "Automations").

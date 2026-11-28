@@ -60,8 +60,11 @@ Flickable {
     // which program and the user said yes. `asking` is that mod's id; the switch stays off until the answer.
     property string asking: ""
     function programs(m) { return ((m && m.hosts) || []).map(function (x) { return x.exec }).join(", ") }
+    // K175: a mod with the reach of the user's rules (`automate`) is asked about too, before it is switched on.
+    function reaches(m) { return ((m && m.capabilities) || []).indexOf("automate") >= 0 }
     function wish(id, on) {
-        if (on && programs(Store.modEntry(id)) !== "") { asking = id; return }
+        var m = Store.modEntry(id)
+        if (on && (programs(m) !== "" || reaches(m))) { asking = id; return }
         asking = ""
         setEnabled(id, on)
     }
@@ -318,7 +321,8 @@ Flickable {
                             color: Theme.warning
                             font.pixelSize: Theme.fs - 2
                             text: p.programs(entry.mod) !== ""
-                                ? I18n.fmt("settings.mods.runs_program", { program: p.programs(entry.mod) }) : ""
+                                ? I18n.fmt("settings.mods.runs_program", { program: p.programs(entry.mod) })
+                                : p.reaches(entry.mod) ? I18n.tr("settings.mods.automates") : ""
                         }
                         // "Running now" (K25, I48): what the mod runs for, or "Not running". Not in the sidebar.
                         Label {
@@ -346,7 +350,9 @@ Flickable {
                         objectName: "mod-ask:" + entry.modelData
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        text: I18n.fmt("settings.mods.program_ask", { name: I18n.tr(entry.mod.name), program: p.programs(entry.mod) })
+                        text: p.programs(entry.mod) !== ""
+                            ? I18n.fmt("settings.mods.program_ask", { name: I18n.tr(entry.mod.name), program: p.programs(entry.mod) })
+                            : I18n.fmt("settings.mods.automate_ask", { name: I18n.tr(entry.mod.name) })
                         Accessible.role: Accessible.StaticText
                         Accessible.name: text
                     }

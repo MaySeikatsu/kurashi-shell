@@ -106,3 +106,5 @@
 "action.mod.new" = "Create a new mod"
 "action.mod.rescan" = "Look for new mods"
 "action.mod.open_folder" = "Open a mod's folder"
+"mods.reach.never" = "The shell never lets an automation do this."
+"mods.error.automate_host" = "A host program cannot hold automate in this version."

@@ -205,6 +205,8 @@
 "settings.mods.not_running" = "停止中"
 "settings.mods.runs_program" = "独自のプログラムを実行します：{program}"
 "settings.mods.program_ask" = "{name} は独自のプログラムを実行します：{program}。あなたの権限で動き、権限に書かれたものに届きます。オンにしますか？"
+"settings.mods.automate_ask" = "{name} は、ルールが指すシェルのアクションを実行し、ルールが見る状態を読みます。危ないことは必ず確認します。オンにしますか？"
+"settings.mods.automates" = "ルールが指すアクションを実行します"
 "settings.mods.program_yes" = "オンにする"
 "settings.mods.program_no" = "オフのまま"
 # W15-profiles: プロファイルの上書き方式 (B13) と、プロファイルページの書き出し・取り込み (I41)。

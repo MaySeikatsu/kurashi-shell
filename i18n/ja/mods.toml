@@ -106,3 +106,5 @@
 "action.mod.new" = "新しいモッドを作成"
 "action.mod.rescan" = "新しいモッドを探す"
 "action.mod.open_folder" = "モッドのフォルダーを開く"
+"mods.reach.never" = "シェルはこれをオートメーションにさせません。"
+"mods.error.automate_host" = "このバージョンではホストプログラムに automate は使えません。"

@@ -9,6 +9,11 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 ## [Unreleased]
 
 ### Added
+- **Automations, a new mod (work in progress).** "If this, then that" for the shell: when an app opens or closes, at a
+  time of day or night, when a timer, a Bluetooth device, a network, the battery or any part of the shell changes — only
+  if what you add holds — do any of the shell's actions, launch an app on a screen, and undo it when it ends. Rules read
+  as sentences and are built from pickers; three presets to start from; Ask first; a log of what ran and why; loops and
+  storms are stopped. Settings asks before it is switched on.
 - **Time you can see.** A running timer, a focus block or the next calendar event fills the frame's outline (or a bar's
   edge, or its ground: `clock.ambient`) and flashes on the alarm; rain within the hour and a storm warning show there too.
 - **Pomodoro and focus, redone.** An intent for each session, the cycle drawn, a big ring with the time inside, "Focus

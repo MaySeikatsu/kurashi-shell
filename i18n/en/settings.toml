@@ -206,6 +206,8 @@
 "settings.mods.not_running" = "Not running"
 "settings.mods.runs_program" = "Runs a program of its own: {program}"
 "settings.mods.program_ask" = "{name} runs a program of its own: {program}. It runs as you, and reaches what its capabilities say. Switch it on?"
+"settings.mods.automate_ask" = "{name} can run any of the shell's actions that your rules name, and read the state they watch. Nothing destructive runs without asking you. Switch it on?"
+"settings.mods.automates" = "Runs the actions your rules name"
 "settings.mods.program_yes" = "Switch on"
 "settings.mods.program_no" = "Keep off"
 # W15-profiles: the profile overlay (B13) and export/import in the Profiles page (I41).
