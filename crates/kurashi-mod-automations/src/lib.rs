@@ -1,7 +1,7 @@
 //! Automations, a native mod (W105; docs/ux/automations.md): "if this then that" over the shell's own documents and
 //! actions. A rule is When (a state of the desk that becomes true) · Only if · Do · When it ends · Ask first; its parts
 //! are text forms in the config (`mods.automations.rules`, records), parsed in `model`, judged in `fact` against the
-//! documents the rules read (`world`, `clock`), and run by the `engine` through the mod's [`Reach`] (K174: the
+//! documents the rules read (`world`, `clock`), and run by the `engine` through the mod's [`Reach`] (K175: the
 //! capability `automate` the user grants; the daemon refuses the `never` class and names the `ask` class).
 //!
 //! Linked into kurashid by `native::linked()`; the manifest and the QML live in `mods/automations/`. It registers what
@@ -193,7 +193,7 @@ impl NativeMod for AutomationsMod {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        // K174: the reach is the capability's; a test hands its own.
+        // K175: the reach is the capability's; a test hands its own.
         let reach: Arc<dyn Reacher> = match &self.reach {
             Some(r) => {
                 ctx.reach()?;

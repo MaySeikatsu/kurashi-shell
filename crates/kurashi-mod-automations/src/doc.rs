@@ -1,7 +1,7 @@
 //! The documents (fixtures `fixtures/ipc/server/snap_mod_automations.json` and `snap_mod_automations_editor.json`):
 //!
 //! `mod.automations` — `{available, live, paused, following: [doc], counts {rules, on, today}, rules: [rule],
-//! asking: [{run, rule, name, at_ms, until_ms}], log: [entry], presets: [preset]}`. A **rule** is the config's row
+//! asking: [{run, rule, name, at_ms, until_ms}], log: [entry], presets: [preset], labels {<action>: <label key>}}` (the actions the rules and presets name). A **rule** is the config's row
 //! (`id`, `name`, `enabled`, `ask`, `text {when, only_if, then, else}`) with what the engine knows: `state`
 //! (`off` · `paused` · `inert` · `waiting` · `held` · `asking` · `running` · `ready`), `reason?` and `detail?` (why it is
 //! inert or waiting: an i18n key and the words it is about), `problems?` (`[{field, key, at}]`), `ask_forced?` (an
@@ -10,7 +10,7 @@
 //! or `{editable: false}`, `then` and `else` as step rows). A **log entry** is `{at_ms, rule, name?, kind: do|end|test,
 //! cause {kind: change|clock|start|test, doc?, by?}, outcome, detail?, steps?: [{text, ok, error?}]}`; outcomes `ran` ·
 //! `ended` · `failed` · `declined` · `skipped` · `busy` · `held` · `loop` · `inert`. A **preset** is `{id, name, when,
-//! only_if, then, else}` (`name` an i18n key).
+//! only_if, then, else, parts}` (`name` an i18n key; `parts` as a rule's).
 //!
 //! `mod.automations.editor` — only while the editor is open: `{available, catalogue: [{id, label, args, schema?, mod?,
 //! class: free|ask|never}], facts: [{kind, shape, picks}], ops, options {apps, outputs, bluetooth, wifi, phases, docs,
@@ -40,12 +40,7 @@ pub fn document(s: &Shared) -> Value {
             let mut v = json!({
                 "id": r.id, "name": r.name, "enabled": r.enabled, "ask": r.ask,
                 "text": {"when": r.text.when, "only_if": r.text.only_if, "then": r.text.then, "else": r.text.otherwise},
-                "parts": {
-                    "when": parts::expr_json(r.when.as_ref()),
-                    "only_if": parts::expr_json(r.only_if.as_ref()),
-                    "then": parts::steps_json(&r.then),
-                    "else": parts::steps_json(&r.otherwise),
-                },
+                "parts": parts_of(r),
                 "today": 0,
             });
             if r.enabled {
@@ -117,9 +112,31 @@ pub fn document(s: &Shared) -> Value {
     let presets: Vec<Value> = PRESETS
         .iter()
         .map(|p| {
-            json!({"id": p.id, "name": p.name, "when": p.when, "only_if": p.only_if, "then": p.then, "else": p.otherwise})
+            let r = crate::model::Rule::from_row(&json!({
+                "id": p.id, "when": p.when, "only_if": p.only_if, "then": p.then, "else": p.otherwise,
+            }));
+            json!({
+                "id": p.id, "name": p.name, "when": p.when, "only_if": p.only_if, "then": p.then, "else": p.otherwise,
+                "parts": parts_of(&r), "icon": p.icon,
+            })
         })
         .collect();
+    // The label of every action a rule or a preset names, so the list reads in words without the editor's catalogue.
+    let mut labels = serde_json::Map::new();
+    let named = st
+        .rules
+        .iter()
+        .flat_map(|r| r.steps().cloned().collect::<Vec<_>>());
+    let preset_steps = PRESETS.iter().flat_map(|p| {
+        crate::model::parse_steps(&format!("{}; {}", p.then, p.otherwise)).unwrap_or_default()
+    });
+    for step in named.chain(preset_steps) {
+        if let crate::model::Step::Act { action, .. } = step
+            && let Some(a) = st.catalogue.iter().find(|a| a.id == action)
+        {
+            labels.insert(action, json!(a.label));
+        }
+    }
     json!({
         "available": true,
         "live": st.live,
@@ -130,6 +147,17 @@ pub fn document(s: &Shared) -> Value {
         "asking": asking,
         "log": st.log,
         "presets": presets,
+        "labels": labels,
+    })
+}
+
+/// The editor's form of a rule's parts (`when` and `only_if` as `{join, facts}`, `then` and `else` as step rows).
+fn parts_of(r: &crate::model::Rule) -> Value {
+    json!({
+        "when": parts::expr_json(r.when.as_ref()),
+        "only_if": parts::expr_json(r.only_if.as_ref()),
+        "then": parts::steps_json(&r.then),
+        "else": parts::steps_json(&r.otherwise),
     })
 }
 

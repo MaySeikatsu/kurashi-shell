@@ -3,24 +3,30 @@ import qs.core
 import qs.kit
 import "Auto.js" as A
 
-// The rule list (W105, docs/ux/automations.md "Rules"): each rule's switch, its name, When and Do in words, its state
-// with the reason when it cannot run (Shōjiki), its last run; Edit, Test it, Resume for a held one. No rules: the
-// presets, each with Add. `keys` is the first control (K171).
+// The rule list (W105, docs/ux/automations.md "Rules"), the way Shortcuts lists automations: each rule as its sentence
+// ("When Steam is open, only if Discord is not open, do: open Discord"), its name, its state — with the reason when it
+// cannot run (Shōjiki) — and its last run under it, its on/off switch at the end. A row is one control: a click or Return
+// opens it in the editor, Space switches it, T runs it now, Up and Down walk the list. No rules yet: the presets as cards
+// to tap, each adding its rule switched off and asking first. `keys` is the first row, else the first preset (K171).
 Column {
     id: rl
     required property var panel
     readonly property var d: panel.d
     readonly property var rules: d.rules || []
-    readonly property Item keys: rules.length > 0 ? (rows.itemAt(0) ? rows.itemAt(0).first : newBtn) : (presets.itemAt(0) ? presets.itemAt(0).add : newBtn)
+    // Re-read when the rows or the presets are made (`itemAt` alone would not tell).
+    readonly property Item keys: rules.length > 0 ? (rows.count > 0 && rows.itemAt(0) || newBtn)
+        : (presetRep.count > 0 && presetRep.itemAt(0) || newBtn)
     spacing: Theme.gap
     function tr(k) { return I18n.tr(k) }
     function stateWords(r) {
         var s = tr("mod-automations-ui.state." + r.state)
-        if (r.reason && r.state !== "ready" && r.state !== "off" && r.state !== "paused") {
-            var why = A.put(tr(r.reason), { what: r.detail || "" })
-            s = s + " — " + why
-        }
+        if (r.reason && ["ready", "off", "paused"].indexOf(r.state) < 0)
+            s = s + " — " + A.put(tr(r.reason), { what: r.detail || "" })
         return s
+    }
+    function focusRow(list, i) {
+        var it = list.itemAt(i)
+        if (it) it.forceActiveFocus()
     }
 
     Row {
@@ -34,51 +40,6 @@ Column {
         }
     }
 
-    // ---- No rules yet: the presets as the call to action.
-    Column {
-        visible: rl.rules.length === 0
-        width: rl.width
-        spacing: Theme.gap
-        Label {
-            width: rl.width
-            wrapMode: Text.Wrap
-            text: rl.tr("mod-automations-ui.rules.empty")
-        }
-        Repeater {
-            id: presets
-            model: rl.rules.length === 0 ? (rl.d.presets || []) : []
-            delegate: Block {
-                required property var modelData
-                readonly property Item add: addBtn
-                width: rl.width
-                implicitHeight: pcol.implicitHeight + 2 * Theme.pad
-                Column {
-                    id: pcol
-                    x: Theme.pad
-                    y: Theme.pad
-                    width: parent.width - 2 * Theme.pad - addBtn.width - Theme.gap
-                    spacing: 2
-                    Label { text: rl.tr(modelData.name); font.pixelSize: Theme.fsLabel }
-                    Label {
-                        width: pcol.width
-                        wrapMode: Text.Wrap
-                        dim: true
-                        font.pixelSize: Theme.fsCaption
-                        text: rl.tr(modelData.name + ".help")
-                    }
-                }
-                Button {
-                    id: addBtn
-                    anchors { right: parent.right; rightMargin: Theme.pad; verticalCenter: parent.verticalCenter }
-                    icon: "add"
-                    label: rl.tr("mod-automations-ui.rules.add_preset")
-                    Accessible.name: label + ": " + rl.tr(modelData.name)
-                    onClicked: rl.panel.act("automations.preset", { preset: modelData.id })
-                }
-            }
-        }
-    }
-
     // ---- The rules.
     Repeater {
         id: rows
@@ -87,51 +48,48 @@ Column {
             id: row
             required property var modelData
             required property int index
-            readonly property Item first: toggle
             readonly property var r: modelData
-            readonly property bool trouble: r.state === "inert" || r.state === "held" || r.state === "waiting"
+            readonly property bool trouble: ["inert", "held", "waiting"].indexOf(r.state) >= 0
             width: rl.width
-            implicitHeight: Math.max(col.implicitHeight, btns.implicitHeight) + 2 * Theme.pad
-            IconButton {
-                id: toggle
-                x: Theme.pad
-                anchors.verticalCenter: parent.verticalCenter
-                icon: row.r.enabled ? "toggle_on" : "toggle_off"
-                glyph: row.r.enabled ? "●" : "○"
-                lit: row.r.enabled
-                a11y: A.put(rl.tr(row.r.enabled ? "mod-automations-ui.rules.switch_off" : "mod-automations-ui.rules.switch_on"), { name: row.r.name || row.r.id })
-                onClicked: rl.panel.act("automations.toggle", { rule: row.r.id })
-                Keys.onDownPressed: if (rows.itemAt(row.index + 1)) rows.itemAt(row.index + 1).first.forceActiveFocus()
-                Keys.onUpPressed: if (rows.itemAt(row.index - 1)) rows.itemAt(row.index - 1).first.forceActiveFocus()
-                Keys.onSpacePressed: clicked()
+            implicitHeight: Math.max(col.implicitHeight, 40) + 2 * Theme.pad
+            activeFocusOnTab: true
+            opacity: r.enabled ? 1 : 0.72
+            Accessible.role: Accessible.Button
+            Accessible.name: sentence.text.replace(/<[^>]+>/g, "") + ". " + status.text
+            Keys.onReturnPressed: rl.panel.edit(r)
+            Keys.onEnterPressed: rl.panel.edit(r)
+            Keys.onSpacePressed: rl.panel.act("automations.toggle", { rule: r.id })
+            Keys.onDownPressed: rl.focusRow(rows, index + 1)
+            Keys.onUpPressed: index > 0 ? rl.focusRow(rows, index - 1) : newBtn.forceActiveFocus()
+            Keys.onPressed: event => { if (event.key === Qt.Key_T) { rl.panel.act("automations.run", { rule: r.id }); event.accepted = true } }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: rl.panel.edit(row.r)
             }
+            FocusRing { anchors.fill: parent; shown: row.activeFocus; corner: Theme.rLg }
             Column {
                 id: col
-                anchors { left: toggle.right; leftMargin: Theme.gap; verticalCenter: parent.verticalCenter }
-                width: parent.width - toggle.width - btns.width - 3 * Theme.gap - Theme.pad
+                x: Theme.pad
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 2 * Theme.pad - ends.width - Theme.gap
                 spacing: 2
                 Label {
+                    id: sentence
                     width: col.width
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fsLabel
-                    text: row.r.name || row.r.id
+                    wrapMode: Text.Wrap
+                    textFormat: Text.StyledText
+                    text: A.sentence(row.r.parts || {}, rl.tr, rl.d.labels)
                 }
                 Label {
+                    id: status
                     width: col.width
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fsCaption
-                    text: A.put(rl.tr("mod-automations-ui.rules.summary"), {
-                        when: A.facts((row.r.parts || {}).when, (row.r.text || {}).when, rl.tr),
-                        then: A.steps((row.r.parts || {}).then, rl.tr, (rl.panel.ed || {}).catalogue)
-                    })
-                }
-                Label {
-                    width: col.width
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fsCaption
-                    color: row.trouble ? (row.r.state === "waiting" ? Theme.dim : Theme.warning) : Theme.dim
+                    color: row.trouble && row.r.state !== "waiting" ? Theme.warning : Theme.dim
                     text: {
-                        var parts = [rl.stateWords(row.r)]
+                        var parts = []
+                        if (row.r.name) parts.push(row.r.name)
+                        parts.push(rl.stateWords(row.r))
                         if (row.r.ask || row.r.ask_forced) parts.push(rl.tr("mod-automations-ui.rules.asks"))
                         if (row.r.last) parts.push(A.put(rl.tr("mod-automations-ui.rules.last"), {
                             outcome: rl.tr("mod-automations-ui.outcome." + row.r.last.outcome),
@@ -142,7 +100,7 @@ Column {
                 }
             }
             Row {
-                id: btns
+                id: ends
                 anchors { right: parent.right; rightMargin: Theme.pad; verticalCenter: parent.verticalCenter }
                 spacing: Theme.xs
                 Button {
@@ -157,11 +115,104 @@ Column {
                     a11y: A.put(rl.tr("mod-automations-ui.rules.test"), { name: row.r.name || row.r.id })
                     onClicked: rl.panel.act("automations.run", { rule: row.r.id })
                 }
-                IconButton {
-                    icon: "edit"
-                    glyph: "✎"
-                    a11y: A.put(rl.tr("mod-automations-ui.rules.edit"), { name: row.r.name || row.r.id })
-                    onClicked: rl.panel.edit(row.r)
+                // The switch: a track with its knob, on in the accent.
+                Rectangle {
+                    id: sw
+                    readonly property bool on: row.r.enabled === true
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    height: 24
+                    radius: height / 2
+                    color: on ? Theme.accent : Theme.containerHigh
+                    border.width: 1
+                    border.color: on ? Theme.accent : Theme.outline
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checkable: true
+                    Accessible.checked: on
+                    Accessible.name: A.put(rl.tr(on ? "mod-automations-ui.rules.switch_off" : "mod-automations-ui.rules.switch_on"), { name: row.r.name || row.r.id })
+                    Keys.onSpacePressed: rl.panel.act("automations.toggle", { rule: row.r.id })
+                    Keys.onReturnPressed: rl.panel.act("automations.toggle", { rule: row.r.id })
+                    Rectangle {
+                        width: 18
+                        height: 18
+                        radius: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: sw.on ? sw.width - width - 3 : 3
+                        color: sw.on ? Theme.fgOnSelected : Theme.dim
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: rl.panel.act("automations.toggle", { rule: row.r.id })
+                    }
+                    FocusRing { anchors.fill: parent; shown: sw.activeFocus; corner: sw.radius }
+                }
+            }
+        }
+    }
+
+    // ---- No rules yet: the presets as cards to tap.
+    Label {
+        visible: rl.rules.length === 0
+        width: rl.width
+        wrapMode: Text.Wrap
+        dim: true
+        text: rl.tr("mod-automations-ui.rules.empty")
+    }
+    Flow {
+        visible: rl.rules.length === 0
+        width: rl.width
+        spacing: Theme.gap
+        Repeater {
+            id: presetRep
+            model: rl.rules.length === 0 ? (rl.d.presets || []) : []
+            delegate: Block {
+                id: card
+                required property var modelData
+                required property int index
+                width: (rl.width - 2 * Theme.gap) / 3
+                implicitHeight: pcol.implicitHeight + 2 * Theme.pad + Theme.xs
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: A.put(rl.tr("mod-automations-ui.rules.add_preset_a11y"), { name: rl.tr(modelData.name) })
+                function add() { rl.panel.act("automations.preset", { preset: modelData.id }) }
+                Keys.onReturnPressed: add()
+                Keys.onEnterPressed: add()
+                Keys.onSpacePressed: add()
+                Keys.onRightPressed: rl.focusRow(presetRep, index + 1)
+                Keys.onLeftPressed: rl.focusRow(presetRep, index - 1)
+                MouseArea { anchors.fill: parent; onClicked: card.add() }
+                FocusRing { anchors.fill: parent; shown: card.activeFocus; corner: Theme.rLg }
+                Column {
+                    id: pcol
+                    x: Theme.pad
+                    y: Theme.pad
+                    width: parent.width - 2 * Theme.pad
+                    spacing: Theme.xs
+                    Row {
+                        spacing: Theme.xs
+                        Icon { name: card.modelData.icon || "bolt"; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: rl.tr(card.modelData.name); font.pixelSize: Theme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    Label {
+                        width: pcol.width
+                        wrapMode: Text.Wrap
+                        textFormat: Text.StyledText
+                        font.pixelSize: Theme.fsCaption
+                        text: A.sentence(card.modelData.parts || {}, rl.tr, rl.d.labels)
+                    }
+                    Label {
+                        width: pcol.width
+                        wrapMode: Text.Wrap
+                        dim: true
+                        font.pixelSize: Theme.fsCaption
+                        text: rl.tr(card.modelData.name + ".help")
+                    }
+                    Label {
+                        color: Theme.accent
+                        font.pixelSize: Theme.fsCaption
+                        text: "+ " + rl.tr("mod-automations-ui.rules.add_preset")
+                    }
                 }
             }
         }

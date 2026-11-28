@@ -91,7 +91,7 @@ item_label = "title"
 **Capabilities** (declared, shown in Settings, checked by the validator): `dbus:session`, `dbus:system`,
 `network`, `audio`, `notifications`, `fs:scoped` (the mod's own state folders), `fs:read` (system files,
 e.g. `/proc` and `/sys` for the figures), `proc:signal` (signals a process of the user), `exec:<binary>`
-(runs one program, named by its file name: `exec:awww`), `secrets`, `automate` (K174: reaches the documents and
+(runs one program, named by its file name: `exec:awww`), `secrets`, `automate` (K175: reaches the documents and
 actions the user's own rules name, below "Reach"). The bare `exec` predates the named form and stays valid until the
 manifests move to `exec:<binary>`. Anything else is `capability_unknown`.
 
@@ -414,7 +414,7 @@ label = "mod-tea.action.start"
 - **Templates.** `kurashi mod new --host python|rust|go` writes a host that says hello, publishes one document and
   answers one action, and passes `kurashi mod check`. No client library is shipped: the protocol is ten lines of NDJSON.
 
-### Reach (K174): what the user's rules name
+### Reach (K175): what the user's rules name
 `uses` declares what a mod reaches; a mod that runs the user's own rules (Automations, docs/ux/automations.md) reaches
 what those rules name, which no manifest can list. Such a mod declares the capability **`automate`**; Settings asks
 before its first enable, as for a host program ("<name> can run any of the shell's actions your rules name, and read
@@ -603,7 +603,7 @@ answer, the four buttons with Anki's intervals, what is left); their meaning is 
 `crates/kurashi-mod-anki/src/doc.rs`, pinned by `fixtures/ipc/server/snap_mod_anki*.json`. Anki runs as the user's app
 (`start = auto | ask | service`), never as a K38 host.
 
-### Automations (K174, `docs/ux/automations.md`)
+### Automations (K175, `docs/ux/automations.md`)
 A native mod with the capability `automate` (above, "Reach"): rules over the shell's documents and actions. A rule is
 When (a state that becomes true) · Only if · Do · When it ends · Ask first; the rules are the records setting
 `mods.automations.rules` (`id`, `name`, `enabled`, `when`, `only_if`, `then`, `else`, `ask`), whose parts are the text

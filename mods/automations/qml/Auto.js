@@ -26,14 +26,18 @@ var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oc
 function fact(f, tr) {
     var k = "mod-automations-ui.fact." + f.kind + ".words"
     var w = {}
-    if (f.value !== undefined) w.value = String(f.value)
+    if (f.value !== undefined) w.value = String(f.value) || tr("mod-automations-ui.sentence.nothing")
     if (f.op !== undefined) { w.op = f.op; w.n = f.n }
     if (f.kind === "time") w.value = f.to ? f.from + "–" + f.to : f.from
     if (f.kind === "weekday" || f.kind === "month") {
         var names = f.kind === "weekday" ? DAYS : MONTHS
         w.value = (f.days || []).map(function (n) { return tr("mod-automations-ui.short." + names[n - 1]) }).join(", ")
     }
+    if (f.kind === "pomodoro") w.value = tr("mod-automations-ui.phase." + f.value)
     if (f.kind === "doc") w.value = f.doc + " " + f.path + (f.op ? " " + f.op + " " + f.value : "")
+    // A negated fact in its own words where the copy has them ("Discord is not open"), else "not: …".
+    var neg = "mod-automations-ui.fact." + f.kind + ".not_words"
+    if (f.not && tr(neg) !== neg) return put(tr(neg), w)
     var s = put(tr(k), w)
     return f.not ? put(tr("mod-automations-ui.fact.not"), { fact: s }) : s
 }
@@ -52,12 +56,41 @@ function step(s, tr, catalogue) {
         var on = s.on ? put(tr("mod-automations-ui.step.launch.on"), { output: s.on }) : ""
         return put(tr("mod-automations-ui.step.launch.words"), { app: String(s.app).replace(/\.desktop$/, "") }) + on
     }
-    var hit = (catalogue || []).filter(function (a) { return a.id === s.action })[0]
-    return hit ? tr(hit.label) : s.action
+    // The label from the editor's catalogue (a list) or the document's `labels` (a map), else the id.
+    var label = Array.isArray(catalogue)
+        ? ((catalogue.filter(function (a) { return a.id === s.action })[0]) || {}).label
+        : (catalogue || {})[s.action]
+    var words = label ? tr(label) : String(s.action || tr("mod-automations-ui.sentence.nothing"))
+    var args = Object.keys(s.args || {}).map(function (k) {
+        var v = s.args[k]
+        return v === true ? tr("mod-automations-ui.on") : v === false ? tr("mod-automations-ui.off") : String(v)
+    })
+    return args.length ? words + " (" + args.join(", ") + ")" : words
 }
 
 function steps(list, tr, catalogue) {
-    return (list || []).map(function (s) { return step(s, tr, catalogue) }).join(" · ")
+    return (list || []).map(function (s) { return step(s, tr, catalogue) }).join(tr("mod-automations-ui.sentence.then_join"))
+}
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+
+// A part's words: a fact list (the editor's form or the document's `parts`), or its text when it is edited as text.
+function partWords(part, tr) {
+    if (typeof part === "string") return part
+    return facts(part, "", tr)
+}
+
+// The rule as one sentence, its parts in bold (StyledText): "When Steam is open, only if Discord is not open, do:
+// open Discord on HDMI-A-1. When it ends: …". `r` has `when`, `only_if`, `then`, `else` in the editor's form.
+function sentence(r, tr, labels) {
+    var b = function (s) { return "<b>" + esc(s) + "</b>" }
+    var when = partWords(r.when, tr)
+    var only = partWords(r.only_if, tr)
+    var out = put(tr("mod-automations-ui.sentence.when"), { facts: b(when || tr("mod-automations-ui.sentence.nothing")) })
+    if (only) out += put(tr("mod-automations-ui.sentence.only_if"), { facts: b(only) })
+    out += put(tr("mod-automations-ui.sentence.then"), { steps: b(steps(r.then, tr, labels) || tr("mod-automations-ui.sentence.nothing")) })
+    if ((r.else || []).length) out += put(tr("mod-automations-ui.sentence.else"), { steps: b(steps(r.else, tr, labels)) })
+    return out
 }
 
 // A deep copy of plain data (the draft is edited in place, the document never).

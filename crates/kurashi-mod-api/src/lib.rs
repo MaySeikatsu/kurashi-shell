@@ -326,11 +326,11 @@ pub trait Hooks: Send + Sync {
     fn call(&self, _action: &str, _args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
         Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
     }
-    /// K174: a feed of any document, for a mod that holds `automate` (the daemon answers [`unavailable`] for any other).
+    /// K175: a feed of any document, for a mod that holds `automate` (the daemon answers [`unavailable`] for any other).
     fn reach_follow(&self, _doc: &str) -> watch::Receiver<Value> {
         unavailable_feed()
     }
-    /// K174: invokes any registered action outside the `never` class, for a mod that holds `automate`.
+    /// K175: invokes any registered action outside the `never` class, for a mod that holds `automate`.
     fn reach_call(
         &self,
         _action: &str,
@@ -338,18 +338,18 @@ pub trait Hooks: Send + Sync {
     ) -> BoxFuture<Result<Option<Value>, ActionError>> {
         Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
     }
-    /// K174: every registered action with its class, for a mod that holds `automate`.
+    /// K175: every registered action with its class, for a mod that holds `automate`.
     fn reach_catalogue(&self) -> Vec<Reachable> {
         Vec::new()
     }
 }
 
-/// The capability a mod declares to be handed a [`Reach`] (K174).
+/// The capability a mod declares to be handed a [`Reach`] (K175).
 pub const AUTOMATE: &str = "automate";
 /// The answer to a call of a `never`-class action through a [`Reach`] (an i18n key).
 pub const REACH_NEVER: &str = "mods.reach.never";
 
-/// What a mod with `automate` may do with an action (K174; the daemon's policy, `kurashi_mods::reach_class`).
+/// What a mod with `automate` may do with an action (K175; the daemon's policy, `kurashi_mods::reach_class`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReachClass {
     Free,
@@ -369,7 +369,7 @@ impl ReachClass {
     }
 }
 
-/// An action as the catalogue of a [`Reach`] lists it (K174).
+/// An action as the catalogue of a [`Reach`] lists it (K175).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reachable {
     pub id: String,
@@ -384,7 +384,7 @@ pub struct Reachable {
     pub class: ReachClass,
 }
 
-/// What a mod that holds the capability `automate` reaches (K174, MODS.md "Reach"): the documents and actions the
+/// What a mod that holds the capability `automate` reaches (K175, MODS.md "Reach"): the documents and actions the
 /// user's own rules name, which no manifest can list. From [`ModCtx::reach`]. Cheap to clone.
 #[derive(Clone)]
 pub struct Reach {
@@ -901,7 +901,7 @@ impl ModCtx {
         }
     }
 
-    /// K174: the reach of a mod that declares the capability `automate`; refused (and the enable with it) otherwise.
+    /// K175: the reach of a mod that declares the capability `automate`; refused (and the enable with it) otherwise.
     pub fn reach(&mut self) -> Result<Reach, ModError> {
         if !self.capabilities.iter().any(|c| c == AUTOMATE) {
             return Err(self.refuse(ModError::NotGranted(AUTOMATE.into())));
@@ -1284,7 +1284,7 @@ mod tests {
         assert!(c.finish().is_ok());
     }
 
-    /// K174: the reach is the capability's, and without a daemon behind it it reaches nothing.
+    /// K175: the reach is the capability's, and without a daemon behind it it reaches nothing.
     #[tokio::test]
     async fn a_reach_needs_the_automate_capability() {
         let (mut c, _) = uses_ctx(&[]);

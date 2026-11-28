@@ -428,7 +428,7 @@ struct Link {
     actions: ActionRegistry,
     /// Where a feed's forwarder runs.
     runtime: Option<Handle>,
-    /// K174: the manifest declares `automate`, so the mod's `Reach` reaches what the user's rules name.
+    /// K175: the manifest declares `automate`, so the mod's `Reach` reaches what the user's rules name.
     automate: bool,
     /// Slot contributions that need setup, with their reason (row 72). A lock of their own, never held while the
     /// hub is touched: `slots()` reads it under the slots document's lock, and `state` is held across hub calls
@@ -561,7 +561,7 @@ impl Hooks for Link {
         })
     }
 
-    /// K174: any document, for a mod with `automate` (the same feed as `follow`).
+    /// K175: any document, for a mod with `automate` (the same feed as `follow`).
     fn reach_follow(&self, doc: &str) -> watch::Receiver<Value> {
         if !self.automate {
             return kurashi_mod_api::unavailable_feed();
@@ -569,7 +569,7 @@ impl Hooks for Link {
         self.follow(doc)
     }
 
-    /// K174: any registered action outside the `never` class (`kurashi_mods::reach_class`), for a mod with `automate`.
+    /// K175: any registered action outside the `never` class (`kurashi_mods::reach_class`), for a mod with `automate`.
     fn reach_call(
         &self,
         action: &str,
@@ -588,7 +588,7 @@ impl Hooks for Link {
         self.call(action, args)
     }
 
-    /// K174: the action registry as the mod's editor offers it, each action with its class.
+    /// K175: the action registry as the mod's editor offers it, each action with its class.
     fn reach_catalogue(&self) -> Vec<kurashi_mod_api::Reachable> {
         if !self.automate || !self.state.lock().expect("link").live {
             return Vec::new();

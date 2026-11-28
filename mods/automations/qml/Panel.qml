@@ -20,6 +20,8 @@ Item {
     Watch { doc: "mod.automations.editor"; active: p.visible && p.view === "editor" }
 
     property real fillHeight: 0
+    // K164: the editor wants the room of a large card, so a rule reads top to bottom; the list stays a small card.
+    readonly property bool cardLarge: p.view === "editor"
     property int cardWidth: 720
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
     width: parent ? parent.width : implicitWidth
@@ -75,7 +77,7 @@ Item {
 
         // ---- What the engine does, in words; Pause and New rule.
         Row {
-            visible: p.d.available === true
+            visible: p.d.available === true && p.view !== "editor"
             width: parent.width
             spacing: Theme.gap
             Column {
@@ -164,5 +166,5 @@ Item {
 
     Component { id: rulesC; Rules { panel: p; width: page.width } }
     Component { id: logC; Log { panel: p; width: page.width } }
-    Component { id: editorC; Editor { panel: p; width: page.width } }
+    Component { id: editorC; Editor { panel: p; width: page.width; fillHeight: p.fillHeight > 0 ? Math.max(200, p.fillHeight - page.y) : 0 } }
 }

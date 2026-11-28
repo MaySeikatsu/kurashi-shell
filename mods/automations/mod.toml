@@ -17,7 +17,7 @@ provides = [
     "job:engine",
     "panel:automations",
 ]
-# K174: `automate` — it reaches the documents and actions the user's own rules name (any document, read-only; any
+# K175: `automate` — it reaches the documents and actions the user's own rules name (any document, read-only; any
 # action outside the daemon's `never` class), and Settings asks before the first enable. Ask first is a notification
 # (`dbus:session`); the saved truth and the log are its state file (`fs:scoped`); "Open an app" lists the desktop
 # entries (`fs:read`).

@@ -119,6 +119,16 @@ K act automations.open '{}' >/dev/null || true
 ok "$(holds wait_until 10 is runtime.ui 'd.get("panel") == "mod:automations:automations"')" "automations.open opens the panel"
 wait_settled 6 0.6 "$CARD_GEOM"
 grim "$OUT/suite-rules.png"
+# By keyboard alone (K171: the first rule row holds the keys when the panel opens): Space switches the rule off, Return
+# opens it in the editor (the large card, the name field holding the keys); the shot shows what the keys reached.
+key() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@" >> "$R/keys.log" 2>&1 || true; }
+key space
+ok "$(holds wait_until 5 rule_is a 'r.get("enabled") is False')" "keys: Space on the first rule switches it off"
+key return
+sleep 1
+wait_settled 6 0.6 "$CARD_GEOM"
+grim "$OUT/suite-editor.png"
+key escape
 K act ui.close '{}' >/dev/null || true
 
 echo "-- 5. quiet logs"

@@ -141,7 +141,7 @@ what started it (`app steam became true`, `asked: Run`, `test`), the outcome (`r
 `asked`, `declined`, `busy`, `held: storm`, `refused: loop`, `refused: never`, `failed`), and each step with its answer or
 its error key. A rule's row in the list shows its last outcome and "ran 3 times today".
 
-## The contract question (decided: K174, drafted below)
+## The contract question (decided: K175, drafted below)
 K154 says a mod reaches only what its manifest names; an automations mod must reach what the *user's* rules name, which
 no manifest can list. Rejected: (a) a wildcard `uses = ["doc:*", "action:*"]` — it makes "declared" mean nothing for any
 mod that copies it, and says nothing to the user; (b) the rules' targets written into the manifest — the user's config
@@ -163,8 +163,8 @@ would have to edit the mod. Chosen: **a capability the user grants, and a reach 
   own views read only `mod.automations*`); a host program (K155) cannot hold `automate` in this version (its scope stays
   its `uses`; a later row).
 
-### K174 — the draft for docs/DECISIONS.md (the lead assigns the id)
-> ## K174 — A mod that reaches what the user's rules name: the capability `automate` and the daemon's reach policy (session 37, W105)
+### K175 — the draft for docs/DECISIONS.md (the id the lead gave: K174 went to screen time)
+> ## K175 — A mod that reaches what the user's rules name: the capability `automate` and the daemon's reach policy (session 37, W105)
 > **A mod's reach can be the user's rules** (W105, docs/ux/automations.md "The contract question"). A mod that declares
 > the capability `automate` is handed a `Reach` (`ModCtx::reach`): it follows any document, read-only and counted as a
 > subscriber while held (Ma), and calls any registered action with its declared arguments checked — except the
@@ -196,10 +196,19 @@ the field and the reason (`problems: [{field, key, at}]`), inert — never guess
 
 ## The editor (the mod's panel)
 Three views behind pills: **Rules** · **Log** · **Editor** (opened from a rule or "New rule").
-- **Rules:** each rule a row — its switch, its name, a one-line summary in words ("When Steam is open → open Discord"),
-  its state chip (ready · running · held · inert: <reason> · asks first), its last run. Enter opens it, Space toggles,
-  `t` tests. "New rule" and "From a preset" at the top. Empty state: the three presets as cards with "Add".
-- **Editor:** a name field; **When** — a list of fact rows, each a kind picked from the catalogue (the table above, in
+- **Rules** (as Shortcuts lists automations): each rule a row that reads as its sentence — "When **Steam is open**,
+  only if **Discord is not open**, do: **open Discord on HDMI-A-1**" — with its name, its state (ready · running · held ·
+  inert: <reason> · asks first) and its last run under it, ▶ (run now) and its on/off switch at the end. The row is one
+  control: a click or Enter opens it, Space switches it, `t` runs it. Actions are named by their labels (the
+  document's `labels`). Empty state: the three presets as cards to tap, each with its sentence and what it is for.
+- **Editor** (the large card, K164, while it is open — the list stays a small card): on top the whole rule as one
+  sentence with its parts in bold, the name, Ask first and Save · Test it · Delete · Cancel on one line; under it the
+  four parts as cards, When and Only if on the left, Do and When it ends on the right (one column when narrow). Each
+  card is headed by its word and what it says now ("**When** Steam is open"), its rows, ＋ to add, and its text form
+  small at the bottom. A normal rule reads top to bottom without scrolling; a long one scrolls inside the card.
+  Pickers open as popups over the card (as Settings' Select): Return, Space or Down opens, the filter line takes the
+  keys, Down walks the list, Return picks, Esc closes; a picker of apps, screens, devices or networks also takes what is
+  typed ("Use “foot”"). The rows in detail: **When** — a list of fact rows, each a kind picked from the catalogue (the table above, in
   words) and its value picked from what exists *now*: the apps with a window (and the apps the rules already name), the
   outputs, the paired Bluetooth devices, the known Wi-Fi networks, the months and days, the time as two fields; `not`
   per row; and/or for the list. **Only if** — the same. **Do** and **When it ends** — step rows: an action picked from
@@ -255,7 +264,7 @@ editor is open. CPU on a change: one evaluation of the rules that read that docu
 6. *A glance?* — **No** (Kanso); a quick tile "Pause automations" later.
 
 ## Definition of done
-1. The brief (this file), the decision K174 drafted, the contract change built with tests, fixture, PROTOCOL and MODS.md.
+1. The brief (this file), the decision K175 drafted, the contract change built with tests, fixture, PROTOCOL and MODS.md.
 2. `crates/kurashi-mod-automations`: the text forms parsed (and printed back) with errors per field; the facts evaluated
    over fake documents; edges, only-if, exit steps, ask (Run / Not now / timeout), one run at a time, storm and loop
    guards, start-up truth, `{window}` arguments, launch-and-place, the log — each with a test on a paused clock.
@@ -275,11 +284,15 @@ As planned, with these differences, each found while building:
   refused. A rule's own When it ends after its own Do is not a loop (its Do closed the window it matched: that is its
   end). The cause is decided by comparing the documents with the last judgement, so a run's change read before the
   run's own end message is still blamed on it.
-- **The rule list names actions by id** until the editor has been opened once in that panel (the catalogue comes with
-  `mod.automations.editor`, which exists only while the editor is open — Ma over a nicer summary).
+- **Polish pass (lead review):** the editor in the large card with the rule as a sentence on top and the parts as
+  cards in two columns; the pickers as popups over the card with a filter that also takes a typed value (the separate
+  text field under a picker is gone); the rule list as sentences with a switch, the presets as cards to tap; negated
+  facts in their own words ("Discord is not open"). `mod.automations` gained `labels` (the label of every action a rule
+  or a preset names) and a preset's `parts` and `icon`, so the list reads in words without the editor's catalogue.
+  Reviewed on nested niri in dark, light and Japanese (`r2-*` shots).
 - **Variants:** the panel opens as a card of its own (`panel_place = centre` by default), from `> automations`, a bind,
   the module menu (its header) and Settings. No glance, peek, desk card, island face or quick tile (`[skips]`).
-- **Settings' ask before the first enable** (K174) is a CONTRACT-CHANGE row (870): `settings/` is not the card's.
+- **Settings' ask before the first enable** (K175) is a CONTRACT-CHANGE row (870): `settings/` is not the card's.
 - Not built, rows asked for: window width/maximize (872), the shown workspace in `svc.workspaces` (873), `config.set`
-  (874). Shots: `mods/automations/shots/` (sway suite; nested niri: `w105-rules`, `w105-editor`, `w105-editor-do`,
-  `w105-pick`, `w105-actions2`, `w105-log`).
+  (874). Shots: `mods/automations/shots/` (sway suite: `suite-rules`, `suite-editor`; nested niri: `r2-rules-{dark,light,ja}`,
+  `r2-editor-{dark,light,ja}`, `r2-editor-dnd-dark`, `r2-editor-ja-dnd`, `r2-picker-dark`, `r2-empty-dark`, `w105-log`).

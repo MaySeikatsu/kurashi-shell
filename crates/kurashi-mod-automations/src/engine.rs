@@ -521,11 +521,8 @@ pub async fn run(s: Arc<Shared>, job: JobCtx) {
         };
         start = false;
         seen = world.docs.clone();
-        let catalogue = if active.is_empty() {
-            Vec::new()
-        } else {
-            s.reach.catalogue()
-        };
+        // The catalogue: the rules' and the presets' actions in words, and the inert reasons.
+        let catalogue = s.reach.catalogue();
         job.set_active(!active.is_empty());
         let launches = s.judge(&cfg, rules.clone(), &world, catalogue, &cause);
         for l in launches {

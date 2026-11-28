@@ -252,11 +252,11 @@ impl Contract {
     }
 }
 
-/// The capability that lets a mod reach what the user's own rules name (K174, MODS.md "Reach"): any document, read-only,
+/// The capability that lets a mod reach what the user's own rules name (K175, MODS.md "Reach"): any document, read-only,
 /// and any registered action outside the `never` class.
 pub const AUTOMATE: &str = "automate";
 
-/// What a mod holding [`AUTOMATE`] may do with an action (K174): run it, run it only after the user said yes, or never.
+/// What a mod holding [`AUTOMATE`] may do with an action (K175): run it, run it only after the user said yes, or never.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReachClass {
@@ -298,7 +298,7 @@ pub const REACH_ASK: &[&str] = &[
     "profile.export",
 ];
 
-/// The class of `action` for a mod with [`AUTOMATE`] (K174). One place: the daemon refuses `never`, the catalogue
+/// The class of `action` for a mod with [`AUTOMATE`] (K175). One place: the daemon refuses `never`, the catalogue
 /// carries the class, the mod asks for `ask`.
 pub fn reach_class(action: &str) -> ReachClass {
     let hit = |list: &[&str]| list.iter().any(|p| *p == action || covers(p, action));

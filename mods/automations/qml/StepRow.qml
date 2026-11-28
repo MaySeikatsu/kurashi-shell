@@ -30,7 +30,10 @@ Column {
     readonly property var argRows: {
         if (!decl) return []
         if (decl.schema) return decl.schema
-        return A.argNames(decl.args).map(function (n) { return { name: n, type: "string", optional: true } })
+        // An undeclared core action: the names its display form lists, and the ones the step already sets.
+        var names = A.argNames(decl.args)
+        Object.keys(sr.step.args || {}).forEach(function (k) { if (names.indexOf(k) < 0) names.push(k) })
+        return names.map(function (n) { return { name: n, type: typeof (sr.step.args || {})[n] === "boolean" ? "bool" : "string", optional: true } })
     }
     function setArg(name, v) {
         if (!sr.step.args) sr.step.args = {}
@@ -39,10 +42,12 @@ Column {
         sr.changed(false)
     }
 
-    Row {
-        spacing: Theme.gap
+    // The step on one line where it fits: what kind, the action (or the app and its screen, or the seconds), move, remove.
+    Flow {
+        width: sr.width
+        spacing: Theme.xs
         Pick {
-            width: 160
+            width: Math.max(130, implicitWidth)
             options: ["act", "launch", "wait"].map(function (k) { return { value: k, label: sr.tr("mod-automations-ui.step." + k) } })
             value: sr.step.kind
             a11y: sr.tr("mod-automations-ui.editor.step_kind")
@@ -53,26 +58,34 @@ Column {
                 sr.changed(true)
             }
         }
-        IconButton { icon: "arrow_upward"; glyph: "↑"; enabled: !sr.first; a11y: sr.tr("mod-automations-ui.editor.up"); onClicked: sr.moved(-1) }
-        IconButton { icon: "arrow_downward"; glyph: "↓"; enabled: !sr.last; a11y: sr.tr("mod-automations-ui.editor.down"); onClicked: sr.moved(1) }
+        Loader {
+            sourceComponent: sr.step.kind === "wait" ? waitC : sr.step.kind === "launch" ? launchC : actPickC
+        }
+        IconButton { icon: "arrow_upward"; glyph: "↑"; visible: !(sr.first && sr.last); enabled: !sr.first; a11y: sr.tr("mod-automations-ui.editor.up"); onClicked: sr.moved(-1) }
+        IconButton { icon: "arrow_downward"; glyph: "↓"; visible: !(sr.first && sr.last); enabled: !sr.last; a11y: sr.tr("mod-automations-ui.editor.down"); onClicked: sr.moved(1) }
         IconButton { icon: "close"; glyph: "×"; a11y: sr.tr("mod-automations-ui.editor.remove_step"); onClicked: sr.removed() }
     }
+    // Under it, an action's arguments as it declares them.
     Loader {
         width: sr.width
-        sourceComponent: sr.step.kind === "wait" ? waitC : sr.step.kind === "launch" ? launchC : actC
+        active: sr.step.kind === "act" && !!sr.decl
+        sourceComponent: actC
+    }
+    Component {
+        id: actPickC
+        Pick {
+            implicitWidth: Math.min(sr.width - 130 - 3 * 32 - 4 * Theme.xs, 280)
+            options: sr.actions
+            value: sr.step.action
+            empty: sr.tr("mod-automations-ui.pick.action")
+            a11y: sr.tr("mod-automations-ui.step.act")
+            onPicked: v => { sr.step.action = v; sr.step.args = {}; sr.changed(true) }
+        }
     }
     Component {
         id: actC
         Column {
             spacing: Theme.xs
-            Pick {
-                width: sr.width
-                options: sr.actions
-                value: sr.step.action
-                empty: sr.tr("mod-automations-ui.pick.action")
-                a11y: sr.tr("mod-automations-ui.step.act")
-                onPicked: v => { sr.step.action = v; sr.step.args = {}; sr.changed(true) }
-            }
             Label {
                 visible: !!sr.decl && sr.decl.class === "ask"
                 width: sr.width
@@ -125,7 +138,7 @@ Column {
         Pick {
             readonly property var arg: parent ? parent.arg : ({})
             readonly property var cur: parent ? parent.cur : undefined
-            width: 200
+            implicitWidth: 200
             options: (arg.type === "output" ? ((sr.ed.options || {}).outputs || []) : (arg.choices || [])).map(function (c) { return { value: c, label: c } })
             value: cur === undefined ? "" : cur
             empty: arg.default !== undefined ? String(arg.default) : sr.tr("mod-automations-ui.pick.choose")
@@ -147,10 +160,11 @@ Column {
     }
     Component {
         id: launchC
-        Column {
+        Row {
             spacing: Theme.xs
             Pick {
-                width: sr.width
+                width: 170
+                free: true
                 options: ((sr.ed.options || {}).launch || []).map(function (a) { return { value: a.id, label: a.name, sub: a.id } })
                 value: sr.step.app
                 empty: sr.tr("mod-automations-ui.pick.app")
@@ -158,7 +172,7 @@ Column {
                 onPicked: v => { sr.step.app = v; sr.changed(true) }
             }
             Pick {
-                width: sr.width
+                width: 130
                 options: [{ value: "", label: sr.tr("mod-automations-ui.editor.where_it_opens") }]
                     .concat(((sr.ed.options || {}).outputs || []).map(function (o) { return { value: o, label: o } }))
                 value: sr.step.on || ""

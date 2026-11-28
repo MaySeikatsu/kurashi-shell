@@ -1550,7 +1550,7 @@ async fn a_mod_waits_for_a_required_use_then_follows_and_calls_it() {
     assert_eq!(pokes.load(Ordering::SeqCst), 1);
 }
 
-// ---- K174: a mod with `automate` reaches what the user's rules name, under the daemon's policy ----
+// ---- K175: a mod with `automate` reaches what the user's rules name, under the daemon's policy ----
 
 /// Reaches `mod.giver` and `giver.poke` without naming them; `robot.try {action}` calls any action through its reach.
 struct Robot;
