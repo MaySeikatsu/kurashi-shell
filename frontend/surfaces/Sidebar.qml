@@ -967,7 +967,8 @@ Scope {
                                 // to the column; each time it is toggled out, not only the first (the column is kept made).
                                 function targetIn(it, depth) {
                                     if (!it || depth > 14 || it.visible === false) return null
-                                    if (it.focusTarget) return it.focusTarget
+                                    // (only a section that says so: other items use the name for their own rows)
+                                    if (it.takesKeys === true) return it.focusTarget
                                     var kids = it.children || []
                                     for (var i = 0; i < kids.length; i++) {
                                         var t = targetIn(kids[i], depth + 1)
