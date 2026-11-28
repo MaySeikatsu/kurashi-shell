@@ -9,6 +9,9 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 ## [Unreleased]
 
 ### Added
+- **`programs.kurashi.firstPartyMods.enable`** (Home-Manager): every bundled mod loaded and on, and the terminal, Anki,
+  the sessions and the web dock with their packages; `firstPartyMods.except` leaves some out. A new bundled mod is on with
+  the next update.
 - **Automations, a new mod (work in progress).** "If this, then that" for the shell: when an app opens or closes, at a
   time of day or night, when a timer, a Bluetooth device, a network, the battery or any part of the shell changes — only
   if what you add holds — do any of the shell's actions, launch an app on a screen, and undo it when it ends. Rules read

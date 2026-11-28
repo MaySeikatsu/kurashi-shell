@@ -3,6 +3,10 @@ self:
 
 let
   cfg = config.programs.kurashi;
+  # The bundled mods (`mods/<id>/`), for `firstPartyMods`.
+  bundledMods = lib.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ../mods));
+  firstParty = lib.filter (id: !(lib.elem id cfg.firstPartyMods.except)) bundledMods;
+  wantsMod = id: cfg.firstPartyMods.enable && lib.elem id firstParty;
   wd = cfg.webdock;
   term = cfg.terminal;
   ses = cfg.sessions;
@@ -268,6 +272,19 @@ in
       };
     };
 
+    # Every first-party mod on at once (session 37, the user): the bundled mods' ids are read from the source tree, so a
+    # new mod is on with the next update without a line here. The mods with options of their own (the terminal, Anki,
+    # the sessions, the web dock) get those switched on too, by default: each can still be set to false.
+    firstPartyMods = {
+      enable = lib.mkEnableOption "every first-party mod, loaded and on, and the options of the mods that need a package";
+      except = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "easter-eggs" "webdock" ];
+        description = "Bundled mods left out (their ids, the folder names under `mods/`).";
+      };
+    };
+
     terminal = {
       enable = lib.mkEnableOption "the terminal (W83, docs/ux/terminal.md): its host package (`qs-terminal`) and the mod turned on; its settings are the mod's own keys (`programs.kurashi.settings.mods.terminal`)";
 
@@ -424,6 +441,17 @@ in
   };
 
   config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && cfg.firstPartyMods.enable) {
+      programs.kurashi.settings.mods = {
+        loaded = firstParty;
+        enabled = firstParty;
+      };
+      programs.kurashi.terminal.enable = lib.mkDefault (wantsMod "terminal");
+      programs.kurashi.anki.enable = lib.mkDefault (wantsMod "anki");
+      programs.kurashi.sessions.enable = lib.mkDefault (wantsMod "sessions");
+      programs.kurashi.webdock.enable = lib.mkDefault (wantsMod "webdock");
+    })
+
     # I453: the user's palettes, one file each; the daemon lists them under "Your own" (read-only: links).
     (lib.mkIf (cfg.enable && cfg.palettes != { }) {
       xdg.configFile = lib.mapAttrs' (
