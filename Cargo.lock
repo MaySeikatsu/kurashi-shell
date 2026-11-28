@@ -1316,6 +1316,7 @@ version = "0.7.0"
 dependencies = [
  "chrono",
  "futures-util",
+ "kurashi-mod-api",
  "serde",
  "serde_json",
  "tempfile",

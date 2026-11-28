@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset};
 use kurashi_mod_api::{ActionError, BoxFuture, JobCtx, ReachClass, Reachable, Settings, Values};
 use kurashi_mod_automations::doc;
 use kurashi_mod_automations::engine::{self, Now, Reacher, Shared};
+use kurashi_mod_kit::clock::Clock;
 use kurashi_mod_kit::notify::Recorder;
 use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
@@ -151,13 +151,10 @@ pub struct Rig {
     pub store: std::path::PathBuf,
 }
 
-/// A clock that starts at `at` and runs with tokio's (paused) time.
+/// A clock that starts at `at` and runs with tokio's (paused) time (the kit's, I653).
 pub fn clock(at: &str) -> Now {
-    let base = DateTime::parse_from_rfc3339(at).unwrap();
-    let start = tokio::time::Instant::now();
-    Arc::new(move || -> DateTime<FixedOffset> {
-        base + chrono::Duration::from_std(start.elapsed()).unwrap()
-    })
+    let clock = Clock::starting(at);
+    Arc::new(move || clock.now())
 }
 
 pub fn rule(id: &str, when: &str, then: &str) -> Value {

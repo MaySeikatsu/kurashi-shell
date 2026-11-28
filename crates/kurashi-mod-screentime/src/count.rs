@@ -4,7 +4,7 @@
 //! nothing), less the idle policy's timeout when the session went idle on its own (the user left that long before the
 //! policy noticed). Pickups are uses taken up after a minute or more away.
 
-use crate::clock::Clock;
+use crate::Clock;
 use crate::model::Owner;
 
 /// A minute away or more makes the next use a pickup.

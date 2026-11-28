@@ -7,8 +7,8 @@
 use chrono::{NaiveDate, NaiveDateTime};
 use serde_json::Value;
 
+use crate::Clock;
 use crate::model::{Activity, Day, Hrv, Point, Sleep, Stage};
-use crate::time::Clock;
 
 /// The answers for one day, by part (`summary`, `sleep`, `hrv`, `heart_rate`, `body_battery`, `stress`, `spo2`,
 /// `vo2max`, `activities`); a part Garmin had nothing for is absent.

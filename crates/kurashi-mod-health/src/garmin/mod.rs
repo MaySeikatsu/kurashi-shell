@@ -21,9 +21,9 @@ use kurashi_mod_kit::http::{Header, Http, HttpError, Request};
 use kurashi_mod_kit::secret::{ApiKey, KeyError, Secrets};
 use serde_json::Value;
 
+use crate::Clock;
 use crate::model::Day;
 use crate::source::Source;
-use crate::time::Clock;
 use auth::{TOKEN_PATH, Token};
 use map::Answers;
 

@@ -4,10 +4,12 @@
 //! through libsecret. `http`: GET and POST over ureq, behind a trait. `history`: a private record by day, a month to a
 //! file (health, screen time).
 
+pub mod clock;
 pub mod history;
 pub mod http;
 pub mod launch;
 pub mod notify;
 pub mod rng;
 pub mod secret;
+pub mod serve;
 pub mod texts;

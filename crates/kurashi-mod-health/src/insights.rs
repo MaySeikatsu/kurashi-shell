@@ -430,7 +430,7 @@ pub fn patterns(h: &History, today: NaiveDate) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::time::Clock;
+    use crate::Clock;
 
     fn year() -> (History, NaiveDate) {
         let c = Clock::fixed("2026-11-26T15:00:00+01:00");

@@ -20,7 +20,6 @@ pub mod nudges;
 pub mod settings;
 pub mod shared;
 pub mod source;
-pub mod time;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -30,12 +29,13 @@ use kurashi_mod_api::{FaceSpec, LauncherSpec, ModCtx, ModError, NativeMod, Publi
 use kurashi_mod_kit::http::{Http, Ureq};
 use kurashi_mod_kit::notify::{DbusNotifier, Notifier};
 use kurashi_mod_kit::secret::{SecretTool, Secrets};
+use kurashi_mod_kit::serve::publish_new;
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 
+pub use kurashi_mod_kit::clock::Clock;
 pub use settings::Cfg;
 pub use shared::Shared;
-pub use time::Clock;
 
 /// The daemon-side strings (notifications, launcher rows).
 pub const TEXTS: &str = "mod-health.toml";
@@ -120,11 +120,7 @@ async fn run_doc(s: Arc<Shared>, publish: Publish, mut settings: Settings) {
         if s.sync_due(&cfg) {
             s.sync(&cfg).await;
         }
-        let doc = s.document(&cfg);
-        if doc != last {
-            publish(doc.clone());
-            last = doc;
-        }
+        publish_new(&publish, &mut last, s.document(&cfg));
         let now = s.clock.now_ms();
         let mut wait = (s.next_sync_ms(&cfg) - now).max(1000) as u64;
         if let Some(pace) = s.backfill_pace(&cfg) {
@@ -148,11 +144,7 @@ async fn run_live(s: Arc<Shared>, publish: Publish, mut settings: Settings) {
     let mut last = Value::Null;
     loop {
         let cfg = Cfg::read(&settings);
-        let doc = s.live_document(&cfg);
-        if doc != last {
-            publish(doc.clone());
-            last = doc;
-        }
+        publish_new(&publish, &mut last, s.live_document(&cfg));
         tokio::select! {
             changed = version.changed() => if changed.is_err() { return },
             changed = settings.changed() => if !changed { return },

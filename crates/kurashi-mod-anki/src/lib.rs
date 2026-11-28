@@ -27,6 +27,7 @@ use kurashi_mod_api::{
 };
 use kurashi_mod_kit::http::{Http, Ureq};
 use kurashi_mod_kit::secret::{SecretTool, Secrets};
+use kurashi_mod_kit::serve::publish_new;
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 
@@ -91,14 +92,6 @@ fn cache_file() -> PathBuf {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")
         });
     base.join("kurashi").join("anki.json")
-}
-
-/// Publishes `doc` when it differs from the last one published.
-fn publish_new(publish: &Publish, last: &mut Value, doc: Value) {
-    if *last != doc {
-        *last = doc;
-        publish(last.clone());
-    }
 }
 
 /// `mod.anki`: Anki read on the first subscriber, after every change and every `refresh` minutes while a view watches.

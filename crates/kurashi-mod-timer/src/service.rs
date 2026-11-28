@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use kurashi_mod_api::{Publish, Settings};
+use kurashi_mod_kit::serve::publish_new;
 use serde_json::Value;
 
 use crate::settings::Cfg;
@@ -15,11 +16,7 @@ pub async fn run(shared: Arc<Shared>, publish: Publish, mut settings: Settings) 
     loop {
         let cfg = Cfg::read(&settings);
         shared.tick(&cfg);
-        let doc = shared.document(&cfg);
-        if doc != last {
-            publish(doc.clone());
-            last = doc;
-        }
+        publish_new(&publish, &mut last, shared.document(&cfg));
         tokio::select! {
             changed = version.changed() => {
                 if changed.is_err() {
