@@ -10,7 +10,7 @@
 # keeps the page; Ctrl+F reaches the search before and after a re-host; a search landing on a row with its own picker
 # (material cards, ink swatches) focuses the picker; Esc on an open dropdown closes the dropdown only, Esc on a slider's
 # preview puts it back only, the next Esc closes the sheet (the process ends); a click on the backdrop closes it; the close
-# button closes it. The material (K63 phase 2): the sidebar's ground varies under kami and is flat under a style without a
+# button closes it. The material (K63 phase 2): the sheet's ground (its header's empty stretch) varies under kami and is flat under a style without a
 # texture; the spotlight's beam follows the pointer over the sheet (a patch reads stronger with the pointer on it).
 # Shots: the sheet over the desktop with the bar under the styles kami (line chrome; light and dark), oil paint under the
 # spotlight, leather, sekai (keycap) and aqua (soft); the window host's own sheet (kami); and the wave 32 rows (K61, K62)
@@ -167,9 +167,10 @@ m = sum(v) / len(v)
 print(f"{(sum((a - m) ** 2 for a in v) / len(v)) ** 0.5:.2f}")
 PY
 }
-g=$(grain "$R/open.ppm" $((x + 24)) $((y + h - 64)))
+# (W102: the grouped sidebar fills its column, so the patch is the header's empty stretch left of the close button)
+g=$(grain "$R/open.ppm" $((x + w - 200)) $((y + 8)))
 python3 -I -c "import sys; sys.exit(0 if float('$g') > 0.5 else 1)" || fail "the sheet's sidebar shows no material (luminance deviation $g)"
-echo "material: the sidebar's ground varies by $g (kami's dotted paper)"
+echo "material: the header's ground varies by $g (kami's dotted paper)"
 echo "layer surface: kurashi-settings, Overlay, anchored on all edges, exclusive keyboard; ${w}x$h at $x,$y on $out ${sw}x$shh"
 shot kami-light
 
@@ -304,19 +305,19 @@ apply '[{"set":"theme.texture.kind","value":"paint"},{"set":"theme.light.mode","
 rm -f "$R/pointer.fifo"; mkfifo "$R/pointer.fifo"
 timeout 120 python3 -I tools/bench/wl_pointer.py --serve < "$R/pointer.fifo" > "$R/pointer.log" 2>&1 & pids+=("$!")
 exec 4> "$R/pointer.fifo"
-# The beam follows the pointer: a patch of the sidebar's ground reads stronger with the pointer on it than with the pointer
+# The beam follows the pointer: a patch of the header's ground reads stronger with the pointer on it than with the pointer
 # on the other side of the sheet (outside the beam the relief keeps 30 %).
-px=$((x + 40)); py=$((y + h - 48))   # the sidebar's empty lower part: relief and nothing else
+px=$((x + w - 184)); py=$((y + 24))   # the header's empty stretch (W102: the sidebar is full): relief and nothing else
 echo "move $px $py" >&4
 sleep 1.5
 grim -t ppm -o HEADLESS-1 "$R/beam-on.ppm"
-echo "move $((x + w - 40)) $((y + 70))" >&4
+echo "move $((x + 40)) $((y + h - 40))" >&4   # the opposite corner
 sleep 1.5
 grim -t ppm -o HEADLESS-1 "$R/beam-off.ppm"
 on=$(grain "$R/beam-on.ppm" $((px - 16)) $((py - 16))); off=$(grain "$R/beam-off.ppm" $((px - 16)) $((py - 16)))
 python3 -I -c "import sys; sys.exit(0 if float('$on') > 1.3 * float('$off') else 1)" \
   || fail "the spotlight does not follow the pointer over the sheet (relief $on under the pointer, $off away from it)"
-echo "spotlight: the sidebar's relief reads $on under the pointer, $off with the pointer away"
+echo "spotlight: the header's relief reads $on under the pointer, $off with the pointer away"
 echo "move $((x + w * 2 / 3)) $((y + h / 2))" >&4
 sleep 1.5
 shot paint-spotlight
@@ -339,8 +340,8 @@ for style in sekai aqua; do
   shot "$style"
   if [ "$style" = sekai ]; then   # no texture in sekai: the same patch is flat
     grim -t ppm -o HEADLESS-1 "$R/flat.ppm"
-    g=$(grain "$R/flat.ppm" $((x + 24)) $((y + h - 64)))
-    python3 -I -c "import sys; sys.exit(0 if float('$g') < 0.3 else 1)" || fail "the sidebar varies by $g under sekai, which has no texture"
+    g=$(grain "$R/flat.ppm" $((x + w - 200)) $((y + 8)))
+    python3 -I -c "import sys; sys.exit(0 if float('$g') < 0.3 else 1)" || fail "the header varies by $g under sekai, which has no texture"
     echo "material: none under sekai (deviation $g)"
   fi
 done
