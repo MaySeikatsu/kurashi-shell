@@ -11,8 +11,8 @@ pub mod doc;
 pub mod http;
 pub mod places;
 pub mod rain;
-pub mod sky;
 pub mod service;
+pub mod sky;
 
 use std::path::PathBuf;
 use std::sync::Arc;

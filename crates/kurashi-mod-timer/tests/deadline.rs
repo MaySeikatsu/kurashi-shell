@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kurashi_mod_api::{
-    ActionError, Ambient, AmbientLevel, AmbientRole, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, QuietHold,
-    Registration, Settings, Values,
+    ActionError, Ambient, AmbientLevel, AmbientRole, FaceUpdate, Hooks, Job, JobCtx, ModCtx,
+    NativeMod, QuietHold, Registration, Settings, Values,
 };
 use kurashi_mod_timer::notify::Recorder as Server;
 use kurashi_mod_timer::shared::Clock;
@@ -209,30 +209,55 @@ async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the
     let edge = e.faces.claim("session").expect("the edge shows the focus");
     assert_eq!(edge.level, AmbientLevel::Session);
     assert_eq!(edge.role, AmbientRole::Accent);
-    assert_eq!((edge.start_ms, edge.end_ms), (Some(T0), Some(T0 + 10 * MIN)));
-    assert_eq!(e.document().await["quiet"], true, "the panel says notifications are held");
+    assert_eq!(
+        (edge.start_ms, edge.end_ms),
+        (Some(T0), Some(T0 + 10 * MIN))
+    );
+    assert_eq!(
+        e.document().await["quiet"],
+        true,
+        "the panel says notifications are held"
+    );
 
     tokio::time::sleep(Duration::from_secs(10 * 60 + 1)).await;
-    assert!(e.faces.hold("focus").is_none(), "the end lets notifications through");
+    assert!(
+        e.faces.hold("focus").is_none(),
+        "the end lets notifications through"
+    );
     let end = e.faces.claim("session").expect("the end flashes the edge");
     assert_eq!(end.level, AmbientLevel::Alert);
     assert!(end.pulse);
     assert_eq!(server.shown()[0].body, "Focus done · 10 min");
     let doc = e.document().await;
-    assert_eq!(doc["stats"]["today"]["sessions"], 1, "a focus that ran out counts");
+    assert_eq!(
+        doc["stats"]["today"]["sessions"], 1,
+        "a focus that ran out counts"
+    );
     assert_eq!(doc["stats"]["today"]["focus_ms"], 10 * MIN);
     assert_eq!(doc["stats"]["intents"][0]["label"], "Report");
 
     // The end face goes down: nothing runs, the edge is clear.
     tokio::time::sleep(Duration::from_secs(13)).await;
-    assert!(e.faces.claim("session").is_none(), "nothing runs: the edge is clear");
+    assert!(
+        e.faces.claim("session").is_none(),
+        "nothing runs: the edge is clear"
+    );
 
     // A pomodoro's break holds nothing; stop clears it all.
-    let p = e.action("timer.pomodoro.start", json!({"label": "Report"})).unwrap().unwrap();
+    let p = e
+        .action("timer.pomodoro.start", json!({"label": "Report"}))
+        .unwrap()
+        .unwrap();
     assert!(e.faces.hold("focus").is_some());
     e.action("timer.skip", json!({"id": p["id"]})).unwrap();
-    assert!(e.faces.hold("focus").is_none(), "a break lets notifications through");
-    assert_eq!(e.faces.claim("session").unwrap().role, AmbientRole::Tertiary);
+    assert!(
+        e.faces.hold("focus").is_none(),
+        "a break lets notifications through"
+    );
+    assert_eq!(
+        e.faces.claim("session").unwrap().role,
+        AmbientRole::Tertiary
+    );
     e.action("timer.stop", json!({"id": p["id"]})).unwrap();
     assert!(e.faces.claim("session").is_none());
 }

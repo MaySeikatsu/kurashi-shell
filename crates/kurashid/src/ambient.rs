@@ -126,14 +126,19 @@ impl Board {
                 .claims
                 .retain(|_, c| c.ambient.until_ms.is_none_or(|u| u > now));
             let doc = document(&inner.claims, now);
-            let next = inner.claims.values().filter_map(|c| c.ambient.until_ms).min();
+            let next = inner
+                .claims
+                .values()
+                .filter_map(|c| c.ambient.until_ms)
+                .min();
             if let Some(t) = inner.timer.take() {
                 t.abort();
             }
             if let (Some(at), Ok(rt)) = (next, tokio::runtime::Handle::try_current()) {
                 let weak: Weak<Hub> = Arc::downgrade(hub);
                 inner.timer = Some(rt.spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(at.saturating_sub(now_ms()) + 1)).await;
+                    tokio::time::sleep(Duration::from_millis(at.saturating_sub(now_ms()) + 1))
+                        .await;
                     if let Some(hub) = weak.upgrade() {
                         hub.ambient.publish(&hub, now_ms());
                     }
@@ -169,10 +174,7 @@ fn document(claims: &BTreeMap<String, Claim>, now: u64) -> Value {
     if let Some(first) = it.next() {
         d.insert("current".into(), claim_json(first));
     }
-    d.insert(
-        "others".into(),
-        Value::Array(it.map(claim_json).collect()),
-    );
+    d.insert("others".into(), Value::Array(it.map(claim_json).collect()));
     Value::Object(d)
 }
 
@@ -264,7 +266,11 @@ mod tests {
     #[test]
     fn the_highest_level_wins_then_the_newest_and_the_rest_wait() {
         let sky = Ambient::new(AmbientLevel::Sky, AmbientRole::Secondary, "Rain in 15 min");
-        let event = Ambient::new(AmbientLevel::Schedule, AmbientRole::Tertiary, "Standup in 10 min");
+        let event = Ambient::new(
+            AmbientLevel::Schedule,
+            AmbientRole::Tertiary,
+            "Standup in 10 min",
+        );
         let focus = Ambient::new(AmbientLevel::Session, AmbientRole::Accent, "Focus").span(1, 100);
         let c = claims(&[
             ("weather:sky", sky.clone(), 3),
@@ -272,30 +278,55 @@ mod tests {
             ("timer:focus", focus, 2),
         ]);
         let d = document(&c, 50);
-        assert_eq!(d["current"]["by"], "timer:focus", "a session over the schedule and the sky");
+        assert_eq!(
+            d["current"]["by"], "timer:focus",
+            "a session over the schedule and the sky"
+        );
         assert_eq!(d["current"]["start_ms"], 1);
         assert_eq!(d["others"][0]["by"], "calendar:moments");
         assert_eq!(d["others"][1]["by"], "weather:sky");
         let two_skies = claims(&[("weather:sky", sky.clone(), 3), ("timer:day", sky, 4)]);
-        assert_eq!(document(&two_skies, 0)["current"]["by"], "timer:day", "the newest among equals");
+        assert_eq!(
+            document(&two_skies, 0)["current"]["by"],
+            "timer:day",
+            "the newest among equals"
+        );
     }
 
     /// The golden fixture is what the board publishes for the same claims (rule 6: contracts are code).
     #[test]
     fn the_document_matches_the_golden_fixture() {
-        let fixture: Value =
-            serde_json::from_str(include_str!("../../../fixtures/ipc/server/snap_ambient.json")).unwrap();
-        let focus = Ambient::new(AmbientLevel::Session, AmbientRole::Accent, "Focus · Write the report · 2 of 4")
-            .icon("self_improvement")
-            .span(1_795_000_000_000, 1_795_001_500_000);
-        let event = Ambient::new(AmbientLevel::Schedule, AmbientRole::Tertiary, "Standup at 10:30")
-            .icon("schedule")
-            .span(1_795_001_400_000, 1_795_002_000_000);
-        let rain = Ambient::new(AmbientLevel::Sky, AmbientRole::Secondary, "Rain in 45 min · light")
-            .icon("rainy")
-            .span(1_794_999_900_000, 1_795_003_500_000)
-            .until(1_795_003_500_000);
-        let c = claims(&[("timer:session", focus, 3), ("calendar:moments", event, 2), ("weather:sky", rain, 1)]);
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/ipc/server/snap_ambient.json"
+        ))
+        .unwrap();
+        let focus = Ambient::new(
+            AmbientLevel::Session,
+            AmbientRole::Accent,
+            "Focus · Write the report · 2 of 4",
+        )
+        .icon("self_improvement")
+        .span(1_795_000_000_000, 1_795_001_500_000);
+        let event = Ambient::new(
+            AmbientLevel::Schedule,
+            AmbientRole::Tertiary,
+            "Standup at 10:30",
+        )
+        .icon("schedule")
+        .span(1_795_001_400_000, 1_795_002_000_000);
+        let rain = Ambient::new(
+            AmbientLevel::Sky,
+            AmbientRole::Secondary,
+            "Rain in 45 min · light",
+        )
+        .icon("rainy")
+        .span(1_794_999_900_000, 1_795_003_500_000)
+        .until(1_795_003_500_000);
+        let c = claims(&[
+            ("timer:session", focus, 3),
+            ("calendar:moments", event, 2),
+            ("weather:sky", rain, 1),
+        ]);
         assert_eq!(document(&c, 1_795_000_600_000), fixture["data"]);
     }
 
@@ -316,7 +347,11 @@ mod tests {
 
     #[test]
     fn a_mark_carries_neither_span_nor_value_and_no_nulls() {
-        let mark = Ambient::new(AmbientLevel::Sky, AmbientRole::Warning, "Thunderstorm from 16:00");
+        let mark = Ambient::new(
+            AmbientLevel::Sky,
+            AmbientRole::Warning,
+            "Thunderstorm from 16:00",
+        );
         let d = document(&claims(&[("weather:sky", mark, 1)]), 0);
         let cur = d["current"].as_object().unwrap();
         assert!(!cur.contains_key("start_ms") && !cur.contains_key("value"));
@@ -332,7 +367,10 @@ mod tests {
         hub.ambient.set(&hub, "timer", "end", Some(alert));
         let (_, d) = hub.snapshot(DOC).unwrap();
         let until = d["current"]["until_ms"].as_u64().unwrap();
-        assert!(until <= now_ms() + AMBIENT_ALERT_MAX_MS, "an alert is cut to a minute");
+        assert!(
+            until <= now_ms() + AMBIENT_ALERT_MAX_MS,
+            "an alert is cut to a minute"
+        );
         hub.ambient.drop_mod(&hub, "timer");
         let (_, d) = hub.snapshot(DOC).unwrap();
         assert!(d.get("current").is_none(), "the mod took its claim with it");
@@ -342,11 +380,28 @@ mod tests {
     fn holds_change_only_when_they_differ() {
         let q = Quiet::default();
         let mut rx = q.watch();
-        q.set("timer", "focus", Some(QuietHold { label: "Focus".into(), until_ms: Some(9) }));
+        q.set(
+            "timer",
+            "focus",
+            Some(QuietHold {
+                label: "Focus".into(),
+                until_ms: Some(9),
+            }),
+        );
         assert!(rx.has_changed().unwrap());
         rx.borrow_and_update();
-        q.set("timer", "focus", Some(QuietHold { label: "Focus".into(), until_ms: Some(9) }));
-        assert!(!rx.has_changed().unwrap(), "the same hold again is no change");
+        q.set(
+            "timer",
+            "focus",
+            Some(QuietHold {
+                label: "Focus".into(),
+                until_ms: Some(9),
+            }),
+        );
+        assert!(
+            !rx.has_changed().unwrap(),
+            "the same hold again is no change"
+        );
         q.drop_mod("timer");
         assert!(rx.borrow_and_update().is_empty());
     }

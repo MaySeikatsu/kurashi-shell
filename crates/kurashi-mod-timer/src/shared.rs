@@ -206,10 +206,14 @@ impl Shared {
     pub fn schedule(&self, cfg: &Cfg) -> (Option<u64>, usize) {
         let now = self.now();
         let inner = self.lock();
-        let next = [inner.state.next_deadline(), inner.face_until, workday_wake(cfg, now)]
-            .into_iter()
-            .flatten()
-            .min();
+        let next = [
+            inner.state.next_deadline(),
+            inner.face_until,
+            workday_wake(cfg, now),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         (next, inner.state.running())
     }
 
@@ -324,7 +328,10 @@ impl Shared {
             }
             Kind::Focus => {
                 let summary = family::name_of(t, tx);
-                let body = tx.t("mod-timer.end.focus", &[("min", minutes(t.duration_ms).as_str())]);
+                let body = tx.t(
+                    "mod-timer.end.focus",
+                    &[("min", minutes(t.duration_ms).as_str())],
+                );
                 actions.push(("stop".to_owned(), tx.t("mod-timer.action.stop", &[])));
                 (summary, body)
             }
@@ -428,7 +435,8 @@ pub fn local_date(day: i64) -> String {
 /// The moment of local `minutes` past midnight on the local day `day` (Unix ms).
 fn local_at(day: i64, minutes: u32) -> Option<u64> {
     let date = chrono::NaiveDate::from_num_days_from_ce_opt(i32::try_from(day).ok()?)?;
-    let t = date.and_hms_opt(minutes / 60 % 24, minutes % 60, 0)? + chrono::Duration::days(i64::from(minutes / (24 * 60)));
+    let t = date.and_hms_opt(minutes / 60 % 24, minutes % 60, 0)?
+        + chrono::Duration::days(i64::from(minutes / (24 * 60)));
     let local = chrono::Local.from_local_datetime(&t).earliest()?;
     u64::try_from(local.timestamp_millis()).ok()
 }

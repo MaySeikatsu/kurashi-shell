@@ -965,7 +965,11 @@ mod tests {
         assert_eq!(s.log.len(), 2, "{:?}", s.log);
         assert_eq!(s.log[0].at_ms, T0 + 25 * MINUTE_MS);
         assert_eq!(s.log[1].at_ms, T0 + 55 * MINUTE_MS);
-        assert!(s.log.iter().all(|d| d.label == "Report" && d.ms == 25 * MINUTE_MS));
+        assert!(
+            s.log
+                .iter()
+                .all(|d| d.label == "Report" && d.ms == 25 * MINUTE_MS)
+        );
         s.reconcile(T0 + 57 * MINUTE_MS, &c);
         assert_eq!(s.log.len(), 2, "nothing twice");
         // A skipped focus does not count; a focus block does.
@@ -975,7 +979,12 @@ mod tests {
         let f = s.start_focus(T0 + 60 * MINUTE_MS, 50 * MINUTE_MS, "Deep work");
         s.reconcile(T0 + 110 * MINUTE_MS, &c);
         assert_eq!(s.log.len(), 3);
-        assert_eq!(s.timer(f).unwrap().status, Status::Ended { ended_at_ms: T0 + 110 * MINUTE_MS });
+        assert_eq!(
+            s.timer(f).unwrap().status,
+            Status::Ended {
+                ended_at_ms: T0 + 110 * MINUTE_MS
+            }
+        );
         // A countdown never counts.
         s.start_countdown(T0 + 110 * MINUTE_MS, MINUTE_MS, "tea");
         s.reconcile(T0 + 112 * MINUTE_MS, &c);
@@ -988,7 +997,10 @@ mod tests {
         let mut s = State::default();
         assert!(s.running_focus().is_none());
         let p = s.start_pomodoro(T0, &c, "Report");
-        assert_eq!(s.running_focus().map(|(t, e)| (t.id, e)), Some((p, T0 + 25 * MINUTE_MS)));
+        assert_eq!(
+            s.running_focus().map(|(t, e)| (t.id, e)),
+            Some((p, T0 + 25 * MINUTE_MS))
+        );
         s.skip(T0, p, &c).unwrap();
         assert!(s.running_focus().is_none(), "a break is not a focus");
         let f = s.start_focus(T0, 10 * MINUTE_MS, "");
@@ -1017,13 +1029,23 @@ mod tests {
         let now = day0 + 5 * DAY_MS + MINUTE_MS;
         let st = s.stats(now, 8, &utc_day, &day_name);
         assert_eq!(st["today"]["sessions"], 0);
-        assert_eq!(st["streak"], 5, "today has none yet: the streak runs to yesterday");
+        assert_eq!(
+            st["streak"], 5,
+            "today has none yet: the streak runs to yesterday"
+        );
         assert_eq!(st["week"].as_array().unwrap().len(), 7);
         assert_eq!(st["week"][6]["date"], day_name(utc_day(now)), "today last");
         assert_eq!(st["week"][5]["sessions"], 3);
-        assert_eq!(st["intents"][0]["label"], "Report", "by time this week: 5 × 25 over 50");
+        assert_eq!(
+            st["intents"][0]["label"], "Report",
+            "by time this week: 5 × 25 over 50"
+        );
         assert_eq!(st["intents"][1]["label"], "Deep work");
-        assert_eq!(st["intents"].as_array().unwrap().len(), 2, "no empty intent");
+        assert_eq!(
+            st["intents"].as_array().unwrap().len(),
+            2,
+            "no empty intent"
+        );
         assert_eq!(st["goal"], 8);
         push(&mut s, 5, 25, "Report");
         let st = s.stats(now + MINUTE_MS, 8, &utc_day, &day_name);
@@ -1038,7 +1060,11 @@ mod tests {
     fn the_log_keeps_sixty_days() {
         let c = cycle();
         let mut s = State::default();
-        s.log.push(Done { at_ms: T0, ms: MINUTE_MS, label: String::new() });
+        s.log.push(Done {
+            at_ms: T0,
+            ms: MINUTE_MS,
+            label: String::new(),
+        });
         s.reconcile(T0 + LOG_DAYS * DAY_MS - 1, &c);
         assert_eq!(s.log.len(), 1);
         s.reconcile(T0 + LOG_DAYS * DAY_MS, &c);

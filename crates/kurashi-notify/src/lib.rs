@@ -123,10 +123,7 @@ struct HoldState {
 impl State {
     /// Whether do-not-disturb is in effect at `now`: the user's switch, or a hold that lasts and is not waived.
     fn quiet(&self, now: u64) -> bool {
-        self.dnd
-            || self
-                .holds_live(now)
-                .any(|(_, h)| !h.waived)
+        self.dnd || self.holds_live(now).any(|(_, h)| !h.waived)
     }
 
     fn holds_live(&self, now: u64) -> impl Iterator<Item = (&String, &HoldState)> {

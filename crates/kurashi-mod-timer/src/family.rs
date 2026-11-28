@@ -129,16 +129,30 @@ fn session(state: &State, end_face_until: Option<u64>, now: u64, tx: &Texts) -> 
             });
         let alert = match (rang, turned) {
             (Some(t), _) => Some((
-                tx.t("mod-timer.ambient.ended", &[("name", title(t, tx).as_str())]),
+                tx.t(
+                    "mod-timer.ambient.ended",
+                    &[("name", title(t, tx).as_str())],
+                ),
                 AmbientRole::Accent,
                 "alarm",
             )),
             (None, Some(t)) => {
-                let role = if is_focus(t) { AmbientRole::Accent } else { AmbientRole::Tertiary };
+                let role = if is_focus(t) {
+                    AmbientRole::Accent
+                } else {
+                    AmbientRole::Tertiary
+                };
                 Some((
-                    tx.t("mod-timer.ambient.started", &[("name", title(t, tx).as_str())]),
+                    tx.t(
+                        "mod-timer.ambient.started",
+                        &[("name", title(t, tx).as_str())],
+                    ),
                     role,
-                    if is_focus(t) { "self_improvement" } else { "coffee" },
+                    if is_focus(t) {
+                        "self_improvement"
+                    } else {
+                        "coffee"
+                    },
                 ))
             }
             _ => None,
@@ -165,7 +179,13 @@ fn session(state: &State, end_face_until: Option<u64>, now: u64, tx: &Texts) -> 
         .filter(running)
         .filter(|t| is_focus(t))
         .min_by_key(|t| end_of(t))
-        .or_else(|| state.timers.iter().filter(running).min_by_key(|t| end_of(t)))?;
+        .or_else(|| {
+            state
+                .timers
+                .iter()
+                .filter(running)
+                .min_by_key(|t| end_of(t))
+        })?;
     let end = end_of(pick);
     let start = end.saturating_sub(pick.duration_ms);
     let role = if is_focus(pick) {
@@ -236,11 +256,17 @@ mod tests {
         let mut s = State::default();
         s.start_pomodoro(T0, &cfg().cycle, "Report");
         let w = want(&s, None, &cfg(), T0 + 1, &tx(), None, &hhmm);
-        assert_eq!(w.quiet, Some(("Focus · Report".into(), T0 + 25 * MINUTE_MS)));
+        assert_eq!(
+            w.quiet,
+            Some(("Focus · Report".into(), T0 + 25 * MINUTE_MS))
+        );
         let a = w.session.unwrap();
         assert_eq!(a.level, AmbientLevel::Session);
         assert_eq!(a.role, AmbientRole::Accent);
-        assert_eq!((a.start_ms, a.end_ms), (Some(T0), Some(T0 + 25 * MINUTE_MS)));
+        assert_eq!(
+            (a.start_ms, a.end_ms),
+            (Some(T0), Some(T0 + 25 * MINUTE_MS))
+        );
         assert_eq!(a.label, "Focus · Report · 1 of 4");
     }
 
@@ -259,7 +285,10 @@ mod tests {
         let mut s = State::default();
         let id = s.start_focus(T0, 10 * MINUTE_MS, "");
         s.pause(T0 + 1, id).unwrap();
-        assert_eq!(want(&s, None, &cfg(), T0 + 2, &tx(), None, &hhmm), Want::default());
+        assert_eq!(
+            want(&s, None, &cfg(), T0 + 2, &tx(), None, &hhmm),
+            Want::default()
+        );
         s.resume(T0 + 2, id).unwrap();
         let mut c = cfg();
         c.focus_quiet = false;
@@ -299,7 +328,23 @@ mod tests {
         let d = w.day.unwrap();
         assert_eq!(d.level, AmbientLevel::Sky);
         assert_eq!(d.label, "Workday · until 17:30");
-        assert!(want(&s, None, &cfg(), T0 - 1, &tx(), span, &hhmm).day.is_none());
-        assert!(want(&s, None, &cfg(), T0 + 8 * 60 * MINUTE_MS, &tx(), span, &hhmm).day.is_none());
+        assert!(
+            want(&s, None, &cfg(), T0 - 1, &tx(), span, &hhmm)
+                .day
+                .is_none()
+        );
+        assert!(
+            want(
+                &s,
+                None,
+                &cfg(),
+                T0 + 8 * 60 * MINUTE_MS,
+                &tx(),
+                span,
+                &hhmm
+            )
+            .day
+            .is_none()
+        );
     }
 }

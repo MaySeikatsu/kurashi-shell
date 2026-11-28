@@ -23,7 +23,12 @@ fn is_storm(wmo: u32) -> bool {
 }
 
 /// The claim for `forecast` seen at `now` (Unix s); `hhmm` formats the place's local clock time.
-pub fn claim(forecast: &Forecast, now: i64, tx: &Texts, hhmm: &dyn Fn(NaiveDateTime) -> String) -> Option<Ambient> {
+pub fn claim(
+    forecast: &Forecast,
+    now: i64,
+    tx: &Texts,
+    hhmm: &dyn Fn(NaiveDateTime) -> String,
+) -> Option<Ambient> {
     let local = crate::doc::local_at(now, forecast.utc_offset_s);
     let unix = |t: NaiveDateTime| now + (t - local).num_seconds();
     let ms = |s: i64| u64::try_from(s.max(0)).unwrap_or(0) * 1000;
@@ -57,7 +62,11 @@ pub fn claim(forecast: &Forecast, now: i64, tx: &Texts, hhmm: &dyn Fn(NaiveDateT
                 "mod-weather.sky.rain",
                 &[
                     ("min", in_min.to_string().as_str()),
-                    ("intensity", tx.t(&format!("mod-weather.sky.{}", intensity.key()), &[]).as_str()),
+                    (
+                        "intensity",
+                        tx.t(&format!("mod-weather.sky.{}", intensity.key()), &[])
+                            .as_str(),
+                    ),
                 ],
             );
             Some(
@@ -89,7 +98,9 @@ mod tests {
 
     /// A forecast whose local clock is UTC, with `steps` of 15 minutes from 12:00 and `hours` from 12:00.
     fn forecast(steps: &[f64], hours: &[u32]) -> Forecast {
-        let mut f = crate::api::parse_forecast(include_str!("../tests/fixtures/forecast_tokyo.json")).unwrap();
+        let mut f =
+            crate::api::parse_forecast(include_str!("../tests/fixtures/forecast_tokyo.json"))
+                .unwrap();
         f.utc_offset_s = 0;
         f.steps = steps
             .iter()
@@ -139,7 +150,15 @@ mod tests {
     #[test]
     fn fair_weather_and_rain_that_falls_claim_nothing() {
         assert!(claim(&forecast(&[0.0; 5], &[0, 1, 2, 3]), noon(), &tx(), &hhmm).is_none());
-        assert!(claim(&forecast(&[1.0; 5], &[61, 61, 61, 61]), noon(), &tx(), &hhmm).is_none());
+        assert!(
+            claim(
+                &forecast(&[1.0; 5], &[61, 61, 61, 61]),
+                noon(),
+                &tx(),
+                &hhmm
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -150,6 +169,9 @@ mod tests {
         assert_eq!(a.start_ms, None, "a mark: no span");
         assert_eq!(a.label, "Thunderstorm from 14:00");
         let far = forecast(&[0.0; 5], &[3, 3, 3, 3, 95]);
-        assert!(claim(&far, noon(), &tx(), &hhmm).is_none(), "beyond three hours: nothing yet");
+        assert!(
+            claim(&far, noon(), &tx(), &hhmm).is_none(),
+            "beyond three hours: nothing yet"
+        );
     }
 }

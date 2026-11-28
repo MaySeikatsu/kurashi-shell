@@ -576,7 +576,11 @@ mod tests {
         let text = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261021T120000Z\r\nTRANSP:TRANSPARENT\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nDTSTART:20261021T130000Z\r\nTRANSP:OPAQUE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c\r\nDTSTART:20261021T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         let c = parse(text).unwrap();
         let free: Vec<bool> = c.events.iter().map(|e| e.free).collect();
-        assert_eq!(free, [true, false, false], "busy unless it says transparent (RFC 5545 default)");
+        assert_eq!(
+            free,
+            [true, false, false],
+            "busy unless it says transparent (RFC 5545 default)"
+        );
     }
 
     #[test]

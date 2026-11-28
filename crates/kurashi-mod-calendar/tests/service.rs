@@ -112,7 +112,10 @@ fn enable(m: &CalendarMod, values: Values) -> Enabled {
     assert_eq!(jobs.len(), 2, "the peek and the moments (W103)");
     assert_eq!(jobs[0].wanted_by, "peek");
     assert_eq!(jobs[1].name, "moments");
-    assert_eq!(jobs[1].wanted_by, "", "no gate: it says itself when it has nothing to do");
+    assert_eq!(
+        jobs[1].wanted_by, "",
+        "no gate: it says itself when it has nothing to do"
+    );
     Enabled {
         regs: ctx.finish().expect("no refused registration"),
         tx,

@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use kurashi_mod_api::{
-    Ambient, AmbientHandle, Choice, ChoicesHandle, FaceHandle, JobCtx, Publish, Settings, SlotHandle,
+    Ambient, AmbientHandle, Choice, ChoicesHandle, FaceHandle, JobCtx, Publish, Settings,
+    SlotHandle,
 };
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;

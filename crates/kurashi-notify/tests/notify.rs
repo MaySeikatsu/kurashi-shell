@@ -328,7 +328,11 @@ async fn a_hold_silences_names_itself_can_be_waived_and_ends_by_itself() {
     assert_eq!(d["held_by"][0]["waived"], true);
     f.cmds.set_holds(&focus(until));
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(f.rec.last().unwrap()["dnd"], false, "unchanged: still waived");
+    assert_eq!(
+        f.rec.last().unwrap()["dnd"],
+        false,
+        "unchanged: still waived"
+    );
     f.cmds.set_holds(&focus(until + 1));
     f.rec.wait("held again", |d| d["dnd"] == true).await;
 

@@ -1524,24 +1524,23 @@ pub fn notifications_with_facts(
         if let Ok(rt) = tokio::runtime::Handle::try_current() {
             rt.spawn(async move {
                 loop {
-                    let holds: std::collections::BTreeMap<String, kurashi_notify::Hold> = if held
-                        .load(Ordering::Relaxed)
-                    {
-                        Default::default()
-                    } else {
-                        rx.borrow_and_update()
-                            .iter()
-                            .map(|(k, h)| {
-                                (
-                                    k.clone(),
-                                    kurashi_notify::Hold {
-                                        label: h.label.clone(),
-                                        until_ms: h.until_ms,
-                                    },
-                                )
-                            })
-                            .collect()
-                    };
+                    let holds: std::collections::BTreeMap<String, kurashi_notify::Hold> =
+                        if held.load(Ordering::Relaxed) {
+                            Default::default()
+                        } else {
+                            rx.borrow_and_update()
+                                .iter()
+                                .map(|(k, h)| {
+                                    (
+                                        k.clone(),
+                                        kurashi_notify::Hold {
+                                            label: h.label.clone(),
+                                            until_ms: h.until_ms,
+                                        },
+                                    )
+                                })
+                                .collect()
+                        };
                     match get() {
                         Some(c) => c.set_holds(&holds),
                         // The server is not up yet: look again shortly (it comes up once, early).

@@ -123,7 +123,11 @@ mod tests {
         assert_eq!(parse_workday("09:00-17:30"), Some((540, 1050)));
         assert_eq!(parse_workday(" 8:15 - 12:00 "), Some((495, 720)));
         assert_eq!(parse_workday(""), None);
-        assert_eq!(parse_workday("17:00-09:00"), None, "the end after the start");
+        assert_eq!(
+            parse_workday("17:00-09:00"),
+            None,
+            "the end after the start"
+        );
         assert_eq!(parse_workday("9-17"), None);
         assert_eq!(parse_workday("09:60-10:00"), None);
     }

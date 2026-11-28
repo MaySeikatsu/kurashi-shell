@@ -41,7 +41,13 @@ fn ms(s: i64) -> u64 {
 }
 
 /// The plan for `entries` at `now` (Unix s). `hhmm` formats a moment in the session's zone.
-pub fn plan(entries: &[Entry], now: i64, cfg: &Config, tx: &Texts, hhmm: &dyn Fn(i64) -> String) -> Plan {
+pub fn plan(
+    entries: &[Entry],
+    now: i64,
+    cfg: &Config,
+    tx: &Texts,
+    hhmm: &dyn Fn(i64) -> String,
+) -> Plan {
     let timed: Vec<&Entry> = entries
         .iter()
         .filter(|e| !e.occ.all_day && e.occ.end > e.occ.start)
@@ -96,7 +102,10 @@ pub fn plan(entries: &[Entry], now: i64, cfg: &Config, tx: &Texts, hhmm: &dyn Fn
                     AmbientRole::Secondary,
                     tx.t(
                         "mod-calendar.moments.during",
-                        &[("title", title(e).as_str()), ("time", hhmm(e.occ.end).as_str())],
+                        &[
+                            ("title", title(e).as_str()),
+                            ("time", hhmm(e.occ.end).as_str()),
+                        ],
                     ),
                 )
                 .icon("event")
@@ -108,7 +117,10 @@ pub fn plan(entries: &[Entry], now: i64, cfg: &Config, tx: &Texts, hhmm: &dyn Fn
                     AmbientRole::Tertiary,
                     tx.t(
                         "mod-calendar.moments.soon",
-                        &[("title", title(n).as_str()), ("time", hhmm(n.occ.start).as_str())],
+                        &[
+                            ("title", title(n).as_str()),
+                            ("time", hhmm(n.occ.start).as_str()),
+                        ],
                     ),
                 )
                 .icon("schedule")
@@ -129,7 +141,10 @@ pub fn plan(entries: &[Entry], now: i64, cfg: &Config, tx: &Texts, hhmm: &dyn Fn
         .max_by_key(|e| e.occ.end);
     if let Some(e) = holds {
         plan.quiet = Some((
-            tx.t("mod-calendar.moments.quiet", &[("title", title(e).as_str())]),
+            tx.t(
+                "mod-calendar.moments.quiet",
+                &[("title", title(e).as_str())],
+            ),
             ms(e.occ.end),
         ));
     }
@@ -252,12 +267,19 @@ mod tests {
     fn an_event_soon_fills_towards_its_start_then_flashes_then_runs_through() {
         let e = [entry("Standup", T, T + 900, false, false)];
         let c = cfg(Quiet::Off);
-        assert_eq!(plan(&e, T - 601, &c, &tx(), &hhmm).ambient, None, "too early");
+        assert_eq!(
+            plan(&e, T - 601, &c, &tx(), &hhmm).ambient,
+            None,
+            "too early"
+        );
         assert_eq!(plan(&e, T - 601, &c, &tx(), &hhmm).wake, Some(T - 600));
         let soon = plan(&e, T - 300, &c, &tx(), &hhmm).ambient.unwrap();
         assert_eq!(soon.level, AmbientLevel::Schedule);
         assert_eq!(soon.role, AmbientRole::Tertiary);
-        assert_eq!((soon.start_ms, soon.end_ms), (Some(ms(T - 600)), Some(ms(T))));
+        assert_eq!(
+            (soon.start_ms, soon.end_ms),
+            (Some(ms(T - 600)), Some(ms(T)))
+        );
         assert_eq!(soon.label, format!("Standup at t{T}"));
         let now = plan(&e, T + 1, &c, &tx(), &hhmm);
         let a = now.ambient.unwrap();
@@ -267,8 +289,15 @@ mod tests {
         let during = plan(&e, T + 60, &c, &tx(), &hhmm).ambient.unwrap();
         assert_eq!(during.level, AmbientLevel::Schedule);
         assert_eq!(during.role, AmbientRole::Secondary);
-        assert_eq!((during.start_ms, during.end_ms), (Some(ms(T)), Some(ms(T + 900))));
-        assert_eq!(plan(&e, T + 900, &c, &tx(), &hhmm), Plan::default(), "over: nothing, nothing to wait for");
+        assert_eq!(
+            (during.start_ms, during.end_ms),
+            (Some(ms(T)), Some(ms(T + 900)))
+        );
+        assert_eq!(
+            plan(&e, T + 900, &c, &tx(), &hhmm),
+            Plan::default(),
+            "over: nothing, nothing to wait for"
+        );
     }
 
     #[test]
@@ -277,12 +306,25 @@ mod tests {
             entry("Focus slot", T, T + 3600, true, false),
             entry("Holiday", T - 3600, T + 86_400, false, true),
         ];
-        assert_eq!(plan(&e, T + 10, &cfg(Quiet::Busy), &tx(), &hhmm).quiet, None);
-        let all = plan(&e, T + 10, &cfg(Quiet::All), &tx(), &hhmm).quiet.unwrap();
+        assert_eq!(
+            plan(&e, T + 10, &cfg(Quiet::Busy), &tx(), &hhmm).quiet,
+            None
+        );
+        let all = plan(&e, T + 10, &cfg(Quiet::All), &tx(), &hhmm)
+            .quiet
+            .unwrap();
         assert_eq!(all, ("In Focus slot".into(), ms(T + 3600)));
         let meeting = [entry("1:1", T, T + 1800, false, false)];
-        assert!(plan(&meeting, T + 10, &cfg(Quiet::Busy), &tx(), &hhmm).quiet.is_some());
-        assert!(plan(&meeting, T + 10, &cfg(Quiet::Off), &tx(), &hhmm).quiet.is_none());
+        assert!(
+            plan(&meeting, T + 10, &cfg(Quiet::Busy), &tx(), &hhmm)
+                .quiet
+                .is_some()
+        );
+        assert!(
+            plan(&meeting, T + 10, &cfg(Quiet::Off), &tx(), &hhmm)
+                .quiet
+                .is_none()
+        );
     }
 
     #[test]
@@ -291,12 +333,18 @@ mod tests {
             entry("A", T - 1800, T + 60, false, false),
             entry("B", T, T + 1800, false, false),
         ];
-        let a = plan(&e, T + 5, &cfg(Quiet::Off), &tx(), &hhmm).ambient.unwrap();
+        let a = plan(&e, T + 5, &cfg(Quiet::Off), &tx(), &hhmm)
+            .ambient
+            .unwrap();
         assert_eq!(a.label, "B now");
         let mut c = cfg(Quiet::Busy);
         c.ambient = false;
         let p = plan(&e, T + 30, &c, &tx(), &hhmm);
         assert!(p.ambient.is_none());
-        assert_eq!(p.quiet.unwrap().1, ms(T + 1800), "held until the last running event ends");
+        assert_eq!(
+            p.quiet.unwrap().1,
+            ms(T + 1800),
+            "held until the last running event ends"
+        );
     }
 }
