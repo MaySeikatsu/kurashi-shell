@@ -16,15 +16,17 @@
 #   niri-sandbox.sh stop                                  kill only this sandbox's processes
 #
 # Run inside `nix develop` (sway, niri, qs, grim, imagemagick). Binaries from $KURASHI_BIN_DIR, else
-# $CARGO_TARGET_DIR/debug, else target/debug. Shots and env files go to $KURASHI_NIRI_SB_OUT (/tmp/kurashi-niri-sb-out).
+# $CARGO_TARGET_DIR/debug, else target/debug. The sandbox is $KURASHI_NIRI_SB_NAME, by default named after the checkout
+# that calls it (`niri-<checkout dir>`, I672: two agents' worktrees never stop each other's niri). Shots and env files go
+# to $KURASHI_NIRI_SB_OUT (/tmp/kurashi-niri-sb-out-<name>).
 # Blur shows only over something: pass a patterned wallpaper (swaybg from nixpkgs is spawned with it).
 # KURASHI_NIRI_SB_SEED=<dir>: its content is copied into the sandbox's data home before the daemon starts (user mods).
 # Known: the idle lock and a locked previous run are cleared on
 # start (`idle.enabled = false` in the config keeps it from locking mid-test, I241).
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-OUT=${KURASHI_NIRI_SB_OUT:-/tmp/kurashi-niri-sb-out}
-NAME=${KURASHI_NIRI_SB_NAME:-niri}
+NAME=${KURASHI_NIRI_SB_NAME:-niri-$(printf %s "${ROOT##*/}" | tr -c 'A-Za-z0-9-' '-' | cut -c1-28)}
+OUT=${KURASHI_NIRI_SB_OUT:-/tmp/kurashi-niri-sb-out-$NAME}
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 mkdir -p "$OUT/shots"
 SWAYENV=$OUT/sway-env.sh
@@ -118,5 +120,5 @@ wheel) use_env "$SWAYENV"; python3 -I "$ROOT/tools/bench/wl_pointer.py" wheel "$
 log) use_env "$NIRIENV"; grep -E 'WARN|ERROR|TypeError|ReferenceError|Unable' "$XDG_RUNTIME_DIR/qs.log" | sort | uniq -c | sort -rn | head -"${2:-20}" ;;
 nlog) use_env "$NIRIENV"; tail -"${2:-20}" "$XDG_RUNTIME_DIR/niri.log" ;;
 stop) "$ROOT/tools/bench/sandbox.sh" stop "$NAME" ;;
-*) sed -n '2,22p' "$0"; exit 2 ;;
+*) sed -n '2,24p' "$0"; exit 2 ;;
 esac
