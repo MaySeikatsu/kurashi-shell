@@ -1242,6 +1242,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kurashi-mod-automations"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "kurashi-launcher",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kurashi-mod-calendar"
 version = "0.7.0"
 dependencies = [
@@ -1580,6 +1594,7 @@ dependencies = [
  "kurashi-mod-ai",
  "kurashi-mod-anki",
  "kurashi-mod-api",
+ "kurashi-mod-automations",
  "kurashi-mod-calendar",
  "kurashi-mod-handwriting",
  "kurashi-mod-health",

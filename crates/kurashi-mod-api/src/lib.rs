@@ -326,6 +326,94 @@ pub trait Hooks: Send + Sync {
     fn call(&self, _action: &str, _args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
         Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
     }
+    /// K174: a feed of any document, for a mod that holds `automate` (the daemon answers [`unavailable`] for any other).
+    fn reach_follow(&self, _doc: &str) -> watch::Receiver<Value> {
+        unavailable_feed()
+    }
+    /// K174: invokes any registered action outside the `never` class, for a mod that holds `automate`.
+    fn reach_call(
+        &self,
+        _action: &str,
+        _args: Value,
+    ) -> BoxFuture<Result<Option<Value>, ActionError>> {
+        Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
+    }
+    /// K174: every registered action with its class, for a mod that holds `automate`.
+    fn reach_catalogue(&self) -> Vec<Reachable> {
+        Vec::new()
+    }
+}
+
+/// The capability a mod declares to be handed a [`Reach`] (K174).
+pub const AUTOMATE: &str = "automate";
+/// The answer to a call of a `never`-class action through a [`Reach`] (an i18n key).
+pub const REACH_NEVER: &str = "mods.reach.never";
+
+/// What a mod with `automate` may do with an action (K174; the daemon's policy, `kurashi_mods::reach_class`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReachClass {
+    Free,
+    /// The mod asks the user before every call.
+    Ask,
+    /// Refused by the daemon ([`REACH_NEVER`]).
+    Never,
+}
+
+impl ReachClass {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Ask => "ask",
+            Self::Never => "never",
+        }
+    }
+}
+
+/// An action as the catalogue of a [`Reach`] lists it (K174).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reachable {
+    pub id: String,
+    /// i18n key.
+    pub label: String,
+    /// The display form of its arguments (`{on?, until?}`); empty for none or not described.
+    pub args: String,
+    /// The declared arguments (`[{name, type, default?, optional?, range?, choices?}]`), where a mod declares them.
+    pub schema: Option<Value>,
+    /// The mod it belongs to; `None` for the shell's own.
+    pub module: Option<String>,
+    pub class: ReachClass,
+}
+
+/// What a mod that holds the capability `automate` reaches (K174, MODS.md "Reach"): the documents and actions the
+/// user's own rules name, which no manifest can list. From [`ModCtx::reach`]. Cheap to clone.
+#[derive(Clone)]
+pub struct Reach {
+    hooks: Arc<dyn Hooks>,
+}
+
+impl Reach {
+    /// Any document's data now and every change after it; held, it counts as a subscriber (as [`Follow::watch`]).
+    pub fn follow(&self, doc: &str) -> watch::Receiver<Value> {
+        self.hooks.reach_follow(doc)
+    }
+
+    /// Invokes `action` (its declared arguments checked as always). A `never` action answers `Invalid` with
+    /// [`REACH_NEVER`]; one that is not registered `Unavailable` with [`USE_UNAVAILABLE`]. An `ask` action is the mod's
+    /// to confirm with the user first.
+    pub async fn call(&self, action: &str, args: Value) -> Result<Option<Value>, ActionError> {
+        self.hooks.reach_call(action, args).await
+    }
+
+    /// Every action registered now, with its class.
+    pub fn catalogue(&self) -> Vec<Reachable> {
+        self.hooks.reach_catalogue()
+    }
+}
+
+impl std::fmt::Debug for Reach {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reach").finish()
+    }
 }
 
 /// What a feed carries while its document is not there (the other mod is off): `{"available": false}`.
@@ -813,6 +901,16 @@ impl ModCtx {
         }
     }
 
+    /// K174: the reach of a mod that declares the capability `automate`; refused (and the enable with it) otherwise.
+    pub fn reach(&mut self) -> Result<Reach, ModError> {
+        if !self.capabilities.iter().any(|c| c == AUTOMATE) {
+            return Err(self.refuse(ModError::NotGranted(AUTOMATE.into())));
+        }
+        Ok(Reach {
+            hooks: self.hooks.clone(),
+        })
+    }
+
     /// The manifest's capabilities, which a host process checks its `exec:<binary>` against (K38).
     pub fn with_capabilities(mut self, capabilities: &[String]) -> Self {
         self.capabilities = capabilities.to_vec();
@@ -1183,6 +1281,29 @@ mod tests {
         let term = c.follow("mod.terminal").unwrap();
         assert!(term.optional());
         assert_eq!(*term.watch().borrow(), unavailable());
+        assert!(c.finish().is_ok());
+    }
+
+    /// K174: the reach is the capability's, and without a daemon behind it it reaches nothing.
+    #[tokio::test]
+    async fn a_reach_needs_the_automate_capability() {
+        let (mut c, _) = uses_ctx(&[]);
+        assert_eq!(
+            c.reach().unwrap_err(),
+            ModError::NotGranted(AUTOMATE.into())
+        );
+        assert!(c.finish().is_err());
+
+        let (c, _) = uses_ctx(&[]);
+        let mut c = c.with_capabilities(&[AUTOMATE.to_string()]);
+        let reach = c.reach().unwrap();
+        assert_eq!(*reach.follow("svc.media").borrow(), unavailable());
+        assert!(reach.catalogue().is_empty());
+        assert_eq!(
+            reach.call("notify.dnd", json!({})).await,
+            Err(ActionError::Unavailable(USE_UNAVAILABLE.into()))
+        );
+        assert_eq!(ReachClass::Ask.name(), "ask");
         assert!(c.finish().is_ok());
     }
 

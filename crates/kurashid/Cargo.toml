@@ -40,6 +40,7 @@ kurashi-mod-ai = { path = "../kurashi-mod-ai" }
 kurashi-mod-timer = { path = "../kurashi-mod-timer" }
 kurashi-mod-health = { path = "../kurashi-mod-health" }
 kurashi-mod-anki = { path = "../kurashi-mod-anki" }
+kurashi-mod-automations = { path = "../kurashi-mod-automations" }
 kurashi-mod-handwriting = { path = "../kurashi-mod-handwriting" }
 kurashi-mod-terminal = { path = "../kurashi-mod-terminal" }
 kurashi-mod-sessions = { path = "../kurashi-mod-sessions" }

@@ -58,7 +58,9 @@ pub enum Cost {
 
 /// Capabilities are declared and shown in Settings; unknown ones are an error, not ignored. A
 /// program a mod runs is declared as `exec:<binary>` (its name, not a path; see [`capability_known`]).
-/// `fs:read` reads system files for the figures, `proc:signal` signals a process of the user (I28).
+/// `fs:read` reads system files for the figures, `proc:signal` signals a process of the user (I28). `automate` (K174)
+/// reaches the documents and actions the user's own rules name, under the daemon's reach policy
+/// ([`crate::contract::reach_class`]); Settings asks before the first enable.
 pub const KNOWN_CAPABILITIES: &[&str] = &[
     "dbus:session",
     "dbus:system",
@@ -70,6 +72,7 @@ pub const KNOWN_CAPABILITIES: &[&str] = &[
     "proc:signal",
     "exec",
     "secrets",
+    "automate",
 ];
 
 /// Whether `c` is a capability this daemon knows: one of [`KNOWN_CAPABILITIES`], or `exec:<binary>`
@@ -1046,6 +1049,19 @@ pub fn parse(
         }
     }
 
+    // K174: a host program's scope is its `uses`; reaching what the user's rules name is for linked code only (for now).
+    if !raw.hosts.is_empty() && raw.capabilities.iter().any(|c| c == crate::contract::AUTOMATE) {
+        let i = raw
+            .capabilities
+            .iter()
+            .position(|c| c == crate::contract::AUTOMATE)
+            .unwrap_or(0);
+        errs.push(ValidationError::new(
+            "automate_host",
+            format!("capabilities[{i}]"),
+            crate::contract::AUTOMATE,
+        ));
+    }
     // K155 (W93): the mod's own programs.
     let mut hosts: Vec<HostProgram> = Vec::new();
     for (i, h) in raw.hosts.iter().enumerate() {
@@ -1337,6 +1353,12 @@ mod tests {
         let t = "id = \"demo\"\nname = \"Demo\"\nversion = \"0.1.0\"\ntier = \"native\"\n\
                  kurashi = \">=0.0.1\"\ncapabilities = [\"fs:read\", \"exec:/bin/sh\"]\n";
         assert_eq!(codes(t), ["capability_unknown"]);
+        // K174: `automate` is known, and not for a host program.
+        assert!(capability_known("automate"));
+        let host = "id = \"demo\"\nname = \"Demo\"\nversion = \"0.1.0\"\ntier = \"native\"\n\
+                    kurashi = \">=0.0.1\"\ncapabilities = [\"automate\"]\n\
+                    [[host]]\nname = \"main\"\nexec = \"demo-host\"\n";
+        assert_eq!(codes(host), ["automate_host"]);
     }
 
     #[test]

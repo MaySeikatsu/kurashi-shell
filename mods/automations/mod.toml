@@ -1,0 +1,223 @@
+id = "automations"
+name = "Automations"
+description = "mods.automations.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+# Automations (W105, docs/ux/automations.md): rules over the shell's own documents and actions — When a state of the desk
+# becomes true, Only if, Do, When it ends, Ask first — with the storm and loop guards and a log. The crate
+# (`kurashi-mod-automations`) registers the documents `mod.automations` (the rules as the engine knows them, the
+# questions, the log, the presets) and `mod.automations.editor` (the catalogue and the picks, only while the editor is
+# open), the actions `automations.*` and the job `engine`. Off by default. Work in progress (`preview`) until it has run
+# on a real desk for a while.
+provides = [
+    "service:automations",
+    "service:automations.editor",
+    "action:automations.*",
+    "job:engine",
+    "panel:automations",
+]
+# K174: `automate` — it reaches the documents and actions the user's own rules name (any document, read-only; any
+# action outside the daemon's `never` class), and Settings asks before the first enable. Ask first is a notification
+# (`dbus:session`); the saved truth and the log are its state file (`fs:scoped`); "Open an app" lists the desktop
+# entries (`fs:read`).
+capabilities = ["automate", "dbus:session", "fs:scoped", "fs:read"]
+cost = "low"
+icon = "bolt"
+preview = true
+
+[skips]
+glance = "a rule runs by itself; the panel opens from the launcher, a bind, Settings and the module menu, so it earns no bar space"
+peek = "no glance to peek from"
+desk = "nothing to show on the desk that the log does not say better"
+island-face = "a run shows as its own action's effect; a question is a notification"
+quick-tile = "quick settings holds toggles and levels; Pause automations is a later row"
+
+[[setting]]
+key = "rules"
+type = "records"
+default = []
+unique = "id"
+item_label = "name"
+label = "mods.automations.rules"
+help = "mods.automations.rules.help"
+  [[setting.field]]
+  key = "id"
+  type = "string"
+  required = true
+  pattern = "slug"
+  label = "mods.automations.field.id"
+  [[setting.field]]
+  key = "name"
+  type = "string"
+  default = ""
+  label = "mods.automations.field.name"
+  [[setting.field]]
+  key = "enabled"
+  type = "bool"
+  default = true
+  label = "mods.automations.field.enabled"
+  [[setting.field]]
+  key = "when"
+  type = "string"
+  required = true
+  label = "mods.automations.field.when"
+  [[setting.field]]
+  key = "only_if"
+  type = "string"
+  default = ""
+  label = "mods.automations.field.only_if"
+  [[setting.field]]
+  key = "then"
+  type = "string"
+  required = true
+  label = "mods.automations.field.then"
+  [[setting.field]]
+  key = "else"
+  type = "string"
+  default = ""
+  label = "mods.automations.field.else"
+  [[setting.field]]
+  key = "ask"
+  type = "bool"
+  default = false
+  label = "mods.automations.field.ask"
+
+[[setting]]
+key = "paused"
+type = "bool"
+default = false
+label = "mods.automations.paused"
+help = "mods.automations.paused.help"
+
+[[setting]]
+key = "storm"
+type = "int"
+default = 5
+range = [2, 50]
+label = "mods.automations.storm"
+help = "mods.automations.storm.help"
+advanced = true
+
+[[setting]]
+key = "ask_timeout"
+type = "int"
+default = 120
+range = [10, 600]
+unit = "s"
+label = "mods.automations.ask_timeout"
+help = "mods.automations.ask_timeout.help"
+advanced = true
+
+[[setting]]
+key = "log_size"
+type = "int"
+default = 100
+range = [10, 500]
+label = "mods.automations.log_size"
+help = "mods.automations.log_size.help"
+advanced = true
+
+# Where the panel opens (K102): under the bar, or a card of its own on the screen.
+[[setting]]
+key = "panel_place"
+type = "enum"
+default = "centre"
+choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
+label = "mods.automations.panel_place"
+help = "mods.automations.panel_place.help"
+
+[[action]]
+id = "automations.open"
+label = "mod-automations.action.open"
+icon = "bolt"
+command = "automations"
+no_args = true
+
+[[action]]
+id = "automations.run"
+label = "mod-automations.action.run"
+icon = "play_arrow"
+command = "automation run"
+  [[action.arg]]
+  name = "rule"
+  type = "string"
+  rest = true
+
+[[action]]
+id = "automations.pause"
+label = "mod-automations.action.pause"
+icon = "pause"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "automations.toggle"
+label = "mod-automations.action.toggle"
+  [[action.arg]]
+  name = "rule"
+  type = "string"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "automations.resume"
+label = "mod-automations.action.resume"
+  [[action.arg]]
+  name = "rule"
+  type = "string"
+
+[[action]]
+id = "automations.answer"
+label = "mod-automations.action.answer"
+  [[action.arg]]
+  name = "run"
+  type = "int"
+  range = [1, 1000000000]
+  [[action.arg]]
+  name = "yes"
+  type = "bool"
+
+[[action]]
+id = "automations.delete"
+label = "mod-automations.action.delete"
+icon = "delete"
+  [[action.arg]]
+  name = "rule"
+  type = "string"
+
+[[action]]
+id = "automations.preset"
+label = "mod-automations.action.preset"
+  [[action.arg]]
+  name = "preset"
+  type = "enum"
+  choices = ["quiet-hours", "focus-block", "steam-discord"]
+
+# The editor's own: a draft (`{rule: {name, when, only_if, then, else, ask}}`, each part as text or as the editor's
+# form) checked or saved. Its argument is an object, which the declaration's types do not describe.
+[[action]]
+id = "automations.preview"
+label = "mod-automations.action.preview"
+
+[[action]]
+id = "automations.save"
+label = "mod-automations.action.save"
+
+[[action]]
+id = "automations.clear_log"
+label = "mod-automations.action.clear_log"
+icon = "delete_sweep"
+no_args = true
+
+[[menu]]
+at = "module"
+action = "automations.pause"
+
+[[menu]]
+at = "module"
+action = "automations.clear_log"
