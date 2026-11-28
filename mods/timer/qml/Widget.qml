@@ -25,8 +25,9 @@ Item {
     readonly property bool running: showing && nearest.state === "running"
     readonly property bool paused: showing && nearest.state === "paused"
     readonly property bool ended: showing && nearest.state === "ended"
-    // A pomodoro's break: its arc takes the tertiary colour, a focus the accent.
+    // A pomodoro's break: its arc takes the tertiary colour, a focus the accent, a countdown the secondary (W103).
     readonly property bool onBreak: showing && nearest.kind === "pomodoro" && nearest.phase !== "focus"
+    readonly property color ink: !showing ? Theme.fg : T.isFocus(nearest) ? Theme.accent : onBreak ? Theme.tertiary : Theme.secondary
 
     Tick { id: clock; wanted: w.visible && w.running }
     readonly property string timeText: showing && !ended ? T.clock(T.left(nearest, clock.now)) : ""
@@ -71,7 +72,7 @@ Item {
             width: Math.round(Theme.iconSize * Theme.iconScale)
             height: width
             share: w.share
-            stroke: w.paused ? Theme.dim : (w.onBreak ? Theme.tertiary : Theme.accent)
+            stroke: w.paused ? Theme.dim : w.ink
             track: Theme.outline
         }
         Icon {
@@ -103,7 +104,7 @@ Item {
             width: Theme.barH - 12
             height: Theme.barH - 12
             share: w.share
-            stroke: w.paused ? Theme.dim : (w.onBreak ? Theme.tertiary : Theme.accent)
+            stroke: w.paused ? Theme.dim : w.ink
             track: Theme.outline
         }
         Icon {
@@ -114,6 +115,38 @@ Item {
             color: w.ended ? Theme.accent : Theme.fg
         }
     }
+
+    // W103 (docs/ux/time-and-weather.md "Ambient time": "the bar's module recolours"): the glance's ground fills with the
+    // elapsed share of its timer in the timer's colour; it rang: it flashes (motion on) or holds lit (reduced motion) for
+    // the island's end window, then rests.
+    Rectangle {
+        z: -1
+        visible: w.showing && !w.vertical
+        anchors.verticalCenter: parent.verticalCenter
+        height: Math.min(parent.height, Theme.controlH)
+        width: w.ended ? parent.width : Math.round(parent.width * T.elapsed(w.nearest, clock.now))
+        radius: Theme.rSm
+        color: Qt.alpha(w.ended ? Theme.accent : w.ink, w.ended ? 0.28 : 0.16)
+        opacity: 1
+        SequentialAnimation on opacity {
+            running: w.ringing && Theme.stdMs > 0
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) parent.opacity = 1
+            NumberAnimation { to: 0.2; duration: 450; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 450; easing.type: Easing.InOutSine }
+        }
+    }
+    // Rang within the island's end window: one timer closes it (no tick while an ended timer waits for the user).
+    readonly property real endAt: w.ended ? w.nearest.ended_at_ms : 0
+    property bool ringing: false
+    function ring() {
+        var left = w.endAt + T.END_WINDOW_MS - Date.now()
+        w.ringing = w.endAt > 0 && left > 0
+        if (w.ringing) { ringStop.interval = left; ringStop.restart() } else ringStop.stop()
+    }
+    onEndAtChanged: w.ring()
+    Component.onCompleted: w.ring()
+    Timer { id: ringStop; onTriggered: w.ringing = false }
 
     FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
     MouseArea {

@@ -12,3 +12,6 @@
 "edge-modules.clock.a11y" = "{time}, {weekday} {date}"
 "edge-modules.clock.no_time" = "The time is not known yet"
 "edge-modules.clock.week" = "Week {n}"
+"edge-modules.clock.ambient" = "On the edge: {label} ({by})"
+"edge-modules.clock.ambient.hidden" = "{label} ({by}) · not shown: Ambient time is off"
+"edge-modules.clock.ambient.then" = "Then: {label}"

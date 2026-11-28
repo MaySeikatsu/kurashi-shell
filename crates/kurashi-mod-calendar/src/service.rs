@@ -157,7 +157,8 @@ impl Shared {
     pub fn refresh(&self) {
         *self.force.lock().unwrap_or_else(|e| e.into_inner()) = true;
         self.wake.notify_one();
-        self.job_wake.notify_one();
+        // (two jobs wait on it now — the peek and the moments, W103 — so every waiter is woken)
+        self.job_wake.notify_waiters();
     }
 
     fn cache_path(&self, url: &str) -> PathBuf {
@@ -474,6 +475,8 @@ pub async fn run(shared: Arc<Shared>, publish: Publish, mut settings: Settings) 
                 Some(()) = rx.recv() => {
                     tokio::time::sleep(SETTLE).await;
                     while rx.try_recv().is_ok() {}
+                    // W103: a calendar file changed: the jobs look again (an event moved, the next one is another).
+                    shared.job_wake.notify_waiters();
                 }
                 () = shared.wake.notified() => {}
                 () = tokio::time::sleep(secs(sleep)) => {}

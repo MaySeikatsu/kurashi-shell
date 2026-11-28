@@ -169,5 +169,20 @@ one wake per event boundary. Weather: no request of its own (the rain watch's).
 - [ ] `cargo nextest` of the three mods and the touched core crates green; the timer suite updated (new checks for
       the ambient and the hold); `just check`.
 
+## Proposed decision (the lead files it with a K-id)
+**Ambient time and do-not-disturb holds are core points a mod feeds, never mods the core names (W103).** Two feed points:
+`ambient:<name>` (`ModCtx::ambient` → `svc.ambient`: one claim shown, chosen by the daemon — level `alert` > `session` >
+`schedule` > `sky`, then the newest; roles are theme tokens; alerts are cut to 60 s; claims and holds leave with their
+mod) and `quiet:<name>` (`ModCtx::quiet` → `svc.notifications` `held_by`, `dnd` = the value in effect, `dnd_own` = the
+user's switch; "Let through" waives the holds there are now until they change; a forced `notifications.dnd` holds alone).
+The frame's strips and the carrying bars draw the claim as a ring round the window cut (from 12 o'clock, on the band),
+bars without a frame as a line along their inner edge, or the bar's ground fills (`clock.ambient` = `edge` | `fill` |
+`off`, `clock.ambient_width`); the clock's peek is its text twin. Why: the user asked for time that "fills the outline of
+the frame … and flashes on alarm" and for DND that reacts to a Pomodoro or an event; the arbitration must be the
+daemon's (Shōjiki, one truth), the drawing the shell's (rule 4), and a mod's own switch decides whether it takes part
+(K154). Rejected: mods calling `notify.dnd` (it would turn the user's own DND off at the end), a mod-chosen priority
+number (every mod would shout), a full-screen overlay surface (a 4K buffer for a 2 px line; the strips and bars already
+cover the band).
+
 ## Built
 (filled at the end of the card)

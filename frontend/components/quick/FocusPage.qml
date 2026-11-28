@@ -21,6 +21,13 @@ Column {
     readonly property var n: Store.docs["svc.notifications"] || ({})
     readonly property bool dnd: n.dnd === true
     readonly property bool timed: typeof n.dnd_until === "number"
+    // W103 (docs/ux/time-and-weather.md "Do not disturb — holds"): who else holds it, and until when.
+    readonly property var holds: n.held_by || []
+    readonly property bool heldNow: {
+        for (var i = 0; i < holds.length; i++) if (holds[i].waived !== true) return true
+        return false
+    }
+    function holderName(by) { return Ambient.modName(String(by || "").split(":")[0]) }
     property string errText: ""
     Refusal { id: refusal }
 
@@ -66,7 +73,8 @@ Column {
                 elide: Text.ElideRight
                 dim: true
                 font.pixelSize: Theme.fsCaption
-                text: fp.dnd ? (fp.timed ? I18n.tr("island.quick.tile.until").replace("{t}", fp.hhmm(fp.n.dnd_until)) : I18n.tr("island.quick.on"))
+                text: fp.dnd ? (fp.heldNow && fp.n.dnd_own !== true ? I18n.tr("island.quick.focus.held")
+                    : fp.timed ? I18n.tr("island.quick.tile.until").replace("{t}", fp.hhmm(fp.n.dnd_until)) : I18n.tr("island.quick.on"))
                     : I18n.tr("island.quick.off")
             }
         }
@@ -82,6 +90,35 @@ Column {
         width: fp.width
         req: fp.dndReq
         pendingText: I18n.tr("island.quick.changing")
+    }
+    // W103: the holds, each by name and end; a waived one says so. One row lets notifications through again.
+    Label {
+        visible: fp.holds.length > 0
+        width: fp.width
+        dim: true
+        font.pixelSize: Theme.fsCaption
+        text: I18n.tr("island.quick.focus.held")
+    }
+    Repeater {
+        model: fp.holds
+        Label {
+            required property var modelData
+            width: fp.width
+            elide: Text.ElideRight
+            dim: modelData.waived === true
+            text: I18n.tr(typeof modelData.until === "number" ? "island.quick.focus.held_until" : "island.quick.focus.held_one")
+                .replace("{label}", String(modelData.label || "")).replace("{by}", fp.holderName(modelData.by))
+                .replace("{t}", typeof modelData.until === "number" ? fp.hhmm(modelData.until) : "")
+                + (modelData.waived === true ? " · " + I18n.tr("island.quick.focus.waived") : "")
+            Accessible.name: text
+        }
+    }
+    ChoiceRow {
+        visible: fp.heldNow
+        width: fp.width
+        title: I18n.tr("island.quick.focus.let_through")
+        sub: I18n.tr("island.quick.focus.let_through.sub")
+        onActivated: fp.choose({on: false})
     }
     Label {
         width: fp.width

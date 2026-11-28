@@ -2066,6 +2066,22 @@ Show ISO week numbers beside the calendar's rows.
 
 - type: `bool` · default: `false`
 
+#### `clock.ambient` — Ambient time
+
+Where a running timer, the next event or the coming rain is shown: along the frame's inner edge (a line round the window cut while the frame is on, else along each bar), as the bar's background filling, or nowhere. The clock's peek says what is shown; each mod has its own switch.
+
+- type: `choice` · default: `"edge"`
+- choices: `"edge"` | `"fill"` | `"off"`
+
+#### `clock.ambient_width` — Ambient line width
+
+How thick the ambient line along the edge is.
+
+- type: `int` · default: `2`
+- range: `1..=6`, step `1` (px)
+- only while `clock.ambient == "edge"`
+- advanced
+
 ### Media
 
 #### `media.fetch_covers` — Covers from the web

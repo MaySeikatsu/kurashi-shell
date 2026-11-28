@@ -2638,6 +2638,24 @@ pub struct Clock {
     /// Show ISO week numbers beside the calendar's rows.
     #[kurashi(default = false, module = "clock")]
     pub week_numbers: bool,
+    /// Ambient time
+    /// Where a running timer, the next event or the coming rain is shown: along the frame's inner edge (a line round the
+    /// window cut while the frame is on, else along each bar), as the bar's background filling, or nowhere. The clock's
+    /// peek says what is shown; each mod has its own switch.
+    #[kurashi(default = AmbientShow::Edge, module = "clock")]
+    pub ambient: AmbientShow,
+    /// Ambient line width
+    /// How thick the ambient line along the edge is.
+    #[kurashi(default = 3, range = 1..=6, step = 1, unit = "px", advanced, requires = "clock.ambient == edge")]
+    pub ambient_width: u32,
+}
+
+/// W103 (docs/ux/time-and-weather.md "Ambient time"): where the ambient claim in `svc.ambient` is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
+pub enum AmbientShow {
+    Edge,
+    Fill,
+    Off,
 }
 
 // --- desktop widgets (K43) --------------------------------------------------------------------

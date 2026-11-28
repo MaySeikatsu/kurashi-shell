@@ -302,6 +302,18 @@ async fn a_hold_silences_names_itself_can_be_waived_and_ends_by_itself() {
     assert_eq!(d["held_by"][0]["label"], "Focus · Report");
     assert_eq!(d["held_by"][0]["until"], until);
     assert_no_null(&d);
+    // The golden fixture's shape (rule 6): the same keys on the document and on a hold.
+    let golden: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/ipc/server/snap_notifications_held.json"
+    ))
+    .unwrap();
+    let keys = |v: &serde_json::Value| -> Vec<String> {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    };
+    assert_eq!(keys(&d), keys(&golden["data"]));
+    assert_eq!(keys(&d["held_by"][0]), keys(&golden["data"]["held_by"][0]));
     let quiet = f.notify(0, "q", "", &[], HashMap::new(), 0).await;
     let d = f
         .rec

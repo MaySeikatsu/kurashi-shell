@@ -21,6 +21,8 @@ use crate::sources::{Config, Quiet};
 
 /// The daemon-side strings (K153: the catalogue reader is the kit's).
 pub const TEXTS: &str = "mod-calendar.toml";
+/// The longest the job sleeps without a boundary (s).
+const LOOK_AGAIN_S: i64 = 15 * 60;
 /// How long the "now" alert stays (s).
 pub const START_ALERT_S: i64 = 15;
 
@@ -177,7 +179,11 @@ pub async fn job(shared: Arc<Shared>, ends: Arc<Ends>, job: JobCtx) {
             }
         }
         let now = (shared.clock)();
+        // While it has work, at most a quarter of an hour: a file edited while no view watches it is seen then.
         let mut wake = now + shared.until_midnight();
+        if wanted {
+            wake = wake.min(now + LOOK_AGAIN_S);
+        }
         if let Some(w) = next.wake {
             wake = wake.min(w);
         }

@@ -39,7 +39,8 @@ Item {
             width: 16
             height: 16
             share: T.share(face.live, clock.now)
-            stroke: face.theme.accent
+            // W103: the phase's colour, as the frame's edge and the glance draw it.
+            stroke: T.isFocus(face.live) ? face.theme.accent : face.live && face.live.kind === "pomodoro" ? face.theme.tertiary : face.theme.secondary
             track: face.theme.outline
         }
         Text {

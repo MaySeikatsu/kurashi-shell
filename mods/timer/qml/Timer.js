@@ -115,3 +115,70 @@ function css(c, alpha) {
     var a = alpha === undefined ? c.a : alpha * c.a
     return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"
 }
+
+// ---- W103 (docs/ux/time-and-weather.md "Pomodoro, designed").
+
+// A focus that runs now: a pomodoro in its focus phase or a focus block (`kind` "focus").
+function isFocus(t) {
+    return !!t && (t.kind === "focus" || (t.kind === "pomodoro" && t.phase === "focus"))
+}
+
+// The timer the focus card speaks for: the first pomodoro or focus block (running before paused before ended), or null.
+function session(timers) {
+    var list = timers || []
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].kind === "pomodoro" || list[i].kind === "focus") return list[i]
+    }
+    return null
+}
+
+// The share of a timer that has passed (0..1): the edge and the glance's fill grow with it, as the ring drains.
+function elapsed(t, now) {
+    if (!t || !(t.duration_ms > 0)) return 0
+    if (t.state === "ended") return 1
+    return 1 - share(t, now)
+}
+
+// "1 h 15 min", "25 min", "0 min" from milliseconds, with the units' texts (`h`, `min`) the caller passes.
+function length(ms, h, min) {
+    var m = Math.round(Math.max(0, ms) / 60000)
+    if (m >= 60) return Math.floor(m / 60) + " " + h + (m % 60 > 0 ? " " + (m % 60) + " " + min : "")
+    return m + " " + min
+}
+
+// The cycle as segments, in order: [{phase, round, ms}], focus · break · focus · … · long break.
+function segments(cycle) {
+    var out = []
+    var rounds = Math.max(1, cycle && cycle.rounds ? cycle.rounds : 4)
+    for (var r = 1; r <= rounds; r++) {
+        out.push({ phase: "focus", round: r, ms: cycle.focus_ms || 1500000 })
+        out.push(r < rounds ? { phase: "short_break", round: r, ms: cycle.short_ms || 300000 }
+                            : { phase: "long_break", round: r, ms: cycle.long_ms || 900000 })
+    }
+    return out
+}
+
+// Where a pomodoro stands in its cycle: the index of its segment (-1 for none).
+function segmentIndex(t) {
+    if (!t || t.kind !== "pomodoro") return -1
+    var r = t.round || 1
+    return (r - 1) * 2 + (t.phase === "focus" ? 0 : 1)
+}
+
+// The next timed event of the calendar's document between `minMs` and `maxMs` from `now`, as {title, start_ms}, or null:
+// what "Focus until …" offers.
+function nextEvent(cal, now, minMs, maxMs) {
+    if (!cal || cal.available !== true || !cal.days) return null
+    var best = null
+    for (var key in cal.days) {
+        var list = cal.days[key] || []
+        for (var i = 0; i < list.length; i++) {
+            var e = list[i]
+            if (e.all_day) continue
+            var at = e.start * 1000
+            if (at - now < minMs || at - now > maxMs) continue
+            if (best === null || at < best.start_ms) best = { title: String(e.title || ""), start_ms: at }
+        }
+    }
+    return best
+}

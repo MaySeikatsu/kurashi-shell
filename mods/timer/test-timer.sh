@@ -183,6 +183,11 @@ run_one() { # run_one <decor> <scheme> <locale>
   check "$(doc_is 'd["timers"][0]["ends_at_ms"] > 0 and d["timers"][0]["duration_ms"] == 600000' && echo 1 || echo 0)" "$tag start: the deadline is set from the duration"
   shot "glance-running-$tag" "$BAR_GEOM"
 
+  echo "-- W103: the focus on the frame's edge (svc.ambient) and holding Do not disturb (svc.notifications held_by)"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; c = d.get('current', {}); sys.exit(0 if c.get('by') == 'timer:session' and c.get('level') == 'session' and c.get('role') == 'accent' and c.get('end_ms', 0) > c.get('start_ms', 0) else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag ambient: the focus fills the edge (a session in the accent, with its span)"
+  check "$(ipc svc.notifications | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; h = d.get('held_by', []); sys.exit(0 if d.get('dnd') is True and d.get('dnd_own') is False and any(x.get('by') == 'timer:focus' for x in h) else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag quiet: the focus holds Do not disturb, named, the user's switch untouched"
+  check "$(doc_is 'd.get("quiet") is True and d.get("stats", {}).get("goal") == 8' && echo 1 || echo 0)" "$tag quiet: the document says notifications are held, and carries the stats"
+
   echo "-- peek on the glance"
   K act ui.peek "{\"source\": \"mod:timer:timer\", \"output\": \"HEADLESS-1\", \"x\": $GLANCE_X, \"w\": 220}" >/dev/null || true
   shot "peek-$tag" "$PEEK_GEOM"
@@ -219,6 +224,8 @@ run_one() { # run_one <decor> <scheme> <locale>
   K act mod.panel.open '{"id": "timer", "panel": "timer"}' >/dev/null || true
   wait_doc 'any(t.get("phase") == "short_break" for t in d.get("timers", []))' 10
   check "$(doc_is 'any(t.get("phase") == "short_break" and t.get("state") == "running" for t in d["timers"])' && echo 1 || echo 0)" "$tag break: the pomodoro is in its short break"
+  check "$(ipc svc.notifications | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if d.get('dnd') is False and 'held_by' not in d else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag break: notifications come through again (no hold)"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if d.get('current', {}).get('role') == 'tertiary' else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag break: the edge draws the break in the tertiary colour"
   shot "panel-break-$tag" "$PANEL_GEOM"
   K act ui.close '{}' >/dev/null 2>&1 || true
 
@@ -229,6 +236,7 @@ run_one() { # run_one <decor> <scheme> <locale>
   sleep 1
   check "$(notified 'Eggs' && echo 1 || echo 0)" "$tag end: a notification names Eggs"
   check "$(toasted 'Eggs' && echo 1 || echo 0)" "$tag end: a toast names Eggs"
+  check "$(ipc svc.ambient | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; c = d.get('current', {}); sys.exit(0 if c.get('level') == 'alert' and c.get('pulse') is True and 'Eggs' in c.get('label', '') and c.get('until_ms', 0) > 0 else 1)" 2>/dev/null && echo 1 || echo 0)" "$tag end: the edge flashes for Eggs (an alert with its end)"
   # The toast lives about five seconds: its shots are taken right after the end, before it goes.
   WAIT=0.5 shot "toast-end-$tag" "$TOAST_GEOM"
   grim -g "0,0 2560x1440" "$OUT/full-end-$tag.png"

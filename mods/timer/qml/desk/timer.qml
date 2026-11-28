@@ -4,10 +4,11 @@ import qs.components
 import ".."
 import "../Timer.js" as T
 
-// The timer card on the desk (K73, docs/ux/timer.md "Desk card"): the pomodoro's ring, large, with its phase and round, or the
-// nearest countdown's ring and time; with no timer running, the presets to start one. The desk has no keyboard focus (K43):
-// the card is clicked, and a click on a timer opens the panel. Visible = the desk is shown (Ma); the clock runs only while a
-// countdown runs.
+// The timer card on the desk (K73; W103, docs/ux/time-and-weather.md "Pomodoro, designed"): the focus — a Pomodoro or a
+// focus block — large, its ring with the time in it, the phase and the intent, the cycle filling; else the nearest
+// countdown; with nothing running, a focus to start and the presets. Under it, today against the goal and the week. The
+// desk has no keyboard focus (K43): the card is clicked, and a click on a running timer opens the panel. Visible = the desk
+// is shown (Ma); the clock runs only while a timer runs.
 Item {
     // Handed in by ModLoader (K26 loader contract).
     required property var store
@@ -15,15 +16,14 @@ Item {
     required property var i18n
     id: dc
 
-    // The card lives while the desk is shown (its ModLoader is gated on that), so it watches for its lifetime.
     Watch { doc: "mod.timer" }
 
     readonly property var d: Store.docs["mod.timer"] || ({})
     readonly property var timers: d.timers || []
     readonly property var presets: d.presets || []
-    readonly property var pomodoro: T.first(timers, "pomodoro")
-    // The timer the card speaks for: the pomodoro while one runs, else the nearest countdown. (`focus` is final on Item.)
-    readonly property var lead: pomodoro !== null ? pomodoro : T.nearest(timers)
+    readonly property var session: T.session(timers)
+    // The timer the card speaks for: the focus while one is on, else the nearest countdown. (`focus` is final on Item.)
+    readonly property var lead: session !== null ? session : T.nearest(timers)
     readonly property bool shown: lead !== null && lead !== undefined
     readonly property bool anyRunning: T.runningCount(timers) > 0
 
@@ -33,16 +33,13 @@ Item {
     implicitHeight: card.height
 
     function tr(key) { return I18n.tr(key) }
-    // "Focus · round 2 of 4", "Short break · round 2 of 4": the phase and the round the pomodoro is in.
-    function phaseLine(t) {
-        var name = t.phase === "short_break" ? dc.tr("mod-timer.phase.name.short")
-            : t.phase === "long_break" ? dc.tr("mod-timer.phase.name.long")
-            : dc.tr("mod-timer.phase.name.focus")
-        return name + " · " + T.fill(dc.tr("mod-timer.panel.round"), {n: t.round, rounds: t.rounds})
+    function phaseName(t) {
+        if (t.kind === "countdown") return T.nameOf(t, dc.tr("mod-timer.name.timer"))
+        if (t.kind === "focus" || t.phase === "focus") return dc.tr("mod-timer.phase.name.focus")
+        return t.phase === "short_break" ? dc.tr("mod-timer.phase.name.short") : dc.tr("mod-timer.phase.name.long")
     }
-    function start(minutes) {
-        Store.act("timer.start", { minutes: minutes }, function () {})
-    }
+    readonly property color ink: !shown || lead.state === "paused" ? Theme.dim
+        : T.isFocus(lead) ? Theme.accent : lead.kind === "pomodoro" ? Theme.tertiary : Theme.secondary
 
     Block {
         id: card
@@ -52,7 +49,6 @@ Item {
         fill: Theme.surfaceAlpha
         flatBorder: Theme.outline
 
-        // Under the content, so the presets and the text stay clickable; a click on the bare card opens the panel.
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
@@ -67,12 +63,11 @@ Item {
             width: card.width - 2 * Theme.pad
             spacing: Theme.gap
 
-            Text {
+            Label {
                 width: parent.width
                 text: dc.tr("mod-timer.desk.title")
-                color: Theme.dim
+                dim: true
                 font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
                 Accessible.role: Accessible.Heading
                 Accessible.name: text
             }
@@ -80,65 +75,89 @@ Item {
             Row {
                 visible: dc.shown
                 width: parent.width
-                spacing: Theme.gap
-                Ring {
-                    width: dc.pomodoro !== null ? 72 : 56
+                spacing: Theme.pad
+                Item {
+                    id: ringBox
+                    width: dc.session !== null ? 112 : 72
                     height: width
-                    anchors.verticalCenter: parent.verticalCenter
-                    share: T.share(dc.lead, clock.now)
-                    stroke: dc.lead !== null && dc.lead.state === "paused" ? Theme.dim
-                        : dc.lead !== null && dc.lead.phase && dc.lead.phase !== "focus" ? Theme.tertiary : Theme.accent
-                    track: Theme.outline
-                    lineWidth: 4
+                    Ring {
+                        anchors.fill: parent
+                        share: dc.lead === null || dc.lead.state === "ended" ? 0 : T.share(dc.lead, clock.now)
+                        stroke: dc.ink
+                        track: Theme.outline
+                        lineWidth: dc.session !== null ? 6 : 4
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: dc.lead === null ? "" : dc.lead.state === "ended" ? "00:00"
+                            : dc.lead.state === "paused" ? T.clock(dc.lead.remaining_ms) : T.clock(T.left(dc.lead, clock.now))
+                        color: dc.lead !== null && dc.lead.state === "ended" ? Theme.accent : Theme.fg
+                        font.pixelSize: dc.session !== null ? Theme.fsDisplay : Theme.fsTitle
+                        font.weight: Theme.wMedium
+                        font.features: ({"tnum": 1})
+                    }
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 72 - Theme.gap
-                    Text {
+                    width: parent.width - ringBox.width - parent.spacing
+                    spacing: Theme.xs
+                    Label {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: dc.lead === null ? ""
-                            : dc.lead.kind === "pomodoro" ? dc.phaseLine(dc.lead)
-                            : T.nameOf(dc.lead, dc.tr("mod-timer.name.timer"))
-                        color: Theme.fg
-                        font.pixelSize: Theme.fs
-                        font.family: Theme.fam(text, Theme.families)
-                    }
-                    Text {
-                        text: dc.lead === null ? ""
-                            : dc.lead.state === "ended" ? dc.tr("mod-timer.panel.ended")
-                            : dc.lead.state === "paused" ? T.clock(dc.lead.remaining_ms)
-                            : T.clock(T.left(dc.lead, clock.now))
-                        color: dc.lead !== null && dc.lead.state === "ended" ? Theme.accent : Theme.fg
-                        font.pixelSize: Theme.fsDisplay
+                        text: dc.lead === null ? "" : dc.lead.state === "paused" ? dc.tr("mod-timer.panel.paused") : dc.phaseName(dc.lead)
+                        color: dc.ink
+                        font.pixelSize: Theme.fsLabel
                         font.weight: Theme.wMedium
-                        font.features: ({"tnum": 1})
-                        font.family: Theme.fam(text, Theme.families)
+                    }
+                    Label {
+                        visible: dc.session !== null
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        text: dc.session === null ? "" : T.nameOf(dc.session, "")
+                    }
+                    Label {
+                        visible: dc.session !== null && dc.session.kind === "pomodoro"
+                        dim: true
+                        font.pixelSize: Theme.fsCaption
+                        text: dc.session === null ? "" : T.fill(dc.tr("mod-timer.panel.round"), {n: dc.session.round, rounds: dc.session.rounds})
                     }
                 }
+            }
+            Cycle {
+                visible: dc.session !== null && dc.session.kind === "pomodoro"
+                width: parent.width
+                cycle: dc.d.pomodoro || ({})
+                timer: dc.session
+                progress: T.elapsed(dc.session, clock.now)
             }
 
             Flow {
                 visible: !dc.shown
                 width: parent.width
                 spacing: Theme.gap
-                Text {
-                    width: parent.width
-                    text: dc.tr("mod-timer.desk.idle")
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsLabel
-                    font.family: Theme.fam(text, Theme.families)
+                Button {
+                    label: dc.tr("mod-timer.desk.focus")
+                    icon: "self_improvement"
+                    primary: true
+                    onClicked: Store.act("timer.pomodoro.start", {}, function () {})
                 }
                 Repeater {
                     model: dc.presets
                     delegate: Button {
                         required property var modelData
                         label: T.fill(dc.tr("mod-timer.panel.preset"), {min: modelData})
-                        onClicked: dc.start(modelData)
+                        onClicked: Store.act("timer.start", { minutes: modelData }, function () {})
                     }
                 }
             }
-        }
 
+            Stats {
+                width: parent.width
+                compact: true
+                stats: dc.d.stats || ({})
+            }
+        }
     }
 }

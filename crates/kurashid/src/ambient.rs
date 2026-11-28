@@ -280,6 +280,25 @@ mod tests {
         assert_eq!(document(&two_skies, 0)["current"]["by"], "timer:day", "the newest among equals");
     }
 
+    /// The golden fixture is what the board publishes for the same claims (rule 6: contracts are code).
+    #[test]
+    fn the_document_matches_the_golden_fixture() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../fixtures/ipc/server/snap_ambient.json")).unwrap();
+        let focus = Ambient::new(AmbientLevel::Session, AmbientRole::Accent, "Focus · Write the report · 2 of 4")
+            .icon("self_improvement")
+            .span(1_795_000_000_000, 1_795_001_500_000);
+        let event = Ambient::new(AmbientLevel::Schedule, AmbientRole::Tertiary, "Standup at 10:30")
+            .icon("event_upcoming")
+            .span(1_795_001_400_000, 1_795_002_000_000);
+        let rain = Ambient::new(AmbientLevel::Sky, AmbientRole::Secondary, "Rain in 45 min · light")
+            .icon("rainy")
+            .span(1_794_999_900_000, 1_795_003_500_000)
+            .until(1_795_003_500_000);
+        let c = claims(&[("timer:session", focus, 3), ("calendar:moments", event, 2), ("weather:sky", rain, 1)]);
+        assert_eq!(document(&c, 1_795_000_600_000), fixture["data"]);
+    }
+
     #[test]
     fn a_claim_past_its_end_is_not_shown_and_none_leaves_no_current() {
         let alert = Ambient::new(AmbientLevel::Alert, AmbientRole::Accent, "Time is up")

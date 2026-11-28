@@ -1,5 +1,5 @@
 # Timer and pomodoro — UX brief (K73; card W43-timer)
-Status: agreed (lead, session 14, user point 16)
+Status: agreed (lead, session 14, user point 16); extended by `time-and-weather.md` (W103: focus blocks, the intent, the cycle drawn, stats, quiet while focusing, the frame's edge)
 
 ## Job
 Start a countdown or a pomodoro in two keystrokes or one click, see it run without looking for it, and be told —

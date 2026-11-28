@@ -120,6 +120,30 @@ Column {
                 text: view.valid ? view.loc.toString(view.sel, view.headerFmt) : ""
             }
             StaleNote { face: "clock" }
+            // W103 (docs/ux/time-and-weather.md "Ambient time"): what the frame's edge shows and who asked — its text twin.
+            Row {
+                visible: Ambient.claimed
+                width: parent.width
+                spacing: Theme.xs
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10
+                    height: 3
+                    radius: 1.5
+                    color: Ambient.color
+                    opacity: Ambient.on ? 1 : 0.4
+                }
+                Label {
+                    width: parent.width - 10 - Theme.xs
+                    wrapMode: Text.WordWrap
+                    dim: true
+                    font.pixelSize: Theme.fsCaption
+                    text: !Ambient.claimed ? ""
+                        : I18n.tr(Ambient.on ? "edge-modules.clock.ambient" : "edge-modules.clock.ambient.hidden")
+                            .replace("{label}", Ambient.label).replace("{by}", Ambient.modName(Ambient.by))
+                        + (Ambient.others.length > 0 ? " · " + I18n.tr("edge-modules.clock.ambient.then").replace("{label}", String(Ambient.others[0].label || "")) : "")
+                }
+            }
         }
         SlotHost { id: aside; slot: "clock.expanded.aside"; width: 140 }
     }

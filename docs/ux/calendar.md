@@ -1,5 +1,5 @@
 # Calendar — UX brief (card W27-calendar, roadmap v0.2 "calendar")
-Status: v2. v1 is W27; W37 adds the event details, the agenda's day from the host and the bar widget's face (the rows
+Status: v2 (W103 adds the time family: events on the frame's edge and Do not disturb during meetings, `time-and-weather.md`). v1 is W27; W37 adds the event details, the agenda's day from the host and the bar widget's face (the rows
 below marked W37). Functional and UX tracked separately in PROGRESS.
 
 ## Job
