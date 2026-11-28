@@ -122,7 +122,7 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 |---|---|---|---|
 | `glance` · | variant | `widget:<name>` | A module in a bar or an edge zone (`qml/Widget.qml`): its short form; `vertical`, `compact`, `room` are set by the bar |
 | `peek` · | variant | `peek:<name>` | The card under the module on hover or focus (`qml/Peek.qml`, K35) |
-| `panel` · | variant | `panel:<name>` | The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge` |
+| `panel` · | variant | `panel:<name>` | The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`, `focusTarget` (K171) |
 | `desk` · | variant | `desk:<name>` | A card on the desktop's widget column (`qml/desk/<name>.qml`, K46); it takes the column's width |
 | `island-face` · | variant | `island-face:<name>` | A face of the Island with its expanded view (`qml/Face.qml`, `qml/FaceExpanded.qml`); raised through `ModCtx::face` |
 | `quick-tile` · | variant | `slot:quick.tiles` | A tile in quick settings (`qml/slots/quick.tiles.qml`) |
@@ -321,6 +321,10 @@ A native mod is first-party code shipped with kurashi: Rust linked into `kurashi
   (a mod file loads from `file://`, the shell from `qs:@/qs/`, so a relative import would make a second, disconnected
   Store/Theme/I18n; found in the session-5 live check). The loader also hands `store`, `theme`, `i18n` as required
   properties. Mods talk to the daemon only through their own documents/actions. A panel may declare
+  `property Item focusTarget` (K171): the item that takes the keyboard when the panel opens from a key bind, an action
+  or a click (a field, an editor, a list). The Stage card then takes the keyboard outright (not only on a click) and gives
+  that item focus on every open; a sidebar toggled out does the same for its first section that names one. A panel
+  opened by hover never takes the keys. Without it the card takes them for Esc and the arrows only. A panel may declare
   `property bool cardLarge: true` (K164): the Stage gives the panel a large card — `bar.card_large_width` ×
   `bar.card_large_height` of the screen, at the bar's centre — and hands its height as `fillHeight`.
   `property real fillHeight: 0`: a host that offers a fixed height (the left sidebar, K54/row 238) sets it, and the

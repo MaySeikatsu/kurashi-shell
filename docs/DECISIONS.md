@@ -2006,3 +2006,18 @@ a `stage` enum (`alpha`, `beta`, …): one honest flag is what the Mods page nee
 **Contract.** `mods` entries' `preview` (PROTOCOL, `fixtures/ipc/server/snap_mods.json`); the manifest's `preview`
 (MODS.md); `mod.health.source.garmin` (`key`, `key_page`, `unverified`, `test`), documented in docs/ux/health.md.
 
+## K171 — A view opened by a bind takes the keyboard (session 37, the user)
+**Context.** The user: text fields of notes, AI, the terminal, tasks … opened by a key bind were not focused — "I was
+typing on my normal window still although I opened a shell window and typed wrong stuff there". Cause: the Stage card
+and the sidebars asked niri for the keyboard *on demand* (`WlrKeyboardFocus.OnDemand`), which niri gives a layer surface
+only when it is clicked; the panels' own `forceActiveFocus()` ran in a window without the keyboard, and only on the first
+open of a kept view. The launcher and the terminal's drop-down, which grab it (`Exclusive`), never had the problem.
+**Decision.** A view's root may declare `property Item focusTarget` (MODS.md). The Stage card takes the keyboard
+outright while it shows such a view — unless a hover opened it (I458) — and focuses the target on every open and when an
+asynchronous view arrives; its click-away closes it and gives the keys back. A sidebar toggled out by a bind or an
+action (not pinned, not hover) takes the keyboard and focuses the first section that names a target. The terminal's
+host takes the keys in a card opened fresh, as in the drop-down. Tasks (the note or the add field), AI (the prompt) and
+the timer (its minutes) name theirs; new views (W101, W102) do.
+**Rejected.** A short exclusive "pulse" that turns back to on demand (niri drops a layer's keyboard on that change: the
+terminal host's note); focusing through niri IPC (layer surfaces are not windows).
+

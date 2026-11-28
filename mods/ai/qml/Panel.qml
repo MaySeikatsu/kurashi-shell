@@ -55,6 +55,8 @@ Item {
     Accessible.role: Accessible.Pane
     Accessible.name: I18n.tr("mod-ai.panel.title")
 
+    // K171: the prompt takes the keys whenever the card or the sidebar opens the panel, not only the first time.
+    readonly property Item focusTarget: input
     Component.onCompleted: Qt.callLater(function () { input.forceActiveFocus() })
 
     function tr(k) { return I18n.tr(k) }
