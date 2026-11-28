@@ -1925,3 +1925,84 @@ user's pack without a backup.
 `profile.export`'s `left_out` is always `[]`. Mods: `profile:<name>` (`Provide::Profile`, the points registry).
 `mods/wallpaper/mod.toml` provides `profile:wallpaper`. PROTOCOL §6, MODS.md "Integration contract" and the wallpaper
 section.
+## K168 — Health: a first-party mod with a demo source, a private local history, and nudges that wait (session 37)
+**Context.** The user (2026-11-26): show a Garmin watch's data in the shell (live heart rate, sleep, VO2 max, runs,
+stress, break reminders), the figures chosen per widget; then "build and finish all three tiers" of
+`docs/ux/health.md` with mock data while the watch is away, the integration later; "improve on the timer and weather
+mods … come up with your own improvements and style". Feasibility (the brief, cited): Garmin's Personal API (official,
+Oct 2026, pull only, a key per user) for the day's figures; Bluetooth "Broadcast Heart Rate" (standard GATT 0x180D) or
+ANT+ for live heart rate; stress is not live anywhere.
+**Decision.**
+1. **A first-party native mod, off by default** (`mods/health`, crate `kurashi-mod-health`), the user's rule for new
+   features. Named Health, not Garmin: sources sit behind one trait (`Source::fetch(day)`), so a strap or another
+   vendor's API is a source, not a fork.
+2. **A demo source until the watch is connected**: a made-up year, deterministic per date, with true patterns built in
+   (late evenings cost sleep, long meeting days raise stress). Shōjiki: `demo: true` in both documents, every view and
+   the launcher say so; its history lives apart (`history-demo/`), so made-up data never mixes with real.
+   `source = "garmin"` answers `mod-health.source.pending` until it is built.
+3. **The history is one JSON file per month, not SQLite** (the brief said SQLite): a year is ~1 MB of daily records
+   with quarter-hour series, the patterns need daily aggregates only, and no native dependency enters the build. The
+   folder is 0700 and the files 0600; written only after a fetch changed something (Ma). Export (CSV/JSON) to the
+   user's Downloads; "Forget all data" removes both folders.
+4. **Two documents**: `mod.health` (the figures, `notes`/`patterns` as i18n keys with arguments — the daemon computes,
+   the views translate) changes after a fetch; `mod.health.live` (live heart rate, the nudges, the breath, privacy,
+   the view's tab) up to once a second while live heart rate runs, so a beat never resends the year.
+5. **Nudges are pure decisions** (`nudges.rs`, tested on a clock of their own): the break (synced stress younger than
+   20 min, or live heart rate over resting + margin, for the whole window), the walk, the wind-down, the morning brief.
+   Each is opt-in except the brief, rare (once a day or per cooldown), silent under do not disturb, the lock, away, a
+   video; a break owed during a meeting waits and comes when the meeting ends. Buttons act through other mods' actions
+   (`timer.start`, `nightlight.toggle`), each optional in `uses`.
+6. **Patterns count honestly**: two groups of days over 90 days, said only with n ≥ 5 on each side and a minimum
+   difference, always with the counts, never as a cause. What the shell observes (calendar minutes, use after 23:30)
+   is recorded by the mod into the history only for real data.
+7. **Ask about my week** hands the week's figures (no raw series) to the AI mod only when its provider is local
+   (`mod.ai.provider.local`); otherwise it refuses and says why.
+8. **K153**: the timer's notification client and daemon-side string catalogue moved to `kurashi-mod-kit` (health is
+   their second user); `DbusNotifier::new(icon)`, `Texts::load(root, locale, file)`.
+**Rejected.** The unofficial Connect login (breaks with Garmin's SSO; garth dead since 2026-03); pairing the watch to
+the PC over GFDI (experimental, takes the watch from the phone); SQLite (above); a core "health service" (rule 12: the
+core never names a mod); automatic theme or DND changes from stress (surprising, acts on old data).
+**Contract.** Documents `mod.health`, `mod.health.live` (fixtures `snap_mod_health.json`, `snap_mod_health_live.json`,
+held by `crates/kurashi-mod-health/tests/documents.rs`); actions `health.*` (manifest); points `profile`-free (health
+data never travels in profiles).
+
+## K169 — `svc.workspaces` says whether the screen is shared (session 37, K168 Tier 1)
+**Context.** The health mod hides its figures while the screen is shared (a call, a recording). The shell had no
+signal for it.
+**Decision.** niri's IPC reports screencasts (`CastsChanged`, `CastStartedOrChanged`, `CastStopped`; niri-ipc 26.4):
+the niri adapter keeps the casts by stream id and projects `sharing = any cast is active` (a paused OBS scene is not
+sharing). `CompositorState.sharing: Option<bool>`, `Event::Sharing`; `svc.workspaces` carries `sharing` when the
+compositor reports it and **omits it** where it cannot (sway, Hyprland) — a reader says it cannot tell instead of
+claiming nothing is shared (Shōjiki). The health mod follows `svc.workspaces` and wakes only when `sharing` changes.
+**Rejected.** A document of its own with a second compositor connection (one stream suffices); watching PipeWire for
+video nodes (needs a PipeWire client in the daemon; niri says it directly).
+**Contract.** `svc.workspaces.sharing` (PROTOCOL §"Documents").
+
+## K170 — Garmin's Personal API as health's source, built before an account could check it; a mod can say it is work in progress (session 37, I618, the user's ask)
+**Context.** The user asked for the Garmin integration to be built as far as possible while the watch is away, so that
+only the real data is left, and for the mod to be listed as unfinished. Garmin's Personal API (Oct 2026) publishes its
+paths and its token exchange ([FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/), the
+official [Python client](https://github.com/garmin/connect-personal-api-python): `client.py`, `auth.py`), not the
+shapes of its answers; the paths are Garmin Connect's own web app's.
+**Decision.**
+- **One source behind the existing trait** (`crates/kurashi-mod-health/src/garmin/`): the key from the keyring
+  (`secret-tool`, attributes `service kurashi-health account garmin-personal-api`; given once by `health.garmin.key`,
+  on standard input, never on a command line or in the config, never back to a view), exchanged for the access token
+  (a JWT; its `exp` read without verification, reused while over an hour is left, kept in memory only); nine parts a
+  day (summary, sleep, HRV, heart rate, Body Battery, stress, SpO2, VO2 max, activities); a 401 on a held token asks
+  for a new one once; 404 is "nothing that day"; 429 pauses the source (its `Retry-After`, else 1 min doubling to an
+  hour) so neither a refresh nor the backfill (one day every 20 s) hammers it; every refusal is an i18n key.
+- **The mapping is one file** (`garmin/map.rs`) that reads the field names Garmin Connect's answers are known by, with
+  likely alternatives, and leaves out what it does not find (Shōjiki: no figure is guessed). `health.garmin.sample`
+  keeps a day's raw answers (0600, the mod's folder) to check it against. Training status and recovery have no
+  published path and stay empty.
+- **Shared pieces moved to `kurashi-mod-kit` first (K153):** the AI mod's key store (`secret`, with `store`/`clear`)
+  and HTTP transport (`http`, with an empty POST and `Retry-After`); the AI mod re-exports them.
+- **Work in progress is a manifest field**, `preview = true`: the `mods` document carries `preview: true` (absent
+  otherwise), the Mods page shows a chip and the mod's page a line; the description says what is unfinished. Health
+  declares it.
+**Rejected.** Waiting for the watch (the user asked otherwise); reading the unofficial Connect login (`garth`, K168);
+a `stage` enum (`alpha`, `beta`, …): one honest flag is what the Mods page needs now.
+**Contract.** `mods` entries' `preview` (PROTOCOL, `fixtures/ipc/server/snap_mods.json`); the manifest's `preview`
+(MODS.md); `mod.health.source.garmin` (`key`, `key_page`, `unverified`, `test`), documented in docs/ux/health.md.
+

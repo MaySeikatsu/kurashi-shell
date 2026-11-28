@@ -1,12 +1,11 @@
 //! The strings the daemon itself says: a notification's title, body and buttons (the frontend translates its own copy from
-//! the `i18n` document). The catalogue is the mod's `i18n/<locale>/mod-timer.toml`, found the way kurashid finds its own
+//! the `i18n` document). The catalogue is the mod's `i18n/<locale>/<file>` (`mod-timer.toml`), found the way kurashid finds its own
 //! (`crates/kurashid/src/i18n.rs`): `$KURASHI_DATA_DIR` (set by the package's wrappers), then the source tree.
 //! The locale comes from LC_ALL, LC_MESSAGES or LANG; a string the locale lacks is English.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub const FILE: &str = "mod-timer.toml";
 const FALLBACK: &str = "en";
 
 #[derive(Clone, Debug, Default)]
@@ -14,17 +13,17 @@ pub struct Texts(BTreeMap<String, String>);
 
 impl Texts {
     /// The catalogue for `locale` over the English one. A missing file is an empty catalogue: keys then show as themselves.
-    pub fn load(i18n_root: &Path, locale: &str) -> Self {
-        let mut strings = read(i18n_root, FALLBACK);
+    pub fn load(i18n_root: &Path, locale: &str, file: &str) -> Self {
+        let mut strings = read(i18n_root, FALLBACK, file);
         if locale != FALLBACK {
-            strings.extend(read(i18n_root, locale));
+            strings.extend(read(i18n_root, locale, file));
         }
         Texts(strings)
     }
 
     /// The catalogue the daemon uses, for the locale in the environment.
-    pub fn from_env() -> Self {
-        Self::load(&i18n_root(), &locale_from_env())
+    pub fn from_env(file: &str) -> Self {
+        Self::load(&i18n_root(), &locale_from_env(), file)
     }
 
     /// `key` with each `{name}` replaced by its value; the key itself when there is no text for it.
@@ -38,9 +37,9 @@ impl Texts {
     }
 }
 
-fn read(root: &Path, locale: &str) -> BTreeMap<String, String> {
+fn read(root: &Path, locale: &str, file: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let path = root.join(locale).join(FILE);
+    let path = root.join(locale).join(file);
     let Ok(text) = std::fs::read_to_string(&path) else {
         return out;
     };
@@ -85,6 +84,8 @@ pub fn locale_from_env() -> String {
 mod tests {
     use super::*;
 
+    const FILE: &str = "mod-timer.toml";
+
     #[test]
     fn the_locale_overrides_english_and_placeholders_fill_in() {
         let dir = tempfile::tempdir().unwrap();
@@ -100,7 +101,7 @@ mod tests {
             "\"mod-timer.end.at\" = \"{time}に終了\"\n",
         )
         .unwrap();
-        let ja = Texts::load(dir.path(), "ja");
+        let ja = Texts::load(dir.path(), "ja", FILE);
         assert_eq!(
             ja.t("mod-timer.end.at", &[("time", "14:25")]),
             "14:25に終了"

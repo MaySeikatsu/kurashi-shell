@@ -1,0 +1,402 @@
+id = "health"
+name = "Health"
+description = "mods.health.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+# Health (K168, docs/ux/health.md): a watch's figures where the user works. The crate (`kurashi-mod-health`) registers
+# the documents `mod.health` (the figures) and `mod.health.live` (live heart rate, the nudges, the breath), the actions
+# `health.*`, the jobs `live` and `watch`, the island face and the launcher provider; the QML is every variant the module
+# ships (K72): the glance, the peek, the panel (Stage card and sidebar section), the desk card, the island face with its
+# expanded view, the quick tile and the clock's day marks. Off by default; the demo source until Garmin's key is given
+# (`health.garmin.key`). Work in progress (`preview`): Garmin's answers are read by a best guess until checked (I618).
+provides = [
+    "service:health",
+    "service:health.live",
+    "action:health.*",
+    "job:live",
+    "job:watch",
+    "island-face:health",
+    "widget:health",
+    "peek:health",
+    "panel:health",
+    "desk:health",
+    "slot:quick.tiles",
+    "slot:clock.expanded.daymark",
+    "launcher:health",
+]
+# The scene the nudges respect (idle, lock, do not disturb, the night light; screen sharing from `svc.workspaces`, K169); the calendar's time for breaks that fit
+# the day; the weather for the walk and the morning brief; a timer for the break and the walk; the warm light for the
+# wind-down; the AI mod, only with a local provider, for "Ask about my week". Each of the other mods is optional.
+uses = [
+    "doc:svc.idle",
+    "doc:runtime.lock",
+    "doc:svc.notifications",
+    "doc:svc.nightlight",
+    "doc:svc.workspaces",
+    "action:nightlight.toggle",
+    "doc:mod.calendar?",
+    "doc:mod.weather?",
+    "action:timer.start?",
+    "doc:mod.ai?",
+    "action:ai.ask?",
+]
+# The reminders are notifications on the session bus; the history is in the mod's own folders.
+capabilities = ["dbus:session", "fs:scoped", "network", "secrets", "exec:secret-tool"]
+cost = "low"
+icon = "monitor_heart"
+# K170: work in progress — Garmin's answers are read by a best guess until checked with a real account (I618); live heart
+# rate from the watch is still to come (I619).
+preview = true
+
+[[setting]]
+key = "source"
+type = "enum"
+default = "demo"
+choices = ["demo", "garmin"]
+label = "mods.health.source"
+help = "mods.health.source.help"
+
+[[setting]]
+key = "glance"
+type = "list"
+default = ["hr", "body_battery"]
+choices = ["hr", "body_battery", "stress", "sleep_score", "sleep_duration", "resting_hr", "hrv", "steps", "vo2max", "spo2", "respiration", "training_status", "last_activity"]
+label = "mods.health.glance"
+help = "mods.health.glance.help"
+
+[[setting]]
+key = "card"
+type = "list"
+default = ["sleep_score", "body_battery", "stress", "resting_hr", "hrv", "steps"]
+choices = ["hr", "body_battery", "stress", "sleep_score", "sleep_duration", "resting_hr", "hrv", "steps", "vo2max", "spo2", "respiration", "training_status", "last_activity"]
+label = "mods.health.card"
+help = "mods.health.card.help"
+
+[[setting]]
+key = "live_auto"
+type = "bool"
+default = false
+label = "mods.health.live_auto"
+help = "mods.health.live_auto.help"
+
+[[setting]]
+key = "live_hours"
+type = "string"
+default = "09:00-17:00"
+label = "mods.health.live_hours"
+help = "mods.health.live_hours.help"
+
+[[setting]]
+key = "breaks"
+type = "bool"
+default = false
+label = "mods.health.breaks"
+help = "mods.health.breaks.help"
+
+[[setting]]
+key = "break_stress"
+type = "int"
+default = 60
+range = [40, 90]
+label = "mods.health.break_stress"
+help = "mods.health.break_stress.help"
+advanced = true
+
+[[setting]]
+key = "break_minutes"
+type = "int"
+default = 30
+range = [10, 120]
+unit = "min"
+label = "mods.health.break_minutes"
+help = "mods.health.break_minutes.help"
+advanced = true
+
+[[setting]]
+key = "break_hr_margin"
+type = "int"
+default = 20
+range = [10, 50]
+unit = "bpm"
+label = "mods.health.break_hr_margin"
+help = "mods.health.break_hr_margin.help"
+advanced = true
+
+[[setting]]
+key = "break_cooldown"
+type = "int"
+default = 90
+range = [30, 240]
+unit = "min"
+label = "mods.health.break_cooldown"
+help = "mods.health.break_cooldown.help"
+advanced = true
+
+[[setting]]
+key = "brief"
+type = "bool"
+default = true
+label = "mods.health.brief"
+help = "mods.health.brief.help"
+
+[[setting]]
+key = "walk"
+type = "bool"
+default = false
+label = "mods.health.walk"
+help = "mods.health.walk.help"
+
+[[setting]]
+key = "walk_steps"
+type = "int"
+default = 4000
+range = [1000, 10000]
+label = "mods.health.walk_steps"
+help = "mods.health.walk_steps.help"
+advanced = true
+
+[[setting]]
+key = "winddown"
+type = "bool"
+default = false
+label = "mods.health.winddown"
+help = "mods.health.winddown.help"
+
+[[setting]]
+key = "bedtime"
+type = "string"
+default = "23:00"
+label = "mods.health.bedtime"
+help = "mods.health.bedtime.help"
+
+[[setting]]
+key = "daymarks"
+type = "bool"
+default = true
+label = "mods.health.daymarks"
+help = "mods.health.daymarks.help"
+
+[[setting]]
+key = "hide_when_sharing"
+type = "bool"
+default = true
+label = "mods.health.hide_when_sharing"
+help = "mods.health.hide_when_sharing.help"
+
+[[setting]]
+key = "max_hr"
+type = "int"
+default = 190
+range = [120, 230]
+unit = "bpm"
+label = "mods.health.max_hr"
+help = "mods.health.max_hr.help"
+advanced = true
+
+[[setting]]
+key = "refresh"
+type = "int"
+default = 15
+range = [5, 60]
+unit = "min"
+label = "mods.health.refresh"
+help = "mods.health.refresh.help"
+advanced = true
+
+[[setting]]
+key = "keep_days"
+type = "int"
+default = 0
+range = [0, 3650]
+unit = "d"
+label = "mods.health.keep_days"
+help = "mods.health.keep_days.help"
+advanced = true
+
+[[setting]]
+key = "backfill_days"
+type = "int"
+default = 365
+range = [30, 730]
+unit = "d"
+label = "mods.health.backfill_days"
+help = "mods.health.backfill_days.help"
+advanced = true
+
+# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[action]]
+id = "health.refresh"
+label = "mod-health.action.refresh"
+icon = "sync"
+command = "health sync"
+no_args = true
+
+[[action]]
+id = "health.live"
+label = "mod-health.action.live"
+icon = "monitor_heart"
+command = "live heart rate"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "health.show"
+label = "mod-health.action.show"
+icon = "monitor_heart"
+command = "health"
+  [[action.arg]]
+  name = "tab"
+  type = "enum"
+  choices = ["today", "sleep", "training", "trends", "week"]
+  optional = true
+  [[action.arg]]
+  name = "activity"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "health.breath.start"
+label = "mod-health.action.breath"
+icon = "air"
+command = "breathe"
+  [[action.arg]]
+  name = "pattern"
+  type = "enum"
+  choices = ["even", "box", "478"]
+  optional = true
+  [[action.arg]]
+  name = "rounds"
+  type = "int"
+  range = [1, 20]
+  optional = true
+
+[[action]]
+id = "health.breath.stop"
+label = "mod-health.action.breath_stop"
+
+[[action]]
+id = "health.break.snooze"
+label = "mod-health.action.snooze"
+  [[action.arg]]
+  name = "minutes"
+  type = "int"
+  range = [5, 240]
+  optional = true
+
+[[action]]
+id = "health.break.off"
+label = "mod-health.action.break_off"
+
+[[action]]
+id = "health.break.dismiss"
+label = "mod-health.action.dismiss"
+
+[[action]]
+id = "health.break.pause"
+label = "mod-health.action.pause"
+
+[[action]]
+id = "health.walk.go"
+label = "mod-health.action.walk_go"
+
+[[action]]
+id = "health.winddown.warm"
+label = "mod-health.action.warm"
+
+[[action]]
+id = "health.brief.show"
+label = "mod-health.action.brief"
+icon = "wb_twilight"
+command = "morning brief"
+no_args = true
+
+[[action]]
+id = "health.brief.dismiss"
+label = "mod-health.action.dismiss"
+
+[[action]]
+id = "health.walk.dismiss"
+label = "mod-health.action.dismiss"
+
+[[action]]
+id = "health.winddown.dismiss"
+label = "mod-health.action.dismiss"
+
+[[action]]
+id = "health.privacy"
+label = "mod-health.action.privacy"
+icon = "visibility_off"
+command = "hide health"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "health.forget"
+label = "mod-health.action.forget"
+
+[[action]]
+id = "health.export"
+label = "mod-health.action.export"
+  [[action.arg]]
+  name = "format"
+  type = "enum"
+  choices = ["csv", "json"]
+  optional = true
+
+# Garmin's Personal API (I618): the key the user made on Garmin Connect's website goes to the keyring, never the config.
+[[action]]
+id = "health.garmin.key"
+label = "mod-health.action.garmin_key"
+icon = "key"
+  [[action.arg]]
+  name = "key"
+  type = "string"
+
+[[action]]
+id = "health.garmin.test"
+label = "mod-health.action.garmin_test"
+icon = "wifi_tethering"
+no_args = true
+
+[[action]]
+id = "health.garmin.forget_key"
+label = "mod-health.action.garmin_forget_key"
+icon = "key_off"
+no_args = true
+
+# A day's raw answers, kept private in the mod's data folder: what the mapping is checked against (I618).
+[[action]]
+id = "health.garmin.sample"
+label = "mod-health.action.garmin_sample"
+icon = "data_object"
+  [[action.arg]]
+  name = "date"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "health.ask"
+label = "mod-health.action.ask"
+icon = "smart_toy"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+
+[[menu]]
+at = "module"
+action = "health.live"
+
+[[menu]]
+at = "module"
+action = "health.breath.start"
+
+[[menu]]
+at = "module"
+action = "health.privacy"

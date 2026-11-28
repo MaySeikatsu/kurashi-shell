@@ -15,6 +15,7 @@ kurashi = ">=0.1"
 provides = ["widget:media", "island-face:media", "panel:media", "service:mpris", "action:media.*"]
 capabilities = ["dbus:session", "network"]   # declared, shown in Settings
 cost = "low"                                   # resource hint shown in the Mods page
+preview = true                                 # optional (K170): work in progress — a chip on the Mods page; the description says what
 
 [[setting]]
 key = "show_art"

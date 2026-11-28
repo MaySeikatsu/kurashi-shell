@@ -2,19 +2,19 @@
 //! job ends timers with no view open, its notice buttons come back as signals, and a restart announces what passed.
 //! Time is paused: the job's sleeps and the clock the mod reads advance together.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kurashi_mod_api::{
     ActionError, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, Registration, Settings, Values,
 };
-use kurashi_mod_timer::notify::{BoxFut, Notice, Notifier, Signal};
+use kurashi_mod_timer::notify::Recorder as Server;
 use kurashi_mod_timer::shared::Clock;
 use kurashi_mod_timer::texts::Texts;
 use kurashi_mod_timer::{TimerMod, store};
 use serde_json::{Value, json};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::watch;
 
 /// Wall-clock milliseconds: a base, plus the paused tokio time, plus a skew the test adds while "the daemon is down".
 #[derive(Clone)]
@@ -47,54 +47,6 @@ impl Wall {
     }
 }
 
-/// The notification server, as the job sees it: every notice shown is kept, and the test sends the buttons back.
-#[derive(Default)]
-struct Server {
-    shown: Mutex<Vec<Notice>>,
-    next: AtomicU32,
-    signal_tx: Mutex<Option<mpsc::UnboundedSender<Signal>>>,
-}
-
-impl Server {
-    fn shown(&self) -> Vec<Notice> {
-        self.shown.lock().unwrap().clone()
-    }
-
-    fn press(&self, id: u32, key: &str) {
-        let tx = self.signal_tx.lock().unwrap();
-        tx.as_ref()
-            .expect("the job listens")
-            .send(Signal::Invoked {
-                id,
-                key: key.into(),
-            })
-            .unwrap();
-    }
-
-    /// `NotificationClosed` for `id`: the toast expired, while the centre still holds the item.
-    fn close(&self, id: u32) {
-        let tx = self.signal_tx.lock().unwrap();
-        tx.as_ref()
-            .expect("the job listens")
-            .send(Signal::Closed { id })
-            .unwrap();
-    }
-}
-
-impl Notifier for Server {
-    fn show(&self, notice: Notice) -> BoxFut<Option<u32>> {
-        self.shown.lock().unwrap().push(notice);
-        let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
-        Box::pin(async move { Some(id) })
-    }
-
-    fn signals(&self) -> mpsc::UnboundedReceiver<Signal> {
-        let (tx, rx) = mpsc::unbounded_channel();
-        *self.signal_tx.lock().unwrap() = Some(tx);
-        rx
-    }
-}
-
 #[derive(Default)]
 struct Faces {
     updates: Mutex<Vec<FaceUpdate>>,
@@ -120,13 +72,7 @@ struct Enabled {
 
 impl Enabled {
     fn action(&self, id: &str, args: Value) -> Result<Option<Value>, ActionError> {
-        let handler = self
-            .regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
-                _ => None,
-            })
+        let handler = Registration::action(&self.regs, id)
             .unwrap_or_else(|| panic!("action {id} is registered"));
         futures_block_on(handler(args))
     }
@@ -134,14 +80,7 @@ impl Enabled {
     /// The document as a view sees it now: the registered service runs (as it does while a view subscribes) and its
     /// last publish is read. The first publish comes at once; the test lets the service run before it reads.
     async fn document(&self) -> Value {
-        let run = self
-            .regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Service { id, run, .. } if id == "timer" => Some(run.clone()),
-                _ => None,
-            })
-            .expect("the document is registered");
+        let run = Registration::service(&self.regs, "timer").expect("the document is registered");
         let last = Arc::new(Mutex::new(Value::Null));
         let slot = last.clone();
         let publish: kurashi_mod_api::Publish = Arc::new(move |v| *slot.lock().unwrap() = v);
@@ -216,7 +155,11 @@ fn module(path: &std::path::Path, wall: &Wall, server: &Arc<Server>) -> TimerMod
         path.to_path_buf(),
         wall.clock(),
         server.clone(),
-        Texts::load(&kurashi_mod_timer::texts::i18n_root(), "en"),
+        Texts::load(
+            &kurashi_mod_timer::texts::i18n_root(),
+            "en",
+            kurashi_mod_timer::texts::FILE,
+        ),
     )
 }
 

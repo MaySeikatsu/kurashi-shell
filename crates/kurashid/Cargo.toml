@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 # W90 (B147, K157): jemalloc gives freed memory back; its configuration is in .cargo/config.toml (crate::alloc).
 tikv-jemallocator = "0.6"
 tikv-jemalloc-ctl = "0.6"
@@ -37,6 +38,7 @@ kurashi-mod-lyrics = { path = "../kurashi-mod-lyrics" }
 kurashi-mod-calendar = { path = "../kurashi-mod-calendar" }
 kurashi-mod-ai = { path = "../kurashi-mod-ai" }
 kurashi-mod-timer = { path = "../kurashi-mod-timer" }
+kurashi-mod-health = { path = "../kurashi-mod-health" }
 kurashi-mod-handwriting = { path = "../kurashi-mod-handwriting" }
 kurashi-mod-terminal = { path = "../kurashi-mod-terminal" }
 kurashi-mod-sessions = { path = "../kurashi-mod-sessions" }

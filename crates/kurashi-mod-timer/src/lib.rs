@@ -6,14 +6,20 @@
 pub mod actions;
 mod job;
 pub mod model;
-pub mod notify;
 mod service;
 pub mod settings;
 pub mod shared;
 pub mod store;
-pub mod texts;
 
 use std::path::PathBuf;
+
+pub use kurashi_mod_kit::notify;
+
+/// The timer's daemon-side strings (K153: the catalogue reader is the kit's).
+pub mod texts {
+    pub use kurashi_mod_kit::texts::{Texts, i18n_root, locale_from_env};
+    pub const FILE: &str = "mod-timer.toml";
+}
 use std::sync::Arc;
 
 use kurashi_mod_api::{FaceSpec, ModCtx, ModError, NativeMod};
@@ -37,7 +43,7 @@ impl TimerMod {
         Self {
             state_path: None,
             clock: shared::system_clock(),
-            notifier: Arc::new(notify::DbusNotifier),
+            notifier: Arc::new(notify::DbusNotifier::new("alarm-symbolic")),
             texts: None,
         }
     }
@@ -69,17 +75,14 @@ impl NativeMod for TimerMod {
     }
 
     fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
-        let face = ctx.face(
-            "timer",
-            FaceSpec {
-                transient: false,
-                ttl_s: 0,
-            },
-        )?;
+        let face = ctx.face("timer", FaceSpec::RELEVANCE)?;
         let settings = ctx.settings().clone();
         let cfg = Cfg::read(&settings);
         let path = self.state_path.clone().unwrap_or_else(store::default_path);
-        let texts = self.texts.clone().unwrap_or_else(texts::Texts::from_env);
+        let texts = self
+            .texts
+            .clone()
+            .unwrap_or_else(|| texts::Texts::from_env(texts::FILE));
         let loaded = store::load(&path);
         let shared = Arc::new(Shared::new(
             path,

@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 chrono.workspace = true
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }

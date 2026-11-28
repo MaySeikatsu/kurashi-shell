@@ -8,6 +8,34 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-11-28
+
+### Breaking
+- **Profiles:** a hand-written profile in `~/.config/kurashi/profiles/` now loads as a snapshot. Add
+  `[_profile]` with `kind = "overlay"` to keep the old behaviour. Profiles saved before this version carry no wallpaper
+  and no packs: save them again.
+
+### Added
+- **Health, a new mod (off by default).** Your watch's figures where you work: heart rate (live when you switch it on,
+  or during desk hours), last night's sleep, stress and Body Battery through the day on one ribbon, HRV, VO2 max and
+  your runs with their route, 28-day trends. Choose the figures for the bar and the cards in Settings or from the
+  module's menu. Every figure says how old it is.
+- Health's gentle side: a **morning brief** on your first return to the PC (last night, your energy, the weather, your
+  first event), **break reminders** that wait for a meeting to end (opt-in), a **guided breath** on the Island,
+  **walk** suggestions on dry afternoons and a **wind-down** with the warm light (both opt-in), sleep dots on the
+  clock's calendar, and launcher answers (`sleep`, `hrv`, `last run`, `breathe`).
+- Health's week: this week against the last, stress by weekday, and **patterns** counted from your own history (always
+  with how many days, never as a cause); **Ask about my week** goes to the AI mod only with a model on this computer.
+- Health keeps a private history (yours only, exportable as CSV or JSON, "Forget all data" removes it) and hides its
+  figures while the screen is shared (niri) or when you hide them.
+- Until a Garmin watch is connected, Health shows a **demo** year, marked as demo everywhere.
+- **Health reads Garmin Connect (work in progress).** Make a Personal API key on Garmin Connect's website, paste it in
+  the health panel ("Use my Garmin…"): the key goes to your keyring, the source switches to Garmin, and the day's
+  figures, sleep, HRV, VO2 max and runs come from your account. Until it has been checked with a real account, a figure
+  it cannot find is left out; `health.garmin.sample` keeps a day of Garmin's raw answers to check against.
+- A mod can say it is **work in progress** (`preview = true` in its manifest): the Mods page and its page say so.
+- `svc.workspaces` says whether the screen is being shared (niri).
+
 ### Changed
 - **Profiles restore the whole shell.** A profile you save is a snapshot: loading it — here or on another machine —
   sets every setting it covers, and a setting it does not name goes back to the look's value or the default instead of
@@ -17,9 +45,6 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   bring back (a picture that is not on this machine). Bundled profiles still change only what they set.
 - **Export carries everything.** Values for one output and places are no longer left out; a place in your home folder is
   written as `~/…`.
-- **Breaking (profiles):** a hand-written profile in `~/.config/kurashi/profiles/` now loads as a snapshot. Add
-  `[_profile]` with `kind = "overlay"` to keep the old behaviour. Profiles saved before this version carry no wallpaper
-  and no packs: save them again.
 - Mods: a new point `profile:<name>` (`ModCtx::profile`) for state of a mod's own that a saved profile carries.
 
 ## [0.5.0] — 2026-11-17

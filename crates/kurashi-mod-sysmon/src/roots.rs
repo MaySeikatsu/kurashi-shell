@@ -122,20 +122,10 @@ pub fn name_of(path: &Path) -> &str {
     path.file_name().and_then(|n| n.to_str()).unwrap_or("")
 }
 
-/// The language of the session, as the daemon's i18n reads it (`kurashid::i18n::locale_from_env`): the first of
-/// `LC_ALL`, `LC_MESSAGES`, `LANG` that is set, cut at `_`, `.` or `@`; `C` and `POSIX` are English.
+/// The language of the session, as the daemon's i18n reads it: the first of `LC_ALL`, `LC_MESSAGES`, `LANG` that is
+/// set, cut at `_`, `.` or `@`; `C` and `POSIX` are English.
 pub fn language_from_env() -> String {
-    let raw = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find(|v| !v.is_empty())
-        .unwrap_or_default();
-    let lang = raw.split(['_', '.', '@']).next().unwrap_or("");
-    if lang.is_empty() || lang == "C" || lang == "POSIX" {
-        "en".into()
-    } else {
-        lang.to_ascii_lowercase()
-    }
+    kurashi_mod_kit::texts::locale_from_env()
 }
 
 /// `applications/` under the user's data home, then under each XDG data dir (the freedesktop lookup order).

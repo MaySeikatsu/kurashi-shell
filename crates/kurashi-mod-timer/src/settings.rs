@@ -22,19 +22,9 @@ pub struct Cfg {
 
 impl Cfg {
     pub fn read(settings: &Settings) -> Self {
-        let int = |key: &str, default: u64, min: u64, max: u64| -> u64 {
-            settings
-                .get(key)
-                .and_then(|v| v.as_u64())
-                .filter(|n| (min..=max).contains(n))
-                .unwrap_or(default)
-        };
-        let flag = |key: &str, default: bool| -> bool {
-            settings
-                .get(key)
-                .and_then(|v| v.as_bool())
-                .unwrap_or(default)
-        };
+        let int =
+            |key: &str, default: u64, min: u64, max: u64| settings.int(key, default, min..=max);
+        let flag = |key: &str, default: bool| settings.flag(key, default);
         let presets = settings
             .get("presets")
             .and_then(|v| v.as_str().map(parse_presets))

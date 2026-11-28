@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 kurashi-theme = { path = "../kurashi-theme" }
 material-colors = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }

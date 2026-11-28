@@ -276,6 +276,14 @@ pub struct FaceSpec {
     pub ttl_s: u32,
 }
 
+impl FaceSpec {
+    /// A face shown while its relevance is above zero (most mods' faces).
+    pub const RELEVANCE: FaceSpec = FaceSpec {
+        transient: false,
+        ttl_s: 0,
+    };
+}
+
 /// What a face handle asks of the daemon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaceUpdate {
@@ -557,6 +565,24 @@ pub enum Registration {
     },
 }
 
+impl Registration {
+    /// The handler `regs` registered for action `id` (a mod's behaviour tests call it as the daemon would).
+    pub fn action(regs: &[Registration], id: &str) -> Option<ActionFn> {
+        regs.iter().find_map(|r| match r {
+            Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
+            _ => None,
+        })
+    }
+
+    /// The service `regs` registered for document `id` (without its `mod.` prefix).
+    pub fn service(regs: &[Registration], id: &str) -> Option<ServiceFn> {
+        regs.iter().find_map(|r| match r {
+            Registration::Service { id: i, run, .. } if i == id => Some(run.clone()),
+            _ => None,
+        })
+    }
+}
+
 /// A host process a mod declared (K38): taken with [`ModCtx::take_hosts`], like a background job. The daemon runs
 /// `spec` when the mod starts it, and writes the state to `state`, which the mod's handle reads.
 pub struct HostDecl {
@@ -636,6 +662,25 @@ impl Settings {
 
     pub fn get(&self, key: &str) -> Option<Value> {
         self.rx.borrow().get(key).cloned()
+    }
+
+    /// A switch, or `default` when unset or not a bool.
+    pub fn flag(&self, key: &str, default: bool) -> bool {
+        self.get(key).and_then(|v| v.as_bool()).unwrap_or(default)
+    }
+
+    /// A whole number inside `range`, or `default` when unset or outside it (Settings refuses such a value, so only a
+    /// hand-edited file gets one here).
+    pub fn int(&self, key: &str, default: u64, range: std::ops::RangeInclusive<u64>) -> u64 {
+        self.get(key)
+            .and_then(|v| v.as_u64())
+            .filter(|n| range.contains(n))
+            .unwrap_or(default)
+    }
+
+    /// A text setting, `None` when unset or not a string.
+    pub fn text(&self, key: &str) -> Option<String> {
+        self.get(key).and_then(|v| v.as_str().map(String::from))
     }
 
     /// The source that forces `key`, or `None` when the configuration does not force it. Read from the feed now;

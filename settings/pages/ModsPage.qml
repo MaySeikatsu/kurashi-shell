@@ -282,6 +282,11 @@ Flickable {
                                 visible: entry.mod.shadows_bundled === true
                                 text: I18n.tr("settings.ui.mod_shadows")
                             }
+                            // K170: work in progress, said in words beside the state.
+                            Chip {
+                                visible: entry.mod.preview === true
+                                text: I18n.tr("settings.ui.mod_preview")
+                            }
                         }
                         Label {
                             visible: text !== ""

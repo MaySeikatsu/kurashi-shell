@@ -55,3 +55,4 @@ Ideas deliberately left out, each a BACKLOG row.
 | Layout: draw modes, visibility, bars on every edge | [layout.md](layout.md) | agreed · cards W43-layout, W44-* |
 | Modules and edge modules | [edge-modules.md](edge-modules.md) | agreed · cards W44-*, W45-* |
 | Timer and pomodoro mod | [timer.md](timer.md) | agreed · card W43-timer |
+| Health mod (Garmin first) | [health.md](health.md) | draft · decisions in, spike next (Venu 4) |

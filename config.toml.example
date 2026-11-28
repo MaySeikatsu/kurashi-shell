@@ -2276,6 +2276,100 @@
 # next_letter = true
 #
 
+# [mods.health]
+#
+# Health — Your watch's figures where you work: heart rate, sleep, stress, energy and runs, with
+# gentle breaks, a morning brief and the patterns of your weeks. Still in the works: Garmin Connect
+# is read by a best guess until checked with a real account, and live heart rate from the watch is
+# to come.
+#
+# Source — Where the figures come from. Demo shows a made-up person's year, marked as demo
+# everywhere. Garmin reads your Garmin Connect account with a Personal API key you make on Garmin
+# Connect's website (work in progress: its figures are read by a best guess until checked with a
+# real account).
+#   choices: "demo" | "garmin"
+# source = "demo"
+#
+# In the bar, in this order — Up to three figures for the bar module. The module's menu changes
+# them too.
+#   choices: "hr" | "body_battery" | "stress" | "sleep_score" | "sleep_duration" | "resting_hr" | "hrv" | "steps" | "vo2max" | "spo2" | "respiration" | "training_status" | "last_activity"
+# glance = ["hr", "body_battery"]
+#
+# On the cards, in this order — The figures the desktop card and the hover card show.
+#   choices: "hr" | "body_battery" | "stress" | "sleep_score" | "sleep_duration" | "resting_hr" | "hrv" | "steps" | "vo2max" | "spo2" | "respiration" | "training_status" | "last_activity"
+# card = ["sleep_score", "body_battery", "stress", "resting_hr", "hrv", "steps"]
+#
+# Live heart rate during desk hours — Listens on its own while you use the PC in these hours.
+# Start Broadcast Heart Rate on the watch; it costs the watch's battery.
+# live_auto = false
+#
+# Desk hours — From–to, as 09:00-17:00.
+# live_hours = "09:00-17:00"
+#
+# Break reminders — A quiet notification when stress or your heart rate at the desk stayed high
+# for a while. Never during Do Not Disturb, a video or a meeting.
+# breaks = false
+#
+# Stress that counts as high — Garmin's stress, 0–100. 60 is the middle of its medium band.
+#   range: 40..=90
+# break_stress = 60
+#
+# For how long — How long the signal must hold before a reminder.
+#   range: 10..=120 · unit: min
+# break_minutes = 30
+#
+# Heart rate above resting — With live heart rate: how far above your resting heart rate counts as
+# high at the desk.
+#   range: 10..=50 · unit: bpm
+# break_hr_margin = 20
+#
+# At most once every — The shortest time between two reminders.
+#   range: 30..=240 · unit: min
+# break_cooldown = 90
+#
+# Morning brief — When you first come to the PC in the morning: last night, your energy, the
+# weather and your first event, once.
+# brief = true
+#
+# Walk suggestions — Once on an afternoon with few steps and a dry hour ahead.
+# walk = false
+#
+# Fewer steps than — Below this by the afternoon, a walk is suggested.
+#   range: 1000..=10000
+# walk_steps = 4000
+#
+# Wind-down — Half an hour before bedtime (an hour after a poor night): a note, and the warm light
+# if you want it.
+# winddown = false
+#
+# Bedtime — As 23:00.
+# bedtime = "23:00"
+#
+# Sleep on the calendar — A small dot for each night's sleep score under the days of the clock's
+# month.
+# daymarks = true
+#
+# Hide while sharing the screen — The figures read ••• while the screen is shared. The shell
+# cannot tell yet when it is shared: until then, use Hide health figures.
+# hide_when_sharing = true
+#
+# Maximum heart rate — For the heart-rate zones.
+#   range: 120..=230 · unit: bpm
+# max_hr = 190
+#
+# Fetch every — How often new figures are fetched while a view or a reminder needs them.
+#   range: 5..=60 · unit: min
+# refresh = 15
+#
+# Keep history for — Days of history to keep. 0 keeps everything.
+#   range: 0..=3650 · unit: d
+# keep_days = 0
+#
+# Fetch history back — How far back the first connection fetches, a day at a time.
+#   range: 30..=730 · unit: d
+# backfill_days = 365
+#
+
 # [mods.lyrics]
 #
 # Lyrics — Synced lyrics for the song that plays: in the media card, in the bar and on the desk.

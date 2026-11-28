@@ -238,7 +238,7 @@ async fn run(target: Target, hub: Arc<Hub>, mut refresh: mpsc::UnboundedReceiver
                     Event::Workspaces(w) => state.workspaces = w,
                     Event::Windows(w) => state.windows = w,
                     Event::Overview(o) => state.overview_open = o,
-                    Event::Keyboard(_) => continue,
+                    Event::Keyboard(_) | Event::Sharing(_) => continue,
                     Event::Resync => {
                         if let Ok(s) = compositor.snapshot().await {
                             state = s;

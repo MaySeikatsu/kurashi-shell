@@ -17,6 +17,72 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-28 — session 37, part 3 (machine A): Garmin's Personal API, work in progress (K170) — on a branch, no PR
+**State.** Unchanged from part 2 below, plus this on **`feat/s37-health`**: the user asked to build the Garmin source
+"as far as possible, so that we just have the API data open", and to list the mod as work in progress.
+**Done.** K170: the Garmin source (`crates/kurashi-mod-health/src/garmin/`: key in the keyring, token exchange, nine
+parts a day, 401/403/404/429/5xx/offline, a rate-limit pause, the mapping in `map.rs` by best guess, `health.garmin.sample`
+for raw answers), actions `health.garmin.key|test|forget_key|sample`, the panel's connect card (`Connect.qml`, `Field.qml`
+shared with the week's question), `mod.health.source.garmin`; the key store and HTTP transport moved from the AI mod to
+`kurashi-mod-kit`; the manifest's `preview = true` → `mods[].preview` → a chip on the Mods page and a line on the mod's
+page; health declares it. Strings en/ja.
+**Verified.** `just check` green (1622 tests); suites health (22 checks, a Garmin step added), AI, Settings, mod
+editor green; seen on nested niri (kami light): the connect card, the Mods page chip, the mod page's line. The merge
+set was not run again after part 2's run (the change since is the health mod, the kit, the AI mod's imports and two
+Settings rows; their suites ran).
+**Next steps (in order).** 1. With the watch and a key: `kurashi act health.garmin.key '{"key":"…"}'` (or the panel),
+then `kurashi act health.garmin.sample` and correct `garmin/map.rs` against `~/.local/share/kurashi/health/garmin-sample/<date>/`
+(I618). 2. I619 (live heart rate: Bluetooth or ANT+). 3. Part 2's steps 3–4. New rows: I628 (weather/lyrics/calendar onto
+the kit's HTTP), I629 (one shared text field).
+
+---
+
+## 2026-11-26 — session 37, part 2 (machine A): the health mod (K168, K169) — on a branch, no PR
+**State.** `main` = 0.5.0 (`v0.5.0` tagged). Two branches of this session, both **without a PR** (none was asked for);
+each branches from `main` and they do not depend on each other:
+- **`feat/s37-profiles`**: profiles as snapshots (K167); its own handover entry is on that branch (part 1).
+- **`feat/s37-health`** (this entry): the health mod, its views, K169's screen-sharing signal, and a clone clean-up.
+No version bump (K151: at the PR; the changelog's Unreleased holds it). `just gate` was **not** run (no PR).
+**What was done.** The user asked whether a Garmin watch's data could live in the shell (live heart rate, sleep,
+VO2max, runs, stress, break reminders, a configurable widget), then, with the watch away, to "build it as far as you
+can with mock data" and finish all three tiers of `docs/ux/health.md`; their choices: Venu 4, live HR on demand with
+desk hours, breaks opt-in, local history. Mid-run: health should not copy the timer's or the weather's style (both are
+due a redesign). Built, all on a deterministic demo source that marks itself everywhere (Shōjiki):
+- `crates/kurashi-mod-health` (K168): sources (`demo`; `garmin` answers "pending"), history as private JSON month files
+  with export (CSV/JSON), forget and retention, insights (zones, notes, 28-day trends, the week with verdicts, patterns
+  from n ≥ 5 a side), nudges (break when stress stays high, owed through a meeting and given when it ends; walk;
+  wind-down; morning brief on unlock), breathing exercise, figures hidden while the screen is shared, `health.ask`
+  through a local AI provider only, launcher rows. Two documents: `mod.health` and `mod.health.live`.
+- `kurashi-mod-kit` (new crate): texts from i18n, notifications with buttons, now also the xorshift generator and a
+  recording notifier for tests. The timer uses it.
+- Views (W100, an Opus agent, reviewed and fixed by the lead): glance, peek, panel (Today, Sleep, Training, Trends,
+  Week), Island face and card, desk card, quick tile, day marks on the clock.
+- K169: `svc.workspaces.sharing` from niri's casts; `null` on sway and Hyprland (I620).
+- kurashid starts the mods after the core's documents (a race left a mod's `uses` unmet).
+- The clone ratchet had risen by 26: shared now are `Settings::flag/int/text`, `FaceSpec::RELEVANCE`,
+  `Registration::action/service`, `notify::Recorder`, `rng::Rng`, `locale_from_env` (daemon, sysmon, kit) and
+  `CompositorState::without_casts`; 787 windows, baseline lowered.
+**Verified.** `just check` green (1613 tests). The health crate: 29 behaviour and document tests on a paused clock.
+`just suites --changed main` (76 suites): `mods/health/test-health.sh` green (19 checks); red alone and known on `main`:
+B92 (quick-modules), B145 (timer glance clicks, sysmon, calendar Escape, terminal, webdock dock), I579 (mods-live);
+`test-pen` and `webdock/test-card` failed once and passed when run again (I185/I308, I578). Views seen in the agent's nested-niri shots
+(kami and sekai, light and dark, ja); 87 shots kept locally in `mods/health/shots/review/` (gitignored).
+**Left in the workspace.** The two branches above; stale branches deleted, the four with unique commits kept
+(feat/s20-webdock-adblock, perf/s26-pen, proto/s27-edges, proto/s29-block-corners); remote branches untouched. W100's
+worktree and build dir removed; `just sweep` ran (target 134 G); 61 G free (the disk is at 97 %).
+**Next steps (in order).**
+1. The user tries the health mod (Mods → Health on; demo data) and says what to change.
+2. When the watch is back: I619 first (does the Venu 4 broadcast heart rate over Bluetooth, or ANT+ only?), then I618
+   (the Personal API source: key in libsecret, 24 h token, paced backfill), then I621 (check the observed patterns).
+3. When the user wants them merged: one PR per branch or one together, MINOR bump (0.6.0), `just gate`.
+4. Then session 36's next steps 2–3 (the parked structure session first), unchanged.
+**Open decisions for the user.** Whether profiles and health go to `main` as one PR or two. I624 (the glance's own
+"Show…" menu). The earlier ones stand (I611, the program question, the unread `docs/ux/mod-catalogue.md`).
+New rows: I618–I626, B161 (niri sandbox writes to the real `~/Downloads`), B162 (a view never re-asks a document whose
+subscription failed).
+
+---
+
 ## 2026-11-26 — session 37 (machine A): profiles as snapshots (K167) — on a branch, no PR
 **State.** `main` = 0.5.0 (PR #64 merged, `v0.5.0` tagged). This session's work is on **`feat/s37-profiles`**
 (commit `2b477af1` + this entry), **no PR**: the user asked for the fix first and said it "doesn't deserve its own PR

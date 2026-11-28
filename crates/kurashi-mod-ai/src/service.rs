@@ -405,7 +405,7 @@ impl Shared {
 async fn key_of(e: &Engine, p: &Provider) -> Result<Option<ApiKey>, (&'static str, String)> {
     key::lookup(&p.key, e.deps.secrets.as_ref(), &e.deps.env)
         .await
-        .map_err(|err| (err.reason(), p.key.describe()))
+        .map_err(|err| (key::reason(&err), p.key.describe()))
 }
 
 fn note(e: &Engine, p: &Provider, ok: bool, reason: &'static str, detail: String) {
