@@ -216,8 +216,12 @@ sheet and dock suites count 0 frames). The compositor-side focus of the window i
   notifications cards link to their settings (`SettingsLink`); the other surfaces: CONTRACT-CHANGE 830
 - [x] the screen card's strips pick the edge; the radio row gone
 - [x] Settings takes the keys on open (the list; typing searches at once)
-- [ ] settings suites green alone; suites naming moved pages updated
-- [ ] niri shots old/new: sidebar, Layout, Appearance, Effects, Quick settings, Sidebars, a search with an Advanced hit, ja
+- [x] settings suites green alone: `settings/test.sh` (1288 s alone), `test-groups`, `test-mod-editor`, `test-texture`,
+  `test-dock` (after the focus fix), `frontend/test-stage` (the island card's link adds a tab stop); `test-sheet` follows
+  the pen to Effects and waits for the sheet's first drawing — its last run was not made (the disk fell under 15 G)
+- [x] niri shots old/new: sidebar, Layout, Appearance, Effects, Quick settings, Sidebars, Windows, Island (+ its More
+  settings), a search with Advanced hits, the island's card with its Settings link, a page's Open; ja from the suite
+- [ ] ja: long page names elide in a narrow sidebar (バーとレイア…, ウィンドウと…); a wider nav or shorter names is open
 
 ## Decision (draft, for the lead's K-entry)
 **Settings has a page catalogue in the schema** (W102). Groups, the pages' order, names, icons, related pages and the
