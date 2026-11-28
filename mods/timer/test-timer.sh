@@ -115,6 +115,9 @@ theme.style = "$1"
 theme.colors.scheme = "$2"
 desktop.enabled = true
 sidebar.right = ["header", "mod:timer:timer"]
+# The bar's end zone, fixed here (B145): the clicks below are coordinates, and the default zone grew (the recorder, the
+# sidebar's button) and moved the glance out from under them.
+edges.top.end = ["volume", "mods", "clock", "quick"]
 TOML
   rm -f "$KURASHI_SOCKET"
   env LC_ALL="$3.UTF-8" LANG="$3.UTF-8" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
@@ -146,10 +149,10 @@ run_one() { # run_one <decor> <scheme> <locale>
   shot "glance-idle-$tag" "$BAR_GEOM"
 
   echo "-- the pointer: the glance, then the Stage panel; each step is read back through kurashi sub"
-  # The glance's hit area in this bar: from about x=2370 (x=2364 is outside it); 2376 is inside for idle and running.
-  click_at 2376 15
+  # The glance's place in this bar (the end zone fixed in start_all): its glyph at about x=2410, idle and running.
+  click_at 2410 15
   check "$(cli_snap mod.timer 'len(T) == 1 and T[0]["state"] == "running" and T[0]["duration_ms"] == 300000' && echo 1 || echo 0)" "$tag glance: a click on the idle glance starts the default preset (5 min)"
-  click_at 2376 15
+  click_at 2410 15
   check "$(cli_snap runtime.ui 'd.get("panel") == "mod:timer:timer"' && echo 1 || echo 0)" "$tag glance: a click on the running glance opens the panel"
   shot "panel-pointer-$tag" "$PANEL_GEOM"
   click_at 2269 201
@@ -157,10 +160,13 @@ run_one() { # run_one <decor> <scheme> <locale>
   click_at 2280 323
   type_keys 1 colon 3 0 return
   check "$(cli_snap mod.timer 'len(T) == 3 and any(t["duration_ms"] == 90000 for t in T)' && echo 1 || echo 0)" "$tag panel: the custom field takes 1:30 and Enter starts it"
-  click_at 2404 132
+  # Pause and resume stand before "+1 min", whose width follows the language ("+1 分" is narrower than "+1 min").
+  local px=2404
+  [ "$locale" = ja ] && px=2430
+  click_at "$px" 132
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "paused" for t in T)' && echo 1 || echo 0)" "$tag panel: pause"
   # Paused, the timer sorts after the running ones: it is the third row now (rows are 58 px apart, the first at y 132).
-  click_at 2404 248
+  click_at "$px" 248
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: resume"
   click_at 2456 132
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 150000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: +1 min"
