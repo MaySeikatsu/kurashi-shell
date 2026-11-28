@@ -44,9 +44,17 @@ async fn moment() -> (Rig, Value, Value) {
     let mut steam = rule("steam-discord", "app steam", "launch discord.desktop");
     steam["name"] = json!("Steam brings Discord");
     steam["only_if"] = json!("not app discord");
-    let mut quiet = rule("quiet-hours", "time 22:00-07:00", "notify.dnd {\"on\":true}");
+    let mut quiet = rule(
+        "quiet-hours",
+        "time 22:00-07:00",
+        "notify.dnd {\"on\":true}",
+    );
     quiet["else"] = json!("notify.dnd {\"on\":false}");
-    let mut ask = rule("night", "app foot", "wallpaper.set {\"path\":\"/night.jpg\"}");
+    let mut ask = rule(
+        "night",
+        "app foot",
+        "wallpaper.set {\"path\":\"/night.jpg\"}",
+    );
     ask["ask"] = json!(true);
     let rig = Rig::new(
         "2026-11-28T12:00:00+09:00",
@@ -54,14 +62,21 @@ async fn moment() -> (Rig, Value, Value) {
             steam,
             quiet,
             ask,
-            rule("timer-off", "pomodoro focus and not app firefox", "launch anki.desktop"),
+            rule(
+                "timer-off",
+                "pomodoro focus and not app firefox",
+                "launch anki.desktop",
+            ),
             rule("typo", "rain", "notify.dnd"),
             rule("gone", "app mpv", "terminal.run"),
         ],
     );
     rig.fake.windows(json!([]));
     rig.fake.set("svc.bluetooth", json!({"available": true, "devices": [{"name": "Buds", "paired": true, "connected": true}]}));
-    rig.fake.set("svc.network", json!({"state": "connected", "primary": {"kind": "wifi", "name": "Home"}}));
+    rig.fake.set(
+        "svc.network",
+        json!({"state": "connected", "primary": {"kind": "wifi", "name": "Home"}}),
+    );
     settle().await;
     rig.fake.open(5, "steam");
     settle().await;
@@ -84,7 +99,11 @@ async fn the_documents_have_the_fixtures_shape() {
     let (_rig, main, editor) = moment().await;
     for (file, name, data) in [
         ("snap_mod_automations.json", "mod.automations", &main),
-        ("snap_mod_automations_editor.json", "mod.automations.editor", &editor),
+        (
+            "snap_mod_automations_editor.json",
+            "mod.automations.editor",
+            &editor,
+        ),
     ] {
         let path = root().join(file);
         if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
@@ -92,7 +111,8 @@ async fn the_documents_have_the_fixtures_shape() {
             std::fs::write(&path, serde_json::to_string(&env).unwrap() + "\n").unwrap();
             continue;
         }
-        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let fixture: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(fixture["doc"], name);
         let out = lacks(&fixture["data"], data);
         assert!(out.is_empty(), "{file}: the document lacks {out:?}");
@@ -120,11 +140,23 @@ async fn the_moment_is_the_one_the_fixtures_show() {
     assert_eq!(main["asking"][0]["rule"], "night");
     assert_eq!(main["log"][0]["outcome"], "ran");
     assert_eq!(main["presets"].as_array().unwrap().len(), 3);
-    assert_eq!(editor["options"]["apps"], json!(["steam", "foot", "discord", "firefox", "mpv"]));
+    assert_eq!(
+        editor["options"]["apps"],
+        json!(["steam", "foot", "discord", "firefox", "mpv"])
+    );
     assert_eq!(editor["options"]["bluetooth"], json!(["Buds"]));
     assert_eq!(editor["options"]["wifi"], json!(["Home"]));
-    assert!(editor["catalogue"].as_array().unwrap().iter().any(|a| a["class"] == "never"));
+    assert!(
+        editor["catalogue"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["class"] == "never")
+    );
     for d in [&main, &editor] {
-        assert!(!d.to_string().contains("null"), "absent keys, never null (B25)");
+        assert!(
+            !d.to_string().contains("null"),
+            "absent keys, never null (B25)"
+        );
     }
 }

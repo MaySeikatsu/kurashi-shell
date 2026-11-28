@@ -1050,7 +1050,12 @@ pub fn parse(
     }
 
     // K174: a host program's scope is its `uses`; reaching what the user's rules name is for linked code only (for now).
-    if !raw.hosts.is_empty() && raw.capabilities.iter().any(|c| c == crate::contract::AUTOMATE) {
+    if !raw.hosts.is_empty()
+        && raw
+            .capabilities
+            .iter()
+            .any(|c| c == crate::contract::AUTOMATE)
+    {
         let i = raw
             .capabilities
             .iter()

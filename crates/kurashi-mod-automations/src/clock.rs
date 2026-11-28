@@ -46,7 +46,11 @@ pub fn next_midnight(t: &DateTime<FixedOffset>) -> DateTime<FixedOffset> {
 /// Sunrise and sunset (UTC) on `date` at `lat`, `lon` (the sunrise equation, en.wikipedia.org/wiki/Sunrise_equation,
 /// with the −0.833° of refraction and the sun's disc). `Err(true)`: the sun does not set that day (midnight sun);
 /// `Err(false)`: it does not rise (polar night).
-pub fn sun_times(date: NaiveDate, lat: f64, lon: f64) -> Result<(DateTime<Utc>, DateTime<Utc>), bool> {
+pub fn sun_times(
+    date: NaiveDate,
+    lat: f64,
+    lon: f64,
+) -> Result<(DateTime<Utc>, DateTime<Utc>), bool> {
     let rad = std::f64::consts::PI / 180.0;
     let noon = Utc
         .from_utc_datetime(&date.and_hms_opt(12, 0, 0).expect("noon"))
@@ -55,11 +59,14 @@ pub fn sun_times(date: NaiveDate, lat: f64, lon: f64) -> Result<(DateTime<Utc>, 
     let n = (jd - 2_451_545.0 + 0.0008).round();
     let j_star = n - lon / 360.0;
     let m = (357.5291 + 0.985_600_28 * j_star).rem_euclid(360.0);
-    let c = 1.9148 * (m * rad).sin() + 0.02 * (2.0 * m * rad).sin() + 0.0003 * (3.0 * m * rad).sin();
+    let c =
+        1.9148 * (m * rad).sin() + 0.02 * (2.0 * m * rad).sin() + 0.0003 * (3.0 * m * rad).sin();
     let lambda = (m + c + 180.0 + 102.9372).rem_euclid(360.0);
-    let transit = 2_451_545.0 + j_star + 0.0053 * (m * rad).sin() - 0.0069 * (2.0 * lambda * rad).sin();
+    let transit =
+        2_451_545.0 + j_star + 0.0053 * (m * rad).sin() - 0.0069 * (2.0 * lambda * rad).sin();
     let decl = ((lambda * rad).sin() * (23.4397 * rad).sin()).asin();
-    let cos_w = ((-0.833 * rad).sin() - (lat * rad).sin() * decl.sin()) / ((lat * rad).cos() * decl.cos());
+    let cos_w =
+        ((-0.833 * rad).sin() - (lat * rad).sin() * decl.sin()) / ((lat * rad).cos() * decl.cos());
     if cos_w < -1.0 {
         return Err(true);
     }
@@ -75,7 +82,11 @@ pub fn sun_times(date: NaiveDate, lat: f64, lon: f64) -> Result<(DateTime<Utc>, 
 }
 
 /// Whether it is night at `t` at the place, and when that next changes.
-pub fn night(t: &DateTime<FixedOffset>, lat: f64, lon: f64) -> (bool, Option<DateTime<FixedOffset>>) {
+pub fn night(
+    t: &DateTime<FixedOffset>,
+    lat: f64,
+    lon: f64,
+) -> (bool, Option<DateTime<FixedOffset>>) {
     let now = t.with_timezone(&Utc);
     let day = now.date_naive();
     // The day's own times, then the next days' until a change is found (polar seasons may not have one soon).
@@ -90,7 +101,10 @@ pub fn night(t: &DateTime<FixedOffset>, lat: f64, lon: f64) -> (bool, Option<Dat
                 if i >= 0 {
                     let next = [rise, set].into_iter().filter(|x| *x > now).min();
                     if let (Some(n), Some(_)) = (next, is_night) {
-                        return (is_night.unwrap_or(false), Some(n.with_timezone(&t.timezone())));
+                        return (
+                            is_night.unwrap_or(false),
+                            Some(n.with_timezone(&t.timezone())),
+                        );
                     }
                 }
             }
@@ -137,15 +151,29 @@ mod tests {
     #[test]
     fn kyoto_has_its_sun_at_the_right_hours() {
         // Kyoto, 2026-11-28: sunrise about 06:40, sunset about 16:45 JST (NAOJ's tables).
-        let (rise, set) = sun_times(NaiveDate::from_ymd_opt(2026, 11, 28).unwrap(), 35.01, 135.77).unwrap();
+        let (rise, set) = sun_times(
+            NaiveDate::from_ymd_opt(2026, 11, 28).unwrap(),
+            35.01,
+            135.77,
+        )
+        .unwrap();
         let jst = FixedOffset::east_opt(9 * 3600).unwrap();
         let (r, s) = (rise.with_timezone(&jst), set.with_timezone(&jst));
-        assert!((6 * 60 + 30..6 * 60 + 50).contains(&(minute_of(&r) as i32)), "{r}");
-        assert!((16 * 60 + 35..16 * 60 + 55).contains(&(minute_of(&s) as i32)), "{s}");
+        assert!(
+            (6 * 60 + 30..6 * 60 + 50).contains(&(minute_of(&r) as i32)),
+            "{r}"
+        );
+        assert!(
+            (16 * 60 + 35..16 * 60 + 55).contains(&(minute_of(&s) as i32)),
+            "{s}"
+        );
 
         let (n, next) = night(&at("2026-11-28T20:00:00+09:00"), 35.01, 135.77);
         assert!(n);
-        assert_eq!(next.unwrap().date_naive(), NaiveDate::from_ymd_opt(2026, 11, 29).unwrap());
+        assert_eq!(
+            next.unwrap().date_naive(),
+            NaiveDate::from_ymd_opt(2026, 11, 29).unwrap()
+        );
         let (n, next) = night(&at("2026-11-28T12:00:00+09:00"), 35.01, 135.77);
         assert!(!n);
         assert_eq!(minute_of(&next.unwrap()) / 60, 16);

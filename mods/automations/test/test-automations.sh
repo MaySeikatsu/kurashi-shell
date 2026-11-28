@@ -16,45 +16,46 @@ NAME=${1:-w105-automations}
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/mods/automations/shots
 CARD_GEOM=${CARD_GEOM:-"900,120 760x900"}
+FAILS=0 CHECKS=0 PIDS=()
 mkdir -p "$OUT"
-FAILS=0 CHECKS=0
 die() { echo "test-automations: $*" >&2; exit 1; }
-ok() { CHECKS=$((CHECKS + 1)); if [ "$1" = 1 ]; then echo "ok: $2"; else echo "FAIL: $2"; FAILS=$((FAILS + 1)); fi; }
+# A check: its outcome (1 or 0, from `holds`) and what it says.
+ok() {
+  CHECKS=$((CHECKS + 1))
+  [ "$1" = 1 ] && { echo "ok: $2"; return; }
+  echo "FAIL: $2"
+  FAILS=$((FAILS + 1))
+}
 holds() { if "$@"; then echo 1; else echo 0; fi; }
-
-eval "$("$ROOT/tools/bench/sandbox.sh" start "$NAME")"
-R=$XDG_RUNTIME_DIR
-W=$R/work
-mkdir -p "$W" "$R/kurashi"
-cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
-rm -f "$R/qs.log" "$R/kurashid.log"
-wait_until 30 swaymsg -t get_outputs >/dev/null 2>&1 || die "the headless compositor does not answer (see $R/sway.log)"
-
-PIDS=()
 stop_all() {
-  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
   swaymsg '[app_id="foot"] kill' >/dev/null 2>&1 || true
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
   "$ROOT/tools/bench/sandbox.sh" stop "$NAME" >/dev/null || true
 }
-trap stop_all EXIT
 
-export XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache
-export HOME=$R/home KURASHI_DATA_DIR=$ROOT
-mkdir -p "$XDG_CONFIG_HOME/kurashi" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$HOME"
+# The sandbox, its own homes, the binaries copied in (a rebuild meanwhile does not change what runs).
+eval "$("$ROOT/tools/bench/sandbox.sh" start "$NAME")"
+trap stop_all EXIT
+R=$XDG_RUNTIME_DIR W=$XDG_RUNTIME_DIR/work
+# A fresh state: the saved truths and the log of an earlier run would set rules off at start.
+rm -rf "$R/xdg/state"
+export HOME=$R/home KURASHI_DATA_DIR=$ROOT XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state
+export XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache
+mkdir -p "$W" "$R/kurashi" "$HOME" "$XDG_CONFIG_HOME/kurashi" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
+rm -f "$R/kurashid.log" "$R/qs.log"
+wait_until 30 swaymsg -t get_outputs >/dev/null 2>&1 || die "the headless compositor does not answer (see $R/sway.log)"
 K() { timeout 15 "$W/kurashi" "$@"; }
 is() { tk_ipc "$1" | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if ($2) else 1)" 2>/dev/null; }
 rule_is() { is mod.automations "any(r.get('id') == '$1' and ($2) for r in d.get('rules', []))"; }
 logged() { is mod.automations "any(e.get('rule') == '$1' and e.get('outcome') == '$2' for e in d.get('log', []))"; }
 
-# The config in dotted keys: no idle lock, sekai dark with motion off, the panel as a card of its own, and one rule —
-# while foot has a window, do-not-disturb is on.
+# The config: one rule — while foot has a window, do-not-disturb is on — then the look (motion off, no idle lock).
 cat > "$XDG_CONFIG_HOME/kurashi/config.toml" <<'TOML'
-idle.enabled = false
-theme.style = "sekai"
-theme.colors.scheme = "dark"
 theme.motion.profile = "none"
-edges.top.start = ["workspaces"]
-edges.top.center = ["island"]
+idle.enabled = false
+theme.colors.scheme = "dark"
+theme.style = "sekai"
 edges.top.end = ["clock"]
 
 [[mods.automations.rules]]
@@ -79,12 +80,13 @@ ok "$(holds wait_until 10 rule_is foot-quiet 'r.get("state") == "ready" and r.ge
 ok "$(holds is mod.automations 'd.get("following") == ["svc.workspaces"]')" "Ma: it follows exactly what its rule reads"
 ok "$(holds is svc.notifications 'd.get("dnd") is False')" "do-not-disturb is off before"
 
+# The frontend, for the panel and its warnings: started once the screen has its colour, judged by the log going quiet.
 swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
-before=$(screen_hash)
 since=$(log_size "$R/qs.log")
+shown=$(screen_hash)
 env -u KURASHI_SOCKET LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
 PIDS+=($!)
-wait_frontend "$R/qs.log" "$since" 20 0.6 "$before" || die "the frontend did not load (see $R/qs.log)"
+wait_frontend "$R/qs.log" "$since" 20 0.6 "$shown" || die "the frontend did not load (see $R/qs.log)"
 
 echo "-- 2. a window opens: the rule runs; it closes: When it ends runs"
 swaymsg exec 'foot --app-id foot sh -c "sleep 600"' >/dev/null
@@ -96,7 +98,7 @@ swaymsg '[app_id="foot"] kill' >/dev/null
 ok "$(holds wait_until 10 is svc.notifications 'd.get("dnd") is False')" "foot closed: When it ends turned it off"
 ok "$(holds wait_until 10 logged foot-quiet ended)" "the log has the end"
 
-dump() { tk_ipc mod.automations | python3 -c "import json,sys; d=json.load(sys.stdin); [print(\"  log:\", e.get(\"rule\"), e.get(\"kind\"), e.get(\"outcome\"), e.get(\"detail\", \"\"), e.get(\"steps\", \"\")) for e in d.get(\"log\", [])]; [print(\"  rule:\", r.get(\"id\"), r.get(\"state\"), r.get(\"truth\"), r.get(\"reason\", \"\")) for r in d.get(\"rules\", [])]"; }
+dump() { tk_ipc mod.automations | python3 -c "import json,sys; d=json.load(sys.stdin); [print(\"  log:\", e.get(\"at_ms\"), e.get(\"rule\"), e.get(\"kind\"), e.get(\"outcome\"), e.get(\"cause\"), e.get(\"detail\", \"\"), e.get(\"steps\", \"\")) for e in d.get(\"log\", [])]; [print(\"  rule:\", r.get(\"id\"), r.get(\"state\"), r.get(\"truth\"), r.get(\"reason\", \"\")) for r in d.get(\"rules\", [])]"; }
 [ "$FAILS" = 0 ] || dump
 echo "-- 3. two rules that set each other off are cut as a loop"
 K set mods.automations.rules '[
@@ -124,5 +126,6 @@ qml_warn=$(grep -c 'mods/automations' "$R/qs.log" 2>/dev/null || true)
 ok "$([ "${qml_warn:-0}" = 0 ] && echo 1 || echo 0)" "no QML warning from the mod (${qml_warn:-0}; see $R/qs.log)"
 ok "$(holds sh -c "! grep -q 'panicked' '$R/kurashid.log'")" "no panic in kurashid's log"
 
+[ "$FAILS" = 0 ] || dump
 echo "test-automations: $CHECKS checks, $FAILS failed"
 [ "$FAILS" = 0 ]

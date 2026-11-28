@@ -11,7 +11,9 @@ pub mod points;
 pub mod registry;
 pub mod scaffold;
 
-pub use contract::{ActionDecl, ArgDecl, ArgType, Contract, MenuRow, ReachClass, Use, UseKind, reach_class};
+pub use contract::{
+    ActionDecl, ArgDecl, ArgType, Contract, MenuRow, ReachClass, Use, UseKind, reach_class,
+};
 pub use manifest::{
     Cost, HostProgram, HostStart, Manifest, Provide, Setting, SettingType, SettingValue, Tier,
     ValidationError, parse,

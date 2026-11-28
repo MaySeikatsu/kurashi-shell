@@ -60,7 +60,12 @@ impl AutomationsMod {
     }
 
     /// For the tests: what the engine reaches, the notification server, a clock and a state file of their own.
-    pub fn with(reach: Arc<dyn Reacher>, notifier: Arc<dyn Notifier>, now: Now, store: PathBuf) -> Self {
+    pub fn with(
+        reach: Arc<dyn Reacher>,
+        notifier: Arc<dyn Notifier>,
+        now: Now,
+        store: PathBuf,
+    ) -> Self {
         Self {
             reach: Some(reach),
             notifier,
@@ -82,7 +87,9 @@ fn store_file() -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state"));
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/state")
+        });
     base.join("kurashi").join("automations.json")
 }
 
@@ -112,19 +119,25 @@ fn desktop_apps() -> Vec<Value> {
     rows
 }
 
-fn publish_new(publish: &Publish, last: &mut Value, doc: Value) {
-    if *last != doc {
-        *last = doc;
-        publish(last.clone());
+/// What a service published last: a document goes out only when it differs (no patch for nothing).
+#[derive(Default)]
+struct Sent(Option<Value>);
+
+impl Sent {
+    fn offer(&mut self, publish: &Publish, doc: Value) {
+        if self.0.as_ref() != Some(&doc) {
+            publish(doc.clone());
+            self.0 = Some(doc);
+        }
     }
 }
 
 /// `mod.automations`: published on every change of the engine's state.
 async fn run_doc(s: Arc<Shared>, publish: Publish, mut settings: Settings) {
     let mut version = s.subscribe();
-    let mut last = Value::Null;
+    let mut sent = Sent::default();
     loop {
-        publish_new(&publish, &mut last, doc::document(&s));
+        sent.offer(&publish, doc::document(&s));
         tokio::select! {
             changed = version.changed() => if changed.is_err() { return },
             changed = settings.changed() => if !changed { return },
@@ -147,7 +160,7 @@ async fn run_editor(
     let launch = tokio::task::spawn_blocking(move || apps())
         .await
         .unwrap_or_default();
-    let mut last = Value::Null;
+    let mut sent = Sent::default();
     loop {
         let docs = doc::EditorDocs {
             workspaces: ws.borrow_and_update().clone(),
@@ -155,7 +168,7 @@ async fn run_editor(
             network: net.borrow_and_update().clone(),
         };
         mods.borrow_and_update();
-        publish_new(&publish, &mut last, doc::editor(&s, &docs, &launch));
+        sent.offer(&publish, doc::editor(&s, &docs, &launch));
         tokio::select! {
             () = changed(&mut ws) => {}
             () = changed(&mut bt) => {}
@@ -215,10 +228,15 @@ impl NativeMod for AutomationsMod {
         };
         actions::register(ctx, &shared, Arc::new(uses))?;
         let s = shared.clone();
-        ctx.background("engine", "mods.running.automations.engine", "", move |job| {
-            let s = s.clone();
-            async move { engine::run(s, job).await }
-        })?;
+        ctx.background(
+            "engine",
+            "mods.running.automations.engine",
+            "",
+            move |job| {
+                let s = s.clone();
+                async move { engine::run(s, job).await }
+            },
+        )?;
         Ok(())
     }
 }

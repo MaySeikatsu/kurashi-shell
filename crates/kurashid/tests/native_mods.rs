@@ -1646,10 +1646,7 @@ async fn a_mod_with_automate_reaches_any_document_and_action_but_never_the_mods_
         .invoke("robot.try", json!({"action": "mod.disable"}))
         .await
         .unwrap_err();
-    assert_eq!(
-        refused,
-        ActionError::Invalid("mods.reach.never".into())
-    );
+    assert_eq!(refused, ActionError::Invalid("mods.reach.never".into()));
     assert_eq!(d.state("giver"), "enabled", "the other mod stays on");
 }
 

@@ -95,7 +95,10 @@ impl Kind {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cause {
     /// A document changed; `by` is the chain of runs whose doing it is (empty: the user's, or the world's).
-    Change { doc: String, by: Vec<String> },
+    Change {
+        doc: String,
+        by: Vec<String>,
+    },
     Clock,
     /// The first look after a start (the saved truth).
     Start,
@@ -418,7 +421,9 @@ pub fn judge_steps(rule: &Rule, catalogue: &[Reachable]) -> (bool, Option<(&'sta
         };
         match catalogue.iter().find(|a| a.id == action) {
             None => return (rule.ask, Some((R_NO_ACTION, action.into()))),
-            Some(a) if a.class == ReachClass::Never => return (rule.ask, Some((R_NEVER, action.into()))),
+            Some(a) if a.class == ReachClass::Never => {
+                return (rule.ask, Some((R_NEVER, action.into())));
+            }
             Some(a) if a.class == ReachClass::Ask => forced = true,
             Some(_) => {}
         }
@@ -469,7 +474,9 @@ pub async fn run(s: Arc<Shared>, job: JobCtx) {
             if let Some(o) = &r.only_if {
                 fact::docs(o, &mut needs);
             }
-            if r.steps().any(|st| matches!(st, Step::Act { .. } | Step::Launch { .. })) {
+            if r.steps()
+                .any(|st| matches!(st, Step::Act { .. } | Step::Launch { .. }))
+            {
                 needs.insert("mods".into());
             }
         }
@@ -500,17 +507,16 @@ pub async fn run(s: Arc<Shared>, job: JobCtx) {
         for (doc, (rx, _)) in &feeds {
             world.docs.insert(doc.clone(), rx.borrow().clone());
         }
+        // The cause names a document the facts read; `mods` (followed for the catalogue) only when nothing else moved.
         let moved = world
             .docs
             .iter()
-            .find(|(d, v)| seen.get(*d).is_some_and(|old| old != *v))
-            .map(|(d, _)| d.clone());
+            .filter(|(d, v)| seen.get(*d).is_some_and(|old| old != *v))
+            .map(|(d, _)| d.clone())
+            .min_by_key(|d| d == "mods");
         let cause = match (start, moved) {
             (true, _) => Cause::Start,
-            (false, Some(doc)) => Cause::Change {
-                doc,
-                by: s.blame(),
-            },
+            (false, Some(doc)) => Cause::Change { doc, by: s.blame() },
             (false, None) => Cause::Clock,
         };
         start = false;
@@ -614,7 +620,8 @@ impl Shared {
         st.following = Vec::new();
         let ids: BTreeSet<String> = rules.iter().map(|r| r.id.clone()).collect();
         st.status.retain(|id, _| ids.contains(id));
-        st.saved.retain(|k, _| ids.iter().any(|id| k.starts_with(&format!("{id}|"))));
+        st.saved
+            .retain(|k, _| ids.iter().any(|id| k.starts_with(&format!("{id}|"))));
         let mut out = Vec::new();
         for rule in &rules {
             let key = format!("{}|{}", rule.id, rule.text.when);
@@ -633,7 +640,10 @@ impl Shared {
             let t = fact::eval(when, world, &mut bind);
             let mut docs = BTreeSet::new();
             fact::docs(when, &mut docs);
-            let missing: Vec<String> = docs.into_iter().filter(|d| world.doc(d).is_none()).collect();
+            let missing: Vec<String> = docs
+                .into_iter()
+                .filter(|d| world.doc(d).is_none())
+                .collect();
             let saved = st.saved.get(&key).copied();
             let status = st
                 .status
@@ -686,7 +696,16 @@ impl Shared {
             st.saved.insert(key.clone(), Saved { truth: t, ran });
             match edge {
                 Some(true) => {
-                    if let Some(l) = self.fire(&mut st, rule, Kind::Do, bind, &cause, now, &world.now, world) {
+                    if let Some(l) = self.fire(
+                        &mut st,
+                        rule,
+                        Kind::Do,
+                        bind,
+                        &cause,
+                        now,
+                        &world.now,
+                        world,
+                    ) {
                         out.push(l);
                     }
                 }
@@ -704,7 +723,16 @@ impl Shared {
                         status.pending_end = true;
                         continue;
                     }
-                    if let Some(l) = self.fire(&mut st, rule, Kind::End, bind, &cause, now, &world.now, world) {
+                    if let Some(l) = self.fire(
+                        &mut st,
+                        rule,
+                        Kind::End,
+                        bind,
+                        &cause,
+                        now,
+                        &world.now,
+                        world,
+                    ) {
                         out.push(l);
                     }
                 }
@@ -713,7 +741,11 @@ impl Shared {
         }
         st.rules = rules;
         let mut following: Vec<String> = Vec::new();
-        for r in st.rules.iter().filter(|r| r.enabled && !cfg.paused && r.sound()) {
+        for r in st
+            .rules
+            .iter()
+            .filter(|r| r.enabled && !cfg.paused && r.sound())
+        {
             let mut d = BTreeSet::new();
             if let Some(w) = &r.when {
                 fact::docs(w, &mut d);
@@ -775,7 +807,11 @@ impl Shared {
         if let Some((key, what)) = inert {
             return refuse(st, "inert", Some(format!("{key}:{what}")));
         }
-        let status = st.status.get(&rule.id).cloned().unwrap_or_else(|| Status::new(String::new()));
+        let status = st
+            .status
+            .get(&rule.id)
+            .cloned()
+            .unwrap_or_else(|| Status::new(String::new()));
         if status.held {
             return refuse(st, "held", None);
         }
@@ -784,7 +820,7 @@ impl Shared {
         }
         let chain = cause.chain();
         // A rule that set itself off loops; its own When it ends after its own Do does not (that is its end).
-        let own = kind != Kind::End && chain.iter().any(|c| *c == rule.id);
+        let own = kind != Kind::End && chain.contains(&rule.id);
         if own || chain.len() >= MAX_CHAIN {
             return refuse(st, "loop", Some(chain.join(" → ")));
         }
@@ -813,12 +849,19 @@ impl Shared {
         let run = st.next_run + 1;
         st.next_run = run;
         let day = day_of(at);
-        let s = st.status.entry(rule.id.clone()).or_insert_with(|| Status::new(String::new()));
+        let s = st
+            .status
+            .entry(rule.id.clone())
+            .or_insert_with(|| Status::new(String::new()));
         if s.today.0 != day {
             s.today = (day, 0);
         }
         s.today.1 += 1;
-        s.phase = if ask { Phase::Asking { run } } else { Phase::Running { run, step: 0 } };
+        s.phase = if ask {
+            Phase::Asking { run }
+        } else {
+            Phase::Running { run, step: 0 }
+        };
         s.started_ms = now;
         s.pending_end = false;
         let mut chain = chain.to_vec();
@@ -869,14 +912,27 @@ impl Shared {
             st.saved.insert(key, Saved { truth: t, ran });
         }
         if end_now && let Some(rule) = rule {
-            let chain = st.status.get(&d.rule).map(|x| x.chain.clone()).unwrap_or_default();
+            let chain = st
+                .status
+                .get(&d.rule)
+                .map(|x| x.chain.clone())
+                .unwrap_or_default();
             let cause = Cause::Change {
                 doc: String::new(),
                 by: chain[..chain.len().saturating_sub(1)].to_vec(),
             };
             let world = World::new((self.now)());
             let at = world.now;
-            if let Some(l) = self.fire(&mut st, &rule, Kind::End, Bindings::default(), &cause, now, &at, &world) {
+            if let Some(l) = self.fire(
+                &mut st,
+                &rule,
+                Kind::End,
+                Bindings::default(),
+                &cause,
+                now,
+                &at,
+                &world,
+            ) {
                 out.push(l);
             }
         }
@@ -898,7 +954,16 @@ impl Shared {
         st.status
             .entry(rule.id.clone())
             .or_insert_with(|| Status::new(format!("{}|{}", rule.id, rule.text.when)));
-        self.fire(&mut st, &rule, Kind::Test, bind, &Cause::Test, now, &world.now, world)
+        self.fire(
+            &mut st,
+            &rule,
+            Kind::Test,
+            bind,
+            &Cause::Test,
+            now,
+            &world.now,
+            world,
+        )
     }
 
     fn set_step(&self, rule: &str, run: u64, step: usize) {
@@ -923,12 +988,20 @@ impl Shared {
             },
         );
         self.bump();
-        let name = if l.rule.name.is_empty() { l.rule.id.clone() } else { l.rule.name.clone() };
+        let name = if l.rule.name.is_empty() {
+            l.rule.id.clone()
+        } else {
+            l.rule.name.clone()
+        };
         let what = crate::model::print_steps(&l.steps);
         let notice = Notice {
             app: self.texts.t("mod-automations.name", &[]),
-            summary: self.texts.t("mod-automations.ask.summary", &[("name", &name)]),
-            body: self.texts.t("mod-automations.ask.body", &[("steps", &what)]),
+            summary: self
+                .texts
+                .t("mod-automations.ask.summary", &[("name", &name)]),
+            body: self
+                .texts
+                .t("mod-automations.ask.body", &[("steps", &what)]),
             actions: vec![
                 ("run".into(), self.texts.t("mod-automations.ask.run", &[])),
                 ("skip".into(), self.texts.t("mod-automations.ask.skip", &[])),
@@ -1020,7 +1093,11 @@ async fn run_step(s: &Shared, step: &Step, b: &Bindings) -> Result<(), String> {
         }
         Step::Act { action, args } => {
             let args = fill(args, b)?;
-            s.reach.call(action, args).await.map(|_| ()).map_err(error_key)
+            s.reach
+                .call(action, args)
+                .await
+                .map(|_| ())
+                .map_err(error_key)
         }
         Step::Launch { app, place } => launch(s, app, place.as_ref()).await,
     }
@@ -1028,7 +1105,10 @@ async fn run_step(s: &Shared, step: &Step, b: &Bindings) -> Result<(), String> {
 
 /// The app id a desktop entry's windows carry: its id without `.desktop`.
 fn app_id_of(desktop: &str) -> String {
-    desktop.strip_suffix(".desktop").unwrap_or(desktop).to_string()
+    desktop
+        .strip_suffix(".desktop")
+        .unwrap_or(desktop)
+        .to_string()
 }
 
 fn windows_of(ws: &Value, app: &str) -> BTreeSet<u64> {
@@ -1036,7 +1116,11 @@ fn windows_of(ws: &Value, app: &str) -> BTreeSet<u64> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|w| w["app_id"].as_str().is_some_and(|a| a.eq_ignore_ascii_case(app)))
+        .filter(|w| {
+            w["app_id"]
+                .as_str()
+                .is_some_and(|a| a.eq_ignore_ascii_case(app))
+        })
         .filter_map(|w| w["id"].as_u64())
         .collect()
 }
@@ -1057,14 +1141,25 @@ pub fn shown_workspace(ws: &Value, output: &str) -> Option<u64> {
                 .as_u64()
         });
     via_tasks
-        .or_else(|| list.iter().find(|w| w["focused"] == true).and_then(|w| w["id"].as_u64()))
-        .or_else(|| list.iter().find(|w| w["occupied"] != true).and_then(|w| w["id"].as_u64()))
+        .or_else(|| {
+            list.iter()
+                .find(|w| w["focused"] == true)
+                .and_then(|w| w["id"].as_u64())
+        })
+        .or_else(|| {
+            list.iter()
+                .find(|w| w["occupied"] != true)
+                .and_then(|w| w["id"].as_u64())
+        })
 }
 
 async fn launch(s: &Shared, app: &str, place: Option<&Place>) -> Result<(), String> {
     let id = app_id_of(app);
     let mut ws = place.map(|_| s.reach.follow(WORKSPACES));
-    let before = ws.as_ref().map(|rx| windows_of(&rx.borrow(), &id)).unwrap_or_default();
+    let before = ws
+        .as_ref()
+        .map(|rx| windows_of(&rx.borrow(), &id))
+        .unwrap_or_default();
     s.reach
         .call("launcher.launch", json!({ "id": app }))
         .await
@@ -1074,7 +1169,10 @@ async fn launch(s: &Shared, app: &str, place: Option<&Place>) -> Result<(), Stri
     };
     let found = tokio::time::timeout(LAUNCH_WAIT, async {
         loop {
-            if let Some(w) = windows_of(&rx.borrow_and_update(), &id).difference(&before).max() {
+            if let Some(w) = windows_of(&rx.borrow_and_update(), &id)
+                .difference(&before)
+                .max()
+            {
                 return Some(*w);
             }
             if rx.changed().await.is_err() {
@@ -1135,7 +1233,10 @@ mod tests {
             json!({"id": 42, "label": "foot on 42"})
         );
         assert_eq!(fill(&json!({"o": "{output}"}), &b).unwrap_err(), E_UNBOUND);
-        assert_eq!(fill(&json!({"x": "{nope}"}), &b).unwrap(), json!({"x": "{nope}"}));
+        assert_eq!(
+            fill(&json!({"x": "{nope}"}), &b).unwrap(),
+            json!({"x": "{nope}"})
+        );
     }
 
     #[test]

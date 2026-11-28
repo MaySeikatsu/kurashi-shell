@@ -18,7 +18,9 @@
 
 use serde_json::{Value, json};
 
-use crate::engine::{self, Phase, R_NEVER, R_NO_ACTION, R_OFF, R_PAUSED, R_PROBLEM, R_STORM, R_UNKNOWN, Shared};
+use crate::engine::{
+    self, Phase, R_NEVER, R_NO_ACTION, R_OFF, R_PAUSED, R_PROBLEM, R_STORM, R_UNKNOWN, Shared,
+};
 use crate::parts;
 use crate::presets::PRESETS;
 
@@ -132,7 +134,15 @@ pub fn document(s: &Shared) -> Value {
 }
 
 /// Keys the panel's text keys are named by, checked by a test against the copy (`R_*`).
-pub const REASONS: &[&str] = &[R_OFF, R_PAUSED, R_PROBLEM, R_NO_ACTION, R_NEVER, R_UNKNOWN, R_STORM];
+pub const REASONS: &[&str] = &[
+    R_OFF,
+    R_PAUSED,
+    R_PROBLEM,
+    R_NO_ACTION,
+    R_NEVER,
+    R_UNKNOWN,
+    R_STORM,
+];
 
 /// `mod.automations.editor`: the catalogue and the picks, from what exists now.
 pub fn editor(s: &Shared, docs: &EditorDocs, launch: &[Value]) -> Value {
@@ -141,7 +151,8 @@ pub fn editor(s: &Shared, docs: &EditorDocs, launch: &[Value]) -> Value {
         .catalogue()
         .into_iter()
         .map(|a| {
-            let mut v = json!({"id": a.id, "label": a.label, "args": a.args, "class": a.class.name()});
+            let mut v =
+                json!({"id": a.id, "label": a.label, "args": a.args, "class": a.class.name()});
             if let Some(schema) = a.schema {
                 v["schema"] = schema;
             }

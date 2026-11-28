@@ -98,10 +98,18 @@ pub enum Place {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     /// An action of the catalogue with its arguments (an object; `{window}` and the like filled in at run time).
-    Act { action: String, args: Value },
+    Act {
+        action: String,
+        args: Value,
+    },
     /// `launcher.launch {id}`; placed when asked.
-    Launch { app: String, place: Option<Place> },
-    Wait { secs: u32 },
+    Launch {
+        app: String,
+        place: Option<Place>,
+    },
+    Wait {
+        secs: u32,
+    },
 }
 
 /// A problem of one field: the field (`when`, `only_if`, `then`, `else`, `id`), an i18n key, and the words it is about.
@@ -227,7 +235,8 @@ impl Rule {
 
     /// The row the config holds, with the text forms printed canonical where they read.
     pub fn to_row(&self) -> Value {
-        let pr = |e: &Option<Expr>, raw: &str| e.as_ref().map_or_else(|| raw.to_string(), print_expr);
+        let pr =
+            |e: &Option<Expr>, raw: &str| e.as_ref().map_or_else(|| raw.to_string(), print_expr);
         let ps = |s: &[Step], raw: &str| {
             if s.is_empty() {
                 raw.to_string()
@@ -532,8 +541,8 @@ fn print_list(v: &[u8], names: &[&str]) -> String {
         if j >= i + 2 {
             parts.push(format!("{}-{}", name(v[i]), name(v[j])));
         } else {
-            for k in i..=j {
-                parts.push(name(v[k]).to_string());
+            for n in &v[i..=j] {
+                parts.push(name(*n).to_string());
             }
         }
         i = j + 1;
@@ -864,7 +873,10 @@ mod tests {
         assert_eq!(parse_steps("wait 0").unwrap_err().0, P_WAIT);
         assert_eq!(parse_steps("Notify").unwrap_err().0, P_ACTION);
         assert_eq!(parse_steps("notify.dnd [1]").unwrap_err().0, P_ARGS);
-        assert_eq!(parse_steps("notify.dnd {\"on\": tru}").unwrap_err().0, P_ARGS);
+        assert_eq!(
+            parse_steps("notify.dnd {\"on\": tru}").unwrap_err().0,
+            P_ARGS
+        );
         assert_eq!(parse_steps("launch").unwrap_err().0, P_LAUNCH);
         assert_eq!(parse_steps("launch x on").unwrap_err().0, P_LAUNCH);
     }

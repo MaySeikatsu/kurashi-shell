@@ -97,127 +97,186 @@ pub fn draft_row(d: &Value) -> Result<Value, Value> {
     }
 }
 
-fn on<F, Fut>(ctx: &mut ModCtx, s: &Arc<Shared>, u: &Arc<Uses>, id: &str, f: F) -> Result<(), ModError>
+/// Registers action `id`; its body gets the shared state, the settings in effect, the uses and the arguments.
+fn on<F, Fut>(
+    ctx: &mut ModCtx,
+    id: &str,
+    with: (&Arc<Shared>, &Arc<Uses>),
+    f: F,
+) -> Result<(), ModError>
 where
     F: Fn(Arc<Shared>, Cfg, Arc<Uses>, Value) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = Out> + Send + 'static,
 {
-    let (s, u) = (s.clone(), u.clone());
-    let settings: Settings = ctx.settings().clone();
     let label = format!(
         "mod-automations.action.{}",
         id.trim_start_matches("automations.")
     );
-    let f = Arc::new(f);
+    let settings: Settings = ctx.settings().clone();
+    let (s, u, f) = (with.0.clone(), with.1.clone(), Arc::new(f));
     ctx.action(id, &label, move |args| {
-        let cfg = Cfg::read(&settings);
-        f(s.clone(), cfg, u.clone(), args)
+        f(s.clone(), Cfg::read(&settings), u.clone(), args)
     })
 }
 
 pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), ModError> {
     // Run one now ("Test it", `> automation <name>`, a key bind): Do, whatever When says.
-    on(ctx, s, &u, "automations.run", |s, cfg, _u, args| async move {
-        let id = rule_arg(&args)?;
-        let i = find(&cfg.rows, &id).ok_or_else(|| refused(E_RULE))?;
-        let id = cfg.rows[i]["id"].as_str().unwrap_or_default().to_string();
-        if !s.tell(Cmd::Test(id)) {
-            return Err(ActionError::Unavailable(E_NOT_RUNNING.into()));
-        }
-        Ok(None)
-    })?;
-    on(ctx, s, &u, "automations.resume", |s, _cfg, _u, args| async move {
-        let id = rule_arg(&args)?;
-        s.resume(&id);
-        wake(&s);
-        Ok(None)
-    })?;
-    on(ctx, s, &u, "automations.answer", |s, _cfg, _u, args| async move {
-        let run = args["run"].as_u64().ok_or_else(|| refused(E_NO_QUESTION))?;
-        let yes = args["yes"].as_bool().unwrap_or(false);
-        if s.answer(run, yes) {
-            Ok(None)
-        } else {
-            Err(refused(E_NO_QUESTION))
-        }
-    })?;
-    on(ctx, s, &u, "automations.clear_log", |s, _cfg, _u, _args| async move {
-        s.clear_log();
-        Ok(None)
-    })?;
-    on(ctx, s, &u, "automations.toggle", |_s, cfg, u, args| async move {
-        let id = rule_arg(&args)?;
-        let mut rows = cfg.rows;
-        let i = find(&rows, &id).ok_or_else(|| refused(E_RULE))?;
-        let on = args["on"]
-            .as_bool()
-            .unwrap_or_else(|| rows[i]["enabled"] != true);
-        rows[i]["enabled"] = json!(on);
-        write(&u, rows).await?;
-        Ok(Some(json!({"on": on})))
-    })?;
-    on(ctx, s, &u, "automations.delete", |_s, cfg, u, args| async move {
-        let id = rule_arg(&args)?;
-        let mut rows = cfg.rows;
-        let i = find(&rows, &id).ok_or_else(|| refused(E_RULE))?;
-        rows.remove(i);
-        write(&u, rows).await?;
-        Ok(None)
-    })?;
-    // A dry run of the editor's draft: the text forms and the first problem, nothing written.
-    on(ctx, s, &u, "automations.preview", |_s, _cfg, _u, args| async move {
-        Ok(Some(match draft_row(&args["rule"]) {
-            Ok(row) => json!({"ok": true, "text": row}),
-            Err(p) => json!({"ok": false, "problem": p}),
-        }))
-    })?;
-    // The editor's Save: a new rule gets an id from its name; an existing one keeps its place.
-    on(ctx, s, &u, "automations.save", |_s, cfg, u, args| async move {
-        let draft = &args["rule"];
-        let mut row = draft_row(draft).map_err(|p| {
-            ActionError::Invalid(p["key"].as_str().unwrap_or(E_RULE).to_string())
-        })?;
-        let mut rows = cfg.rows;
-        let id = row["id"].as_str().unwrap_or_default().to_string();
-        let at = (!id.is_empty()).then(|| find(&rows, &id)).flatten();
-        match at {
-            Some(i) => rows[i] = row.clone(),
-            None => {
-                let name = row["name"].as_str().unwrap_or_default();
-                let base = if id.is_empty() { slug(name) } else { slug(&id) };
-                row["id"] = json!(unique(&rows, &base));
-                rows.push(row.clone());
+    on(
+        ctx,
+        "automations.run",
+        (s, &u),
+        |s, cfg, _u, args| async move {
+            let id = rule_arg(&args)?;
+            let i = find(&cfg.rows, &id).ok_or_else(|| refused(E_RULE))?;
+            let id = cfg.rows[i]["id"].as_str().unwrap_or_default().to_string();
+            if !s.tell(Cmd::Test(id)) {
+                return Err(ActionError::Unavailable(E_NOT_RUNNING.into()));
             }
-        }
-        write(&u, rows).await?;
-        Ok(Some(json!({"id": row["id"]})))
-    })?;
-    on(ctx, s, &u, "automations.preset", |s, cfg, u, args| async move {
-        let id = args["preset"].as_str().unwrap_or_default();
-        let p = presets::get(id).ok_or_else(|| refused(E_PRESET))?;
-        let mut rows = cfg.rows;
-        let new_id = unique(&rows, p.id);
-        rows.push(json!({
-            "id": new_id, "name": s.text(p.name), "enabled": false, "ask": true,
-            "when": p.when, "only_if": p.only_if, "then": p.then, "else": p.otherwise,
-        }));
-        write(&u, rows).await?;
-        Ok(Some(json!({"id": new_id})))
-    })?;
-    on(ctx, s, &u, "automations.pause", |_s, cfg, u, args| async move {
-        let on = args["on"].as_bool().unwrap_or(!cfg.paused);
-        u.writer
-            .set("paused", json!(on))
-            .await
-            .map_err(|e| refused(e.i18n_key()))?;
-        Ok(Some(json!({"paused": on})))
-    })?;
+            Ok(None)
+        },
+    )?;
+    on(
+        ctx,
+        "automations.resume",
+        (s, &u),
+        |s, _cfg, _u, args| async move {
+            let id = rule_arg(&args)?;
+            s.resume(&id);
+            wake(&s);
+            Ok(None)
+        },
+    )?;
+    on(
+        ctx,
+        "automations.answer",
+        (s, &u),
+        |s, _cfg, _u, args| async move {
+            let run = args["run"].as_u64().ok_or_else(|| refused(E_NO_QUESTION))?;
+            let yes = args["yes"].as_bool().unwrap_or(false);
+            if s.answer(run, yes) {
+                Ok(None)
+            } else {
+                Err(refused(E_NO_QUESTION))
+            }
+        },
+    )?;
+    on(
+        ctx,
+        "automations.clear_log",
+        (s, &u),
+        |s, _cfg, _u, _args| async move {
+            s.clear_log();
+            Ok(None)
+        },
+    )?;
+    on(
+        ctx,
+        "automations.toggle",
+        (s, &u),
+        |_s, cfg, u, args| async move {
+            let id = rule_arg(&args)?;
+            let mut rows = cfg.rows;
+            let i = find(&rows, &id).ok_or_else(|| refused(E_RULE))?;
+            let on = args["on"]
+                .as_bool()
+                .unwrap_or_else(|| rows[i]["enabled"] != true);
+            rows[i]["enabled"] = json!(on);
+            write(&u, rows).await?;
+            Ok(Some(json!({"on": on})))
+        },
+    )?;
+    on(
+        ctx,
+        "automations.delete",
+        (s, &u),
+        |_s, cfg, u, args| async move {
+            let id = rule_arg(&args)?;
+            let mut rows = cfg.rows;
+            let i = find(&rows, &id).ok_or_else(|| refused(E_RULE))?;
+            rows.remove(i);
+            write(&u, rows).await?;
+            Ok(None)
+        },
+    )?;
+    // A dry run of the editor's draft: the text forms and the first problem, nothing written.
+    on(
+        ctx,
+        "automations.preview",
+        (s, &u),
+        |_s, _cfg, _u, args| async move {
+            Ok(Some(match draft_row(&args["rule"]) {
+                Ok(row) => json!({"ok": true, "text": row}),
+                Err(p) => json!({"ok": false, "problem": p}),
+            }))
+        },
+    )?;
+    // The editor's Save: a new rule gets an id from its name; an existing one keeps its place.
+    on(
+        ctx,
+        "automations.save",
+        (s, &u),
+        |_s, cfg, u, args| async move {
+            let draft = &args["rule"];
+            let mut row = draft_row(draft).map_err(|p| {
+                ActionError::Invalid(p["key"].as_str().unwrap_or(E_RULE).to_string())
+            })?;
+            let mut rows = cfg.rows;
+            let id = row["id"].as_str().unwrap_or_default().to_string();
+            let at = (!id.is_empty()).then(|| find(&rows, &id)).flatten();
+            match at {
+                Some(i) => rows[i] = row.clone(),
+                None => {
+                    let name = row["name"].as_str().unwrap_or_default();
+                    let base = if id.is_empty() { slug(name) } else { slug(&id) };
+                    row["id"] = json!(unique(&rows, &base));
+                    rows.push(row.clone());
+                }
+            }
+            write(&u, rows).await?;
+            Ok(Some(json!({"id": row["id"]})))
+        },
+    )?;
+    on(
+        ctx,
+        "automations.preset",
+        (s, &u),
+        |s, cfg, u, args| async move {
+            let id = args["preset"].as_str().unwrap_or_default();
+            let p = presets::get(id).ok_or_else(|| refused(E_PRESET))?;
+            let mut rows = cfg.rows;
+            let new_id = unique(&rows, p.id);
+            rows.push(json!({
+                "id": new_id, "name": s.text(p.name), "enabled": false, "ask": true,
+                "when": p.when, "only_if": p.only_if, "then": p.then, "else": p.otherwise,
+            }));
+            write(&u, rows).await?;
+            Ok(Some(json!({"id": new_id})))
+        },
+    )?;
+    on(
+        ctx,
+        "automations.pause",
+        (s, &u),
+        |_s, cfg, u, args| async move {
+            let on = args["on"].as_bool().unwrap_or(!cfg.paused);
+            u.writer
+                .set("paused", json!(on))
+                .await
+                .map_err(|e| refused(e.i18n_key()))?;
+            Ok(Some(json!({"paused": on})))
+        },
+    )?;
     // The panel, from the launcher's `>` mode, a bind or the module menu.
-    on(ctx, s, &u, "automations.open", |_s, _cfg, u, _args| async move {
-        u.panel
-            .call(json!({"id": "automations", "panel": "automations"}))
-            .await
-    })?;
+    on(
+        ctx,
+        "automations.open",
+        (s, &u),
+        |_s, _cfg, u, _args| async move {
+            u.panel
+                .call(json!({"id": "automations", "panel": "automations"}))
+                .await
+        },
+    )?;
     Ok(())
 }
 
@@ -245,7 +304,10 @@ mod tests {
 
     #[test]
     fn ids_are_unique_and_rows_found_by_id_or_name() {
-        let rows = vec![json!({"id": "steam", "name": "Steam"}), json!({"id": "steam-2", "name": "Night"})];
+        let rows = vec![
+            json!({"id": "steam", "name": "Steam"}),
+            json!({"id": "steam-2", "name": "Night"}),
+        ];
         assert_eq!(unique(&rows, "steam"), "steam-3");
         assert_eq!(unique(&rows, "night"), "night");
         assert_eq!(find(&rows, "night"), Some(1));

@@ -121,7 +121,14 @@ mod tests {
     fn a_path_reaches_keys_indexes_any_and_selected_elements() {
         let d = json!({"primary": {"name": "Home"},
                        "devices": [{"name": "Buds", "connected": true}, {"name": "Pad", "connected": false}]});
-        let v = |p: &str| Path::parse(p).unwrap().values(&d).into_iter().cloned().collect::<Vec<_>>();
+        let v = |p: &str| {
+            Path::parse(p)
+                .unwrap()
+                .values(&d)
+                .into_iter()
+                .cloned()
+                .collect::<Vec<_>>()
+        };
         assert_eq!(v("primary.name"), [json!("Home")]);
         assert_eq!(v("devices[*].connected"), [json!(true), json!(false)]);
         assert_eq!(v("devices[name=buds].connected"), [json!(true)]);
@@ -134,9 +141,12 @@ mod tests {
 
     #[test]
     fn an_unavailable_document_is_unknown() {
-        let mut w = World::new(chrono::DateTime::parse_from_rfc3339("2026-11-28T10:00:00+09:00").unwrap());
-        w.docs.insert("mod.timer".into(), json!({"available": false}));
-        w.docs.insert("svc.power".into(), json!({"available": true}));
+        let mut w =
+            World::new(chrono::DateTime::parse_from_rfc3339("2026-11-28T10:00:00+09:00").unwrap());
+        w.docs
+            .insert("mod.timer".into(), json!({"available": false}));
+        w.docs
+            .insert("svc.power".into(), json!({"available": true}));
         assert!(w.doc("mod.timer").is_none());
         assert!(w.doc("svc.power").is_some());
         assert!(w.doc("svc.none").is_none());

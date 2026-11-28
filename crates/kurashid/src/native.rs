@@ -577,7 +577,9 @@ impl Hooks for Link {
     ) -> kurashi_mod_api::BoxFuture<Result<Option<Value>, kurashi_mod_api::ActionError>> {
         use kurashi_mod_api::ActionError as E;
         if !self.automate {
-            return Box::pin(async { Err(E::Unavailable(kurashi_mod_api::USE_UNAVAILABLE.into())) });
+            return Box::pin(async {
+                Err(E::Unavailable(kurashi_mod_api::USE_UNAVAILABLE.into()))
+            });
         }
         if kurashi_mods::reach_class(action) == kurashi_mods::ReachClass::Never {
             tracing::warn!(mod_id = %self.mod_id, action, "a reach call of a never-class action is refused");

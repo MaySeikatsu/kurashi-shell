@@ -5,8 +5,8 @@
 use serde_json::{Value, json};
 
 use crate::model::{
-    Atom, Expr, MONTHS, Op, Place, Step, WEEKDAYS, hhmm, parse_expr, parse_hhmm, parse_steps, print_expr,
-    print_steps,
+    Atom, Expr, MONTHS, Op, Place, Step, WEEKDAYS, hhmm, parse_expr, parse_hhmm, parse_steps,
+    print_expr, print_steps,
 };
 
 /// The fact kinds the editor offers, in its order, with the shape of their value (`value` · `count` · `time` · `days`
@@ -50,8 +50,12 @@ pub fn atom_json(a: &Atom, not: bool) -> Value {
         Atom::Pomodoro(x) => json!({"kind": "pomodoro", "value": x}),
         Atom::Windows(op, n) => json!({"kind": "windows", "op": op.text(), "n": n_json(*n)}),
         Atom::Battery(op, n) => json!({"kind": "battery", "op": op.text(), "n": n_json(*n)}),
-        Atom::Time { from, single: true, .. } => json!({"kind": "time", "from": hhmm(*from)}),
-        Atom::Time { from, to, .. } => json!({"kind": "time", "from": hhmm(*from), "to": hhmm(*to)}),
+        Atom::Time {
+            from, single: true, ..
+        } => json!({"kind": "time", "from": hhmm(*from)}),
+        Atom::Time { from, to, .. } => {
+            json!({"kind": "time", "from": hhmm(*from), "to": hhmm(*to)})
+        }
         Atom::Night => json!({"kind": "night"}),
         Atom::Weekday(d) => json!({"kind": "weekday", "days": d}),
         Atom::Month(m) => json!({"kind": "month", "days": m}),
@@ -203,7 +207,10 @@ pub fn expr_text(v: &Value) -> Result<String, (&'static str, String)> {
         }
         _ => String::new(),
     };
-    Ok(parse_expr(&text)?.as_ref().map(print_expr).unwrap_or_default())
+    Ok(parse_expr(&text)?
+        .as_ref()
+        .map(print_expr)
+        .unwrap_or_default())
 }
 
 fn step_text(s: &Value) -> String {
@@ -239,7 +246,14 @@ pub fn steps_text(v: &Value) -> Result<String, (&'static str, String)> {
 
 /// A row's value of a picked op, for the editor's choices.
 pub fn ops() -> Value {
-    json!([Op::Eq.text(), Op::Ne.text(), Op::Lt.text(), Op::Gt.text(), Op::Le.text(), Op::Ge.text()])
+    json!([
+        Op::Eq.text(),
+        Op::Ne.text(),
+        Op::Lt.text(),
+        Op::Gt.text(),
+        Op::Le.text(),
+        Op::Ge.text()
+    ])
 }
 
 /// For tests and the editor: a time field the user typed.
@@ -270,7 +284,10 @@ mod tests {
         let e = parse_expr("app a or app b and night").unwrap();
         assert_eq!(expr_json(e.as_ref())["editable"], false);
         assert_eq!(expr_text(&json!("app  x")).unwrap(), "app x");
-        assert!(expr_text(&json!({"join": "and", "facts": [{"kind": "time", "from": "25:00"}]})).is_err());
+        assert!(
+            expr_text(&json!({"join": "and", "facts": [{"kind": "time", "from": "25:00"}]}))
+                .is_err()
+        );
     }
 
     #[test]
@@ -278,7 +295,10 @@ mod tests {
         let s = "launch discord.desktop on HDMI-A-1; wait 3; notify.dnd {\"on\":true}";
         let rows = steps_json(&parse_steps(s).unwrap());
         assert_eq!(steps_text(&rows).unwrap(), s);
-        assert_eq!(steps_text(&json!([{"kind": "act", "action": "wallpaper.next"}])).unwrap(), "wallpaper.next");
+        assert_eq!(
+            steps_text(&json!([{"kind": "act", "action": "wallpaper.next"}])).unwrap(),
+            "wallpaper.next"
+        );
         assert!(steps_text(&json!([{"kind": "wait", "secs": 0}])).is_err());
         assert!(time_ok("07:30") && !time_ok("7h"));
         assert_eq!(FACT_KINDS.len(), 17);

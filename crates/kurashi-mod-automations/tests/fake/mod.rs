@@ -26,13 +26,13 @@ pub struct Fake {
 }
 
 impl Fake {
+    /// The document's sender; a document nobody set yet reads `{available: false}` (its mod is off).
     pub fn sender(&self, doc: &str) -> watch::Sender<Value> {
-        self.docs
-            .lock()
-            .unwrap()
+        let mut docs = self.docs.lock().unwrap();
+        let tx = docs
             .entry(doc.into())
-            .or_insert_with(|| watch::channel(json!({"available": false})).0)
-            .clone()
+            .or_insert_with(|| watch::channel(json!({"available": false})).0);
+        tx.clone()
     }
 
     pub fn set(&self, doc: &str, v: Value) {
@@ -53,17 +53,18 @@ impl Fake {
     }
 
     pub fn calls(&self, action: &str) -> Vec<Value> {
-        self.calls
-            .lock()
-            .unwrap()
+        let calls = self.calls.lock().unwrap();
+        calls
             .iter()
-            .filter(|(a, _)| a == action)
-            .map(|(_, v)| v.clone())
+            .filter_map(|(a, v)| if a == action { Some(v.clone()) } else { None })
             .collect()
     }
 
     pub fn on(&self, action: &str, f: impl Fn(&Fake, &Value) + Send + Sync + 'static) {
-        self.handlers.lock().unwrap().insert(action.into(), Box::new(f));
+        self.handlers
+            .lock()
+            .unwrap()
+            .insert(action.into(), Box::new(f));
     }
 
     /// The windows of `svc.workspaces`: one output `DP-1` with workspace 1, plus `HDMI-A-1` with workspace 2 (shown).
@@ -80,16 +81,18 @@ impl Fake {
 
     pub fn open(&self, id: u64, app: &str) {
         let mut ws = self.get("svc.workspaces");
-        ws["windows"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"id": id, "app_id": app, "workspace": 1, "output": "DP-1", "focused": false}));
+        ws["windows"].as_array_mut().unwrap().push(
+            json!({"id": id, "app_id": app, "workspace": 1, "output": "DP-1", "focused": false}),
+        );
         self.set("svc.workspaces", ws);
     }
 
     pub fn close(&self, app: &str) {
         let mut ws = self.get("svc.workspaces");
-        ws["windows"].as_array_mut().unwrap().retain(|w| w["app_id"] != app);
+        ws["windows"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|w| w["app_id"] != app);
         self.set("svc.workspaces", ws);
     }
 }
@@ -112,7 +115,11 @@ impl Reacher for Reach {
     }
 
     fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
-        self.0.calls.lock().unwrap().push((action.into(), args.clone()));
+        self.0
+            .calls
+            .lock()
+            .unwrap()
+            .push((action.into(), args.clone()));
         if let Some(h) = self.0.handlers.lock().unwrap().get(action) {
             h(&self.0, &args);
         }
@@ -170,7 +177,13 @@ impl Rig {
         Rig::with_store(at, rules, dir, store, Arc::new(Fake::default()))
     }
 
-    pub fn with_store(at: &str, rules: Vec<Value>, dir: tempfile::TempDir, store: std::path::PathBuf, fake: Arc<Fake>) -> Rig {
+    pub fn with_store(
+        at: &str,
+        rules: Vec<Value>,
+        dir: tempfile::TempDir,
+        store: std::path::PathBuf,
+        fake: Arc<Fake>,
+    ) -> Rig {
         let notes = Arc::new(Recorder::default());
         let shared = Arc::new(Shared::new(
             Arc::new(Reach(fake.clone())),
@@ -222,7 +235,13 @@ impl Rig {
             .unwrap()
             .iter()
             .filter(|e| e["rule"] == id)
-            .map(|e| format!("{}:{}", e["kind"].as_str().unwrap(), e["outcome"].as_str().unwrap()))
+            .map(|e| {
+                format!(
+                    "{}:{}",
+                    e["kind"].as_str().unwrap(),
+                    e["outcome"].as_str().unwrap()
+                )
+            })
             .collect();
         v.reverse();
         v
@@ -240,4 +259,3 @@ pub async fn settle() {
         tokio::task::yield_now().await;
     }
 }
-
