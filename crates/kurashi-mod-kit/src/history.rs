@@ -311,7 +311,7 @@ mod tests {
             assert_eq!(mode(&path.join("2026-11.json")), 0o600);
             assert_eq!(mode(&path), 0o700);
         }
-        h.update(d, Rec::default, |r| r.n = r.n);
+        h.update(d, Rec::default, |r| r.n = r.n.max(1));
         assert!(!h.pending(), "a change that changes nothing marks nothing");
         let again: Months<Rec> = Months::open(path.clone(), date_of);
         assert_eq!(again.len(), 2);
