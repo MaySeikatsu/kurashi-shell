@@ -6,6 +6,7 @@
 
 pub mod history;
 pub mod http;
+pub mod launch;
 pub mod notify;
 pub mod rng;
 pub mod secret;
