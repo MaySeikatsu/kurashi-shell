@@ -17,6 +17,41 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-29 — session 37, part 4 (machine A): a run of agents — Anki, Settings, focus, screen time, time & weather, automations
+**State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0: profiles as snapshots K167, the health mod K168–K170) is open,
+gate passed on `ba35b0e6`. Everything after it is on **`feat/s37c`** (stacked on `feat/s37b` → `feat/s37`, 0.7.0, no PR
+yet): `just check` green there (1757 tests, clones rs 787 / qml 1110 / sh 1568). The user allowed several agents at once
+for this session (memory note).
+**Merged into `feat/s37c`.**
+- Anki mod (W101, K172; W101b checked against a real Anki 26.09 + AnkiConnect, 41 checks; `preview` stays for AnkiWeb
+  and a large collection), HM `programs.kurashi.anki`.
+- Settings sorted (W102, K173): groups, the page catalogue in the schema, "More settings (n)", Open/Settings links.
+- K171: a card or a toggled sidebar opened by a bind takes the keyboard; panels name a `focusTarget`.
+- Timer suite fixed (B145, its own bar end zone).
+- Screen time mod (W104, K174); history store in `kurashi_mod_kit::history`.
+- Time & weather (W103, K176): `ambient:`/`quiet:` points (`svc.ambient`, DND holds), Pomodoro and focus redone,
+  calendar moments, the sky.
+- Automations mod (W105, K175): the `automate` capability and the daemon's reach policy; Settings asks first.
+**Running when this was written.** The gate-fix agent on `feat/s37b-gate` (five suites failed alone in the gate of
+`feat/s37b`: settings/test, settings/test-dock — Settings window not shown —, context-menus, motion, launcher); W106
+(kit consolidation, `feat/w106-kit`); W107 (B145 red suites, `feat/w107-red`). Their worktrees are under
+`.claude/worktrees/`, build dirs under `~/.cache/kurashi-agents-target/`.
+**Next steps (in order).**
+1. Merge the gate fixes into `feat/s37c`, then W106 and W107; regenerate `nix/icon-names.txt` and `config.toml.example`
+   (do not resolve their conflicts by hand); move the CHANGELOG's Unreleased into 0.7.0; `just gate`; open the PR (base
+   `feat/s37` until #65 merges).
+2. The user's live switch (they asked to test Anki): push `feat/s37c`; they add `programs.kurashi.anki.enable = true;` in
+   `~/.config/nixos/modules/home-manager/desktop/kurashi.nix` (their file has uncommitted changes: do not edit it) and run
+   `sudo nixos-rebuild switch --flake ~/.config/nixos --override-input kurashi-shell github:MaySeikatsu/kurashi-shell/feat/s37c`
+   (a plain rebuild returns to the lock's `main`).
+3. Small links held back for W106's merge: Anki's due count in health's morning brief (I634), a Pomodoro break counting
+   as health's break (I654).
+4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** The mod candidates of the Settings rework (I640: which built-in features become mods);
+the voice mod (I655); the backlog triage (I568). Earlier ones stand (I611, the program question).
+
+---
+
 ## 2026-11-28 — session 37, part 3 (machine A): Garmin's Personal API, work in progress (K170) — on a branch, no PR
 **State.** Unchanged from part 2 below, plus this on **`feat/s37-health`**: the user asked to build the Garmin source
 "as far as possible, so that we just have the API data open", and to list the mod as work in progress.
