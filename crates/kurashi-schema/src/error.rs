@@ -223,4 +223,7 @@ pub enum SchemaError {
         since: u32,
         version: u32,
     },
+    /// Settings' page catalogue and the keys disagree (W102, [`crate::Catalogue::check`]).
+    #[error("catalogue: {0}")]
+    Catalogue(String),
 }
