@@ -125,7 +125,7 @@ def fill(url):
 
 
 def capture(url):
-    """The answers the mod reads, from this real Anki, for the crate's fixture (tests/real/anki-26.09.json)."""
+    """The answers the mod reads, from this real Anki, for the crate's fixture (tests/golden/anki-26.09.json)."""
     names = ok(url, "deckNames")
     cards = ok(url, "findCards", {"query": "deck:*"})
     notes = ok(url, "findNotes", {"query": "deck:*"})

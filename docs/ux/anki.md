@@ -268,7 +268,7 @@ resends the decks.
 Anki 26.09.3 with AnkiConnect 25.11.9.0 (nixpkgs, the Home-Manager default), in the sandbox, never the user's:
 `mods/anki/test/test-anki-real.sh` (by hand, not in the merge set: it builds Anki and runs it; 41 checks) and
 `mods/anki/test/niri-real.sh` (the same Anki under nested niri, for shots). The answers the mod reads are pinned in
-`crates/kurashi-mod-anki/tests/real/anki-26.09.json` (`tests/real.rs`). What a real Anki does that the stand-ins did not:
+`crates/kurashi-mod-anki/tests/golden/anki-26.09.json` (`tests/real.rs`). What a real Anki does that the stand-ins did not:
 - **Hidden works:** `QT_QPA_PLATFORM=offscreen` starts Anki and AnkiConnect in ~4 s; no window, QtWebEngine fine.
 - **Anki's first start** (no `prefs21.db` in its base folder) asks for the language in a modal dialog before it opens a
   profile; hidden, it waits for ever. The mod now starts that one on a screen whatever `window` says, and says why

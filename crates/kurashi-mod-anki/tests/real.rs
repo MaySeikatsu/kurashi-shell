@@ -1,4 +1,4 @@
-//! The mod's readers against what a real Anki answered (W101b): `tests/real/anki-26.09.json` was captured from Anki
+//! The mod's readers against what a real Anki answered (W101b): `tests/golden/anki-26.09.json` was captured from Anki
 //! 26.09.3 with AnkiConnect 25.11.9.0 over the test collection of `mods/anki/test/anki_real.py fill` (`capture`).
 //! Each place where a real answer differed from the stand-ins is pinned here: a sub-deck named by its last part in
 //! `getDeckStats`, Fluent's isolates around every number on the buttons and in errors, the cloze's quoted class and its
@@ -12,7 +12,7 @@ use kurashi_mod_anki::review::{self, Card, Model};
 use serde_json::Value;
 
 fn real() -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/real/anki-26.09.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/anki-26.09.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
