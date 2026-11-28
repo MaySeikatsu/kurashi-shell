@@ -86,6 +86,7 @@ nix-check:
 # Home-Manager module evaluation test (impure; see CONTRACT-CHANGE #3)
 nix-eval-test:
     nix build --no-link --impure -f nix/tests/hm-eval.nix
+    nix build --no-link --impure -f nix/tests/anki-eval.nix
 
 # Budgets (docs/BENCH.md) on the real stack: kurashid + frontend in a headless sandbox (rule 9)
 bench-gate:

@@ -56,3 +56,4 @@ Ideas deliberately left out, each a BACKLOG row.
 | Modules and edge modules | [edge-modules.md](edge-modules.md) | agreed · cards W44-*, W45-* |
 | Timer and pomodoro mod | [timer.md](timer.md) | agreed · card W43-timer |
 | Health mod (Garmin first) | [health.md](health.md) | draft · decisions in, spike next (Venu 4) |
+| Anki mod (review everywhere) | [anki.md](anki.md) | built against stand-ins (W101, K172) · a real collection next |

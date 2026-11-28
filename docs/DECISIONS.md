@@ -2021,3 +2021,29 @@ the timer (its minutes) name theirs; new views (W101, W102) do.
 **Rejected.** A short exclusive "pulse" that turns back to on demand (niri drops a layer's keyboard on that change: the
 terminal host's note); focusing through niri IPC (layer surfaces are not windows).
 
+## K172 — Anki: AnkiConnect, a queue the daemon orders, cards drawn as blocks, Anki as the user's app (session 37, W101)
+**Context.** The user asked for an Anki mod that is everywhere (bar, sidebar, a card, its own place), mainly for
+reviewing vocab with correct card formatting (Japanese ruby), with streaks, browsing, adding and editing, and Anki
+started and synced so the reviews land in the real collection; with flake options to ship Anki and to run it as a
+service. Brief and research: `docs/ux/anki.md`.
+**Decision.** (1) The data route is AnkiConnect's API 6 over
+`127.0.0.1` (no `Origin` header, so no permission dialog; an `apiKey` goes to the keyring). AnkiConnect has no "next
+card" outside Anki's own reviewer window, so the daemon builds the queue as Anki's v3 scheduler orders it (learning due
+now, reviews with the new cards spread among them within `getDeckStats`' limits, learning cards back when due or up to
+the learn-ahead limit early) and answers through `answerCards`; the intervals are Anki's `nextReviews`; Undo is Anki's
+own (`guiUndo`), checked against the card's `reps`. Rejected: driving Anki's reviewer window (takes over a window the
+user may use, errors are dialogs on a screen they may not see), reading `collection.anki2` (writes behind Anki's back),
+a second scheduler (anki-connect-server). (2) Anki is the user's app: with `start = auto` (default) the mod starts it
+like the launcher starts an app (`systemd-run --user --scope`, own process group), hidden (`QT_QPA_PLATFORM=offscreen`)
+by default, and closes only the Anki it started — synced, through Anki's own close — `close_after` minutes after its last
+use (the `keeper` job); `ask` never starts it; `service` leaves it to Home-Manager's user service. Not a K38 host: a
+host is restarted when it exits unasked, and the user closing their Anki must not bring it back. (3) Cards are HTML +
+CSS that Qt's RichText cannot draw (no `<ruby>`): the daemon turns them into blocks (paragraphs of styled runs with
+readings, images from the media folder, rules, sounds, the type-in box), sanitised (no script, no frame, no remote
+load); the note type's own colours give way to the theme, a field's colour is kept as a data colour by hue. (4) Two
+documents, `mod.anki` (state, decks, streak, browse, add, view) and `mod.anki.review` (the session), so an answer never
+resends the decks.
+Home-Manager: `programs.kurashi.anki.enable` (Anki with AnkiConnect, mpv), `package`, `service.enable` (a `kurashi-anki`
+user unit, hidden unless `service.hidden = false`); evaluated by `nix/tests/anki-eval.nix`. `preview = true` until a
+real collection has been used (open points in the brief's "Built").
+

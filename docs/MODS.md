@@ -574,6 +574,14 @@ the page 412 × 760, 768 × 900 or 1024 × 720, W73), `width` (360..720 px, 412)
 `hover` (true), `hover_takes_page` (true: a hover reveal takes a page another place shows, W74), `reopen_last` (true), `pinned` (false), `reserve` (false: a pinned strip claims its width as an
 exclusive zone; the card always overlays), `indicator` (true), `strip` (40..64 px, 56), `new_tabs` (dock|browser, dock).
 
+### Anki (K172, `docs/ux/anki.md`)
+A native mod over AnkiConnect (API 6, `127.0.0.1:8765`). Documents: `mod.anki` (Anki's state and how it runs, sync,
+due counts, decks, today, the streak and the days, browse, add, the view the panel opens on) and `mod.anki.review` (the
+session: the card as blocks — paragraphs of styled runs with readings, images, rules, sounds, the type-in box — the
+answer, the four buttons with Anki's intervals, what is left); their meaning is at the top of
+`crates/kurashi-mod-anki/src/doc.rs`, pinned by `fixtures/ipc/server/snap_mod_anki*.json`. Anki runs as the user's app
+(`start = auto | ask | service`), never as a K38 host.
+
 ## Lifecycle
 - **Enable/disable is live.** Enabling: daemon validates manifest → registers services
   (refcounted, start on first subscriber), actions, island faces, background jobs (started when their

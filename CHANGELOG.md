@@ -8,6 +8,18 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+### Added
+- **Anki, a new mod (work in progress).** Review your due cards from the bar, the sidebar, a card or the Island by
+  keyboard (Space shows the answer, 1–4 grade, U undoes), drawn as Anki draws them — readings over kanji, cloze, colours,
+  pictures, sounds. Decks with their counts, your streak and a year of review days, Browse with Anki's own search and
+  editing in place, Add with Anki's duplicate check (`> anki add <word>`), the clock's day marks. The mod starts Anki
+  hidden when needed and syncs after a session; Home-Manager's `programs.kurashi.anki` ships Anki with AnkiConnect and
+  can run it as a user service.
+
+### Fixed
+- **A card or sidebar opened by a key bind takes the keyboard.** Notes, tasks, the AI's prompt, the timer's minutes and
+  the terminal in a card are typed into at once, instead of the window behind them.
+
 ## [0.6.0] — 2026-11-28
 
 ### Breaking
