@@ -131,9 +131,14 @@ TOML
 }
 
 start_shell() {
+  # W55 (conditions, not sleeps): the shell loaded, drew something and the screen settled — a fixed 5 s was too short for
+  # a run whose locale the machine lacks (ja: Qt falls back to C.UTF-8 and starts slower), so its first click missed.
+  local since bare
+  since=$(log_size "$R/qs.log")
+  bare=$(screen_hash)
   env -u KURASHI_SOCKET LC_ALL="$LOCALE_RUN.UTF-8" LANG="$LOCALE_RUN.UTF-8" qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   SHPID=$!
-  sleep "${SHELL_WAIT:-5}"
+  wait_frontend "$R/qs.log" "$since" "${SHELL_WAIT:-15}" 0.6 "$bare" || echo "test-timer: the frontend did not load" >&2
 }
 
 run_one() { # run_one <decor> <scheme> <locale>
