@@ -1578,6 +1578,7 @@ dependencies = [
  "kurashi-launcher",
  "kurashi-layout",
  "kurashi-mod-ai",
+ "kurashi-mod-anki",
  "kurashi-mod-api",
  "kurashi-mod-calendar",
  "kurashi-mod-handwriting",
