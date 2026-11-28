@@ -112,6 +112,14 @@ Column {
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }
+    // K170: a mod that is work in progress says so before what it does.
+    Label {
+        visible: !!h.entry && h.entry.preview === true
+        width: parent.width
+        wrapMode: Text.WordWrap
+        font.pixelSize: Theme.fs - 1
+        text: "◐ " + I18n.tr("settings.ui.mod_preview_about")
+    }
     Label {
         visible: !!h.entry && !!h.entry.description
         width: parent.width

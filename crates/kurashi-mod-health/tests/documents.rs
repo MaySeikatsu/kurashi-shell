@@ -5,6 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use kurashi_mod_health::garmin::{EmptyKeyring, Garmin, Unreachable};
 use kurashi_mod_health::nudges::{Break, BreakSignal};
 use kurashi_mod_health::{Cfg, Clock, Shared};
 use kurashi_mod_kit::notify::{BoxFut, Notice, Notifier, Signal};
@@ -62,6 +63,12 @@ async fn moment() -> (Value, Value) {
         Texts::default(),
         Arc::new(Recorder::default()),
         None,
+        Garmin::new(
+            "https://garmin.invalid",
+            Arc::new(Unreachable),
+            Arc::new(EmptyKeyring),
+            clock.clone(),
+        ),
     );
     let cfg = Cfg {
         breaks: true,

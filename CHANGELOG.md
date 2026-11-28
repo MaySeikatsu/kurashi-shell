@@ -22,6 +22,11 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 - Health keeps a private history (yours only, exportable as CSV or JSON, "Forget all data" removes it) and hides its
   figures while the screen is shared (niri) or when you hide them.
 - Until a Garmin watch is connected, Health shows a **demo** year, marked as demo everywhere.
+- **Health reads Garmin Connect (work in progress).** Make a Personal API key on Garmin Connect's website, paste it in
+  the health panel ("Use my Garmin…"): the key goes to your keyring, the source switches to Garmin, and the day's
+  figures, sleep, HRV, VO2 max and runs come from your account. Until it has been checked with a real account, a figure
+  it cannot find is left out; `health.garmin.sample` keeps a day of Garmin's raw answers to check against.
+- A mod can say it is **work in progress** (`preview = true` in its manifest): the Mods page and its page say so.
 - `svc.workspaces` says whether the screen is being shared (niri).
 
 ## [0.5.0] — 2026-11-17

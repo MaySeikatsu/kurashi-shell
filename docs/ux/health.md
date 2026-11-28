@@ -260,4 +260,14 @@ streaks and badges (Garmin's app does that; Kanso); writing to Garmin (the Perso
 - **A break owed in a meeting comes when it ends** (within half an hour), though the window after it is calmer.
 - **Privacy while sharing** needed the core signal: `svc.workspaces.sharing` from niri's casts (K169); on sway and
   Hyprland the mod says it cannot tell (I620).
-- **The first-run flow** is the panel's source line and Settings' source choice until the Garmin key exists (I618).
+- **The first-run flow** (K170, I618): the demo's "Use my Garmin…" (and the key button beside Sync now while Garmin is
+  the source) opens the connect card above the tabs: two steps in words, "Open the key page" (Garmin makes keys on its
+  website only), a hidden field, Connect. The key goes to the keyring and the source switches to Garmin (an undoable
+  settings write); the card stays while there is no key or Garmin refused it, and says what Garmin answered. With a key:
+  "Connected · checked …", Test, New key, Forget the key. A "Work in progress" chip and a line say the figures are read
+  by a best guess until checked; the Mods page and the mod's page carry the same mark (`preview`).
+- **`mod.health.source.garmin`** (only while Garmin is the source): `key` (`set`, `missing`, `unknown`), `key_page`,
+  `unverified: true`, `test: {at_ms, ok, reason?}`.
+- **Still open (I618):** the answers' shapes. `kurashi act health.garmin.sample '{"date":"YYYY-MM-DD"}'` writes each
+  part's raw answer to `~/.local/share/kurashi/health/garmin-sample/<date>/`; `garmin/map.rs` is the one file to
+  correct against them.

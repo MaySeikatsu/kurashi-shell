@@ -280,6 +280,10 @@ pub struct Manifest {
     /// Material Symbols name (K154): the mod's Settings page, its Mods row, its launcher and menu rows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Work in progress (K170): it runs, but a part is not finished or not checked yet; the Mods page and the mod's
+    /// Settings page say so, and its description says what.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preview: bool,
     /// What it uses, the points it opens, its declared actions, its menu rows, the variants it skips (K154).
     #[serde(flatten)]
     pub contract: crate::contract::Contract,
@@ -352,6 +356,8 @@ struct Raw {
     #[serde(default = "default_cost")]
     cost: String,
     icon: Option<String>,
+    #[serde(default)]
+    preview: bool,
     #[serde(default)]
     uses: Vec<String>,
     #[serde(default)]
@@ -1110,6 +1116,7 @@ pub fn parse(
             capabilities: raw.capabilities,
             cost,
             icon: raw.icon,
+            preview: raw.preview,
             contract,
             settings,
             records: record_specs,

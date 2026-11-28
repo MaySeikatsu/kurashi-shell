@@ -8,7 +8,8 @@ kurashi = ">=0.0.1"
 # the documents `mod.health` (the figures) and `mod.health.live` (live heart rate, the nudges, the breath), the actions
 # `health.*`, the jobs `live` and `watch`, the island face and the launcher provider; the QML is every variant the module
 # ships (K72): the glance, the peek, the panel (Stage card and sidebar section), the desk card, the island face with its
-# expanded view, the quick tile and the clock's day marks. Off by default; the demo source until Garmin is connected.
+# expanded view, the quick tile and the clock's day marks. Off by default; the demo source until Garmin's key is given
+# (`health.garmin.key`). Work in progress (`preview`): Garmin's answers are read by a best guess until checked (I618).
 provides = [
     "service:health",
     "service:health.live",
@@ -41,9 +42,12 @@ uses = [
     "action:ai.ask?",
 ]
 # The reminders are notifications on the session bus; the history is in the mod's own folders.
-capabilities = ["dbus:session", "fs:scoped"]
+capabilities = ["dbus:session", "fs:scoped", "network", "secrets", "exec:secret-tool"]
 cost = "low"
 icon = "monitor_heart"
+# K170: work in progress — Garmin's answers are read by a best guess until checked with a real account (I618); live heart
+# rate from the watch is still to come (I619).
+preview = true
 
 [[setting]]
 key = "source"
@@ -343,6 +347,37 @@ label = "mod-health.action.export"
   name = "format"
   type = "enum"
   choices = ["csv", "json"]
+  optional = true
+
+# Garmin's Personal API (I618): the key the user made on Garmin Connect's website goes to the keyring, never the config.
+[[action]]
+id = "health.garmin.key"
+label = "mod-health.action.garmin_key"
+icon = "key"
+  [[action.arg]]
+  name = "key"
+  type = "string"
+
+[[action]]
+id = "health.garmin.test"
+label = "mod-health.action.garmin_test"
+icon = "wifi_tethering"
+no_args = true
+
+[[action]]
+id = "health.garmin.forget_key"
+label = "mod-health.action.garmin_forget_key"
+icon = "key_off"
+no_args = true
+
+# A day's raw answers, kept private in the mod's data folder: what the mapping is checked against (I618).
+[[action]]
+id = "health.garmin.sample"
+label = "mod-health.action.garmin_sample"
+icon = "data_object"
+  [[action.arg]]
+  name = "date"
+  type = "string"
   optional = true
 
 [[action]]

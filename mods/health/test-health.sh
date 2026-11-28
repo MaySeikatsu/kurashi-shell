@@ -12,7 +12,9 @@
 #   6. `health.breath.start` raises the health face on the Island;
 #   7. the morning brief shows on the Island, and Esc in its card dismisses it for the day;
 #   8. `health.ask` with no AI mod is refused with its own words (`mod-health.ask.no_ai`, which the en catalogue has);
-#   9. no QML warning or error in qs.log; no panic in kurashid's log.
+#   9. Garmin as the source with no key in the keyring (K170): the panel's connect card, Garmin's own words for it, the
+#      document's `source.garmin` (unverified), and the Mods document's work-in-progress mark; then back to the demo;
+#  10. no QML warning or error in qs.log; no panic in kurashid's log.
 # Shots (mods/health/shots/suite-*.png) are for the record; the review shots are taken on nested niri.
 #   KURASHI_BIN_DIR=<dir with kurashid and kurashi> timeout 600 nix develop -c mods/health/test-health.sh [sandbox-name]
 set -euo pipefail
@@ -211,7 +213,19 @@ echo "reply: $REPLY"
 check "$(case "$REPLY" in *mod-health.ask.no_ai*) echo 1 ;; *) echo 0 ;; esac)" "ask: refused with mod-health.ask.no_ai"
 check "$(yes_no grep -q '^"mod-health.ask.no_ai"' "$ROOT/i18n/en/mod-health.toml")" "ask: the refusal has its words"
 
-echo "-- 9. the logs"
+echo "-- 9. Garmin with no key (K170): the connect card, and the work-in-progress mark"
+K act ui.close '{}' >/dev/null 2>&1 || true
+K set mods.health.source '"garmin"' >/dev/null
+K act health.show '{"tab": "today"}' >/dev/null || true
+check "$(yes_no wait_until 15 doc_is mod.health '(s := d.get("source") or {}).get("id") == "garmin" and str(s.get("reason", "")).startswith("mod-health.garmin.")')" "garmin: no key is said in Garmin's own words"
+check "$(yes_no doc_is mod.health '(g := (d.get("source") or {}).get("garmin") or {}).get("unverified") is True and g.get("key") != "set"')" "garmin: the document says the key is not there and the reading unverified"
+wait_settled 6 0.6 "$CARD_GEOM"
+shot panel-garmin "$CARD_GEOM"
+check "$(yes_no doc_is mods 'any(m.get("id") == "health" and m.get("preview") is True for m in d.get("mods", []))')" "mods: health is marked work in progress"
+K set mods.health.source '"demo"' >/dev/null
+wait_until 10 doc_is mod.health 'd.get("demo") is True' || true
+
+echo "-- 10. the logs"
 QML_RE='ReferenceError|TypeError|binding loop|is not a function|is not defined|is not a type|Cannot assign|Unable to assign'
 if grep -aE "$QML_RE" "$R/qs.log" >/dev/null 2>&1; then
   echo "QML errors in qs.log: $(grep -aE "$QML_RE" "$R/qs.log" | head -5)" >&2

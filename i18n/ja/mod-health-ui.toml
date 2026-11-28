@@ -130,7 +130,7 @@
 "mod-health.ui.live.state.listening" = "受信待ち… 時計で「心拍数を配信」を始めてください。"
 "mod-health.ui.live.state.on" = "オン"
 "mod-health.ui.live.state.lost" = "信号が途切れました。自動で再接続します。"
-"mod-health.ui.live.state.pending" = "まだ接続されていません"
+"mod-health.ui.live.state.pending" = "これから対応"
 
 "mod-health.ui.sleep.line" = "{time} の睡眠 · {from}–{to}"
 "mod-health.ui.sleep.a11y" = "睡眠スコア {score}、{band}。{from} から {to} まで、{time} の睡眠。"
@@ -231,7 +231,7 @@
 "mod-health.ui.walk.plain" = "今日はここまで {steps} 歩。外で 15 分でも。"
 
 "mod-health.ui.tile.bpm" = "{n} bpm"
-"mod-health.ui.tile.pending" = "Garmin は未接続"
+"mod-health.ui.tile.pending" = "ライブ心拍：これから対応"
 "mod-health.ui.daymark" = "睡眠スコア {score}、{band}"
 
 "mod-health.note.slept" = "{h} 時間 {m} 分の睡眠、評価は「{band}」。"
@@ -253,3 +253,21 @@
 "mod-health.pattern.late_sleep" = "{time} 過ぎまで PC を使った晩の睡眠スコアは平均 {a}、それ以外は {b}。"
 "mod-health.pattern.active_sleep" = "{steps} 歩以上歩いた日のあとの睡眠スコアは平均 {a}、それ以外は {b}。"
 "mod-health.pattern.run_hrv" = "きついランの次の夜の HRV は平均 {a} ms、それ以外の日は {b} ms。"
+
+# Garmin との接続（I618）
+"mod-health.ui.garmin.title" = "Garmin に接続"
+"mod-health.ui.garmin.wip" = "開発中"
+"mod-health.ui.garmin.use" = "自分の Garmin を使う…"
+"mod-health.ui.garmin.steps" = "1. Garmin Connect のウェブサイトで Personal API キーを作ります（表示は一度だけ）。2. ここに貼り付けます。キーは設定ではなくキーリングに保存され、数値はこのコンピューターに残ります。"
+"mod-health.ui.garmin.open_page" = "キーのページを開く"
+"mod-health.ui.garmin.field" = "Garmin Personal API キー"
+"mod-health.ui.garmin.placeholder" = "キーを貼り付け"
+"mod-health.ui.garmin.connect" = "接続"
+"mod-health.ui.garmin.key_set" = "キーはキーリングにあります"
+"mod-health.ui.garmin.tested_ok" = "接続済み · {age}に確認"
+"mod-health.ui.garmin.test" = "試す"
+"mod-health.ui.garmin.replace" = "新しいキー"
+"mod-health.ui.garmin.forget" = "キーを削除"
+"mod-health.ui.garmin.unverified" = "初期版：実際のアカウントで確かめるまで、Garmin の数値は推定した形で読み取ります。見つからない数値は表示しません。"
+"mod-health.ui.garmin.close" = "閉じる"
+"mod-health.ui.garmin.first" = "上で Garmin に接続すると、ここに数値が表示されます。"

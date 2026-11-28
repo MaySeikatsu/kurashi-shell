@@ -1,6 +1,6 @@
 [package]
 name = "kurashi-mod-kit"
-description = "What several native mods share (K153): their daemon-side strings from i18n catalogues, and notifications with buttons through the session's notification server"
+description = "What several native mods share (K153): daemon-side strings from i18n catalogues, notifications with buttons, API keys through libsecret, HTTP over ureq, a seeded generator"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,9 +8,10 @@ rust-version.workspace = true
 
 [dependencies]
 futures-util = "0.3"
-tokio.workspace = true
+tokio = { workspace = true, features = ["process", "io-util"] }
 toml = "0.8"
 tracing.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "platform-verifier"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]

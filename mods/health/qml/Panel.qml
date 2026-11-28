@@ -5,7 +5,8 @@ import "Health.js" as H
 
 // The health panel (W100, docs/ux/health.md "panel:health"): a Stage card and a sidebar section (the same file; the width
 // comes from the parent). On top, where the figures come from and how fresh they are (demo marked in words, loading,
-// an error with its reason, the history kept and the backfill), with Sync now and Hide figures. Then the tabs, Today ·
+// an error with its reason, the history kept and the backfill), with Sync now and Hide figures; Garmin's card when the
+// source needs a key or the user asks for it (Connect.qml). Then the tabs, Today ·
 // Sleep · Training · Trends · Week: Tab reaches the row, Left and Right move along it, Return or Space opens one. The
 // panel opens on the tab `health.show` asked for (`mod.health.live.view.tab`). Only the open tab is made (Ma), and while
 // the figures are hidden (sharing the screen, or asked) no tab shows its charts either: the card says so, with Show.
@@ -41,6 +42,11 @@ Item {
     property string tab: askedTab !== "" ? askedTab : "today"
     onAskedTabChanged: if (askedTab !== "") tab = askedTab
     property string errorKey: ""
+    // The Garmin card (Connect.qml): asked for by hand, or needed (no key, a refused key).
+    property bool garminOpen: false
+    readonly property bool needsKey: p.ok && src.id === "garmin" && ((src.garmin || {}).key === "missing"
+        || ["mod-health.garmin.no_key", "mod-health.garmin.key_rejected", "mod-health.garmin.keyring",
+            "mod-health.garmin.no_secret_tool"].indexOf(src.reason) >= 0)
 
     function tr(k) { return I18n.tr(k) }
     function act(name, args, then) {
@@ -76,8 +82,10 @@ Item {
                 width: parent.width - tools.width - Theme.gap
                 spacing: 2
                 Row {
+                    width: parent.width
                     spacing: Theme.gap
                     Rectangle {
+                        id: demoChip
                         visible: p.d.demo === true
                         anchors.verticalCenter: parent.verticalCenter
                         width: demoText.implicitWidth + 2 * Theme.gap
@@ -92,8 +100,11 @@ Item {
                             text: p.tr("mod-health.ui.demo")
                         }
                     }
+                    // A long refusal wraps beside the tools instead of running under them.
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - (demoChip.visible ? demoChip.width + Theme.gap : 0)
+                        wrapMode: Text.Wrap
                         text: !p.ok ? p.tr("mod-health.ui.state.off")
                             : p.src.state === "error" ? H.fill(p.tr("mod-health.ui.state.error"), { reason: p.tr(p.src.reason || "mod-health.ui.state.unknown") })
                             : p.src.state === "loading" ? p.tr("mod-health.ui.state.loading")
@@ -119,6 +130,27 @@ Item {
                     font.pixelSize: Theme.fsCaption
                     font.family: Theme.fam(text, Theme.families)
                 }
+                // The demo's way to the real thing (I618).
+                Text {
+                    visible: p.ok && p.d.demo === true && !p.garminOpen
+                    text: p.tr("mod-health.ui.garmin.use")
+                    color: useArea.containsMouse || activeFocus ? Theme.fg : Theme.dim
+                    font.pixelSize: Theme.fsCaption
+                    font.underline: true
+                    font.family: Theme.fam(text, Theme.families)
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Link
+                    Accessible.name: text
+                    Keys.onReturnPressed: p.garminOpen = true
+                    Keys.onSpacePressed: p.garminOpen = true
+                    MouseArea {
+                        id: useArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: p.garminOpen = true
+                    }
+                }
                 // Shōjiki: "hide while sharing" is on, but this compositor cannot say when the screen is shared.
                 Small {
                     width: parent.width
@@ -131,6 +163,14 @@ Item {
                 id: tools
                 anchors.right: parent.right
                 spacing: Theme.xs
+                IconButton {
+                    visible: p.ok && p.src.id === "garmin"
+                    icon: "key"
+                    glyph: "⚿"
+                    lit: p.garminOpen || p.needsKey
+                    a11y: p.tr("mod-health.ui.garmin.title")
+                    onClicked: p.garminOpen = !p.garminOpen
+                }
                 IconButton {
                     icon: "sync"
                     glyph: "↻"
@@ -146,6 +186,14 @@ Item {
                     onClicked: p.act("health.privacy", { on: !p.hidden })
                 }
             }
+        }
+
+        // ---- Connecting Garmin.
+        Loader {
+            width: parent.width
+            active: p.garminOpen || p.needsKey
+            visible: active
+            sourceComponent: Connect { pane: p }
         }
 
         // ---- The tabs.
@@ -222,6 +270,7 @@ Item {
                 text: !p.ok ? p.tr("mod-health.ui.state.off")
                     : p.hidden ? p.tr(p.privacy.reason === "sharing" ? "mod-health.ui.hidden.sharing" : "mod-health.ui.hidden")
                     : p.src.state === "loading" ? p.tr("mod-health.ui.state.loading")
+                    : p.needsKey ? p.tr("mod-health.ui.garmin.first")
                     : p.src.state === "error" ? H.fill(p.tr("mod-health.ui.state.error"), { reason: p.tr(p.src.reason || "mod-health.ui.state.unknown") })
                     : p.tr("mod-health.ui.no_today")
                 color: Theme.dim
@@ -234,7 +283,7 @@ Item {
                 onClicked: p.act("health.privacy", { on: false })
             }
             Button {
-                visible: p.ok && !p.hidden && p.src.state === "error"
+                visible: p.ok && !p.hidden && p.src.state === "error" && !p.needsKey
                 label: p.tr("mod-health.ui.retry")
                 onClicked: p.act("health.refresh")
             }

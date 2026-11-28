@@ -17,6 +17,26 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-28 — session 37, part 3 (machine A): Garmin's Personal API, work in progress (K170) — on a branch, no PR
+**State.** Unchanged from part 2 below, plus this on **`feat/s37-health`**: the user asked to build the Garmin source
+"as far as possible, so that we just have the API data open", and to list the mod as work in progress.
+**Done.** K170: the Garmin source (`crates/kurashi-mod-health/src/garmin/`: key in the keyring, token exchange, nine
+parts a day, 401/403/404/429/5xx/offline, a rate-limit pause, the mapping in `map.rs` by best guess, `health.garmin.sample`
+for raw answers), actions `health.garmin.key|test|forget_key|sample`, the panel's connect card (`Connect.qml`, `Field.qml`
+shared with the week's question), `mod.health.source.garmin`; the key store and HTTP transport moved from the AI mod to
+`kurashi-mod-kit`; the manifest's `preview = true` → `mods[].preview` → a chip on the Mods page and a line on the mod's
+page; health declares it. Strings en/ja.
+**Verified.** `just check` green (1622 tests); suites health (22 checks, a Garmin step added), AI, Settings, mod
+editor green; seen on nested niri (kami light): the connect card, the Mods page chip, the mod page's line. The merge
+set was not run again after part 2's run (the change since is the health mod, the kit, the AI mod's imports and two
+Settings rows; their suites ran).
+**Next steps (in order).** 1. With the watch and a key: `kurashi act health.garmin.key '{"key":"…"}'` (or the panel),
+then `kurashi act health.garmin.sample` and correct `garmin/map.rs` against `~/.local/share/kurashi/health/garmin-sample/<date>/`
+(I618). 2. I619 (live heart rate: Bluetooth or ANT+). 3. Part 2's steps 3–4. New rows: I628 (weather/lyrics/calendar onto
+the kit's HTTP), I629 (one shared text field).
+
+---
+
 ## 2026-11-26 — session 37, part 2 (machine A): the health mod (K168, K169) — on a branch, no PR
 **State.** `main` = 0.5.0 (`v0.5.0` tagged). Two branches of this session, both **without a PR** (none was asked for);
 each branches from `main` and they do not depend on each other:

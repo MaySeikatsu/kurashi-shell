@@ -1946,3 +1946,32 @@ claiming nothing is shared (Shōjiki). The health mod follows `svc.workspaces` a
 **Rejected.** A document of its own with a second compositor connection (one stream suffices); watching PipeWire for
 video nodes (needs a PipeWire client in the daemon; niri says it directly).
 **Contract.** `svc.workspaces.sharing` (PROTOCOL §"Documents").
+
+## K170 — Garmin's Personal API as health's source, built before an account could check it; a mod can say it is work in progress (session 37, I618, the user's ask)
+**Context.** The user asked for the Garmin integration to be built as far as possible while the watch is away, so that
+only the real data is left, and for the mod to be listed as unfinished. Garmin's Personal API (Oct 2026) publishes its
+paths and its token exchange ([FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/), the
+official [Python client](https://github.com/garmin/connect-personal-api-python): `client.py`, `auth.py`), not the
+shapes of its answers; the paths are Garmin Connect's own web app's.
+**Decision.**
+- **One source behind the existing trait** (`crates/kurashi-mod-health/src/garmin/`): the key from the keyring
+  (`secret-tool`, attributes `service kurashi-health account garmin-personal-api`; given once by `health.garmin.key`,
+  on standard input, never on a command line or in the config, never back to a view), exchanged for the access token
+  (a JWT; its `exp` read without verification, reused while over an hour is left, kept in memory only); nine parts a
+  day (summary, sleep, HRV, heart rate, Body Battery, stress, SpO2, VO2 max, activities); a 401 on a held token asks
+  for a new one once; 404 is "nothing that day"; 429 pauses the source (its `Retry-After`, else 1 min doubling to an
+  hour) so neither a refresh nor the backfill (one day every 20 s) hammers it; every refusal is an i18n key.
+- **The mapping is one file** (`garmin/map.rs`) that reads the field names Garmin Connect's answers are known by, with
+  likely alternatives, and leaves out what it does not find (Shōjiki: no figure is guessed). `health.garmin.sample`
+  keeps a day's raw answers (0600, the mod's folder) to check it against. Training status and recovery have no
+  published path and stay empty.
+- **Shared pieces moved to `kurashi-mod-kit` first (K153):** the AI mod's key store (`secret`, with `store`/`clear`)
+  and HTTP transport (`http`, with an empty POST and `Retry-After`); the AI mod re-exports them.
+- **Work in progress is a manifest field**, `preview = true`: the `mods` document carries `preview: true` (absent
+  otherwise), the Mods page shows a chip and the mod's page a line; the description says what is unfinished. Health
+  declares it.
+**Rejected.** Waiting for the watch (the user asked otherwise); reading the unofficial Connect login (`garth`, K168);
+a `stage` enum (`alpha`, `beta`, …): one honest flag is what the Mods page needs now.
+**Contract.** `mods` entries' `preview` (PROTOCOL, `fixtures/ipc/server/snap_mods.json`); the manifest's `preview`
+(MODS.md); `mod.health.source.garmin` (`key`, `key_page`, `unverified`, `test`), documented in docs/ux/health.md.
+

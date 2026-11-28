@@ -1,7 +1,8 @@
 //! Health, a native mod (K168; docs/ux/health.md). The body's figures where the user works: live heart rate, last night,
 //! today's stress and energy, the last run, the trends; a morning brief, breaks that fit the day, a guided breath, a walk
-//! and a wind-down; the week and the patterns only a desktop can count. Garmin is its first source (the integration
-//! still to come); until then the demo source makes every part work, marked as demo data everywhere.
+//! and a wind-down; the week and the patterns only a desktop can count. Garmin's Personal API is its first source (built,
+//! its answers' shapes unverified until a real account is tried, I618); the demo source makes every part work, marked as
+//! demo data everywhere.
 //!
 //! Linked into kurashid by `native::linked()`; the manifest and the QML live in `mods/health/`. It registers what the
 //! manifest's `provides` lists: the documents `mod.health` and `mod.health.live`, the actions `health.*`, the jobs
@@ -10,6 +11,7 @@
 pub mod actions;
 pub mod demo;
 pub mod doc;
+pub mod garmin;
 pub mod history;
 pub mod insights;
 pub mod jobs;
@@ -25,7 +27,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kurashi_mod_api::{FaceSpec, LauncherSpec, ModCtx, ModError, NativeMod, Publish, Settings};
+use kurashi_mod_kit::http::{Http, Ureq};
 use kurashi_mod_kit::notify::{DbusNotifier, Notifier};
+use kurashi_mod_kit::secret::{SecretTool, Secrets};
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 
@@ -43,6 +47,9 @@ pub struct HealthMod {
     clock: Clock,
     notifier: Arc<dyn Notifier>,
     texts: Option<Texts>,
+    http: Arc<dyn Http>,
+    secrets: Arc<dyn Secrets>,
+    garmin_base: String,
 }
 
 impl HealthMod {
@@ -53,10 +60,14 @@ impl HealthMod {
             clock: Clock::system(),
             notifier: Arc::new(DbusNotifier::new("emblem-favorite-symbolic")),
             texts: None,
+            http: Arc::new(Ureq::named("kurashi-mod-health")),
+            secrets: Arc::new(SecretTool::default()),
+            garmin_base: garmin::BASE_URL.into(),
         }
     }
 
-    /// For the tests: the data folder, the state file, a clock and a notifier of their own.
+    /// For the tests: the data folder, the state file, a clock and a notifier of their own. Garmin is unreachable and
+    /// the keyring empty until [`HealthMod::with_garmin`] gives fakes of the test's own.
     pub fn with(dir: PathBuf, clock: Clock, notifier: Arc<dyn Notifier>, texts: Texts) -> Self {
         Self {
             state_file: Some(dir.join("state.json")),
@@ -64,7 +75,23 @@ impl HealthMod {
             clock,
             notifier,
             texts: Some(texts),
+            http: Arc::new(garmin::Unreachable),
+            secrets: Arc::new(garmin::EmptyKeyring),
+            garmin_base: "https://garmin.invalid".into(),
         }
+    }
+
+    /// For the tests: Garmin's transport, the keyring and the API's address.
+    pub fn with_garmin(
+        mut self,
+        http: Arc<dyn Http>,
+        secrets: Arc<dyn Secrets>,
+        base: &str,
+    ) -> Self {
+        self.http = http;
+        self.secrets = secrets;
+        self.garmin_base = base.into();
+        self
     }
 }
 
@@ -150,6 +177,12 @@ impl NativeMod for HealthMod {
             texts,
             self.notifier.clone(),
             Some(face),
+            garmin::Garmin::new(
+                &self.garmin_base,
+                self.http.clone(),
+                self.secrets.clone(),
+                self.clock.clone(),
+            ),
         );
         shared.export_to = self.data_dir.as_ref().map(|d| d.join("export"));
         let shared = Arc::new(shared);
@@ -175,6 +208,7 @@ impl NativeMod for HealthMod {
             ai_doc: ctx.follow("mod.ai")?,
             weather: ctx.follow("mod.weather")?,
             calendar: ctx.follow("mod.calendar")?,
+            writer: ctx.settings_writer(),
         };
         actions::register(ctx, &shared, Arc::new(uses))?;
 

@@ -106,6 +106,8 @@
 "settings.ui.mod_state.disabled" = "無効"
 "settings.ui.mod_state.invalid" = "不正"
 "settings.ui.mod_shadows" = "同梱モッドを上書き"
+"settings.ui.mod_preview" = "開発中"
+"settings.ui.mod_preview_about" = "開発中：動きますが、一部が未完成か、まだ確認されていません。説明にどこかが書かれています。"
 "settings.ui.mod_caps" = "権限"
 "settings.ui.mod_runs_program" = "このモッドは独自のプログラムを実行します：{program}。あなたの権限で動き、上に書かれたものに届きます。"
 "settings.ui.mod_cost" = "負荷"

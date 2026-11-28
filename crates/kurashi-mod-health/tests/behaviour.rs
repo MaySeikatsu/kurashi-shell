@@ -9,10 +9,12 @@ use std::time::Duration;
 
 use kurashi_mod_api::{
     ActionError, BoxFuture, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, Registration,
-    Settings, Values,
+    Settings, SettingsError, Values,
 };
 use kurashi_mod_health::{Clock, HealthMod};
+use kurashi_mod_kit::http::{Http, HttpError, Lines, Request};
 use kurashi_mod_kit::notify::Recorder as Server;
+use kurashi_mod_kit::secret::{MemoryKeyring, Secrets};
 use kurashi_mod_kit::texts::{Texts, i18n_root};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -86,6 +88,13 @@ impl Hooks for Shell {
     fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
         self.calls.lock().unwrap().push((action.into(), args));
         Box::pin(async { Ok(None) })
+    }
+    fn set_setting(&self, key: &str, value: Value) -> Result<(), SettingsError> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((format!("set {key}"), value));
+        Ok(())
     }
 }
 
@@ -179,12 +188,26 @@ fn enable(
     shell: &Arc<Shell>,
     values: Values,
 ) -> Enabled {
-    let module = HealthMod::with(
+    enable_with(dir, clock, server, shell, values, None)
+}
+
+fn enable_with(
+    dir: &std::path::Path,
+    clock: &Clock,
+    server: &Arc<Server>,
+    shell: &Arc<Shell>,
+    values: Values,
+    garmin: Option<(Arc<dyn Http>, Arc<dyn Secrets>)>,
+) -> Enabled {
+    let mut module = HealthMod::with(
         dir.to_path_buf(),
         clock.clone(),
         server.clone(),
         Texts::load(&i18n_root(), "en", kurashi_mod_health::TEXTS),
     );
+    if let Some((http, secrets)) = garmin {
+        module = module.with_garmin(http, secrets, "https://garmin.test");
+    }
     let (feed, rx) = watch::channel(values);
     let settings = Settings::new(rx);
     let mut ctx =
@@ -607,4 +630,107 @@ async fn sharing_the_screen_hides_the_figures_and_a_window_change_does_not_wake_
         e.doc("health.live").await["privacy"]["sharing_known"],
         false
     );
+}
+
+/// Garmin as the test plays it: the token for any key, the day's summary, nothing for the other parts.
+struct FakeGarmin;
+
+impl Http for FakeGarmin {
+    fn fetch(&self, req: Request) -> BoxFuture<Result<String, HttpError>> {
+        let url = req.url.clone();
+        Box::pin(async move {
+            if url.contains("personal-api-key/token") {
+                // A JWT that runs out in a day (2026-11-27): only `exp` is read.
+                return Ok("eyJhbGciOiJub25lIn0.eyJleHAiOjE3OTk5OTk5OTl9.c2ln".into());
+            }
+            if url.contains("dailysummaries") {
+                return Ok(r#"{"data":[{"totalSteps":5100,"restingHeartRate":54}]}"#.into());
+            }
+            Err(HttpError::Status {
+                code: 404,
+                body: String::new(),
+                retry_after: None,
+            })
+        })
+    }
+    fn stream(&self, _req: Request) -> BoxFuture<Result<Lines, HttpError>> {
+        Box::pin(async { Err(HttpError::Offline("no stream".into())) })
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_garmin_key_goes_to_the_keyring_switches_the_source_and_the_day_comes_from_garmin() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Clock::fixed("2026-11-26T15:00:00+01:00");
+    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let keyring = Arc::new(MemoryKeyring::default());
+    let e = enable_with(
+        dir.path(),
+        &clock,
+        &server,
+        &shell,
+        values(&[]),
+        Some((Arc::new(FakeGarmin), keyring.clone())),
+    );
+    assert!(matches!(
+        e.action("health.garmin.key", json!({"key": "  "})).await,
+        Err(ActionError::Invalid(k)) if k == "mod-health.garmin.key_empty"
+    ));
+    let r = e
+        .action(
+            "health.garmin.key",
+            json!({"key": " key-from-garmin-0001 "}),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(r, json!({"ok": true, "reason": null}));
+    assert_eq!(keyring.key().as_deref(), Some("key-from-garmin-0001"));
+    assert_eq!(
+        *keyring.stored_with.lock().unwrap(),
+        [
+            "service",
+            "kurashi-health",
+            "account",
+            "garmin-personal-api"
+        ]
+    );
+    assert_eq!(
+        shell.calls("set source"),
+        vec![json!("garmin")],
+        "the source follows the key"
+    );
+
+    // The daemon writes the setting; the feed brings it.
+    e.feed.send_replace(values(&[("source", json!("garmin"))]));
+    let doc = e.doc("health").await;
+    assert_eq!(doc["demo"], false);
+    assert_eq!(doc["source"]["id"], "garmin");
+    assert_eq!(doc["source"]["state"], "ok", "{}", doc["source"]);
+    assert_eq!(doc["source"]["garmin"]["key"], "set");
+    assert_eq!(doc["source"]["garmin"]["unverified"], true);
+    assert_eq!(doc["source"]["garmin"]["test"]["ok"], true);
+    assert_eq!(doc["today"]["date"], "2026-11-26");
+    assert_eq!(
+        doc["metrics"]["steps"]["v"], 5100,
+        "{}",
+        doc["metrics"]["steps"]
+    );
+    assert!(
+        !doc.to_string().contains("key-from-garmin-0001"),
+        "the key never reaches a view"
+    );
+
+    e.action("health.garmin.forget_key", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(keyring.key(), None);
+    let doc = e.doc("health").await;
+    assert_eq!(doc["source"]["garmin"]["key"], "missing");
+    let t = e
+        .action("health.garmin.test", json!({}))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(t["reason"], "mod-health.garmin.no_key");
 }

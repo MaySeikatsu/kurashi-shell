@@ -287,43 +287,12 @@ Column {
         Row {
             width: parent.width
             spacing: Theme.gap
-            Rectangle {
+            Field {
+                id: field
                 width: parent.width - askButton.width - Theme.gap
-                height: Theme.controlH
-                radius: Theme.keycap ? Theme.rFull : Theme.rSm
-                color: Theme.surface
-                border.width: field.activeFocus ? Math.max(1, Theme.outlineW) : 1
-                border.color: field.activeFocus ? Theme.focusRing : Theme.outline
-                TextInput {
-                    id: field
-                    x: Theme.pad
-                    width: parent.width - 2 * Theme.pad
-                    height: parent.height
-                    verticalAlignment: TextInput.AlignVCenter
-                    font.pixelSize: Theme.fs
-                    font.family: Theme.fam(text, Theme.families)
-                    color: Theme.fg
-                    selectionColor: Theme.selected
-                    selectedTextColor: Theme.fgOnSelected
-                    clip: true
-                    activeFocusOnTab: true
-                    Keys.onReturnPressed: wk.ask()
-                    Keys.onEnterPressed: wk.ask()
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: wk.tr("mod-health.action.ask")
-                }
-                Text {
-                    visible: field.text === "" && !field.activeFocus
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.pad
-                    width: parent.width - 2 * Theme.pad
-                    elide: Text.ElideRight
-                    text: wk.tr("mod-health.ui.ask.placeholder")
-                    color: Theme.dim
-                    font.pixelSize: Theme.fs
-                    font.family: Theme.fam(text, Theme.families)
-                }
+                a11y: wk.tr("mod-health.action.ask")
+                placeholder: wk.tr("mod-health.ui.ask.placeholder")
+                onAccepted: wk.ask()
             }
             Button {
                 id: askButton

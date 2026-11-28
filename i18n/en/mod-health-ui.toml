@@ -133,7 +133,7 @@
 "mod-health.ui.live.state.listening" = "Listening… start Broadcast Heart Rate on the watch."
 "mod-health.ui.live.state.on" = "On"
 "mod-health.ui.live.state.lost" = "Signal lost. Reconnecting quietly."
-"mod-health.ui.live.state.pending" = "Not connected yet"
+"mod-health.ui.live.state.pending" = "Still to come"
 
 "mod-health.ui.sleep.line" = "{time} asleep · {from}–{to}"
 "mod-health.ui.sleep.a11y" = "Sleep score {score}, {band}. {time} asleep, from {from} to {to}."
@@ -236,7 +236,7 @@
 
 # The quick tile and the day marks.
 "mod-health.ui.tile.bpm" = "{n} bpm"
-"mod-health.ui.tile.pending" = "Garmin not connected yet"
+"mod-health.ui.tile.pending" = "Live heart rate: still to come"
 "mod-health.ui.daymark" = "Sleep score {score}, {band}"
 
 # The daemon's notes (`mod.health` today.notes, sleep.notes, week.notes, the brief's note).
@@ -260,3 +260,21 @@
 "mod-health.pattern.late_sleep" = "After evenings at the PC past {time}, sleep score averaged {a}; after the others {b}."
 "mod-health.pattern.active_sleep" = "After days with {steps} steps or more, sleep score averaged {a}; after the others {b}."
 "mod-health.pattern.run_hrv" = "After a hard run, HRV the next night averaged {a} ms; after other days {b} ms."
+
+# The Garmin connection (I618)
+"mod-health.ui.garmin.title" = "Connect Garmin"
+"mod-health.ui.garmin.wip" = "Work in progress"
+"mod-health.ui.garmin.use" = "Use my Garmin…"
+"mod-health.ui.garmin.steps" = "1. On Garmin Connect's website, make a Personal API key (it is shown once). 2. Paste it here. The key goes to your keyring, never to the settings, and the figures stay on this computer."
+"mod-health.ui.garmin.open_page" = "Open the key page"
+"mod-health.ui.garmin.field" = "Garmin Personal API key"
+"mod-health.ui.garmin.placeholder" = "Paste the key"
+"mod-health.ui.garmin.connect" = "Connect"
+"mod-health.ui.garmin.key_set" = "Key in the keyring"
+"mod-health.ui.garmin.tested_ok" = "Connected · checked {age}"
+"mod-health.ui.garmin.test" = "Test"
+"mod-health.ui.garmin.replace" = "New key"
+"mod-health.ui.garmin.forget" = "Forget the key"
+"mod-health.ui.garmin.unverified" = "Early version: Garmin's figures are read by a best guess until they are checked with a real account; a figure the mod cannot find is left out."
+"mod-health.ui.garmin.close" = "Close"
+"mod-health.ui.garmin.first" = "Connect Garmin above to see your figures here."

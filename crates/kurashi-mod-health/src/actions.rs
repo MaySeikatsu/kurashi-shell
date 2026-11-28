@@ -3,10 +3,13 @@
 
 use std::sync::Arc;
 
-use kurashi_mod_api::{ActionError, Call, Follow, LauncherRow, ModCtx, ModError, Settings};
+use kurashi_mod_api::{
+    ActionError, Call, Follow, LauncherRow, ModCtx, ModError, Settings, SettingsWriter,
+};
 use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
 
+use crate::garmin::Fault;
 use crate::jobs;
 use crate::settings::Cfg;
 use crate::shared::{Shared, pattern};
@@ -20,6 +23,8 @@ pub struct Uses {
     pub ai_doc: Follow,
     pub weather: Follow,
     pub calendar: Follow,
+    /// The mod's own settings: giving Garmin's key switches the source to it.
+    pub writer: SettingsWriter,
 }
 
 /// The panel's tabs.
@@ -308,6 +313,75 @@ pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Resu
             Ok(Some(json!({"path": path.display().to_string()})))
         }
     );
+    act!(
+        "health.garmin.key",
+        "mod-health.action.garmin_key",
+        |s, cfg, a, u| {
+            let key = a["key"].as_str().unwrap_or("").trim().to_string();
+            if key.is_empty() {
+                return Err(ActionError::Invalid("mod-health.garmin.key_empty".into()));
+            }
+            s.garmin.set_key(&key).await.map_err(refusal)?;
+            s.lock().garmin_key = Some(true);
+            let tested = test_garmin(&s).await;
+            // The key is the user's answer to "use Garmin": the source follows (an undoable settings write, K38).
+            if cfg.source != "garmin" {
+                u.writer
+                    .set("source", json!("garmin"))
+                    .await
+                    .map_err(|e| ActionError::Unavailable(e.i18n_key().into()))?;
+            }
+            s.sync_wake.notify_one();
+            s.changed();
+            Ok(Some(json!({"ok": tested.is_none(), "reason": tested})))
+        }
+    );
+    act!(
+        "health.garmin.test",
+        "mod-health.action.garmin_test",
+        |s, _cfg, _a, _u| {
+            let tested = test_garmin(&s).await;
+            s.changed();
+            Ok(Some(json!({"ok": tested.is_none(), "reason": tested})))
+        }
+    );
+    act!(
+        "health.garmin.forget_key",
+        "mod-health.action.garmin_forget_key",
+        |s, _cfg, _a, _u| {
+            s.garmin.clear_key().await.map_err(refusal)?;
+            {
+                let mut g = s.lock();
+                g.garmin_key = Some(false);
+                g.garmin_test = None;
+            }
+            s.changed();
+            ok()
+        }
+    );
+    act!(
+        "health.garmin.sample",
+        "mod-health.action.garmin_sample",
+        |s, _cfg, a, _u| {
+            let d = match a["date"].as_str() {
+                Some(t) => chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d")
+                    .map_err(|_| ActionError::Invalid("mod-health.error.args".into()))?,
+                None => s.today(),
+            };
+            let dir = s
+                .data_dir
+                .join("garmin-sample")
+                .join(d.format("%Y-%m-%d").to_string());
+            let parts = s
+                .garmin
+                .sample(d, &dir)
+                .await
+                .map_err(ActionError::Unavailable)?;
+            Ok(Some(
+                json!({"path": dir.display().to_string(), "parts": parts}),
+            ))
+        }
+    );
     act!("health.ask", "mod-health.action.ask", |s, cfg, a, u| {
         let question = a["text"].as_str().unwrap_or("").trim().to_string();
         if question.is_empty() {
@@ -338,6 +412,23 @@ fn jobs_brief(s: &Shared, weather: &Value, cal: &Value) -> Value {
 }
 
 /// The launcher's answers: a figure the query names, from the figures in effect.
+/// A Garmin refusal as an action's answer: the keyring or the key is the user's to fix (`Unavailable`).
+fn refusal(f: Fault) -> ActionError {
+    ActionError::Unavailable(f.reason().into())
+}
+
+/// Trades the key for a token now and keeps the answer for the panel: `None` when Garmin took the key.
+async fn test_garmin(s: &Shared) -> Option<String> {
+    let r = s.garmin.check().await;
+    let reason = r.err().map(|f| f.reason().to_string());
+    let mut g = s.lock();
+    g.garmin_test = Some((s.clock.now_ms(), reason.clone()));
+    if reason.as_deref() == Some(Fault::NoKey.reason()) {
+        g.garmin_key = Some(false);
+    }
+    reason
+}
+
 pub fn launcher_rows(s: &Shared, t: &Texts, query: &str) -> Vec<LauncherRow> {
     let q = query.trim().to_lowercase();
     if q.len() < 3 {

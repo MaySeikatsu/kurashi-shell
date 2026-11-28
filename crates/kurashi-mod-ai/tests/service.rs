@@ -672,6 +672,7 @@ async fn openai_with_a_key_from_the_environment_never_shows_the_key() {
             code: 401,
             body: json!({"error": {"message": format!("Incorrect API key provided: {FAKE_KEY}.")}})
                 .to_string(),
+            retry_after: None,
         })
     });
     r.act("ai.ask", json!({"text": "again"})).await.unwrap();

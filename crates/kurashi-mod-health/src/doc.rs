@@ -97,6 +97,22 @@ impl Shared {
         if let Some(e) = &g.source_error {
             source["reason"] = json!(e);
         }
+        if g.source_id == "garmin" {
+            // I618: built against Garmin's paths; its answers' shapes are read by a best guess until a real account is
+            // tried. The panel says so (Shōjiki).
+            let mut garmin = json!({
+                "key": match g.garmin_key { Some(true) => "set", Some(false) => "missing", None => "unknown" },
+                "key_page": crate::garmin::KEY_PAGE,
+                "unverified": true,
+            });
+            if let Some((at, reason)) = &g.garmin_test {
+                garmin["test"] = json!({"at_ms": at, "ok": reason.is_none()});
+                if let Some(r) = reason {
+                    garmin["test"]["reason"] = json!(r);
+                }
+            }
+            source["garmin"] = garmin;
+        }
         doc.insert("source".into(), source);
         doc.insert("glance".into(), json!(cfg.glance));
         doc.insert("card".into(), json!(cfg.card));

@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
 kurashi-mod-kit = { path = "../kurashi-mod-kit" }
+base64 = "0.23"
 chrono.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true

@@ -14,6 +14,7 @@ use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 use tokio::sync::{Notify, watch};
 
+use crate::garmin::Garmin;
 use crate::history::{self, History};
 use crate::nudges::{Break, Memory, Scene};
 use crate::settings::Cfg;
@@ -145,6 +146,10 @@ pub struct Inner {
     pub sharing_known: bool,
     /// The tab a `health.show` asked the panel to open on, and the activity it selected.
     pub view: (String, String),
+    /// Garmin's key: whether one is in the keyring (`None` until asked), and the last test of the connection (when, and
+    /// the refusal's i18n key or `None` for a good one).
+    pub garmin_key: Option<bool>,
+    pub garmin_test: Option<(i64, Option<String>)>,
 }
 
 pub struct Shared {
@@ -154,6 +159,8 @@ pub struct Shared {
     pub texts: Texts,
     pub notifier: Arc<dyn Notifier>,
     pub face: Option<FaceHandle>,
+    /// Garmin's Personal API (the `garmin` source).
+    pub garmin: Garmin,
     /// Where an export goes instead of the user's Downloads (the tests).
     pub export_to: Option<PathBuf>,
     inner: Mutex<Inner>,
@@ -173,6 +180,7 @@ impl Shared {
         texts: Texts,
         notifier: Arc<dyn Notifier>,
         face: Option<FaceHandle>,
+        garmin: Garmin,
     ) -> Self {
         let mem = std::fs::read(&state_file)
             .ok()
@@ -185,6 +193,7 @@ impl Shared {
             texts,
             notifier,
             face,
+            garmin,
             export_to: None,
             inner: Mutex::new(Inner {
                 mem,
@@ -231,7 +240,7 @@ impl Shared {
         if g.source_id == cfg.source {
             return;
         }
-        let src = source::by_id(&cfg.source, &self.clock);
+        let src = source::by_id(&cfg.source, &self.clock, &self.garmin);
         let dir = self.data_dir.join(if src.demo() {
             "history-demo"
         } else {
@@ -261,7 +270,7 @@ impl Shared {
     /// in one go: everything for a source with no pace (the demo), one day otherwise (the job comes back for the rest).
     pub async fn sync(&self, cfg: &Cfg) {
         self.ensure_source(cfg);
-        let src = source::by_id(&cfg.source, &self.clock);
+        let src = source::by_id(&cfg.source, &self.clock, &self.garmin);
         let today = self.clock.today();
         let mut error = None;
         let mut fetched = Vec::new();
@@ -305,6 +314,14 @@ impl Shared {
             if error.is_some() {
                 g.backfill_left = 0;
             }
+            if src.id() == "garmin" {
+                // The fetch says whether a key is there; the panel offers to add one when it is not.
+                g.garmin_key = match error.as_deref() {
+                    Some(crate::garmin::NO_KEY) => Some(false),
+                    None => Some(true),
+                    Some(_) => g.garmin_key,
+                };
+            }
             g.source_error = error;
             g.last_sync_ms = self.clock.now_ms();
             if let Err(e) = g.history.flush() {
@@ -317,7 +334,7 @@ impl Shared {
     /// The pause before the next backfill step, while days are still wanted.
     pub fn backfill_pace(&self, cfg: &Cfg) -> Option<u64> {
         let left = self.lock().backfill_left;
-        let pace = source::by_id(&cfg.source, &self.clock).pace_ms();
+        let pace = source::by_id(&cfg.source, &self.clock, &self.garmin).pace_ms();
         (left > 0 && pace > 0).then_some(pace)
     }
 

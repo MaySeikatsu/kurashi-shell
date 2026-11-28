@@ -406,7 +406,7 @@ pub fn describe(format: Format, e: &HttpError) -> (&'static str, String) {
             },
             String::new(),
         ),
-        HttpError::Status { code, body } => {
+        HttpError::Status { code, body, .. } => {
             let said = serde_json::from_str::<Value>(body)
                 .ok()
                 .and_then(|v| error_message(&v))
@@ -696,7 +696,8 @@ mod tests {
         assert_eq!(
             describe(Format::OpenAi, &HttpError::Status {
                 code: 401,
-                body: r#"{"error":{"message":"Incorrect API key provided","type":"invalid_request_error"}}"#.into()
+                body: r#"{"error":{"message":"Incorrect API key provided","type":"invalid_request_error"}}"#.into(),
+                retry_after: None,
             }),
             ("mod-ai.error.auth", "HTTP 401: Incorrect API key provided".into())
         );
@@ -705,7 +706,8 @@ mod tests {
                 Format::Ollama,
                 &HttpError::Status {
                     code: 404,
-                    body: r#"{"error":"model \"nope\" not found, try pulling it first"}"#.into()
+                    body: r#"{"error":"model \"nope\" not found, try pulling it first"}"#.into(),
+                    retry_after: None,
                 }
             ),
             (
@@ -718,7 +720,8 @@ mod tests {
                 Format::OpenAi,
                 &HttpError::Status {
                     code: 502,
-                    body: "".into()
+                    body: "".into(),
+                    retry_after: None,
                 }
             ),
             ("mod-ai.error.server", "HTTP 502".into())

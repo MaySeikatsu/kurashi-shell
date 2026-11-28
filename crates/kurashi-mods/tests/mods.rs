@@ -605,3 +605,30 @@ fn bundled_setting_strings_resolve_in_both_locales() {
         }
     }
 }
+
+#[test]
+fn a_work_in_progress_mod_says_so_and_others_carry_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), "demo", GOOD);
+    write(
+        dir.path(),
+        "early",
+        &GOOD.replacen("id = \"demo\"", "id = \"early\"\npreview = true", 1),
+    );
+    let r = Registry::discover(&[dir.path().into()], &daemon());
+    let doc = r.doc();
+    let entry = |id: &str| {
+        doc["mods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == id)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(entry("early")["preview"], true);
+    assert!(
+        entry("demo").get("preview").is_none(),
+        "no nulls, no false: absent"
+    );
+}

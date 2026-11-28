@@ -2279,10 +2279,14 @@
 # [mods.health]
 #
 # Health — Your watch's figures where you work: heart rate, sleep, stress, energy and runs, with
-# gentle breaks, a morning brief and the patterns of your weeks.
+# gentle breaks, a morning brief and the patterns of your weeks. Still in the works: Garmin Connect
+# is read by a best guess until checked with a real account, and live heart rate from the watch is
+# to come.
 #
 # Source — Where the figures come from. Demo shows a made-up person's year, marked as demo
-# everywhere. Garmin is not connected yet.
+# everywhere. Garmin reads your Garmin Connect account with a Personal API key you make on Garmin
+# Connect's website (work in progress: its figures are read by a best guess until checked with a
+# real account).
 #   choices: "demo" | "garmin"
 # source = "demo"
 #

@@ -42,7 +42,7 @@ pub struct AiMod {
 impl AiMod {
     pub fn new() -> Self {
         Self::with(
-            Arc::new(Ureq::new()),
+            Arc::new(Ureq::named("kurashi-mod-ai")),
             Arc::new(SecretTool::default()),
             key::system_env(),
             Arc::new(WlCopy),

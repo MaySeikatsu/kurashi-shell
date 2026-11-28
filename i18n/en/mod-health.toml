@@ -1,16 +1,16 @@
 # The health mod (K168, docs/ux/health.md). This file: the mod's settings, its actions and refusals, the bands' words,
 # and what the daemon says itself (`mod-health.notice.*`, `mod-health.launcher.*`, `mod-health.timer.*`). The views'
 # own copy is in mod-health-ui.toml.
-"mods.health.description" = "Your watch's figures where you work: heart rate, sleep, stress, energy and runs, with gentle breaks, a morning brief and the patterns of your weeks."
+"mods.health.description" = "Your watch's figures where you work: heart rate, sleep, stress, energy and runs, with gentle breaks, a morning brief and the patterns of your weeks. Still in the works: Garmin Connect is read by a best guess until checked with a real account, and live heart rate from the watch is to come."
 "mods.health.name" = "Health"
 "mod-health.name" = "Health"
 "mods.running.health.live" = "Live heart rate"
 "mods.running.health.watch" = "Health reminders"
 
 "mods.health.source" = "Source"
-"mods.health.source.help" = "Where the figures come from. Demo shows a made-up person's year, marked as demo everywhere. Garmin is not connected yet."
+"mods.health.source.help" = "Where the figures come from. Demo shows a made-up person's year, marked as demo everywhere. Garmin reads your Garmin Connect account with a Personal API key you make on Garmin Connect's website (work in progress: its figures are read by a best guess until checked with a real account)."
 "mods.health.source.demo" = "Demo data"
-"mods.health.source.garmin" = "Garmin (not yet available)"
+"mods.health.source.garmin" = "Garmin Connect (work in progress)"
 "mods.health.glance" = "In the bar, in this order"
 "mods.health.glance.help" = "Up to three figures for the bar module. The module's menu changes them too."
 "mods.health.card" = "On the cards, in this order"
@@ -101,7 +101,7 @@
 "mod-health.ask.empty" = "Ask a question first."
 "mod-health.ask.no_ai" = "Switch on the AI mod to ask."
 "mod-health.ask.cloud" = "Your health data only goes to a model on this computer. Choose Ollama in the AI mod to ask."
-"mod-health.source.pending" = "Not connected yet: the Garmin connection is still to come."
+"mod-health.source.pending" = "Live heart rate from the watch is still to come; the day's figures come from Garmin Connect."
 
 "mod-health.band.stress.rest" = "Resting"
 "mod-health.band.stress.low" = "Low"
@@ -166,3 +166,19 @@
 "mod-health.launcher.week" = "Your week in health"
 "mod-health.launcher.breathe" = "Breathe for a minute"
 "mod-health.launcher.demo" = " · demo data"
+
+# Garmin's Personal API (I618)
+"mod-health.action.garmin_key" = "Connect Garmin with a key"
+"mod-health.action.garmin_test" = "Test the Garmin connection"
+"mod-health.action.garmin_forget_key" = "Forget the Garmin key"
+"mod-health.action.garmin_sample" = "Keep a day of Garmin's raw answers"
+"mod-health.garmin.no_key" = "no Garmin key yet: make one on Garmin Connect's website and paste it here."
+"mod-health.garmin.key_empty" = "Paste the key first."
+"mod-health.garmin.no_secret_tool" = "secret-tool is not installed, so the key cannot be kept in the keyring (install libsecret)."
+"mod-health.garmin.keyring" = "the keyring did not answer (is it locked?)."
+"mod-health.garmin.key_rejected" = "Garmin refused the key: it may have run out or been deleted. Make a new one and paste it here."
+"mod-health.garmin.forbidden" = "Garmin refused to give this data to the key."
+"mod-health.garmin.rate_limited" = "Garmin asked for a pause (too many requests); the mod tries again by itself."
+"mod-health.garmin.offline" = "Garmin Connect cannot be reached (offline?)."
+"mod-health.garmin.server" = "Garmin Connect had an error; the mod tries again at the next refresh."
+"mod-health.garmin.shape" = "Garmin answered in a form the mod does not read yet."
