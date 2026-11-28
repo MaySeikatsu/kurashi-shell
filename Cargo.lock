@@ -1323,6 +1323,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kurashi-mod-screentime"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "kurashi-mods",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kurashi-mod-sessions"
 version = "0.7.0"
 dependencies = [
@@ -1589,6 +1605,7 @@ dependencies = [
  "kurashi-mod-hello",
  "kurashi-mod-kit",
  "kurashi-mod-lyrics",
+ "kurashi-mod-screentime",
  "kurashi-mod-sessions",
  "kurashi-mod-sysmon",
  "kurashi-mod-tasks",
