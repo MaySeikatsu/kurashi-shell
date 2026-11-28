@@ -27,14 +27,15 @@ QtObject {
     readonly property bool on: claimed && show !== "off"
     readonly property bool edge: on && show === "edge"
     readonly property bool fill: on && show === "fill"
-    readonly property bool spanning: claimed && cur.start_ms !== undefined && cur.end_ms !== undefined
-    readonly property bool mark: claimed && !spanning && cur.value === undefined
-    readonly property bool pulse: on && cur.pulse === true
-    readonly property string label: claimed ? String(cur.label || "") : ""
-    readonly property string icon: claimed ? String(cur.icon || "") : ""
-    readonly property string by: claimed ? String(cur.mod || "") : ""
+    // (each reads `cur` itself, never `claimed`: a binding may run before another one followed `cur` to null)
+    readonly property bool spanning: cur !== null && cur.start_ms !== undefined && cur.end_ms !== undefined
+    readonly property bool mark: cur !== null && cur.start_ms === undefined && cur.value === undefined
+    readonly property bool pulse: on && cur !== null && cur.pulse === true
+    readonly property string label: cur !== null ? String(cur.label || "") : ""
+    readonly property string icon: cur !== null ? String(cur.icon || "") : ""
+    readonly property string by: cur !== null ? String(cur.mod || "") : ""
     readonly property color color: {
-        var r = claimed ? cur.role : ""
+        var r = cur !== null ? cur.role : ""
         return r === "secondary" ? Theme.secondary : r === "tertiary" ? Theme.tertiary
             : r === "warning" ? Theme.warning : r === "error" ? Theme.error : Theme.accent
     }
@@ -44,10 +45,11 @@ QtObject {
     // The longest edge a renderer draws, px: a pixel of it is the step the clock waits for.
     readonly property real pathPx: 6000
     property real now: Date.now()
-    readonly property real span: spanning ? Math.max(1, cur.end_ms - cur.start_ms) : 1
+    readonly property real span: cur !== null && cur.start_ms !== undefined && cur.end_ms !== undefined
+        ? Math.max(1, cur.end_ms - cur.start_ms) : 1
     // The share drawn: a span's elapsed part, a fixed value, or the whole edge for a mark.
-    readonly property real share: !claimed ? 0
-        : spanning ? Math.max(0, Math.min(1, (now - cur.start_ms) / span))
+    readonly property real share: cur === null ? 0
+        : cur.start_ms !== undefined && cur.end_ms !== undefined ? Math.max(0, Math.min(1, (now - cur.start_ms) / Math.max(1, cur.end_ms - cur.start_ms)))
         : cur.value !== undefined ? Math.max(0, Math.min(1, Number(cur.value))) : 1
     // The span ran out: nothing more to move (set by the clock, so `ticking` does not read `now`).
     property bool done: false
@@ -61,7 +63,7 @@ QtObject {
         onRunningChanged: if (running) amb.now = Date.now()
         onTriggered: {
             amb.now = Date.now()
-            if (amb.spanning && amb.now >= amb.cur.end_ms) amb.done = true
+            if (amb.cur !== null && amb.cur.end_ms !== undefined && amb.now >= amb.cur.end_ms) amb.done = true
         }
     }
 

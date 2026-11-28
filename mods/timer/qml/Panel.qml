@@ -215,7 +215,7 @@ Item {
                         }
                         Button {
                             label: T.fill(p.tr("mod-timer.panel.focus_for"), {min: 50})
-                            icon: "center_focus_strong"
+                            icon: "target"
                             onClicked: p.startFocus({minutes: 50})
                         }
                         Button {

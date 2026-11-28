@@ -141,7 +141,7 @@ command = "pomodoro"
 [[action]]
 id = "timer.focus"
 label = "mod-timer.action.focus"
-icon = "center_focus_strong"
+icon = "target"
 command = "focus"
   [[action.arg]]
   name = "minutes"

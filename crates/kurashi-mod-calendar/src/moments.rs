@@ -111,7 +111,7 @@ pub fn plan(entries: &[Entry], now: i64, cfg: &Config, tx: &Texts, hhmm: &dyn Fn
                         &[("title", title(n).as_str()), ("time", hhmm(n.occ.start).as_str())],
                     ),
                 )
-                .icon("event_upcoming")
+                .icon("schedule")
                 .span(ms(n.occ.start - cfg.ambient_s), ms(n.occ.start)),
             ),
             _ => None,

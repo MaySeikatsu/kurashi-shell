@@ -156,23 +156,25 @@ run_one() { # run_one <decor> <scheme> <locale>
   check "$(cli_snap runtime.ui 'd.get("panel") == "mod:timer:timer"' && echo 1 || echo 0)" "$tag glance: a click on the running glance opens the panel"
   shot "panel-pointer-$tag" "$PANEL_GEOM"
   # W103: the focus card stands above the timers now (its idle form: the intent, the cycle, two starts); the rows, the
-  # presets and the custom field are measured from panel-pointer-washi-light.png (rows 58 px apart, the first at y 301).
+  # presets and the custom field are measured from panel-pointer-{washi,sekai}-light.png: washi's rows are 58 px apart,
+  # the first at y 301; sekai's controls are taller (62 px apart, the first at y 311).
+  local row=301 pitch=58 px=2417 addx=2469 stopx=2522 fieldy=447
+  if [ "$decor" = sekai ]; then row=311; pitch=62; px=2397; addx=2455; stopx=2512; fieldy=470; fi
+  [ "$locale" = ja ] && px=$((px + 26))
   click_at 2281 349
   check "$(cli_snap mod.timer 'len(T) == 2 and any(t["duration_ms"] == 600000 for t in T)' && echo 1 || echo 0)" "$tag panel: a click on the 10 min preset starts it"
-  click_at 2327 447
+  click_at 2327 "$fieldy"
   type_keys 1 colon 3 0 return
   check "$(cli_snap mod.timer 'len(T) == 3 and any(t["duration_ms"] == 90000 for t in T)' && echo 1 || echo 0)" "$tag panel: the custom field takes 1:30 and Enter starts it"
   # Pause and resume stand before "+1 min", whose width follows the language ("+1 分" is narrower than "+1 min").
-  local px=2417
-  [ "$locale" = ja ] && px=2443
-  click_at "$px" 301
+  click_at "$px" "$row"
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "paused" for t in T)' && echo 1 || echo 0)" "$tag panel: pause"
-  # Paused, the timer sorts after the running ones: it is the third row now (rows are 58 px apart, the first at y 301).
-  click_at "$px" 417
+  # Paused, the timer sorts after the running ones: it is the third row now (the row pitch of the look, measured above).
+  click_at "$px" $((row + 2 * pitch))
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 90000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: resume"
-  click_at 2469 301
+  click_at "$addx" "$row"
   check "$(cli_snap mod.timer 'any(t["duration_ms"] == 150000 and t["state"] == "running" for t in T)' && echo 1 || echo 0)" "$tag panel: +1 min"
-  click_at 2522 301
+  click_at "$stopx" "$row"
   check "$(cli_snap mod.timer 'len(T) == 2 and not any(t["duration_ms"] == 150000 for t in T)' && echo 1 || echo 0)" "$tag panel: stop removes the row"
   K act ui.close '{}' >/dev/null 2>&1 || true
   K act timer.stop_all '{}' >/dev/null 2>&1 || true

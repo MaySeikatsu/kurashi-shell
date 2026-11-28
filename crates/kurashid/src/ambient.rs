@@ -289,7 +289,7 @@ mod tests {
             .icon("self_improvement")
             .span(1_795_000_000_000, 1_795_001_500_000);
         let event = Ambient::new(AmbientLevel::Schedule, AmbientRole::Tertiary, "Standup at 10:30")
-            .icon("event_upcoming")
+            .icon("schedule")
             .span(1_795_001_400_000, 1_795_002_000_000);
         let rain = Ambient::new(AmbientLevel::Sky, AmbientRole::Secondary, "Rain in 45 min · light")
             .icon("rainy")
