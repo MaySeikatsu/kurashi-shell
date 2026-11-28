@@ -66,3 +66,19 @@
 # 予定の詳細（時計カード。docs/ux/calendar.md「予定の詳細」）。
 "mod-calendar.details.back" = "予定一覧に戻る"
 "mod-calendar.a11y.details" = "予定：{title}"
+
+# W103: 時間のファミリー — フレームの縁と会議中の通知の保留。
+"mods.running.calendar_moments" = "予定に合わせています"
+"mods.calendar.ambient" = "予定をフレームに表示"
+"mods.calendar.ambient.help" = "時刻のある予定の少し前から開始までフレームの縁が満ち、開始時に一度光り、予定の間は縁に沿って進みます。動いているタイマーがあればそちらが優先されます。"
+"mods.calendar.ambient_minutes" = "何分前から満たすか"
+"mods.calendar.quiet" = "予定の間はおやすみモード"
+"mods.calendar.quiet.help" = "時刻のある予定の間、おやすみモードを保ちます。「予定ありのみ」は空き時間として登録された予定を除きます。どの予定が保っているかはフォーカスのタイルに表示され、「通知を通す」でその予定の間は解除できます。"
+"mods.calendar.quiet.off" = "オフ"
+"mods.calendar.quiet.busy" = "予定ありのみ"
+"mods.calendar.quiet.all" = "時刻のある予定すべて"
+"mod-calendar.moments.soon" = "{time} {title}"
+"mod-calendar.moments.now" = "{title}が始まります"
+"mod-calendar.moments.during" = "{title} · {time}まで"
+"mod-calendar.moments.quiet" = "{title}中"
+"mod-calendar.moments.untitled" = "予定"

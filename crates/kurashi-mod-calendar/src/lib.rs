@@ -11,6 +11,7 @@ pub mod expand;
 pub mod http;
 pub mod ics;
 pub mod khal;
+pub mod moments;
 pub mod rrule;
 pub mod service;
 pub mod sources;
@@ -123,6 +124,17 @@ impl NativeMod for CalendarMod {
         let s = shared.clone();
         ctx.background("peek", "mods.running.calendar_peek", "peek", move |job| {
             service::peek_job(s.clone(), job)
+        })?;
+
+        // W103 (docs/ux/time-and-weather.md): the next or running event on the frame's edge, and a meeting's quiet.
+        let ends = Arc::new(moments::Ends {
+            ambient: ctx.ambient("moments")?,
+            quiet: ctx.quiet("events")?,
+            texts: kurashi_mod_kit::texts::Texts::from_env(moments::TEXTS),
+        });
+        let s = shared.clone();
+        ctx.background("moments", "mods.running.calendar_moments", "", move |job| {
+            moments::job(s.clone(), ends.clone(), job)
         })?;
         Ok(())
     }

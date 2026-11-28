@@ -193,7 +193,7 @@ impl Shared {
     }
 
     /// Fetches the feeds that are due (all of them after `calendar.refresh`). Returns whether any was fetched.
-    async fn fetch_due(&self, cfg: &Config) -> bool {
+    pub(crate) async fn fetch_due(&self, cfg: &Config) -> bool {
         let _gate = self.gate.lock().await;
         let force = std::mem::take(&mut *self.force.lock().unwrap_or_else(|e| e.into_inner()));
         let mut any = false;
@@ -241,7 +241,7 @@ impl Shared {
     }
 
     /// When the next feed falls due (unix), if any.
-    fn next_due(&self, cfg: &Config) -> Option<i64> {
+    pub(crate) fn next_due(&self, cfg: &Config) -> Option<i64> {
         cfg.sources
             .iter()
             .filter_map(|s| match &s.target {
@@ -376,7 +376,7 @@ impl Shared {
     }
 
     /// Seconds until one second past the next local midnight.
-    fn until_midnight(&self) -> i64 {
+    pub(crate) fn until_midnight(&self) -> i64 {
         let local = (self.zone)();
         let now = (self.clock)();
         let today = day::civil_of(&local, now).0;

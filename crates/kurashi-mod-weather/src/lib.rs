@@ -11,6 +11,7 @@ pub mod doc;
 pub mod http;
 pub mod places;
 pub mod rain;
+pub mod sky;
 pub mod service;
 
 use std::path::PathBuf;
@@ -175,6 +176,11 @@ impl NativeMod for WeatherMod {
             },
         )?;
         shared.set_face(face);
+        // W103 (docs/ux/time-and-weather.md): rain soon and storms ahead on the frame's edge.
+        shared.set_sky(
+            ctx.ambient("sky")?,
+            kurashi_mod_kit::texts::Texts::from_env(sky::TEXTS),
+        );
 
         let s = shared.clone();
         let choices = ctx.choices("weather.places", move || s.choice_offers())?;

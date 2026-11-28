@@ -67,3 +67,19 @@
 # Event details, in the clock card (docs/ux/calendar.md "Event details").
 "mod-calendar.details.back" = "Back to the agenda"
 "mod-calendar.a11y.details" = "Event: {title}"
+
+# W103 (docs/ux/time-and-weather.md): the calendar in the time family — the frame's edge and a meeting's quiet.
+"mods.running.calendar_moments" = "following your events"
+"mods.calendar.ambient" = "Show events on the frame"
+"mods.calendar.ambient.help" = "Shortly before a timed event its start fills the frame's edge, the start flashes it once, and the event runs along it while it lasts. A running timer is shown over it."
+"mods.calendar.ambient_minutes" = "Start filling this early"
+"mods.calendar.quiet" = "Do not disturb during events"
+"mods.calendar.quiet.help" = "Hold Do not disturb while a timed event runs. Busy events skips those marked free. The Focus tile says which event holds it, and Let through ends it for that event."
+"mods.calendar.quiet.off" = "Off"
+"mods.calendar.quiet.busy" = "Busy events"
+"mods.calendar.quiet.all" = "Every timed event"
+"mod-calendar.moments.soon" = "{title} at {time}"
+"mod-calendar.moments.now" = "{title} now"
+"mod-calendar.moments.during" = "{title} · until {time}"
+"mod-calendar.moments.quiet" = "In {title}"
+"mod-calendar.moments.untitled" = "An event"

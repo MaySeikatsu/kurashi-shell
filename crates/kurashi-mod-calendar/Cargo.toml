@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 # The system's zoneinfo first, a bundled copy where there is none (the nix build sandbox, minimal systems).
 jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
 notify = "8"

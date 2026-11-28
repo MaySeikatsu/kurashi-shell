@@ -47,6 +47,19 @@ pub struct Config {
     pub refresh_s: i64,
     pub peek: bool,
     pub peek_s: i64,
+    /// W103: an event soon or now fills the frame's edge (`ambient`, from `ambient_s` before its start).
+    pub ambient: bool,
+    pub ambient_s: i64,
+    /// W103: which events hold do-not-disturb while they run.
+    pub quiet: Quiet,
+}
+
+/// W103: `quiet`: `off`, `busy` (timed events not marked free) or `all` (every timed event).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Quiet {
+    Off,
+    Busy,
+    All,
 }
 
 /// `~/x` and relative paths are the home folder's; `file://` is a path.
@@ -111,6 +124,13 @@ impl Config {
                 * 60,
             peek: flag("peek"),
             peek_s: int("peek_minutes", DEFAULT_PEEK_MIN).clamp(1, 60) * 60,
+            ambient: s.flag("ambient", true),
+            ambient_s: int("ambient_minutes", DEFAULT_PEEK_MIN).clamp(1, 60) * 60,
+            quiet: match s.text("quiet").as_deref() {
+                Some("busy") => Quiet::Busy,
+                Some("all") => Quiet::All,
+                _ => Quiet::Off,
+            },
         }
     }
 

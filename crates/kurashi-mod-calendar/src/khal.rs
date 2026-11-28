@@ -198,6 +198,7 @@ pub fn parse_list(out: &str, pattern: &str, local: &TimeZone, win: &Window) -> V
                 start,
                 end,
                 all_day,
+                free: false,
             },
             color: normalize_color(&text(&o, "calendar-color")),
             calendar,
