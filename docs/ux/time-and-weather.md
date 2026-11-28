@@ -157,16 +157,16 @@ one wake per event boundary. Weather: no request of its own (the rain watch's).
 7. *Voice?* — a later mod over these actions (BACKLOG).
 
 ## Definition of done
-- [ ] `ambient:` and `quiet:` points: API, registry, daemon arbitration, `svc.ambient`, holds in `svc.notifications`;
+- [x] `ambient:` and `quiet:` points: API, registry, daemon arbitration, `svc.ambient`, holds in `svc.notifications`;
       fixtures, PROTOCOL, MODS table; unit tests for the rules (level order, newest wins, alert cut, expiry, disable).
-- [ ] Frame edge (ring round the cut), bar line, bar fill, pulse, reduced motion; shots on nested niri (washi light and
+- [x] Frame edge (ring round the cut), bar line, bar fill, pulse, reduced motion; shots on nested niri (washi light and
       dark, another look, ja), frame on and off.
-- [ ] Focus tile and page say who holds DND and until when; "Let through" waives.
-- [ ] Pomodoro: intent, cycle track, big ring, focus blocks (incl. "until the next event"), stats with goal and streak;
+- [x] Focus tile and page say who holds DND and until when; "Let through" waives.
+- [x] Pomodoro: intent, cycle track, big ring, focus blocks (incl. "until the next event"), stats with goal and streak;
       the glance tints by phase; desk card; face; peek.
-- [ ] Timer holds quiet during focus and drives the ambient; calendar's moments job (ambient + quiet); weather's rain and
+- [x] Timer holds quiet during focus and drives the ambient; calendar's moments job (ambient + quiet); weather's rain and
       storm claims; each behind its own setting.
-- [ ] `cargo nextest` of the three mods and the touched core crates green; the timer suite updated (new checks for
+- [x] `cargo nextest` of the three mods and the touched core crates green; the timer suite updated (new checks for
       the ambient and the hold); `just check`.
 
 ## Proposed decision (the lead files it with a K-id)
