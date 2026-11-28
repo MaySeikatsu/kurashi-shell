@@ -108,6 +108,7 @@ impl Shared {
             "days": streak::recent(&st.days, today, 371),
             "models": models,
             "add": {"deck": add_deck, "model": add_model, "tags": cfg.add_tags, "check": st.check},
+            "preview": if st.preview.is_null() { json!({"text": "", "blocks": []}) } else { st.preview.clone() },
             "browse": if st.browse.is_null() { json!({"query": "", "state": "idle", "total": 0, "notes": []}) } else { st.browse.clone() },
             "view": if st.view.is_null() { json!({"tab": "review", "seq": 0, "large": cfg.large}) } else {
                 let mut v = st.view.clone(); v["large"] = json!(cfg.large); v },

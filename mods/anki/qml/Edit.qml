@@ -4,9 +4,11 @@ import qs.kit
 
 // A note's fields to edit (W101, docs/ux/anki.md "Edit while reviewing", Browse): one line per field as Anki keeps it
 // (furigana in its brackets, `猫[ねこ]`), Save (Return in a field) writes them with `anki.note.save`, Cancel or Esc goes
-// back. Only what changed is sent. The first field takes the keys when it opens.
+// back. Only what changed is sent. The first field takes the keys when it opens. The field with the keys draws its ruby
+// under itself as it is typed (`doc`: the `mod.anki` document, W101b).
 Column {
     id: e
+    property var doc: Store.docs["mod.anki"] || ({})
     property var note: 0
     // [{name, value}] in the note type's order.
     property var fields: []
@@ -37,6 +39,7 @@ Column {
             width: e.width
             label: modelData.name
             text: modelData.value
+            preview: e.doc
             onAccepted: e.save()
         }
     }

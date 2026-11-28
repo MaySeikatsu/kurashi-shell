@@ -318,8 +318,11 @@ in
           type = lib.types.bool;
           default = true;
           description = ''
-            Run the service's Anki on no screen (`QT_QPA_PLATFORM=offscreen`). A hidden Anki cannot ask anything: log in
-            to AnkiWeb once with it shown (false), or from Anki started by hand.
+            Run the service's Anki on no screen (`QT_QPA_PLATFORM=offscreen`). A hidden Anki cannot ask anything, and
+            it waits for ever where it would ask (checked with Anki 26.09): its very first start (the language), a
+            profile to choose, a full sync's direction. Start Anki once on a screen first — by hand, or with this false —
+            to choose the language and log in to AnkiWeb. While it runs, Anki started by hand only hands over to it (one
+            Anki per user) and shows no window: stop the service to open Anki's own window.
           '';
         };
       };

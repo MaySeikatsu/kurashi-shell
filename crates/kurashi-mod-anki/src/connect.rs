@@ -96,7 +96,7 @@ impl Conn {
         let v: Value = serde_json::from_str(&text).map_err(|_| ConnError::Garbled(head(&text)))?;
         match v.get("error") {
             Some(Value::String(e)) if e.contains("api key") => Err(ConnError::Key),
-            Some(Value::String(e)) => Err(ConnError::Anki(e.clone())),
+            Some(Value::String(e)) => Err(ConnError::Anki(plain_words(e))),
             Some(Value::Null) | None if v.get("result").is_some() => Ok(v["result"].clone()),
             _ => Err(ConnError::Garbled(head(&text))),
         }
@@ -126,11 +126,19 @@ impl Conn {
             .unwrap_or_default()
             .into_iter()
             .map(|r| match r.get("error") {
-                Some(Value::String(e)) => Err(ConnError::Anki(e.clone())),
+                Some(Value::String(e)) => Err(ConnError::Anki(plain_words(e))),
                 _ => Ok(r.get("result").cloned().unwrap_or(r)),
             })
             .collect())
     }
+}
+
+/// Anki's own words without the Unicode isolates its translations wrap every value in (Fluent's U+2068 … U+2069:
+/// `"<\u{2068}1\u{2069}m"` on a button, around the details of an error). The shell's text draws them as nothing at best.
+pub fn plain_words(s: &str) -> String {
+    s.chars()
+        .filter(|c| !matches!(c, '\u{2066}'..='\u{2069}'))
+        .collect()
 }
 
 fn head(s: &str) -> String {

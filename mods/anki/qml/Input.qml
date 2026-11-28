@@ -11,6 +11,7 @@ Column {
     property string placeholder: ""
     property string a11y: label
     property bool bad: false
+    property var preview: null
     readonly property alias input: field
     signal accepted()
     signal acceptedHard()
@@ -62,5 +63,13 @@ Column {
             width: parent.width - 2 * Theme.pad
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+    // A field in Anki's notation (`猫[ねこ]`) drawn under itself while it holds the keys (Edit, Add): `preview` is the
+    // `mod.anki` document, or null for none.
+    RubyPreview {
+        doc: f.preview || ({})
+        text: field.text
+        active: f.preview !== null && field.activeFocus
+        width: f.width
     }
 }

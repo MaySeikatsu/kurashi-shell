@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use kurashi_mod_anki::launch::Launch;
 use kurashi_mod_kit::http::{Http, HttpError, Lines, Request};
 use kurashi_mod_kit::notify::BoxFut;
 use serde_json::{Value, json};
@@ -177,22 +178,27 @@ impl Fake {
                 return json!({"result": out, "error": null});
             }
             "version" => Ok(json!(6)),
-            "deckNames" => {
-                let mut d: Vec<String> = s.cards.iter().map(|c| c.deck.clone()).collect();
-                d.push("日本語".into());
-                d.sort();
-                d.dedup();
-                Ok(json!(d))
-            }
+            "deckNames" => Ok(json!(deck_names(&s))),
+            "deckNamesAndIds" => Ok(Value::Object(
+                deck_names(&s)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, d)| (d, json!(i + 1)))
+                    .collect(),
+            )),
+            // As Anki 26.09: keyed by the deck's id, the deck named by its last part only.
             "getDeckStats" => {
+                let all = deck_names(&s);
                 let mut out = serde_json::Map::new();
-                for (i, name) in p["decks"]
+                for name in p["decks"]
                     .as_array()
                     .unwrap()
                     .iter()
                     .filter_map(Value::as_str)
-                    .enumerate()
                 {
+                    let Some(i) = all.iter().position(|d| d == name) else {
+                        continue;
+                    };
                     let inside =
                         |c: &&Card| c.deck == name || c.deck.starts_with(&format!("{name}::"));
                     let now = s.now_s;
@@ -217,7 +223,7 @@ impl Fake {
                     let t = s.cards.iter().filter(inside).count();
                     out.insert(
                         (i + 1).to_string(),
-                        json!({"deck_id": i + 1, "name": name, "new_count": n, "learn_count": l, "review_count": r, "total_in_deck": t}),
+                        json!({"deck_id": i + 1, "name": name.rsplit("::").next().unwrap_or(name), "new_count": n, "learn_count": l, "review_count": r, "total_in_deck": t}),
                     );
                 }
                 Ok(Value::Object(out))
@@ -348,9 +354,9 @@ impl Fake {
                     Ok(Value::Null)
                 }
             },
+            // As Anki 26.09: answered, and nothing happens (AnkiConnect's QTimer is collected before it fires).
             "guiExitAnki" => {
                 s.exits += 1;
-                s.closed = true;
                 Ok(Value::Null)
             }
             "guiDeckBrowser" => Ok(Value::Null),
@@ -565,8 +571,9 @@ fn card_info(c: &Card, n: &Note) -> Value {
             )
         }
         "Cloze" => (
-            "<span class=cloze>[verb]</span> to eat".to_string(),
-            "<span class=cloze>食べる</span> to eat<br>".to_string(),
+            "<span class=\"cloze\" data-cloze=\"食べる\" data-ordinal=\"1\">[verb]</span> to eat"
+                .to_string(),
+            "<span class=\"cloze\" data-ordinal=\"1\">食べる</span> to eat<br>\n".to_string(),
         ),
         _ => (
             f("Front"),
@@ -584,8 +591,17 @@ fn card_info(c: &Card, n: &Note) -> Value {
         "question": format!("<style>{CSS}</style>{q}"), "answer": format!("<style>{CSS}</style>{a}"),
         "css": CSS, "fields": fields, "fieldOrder": c.ord, "queue": c.queue, "type": c.queue.max(0),
         "due": c.due, "reps": c.reps, "interval": 3, "factor": 2500, "lapses": 0, "left": 0, "mod": 0, "flags": 0,
-        "nextReviews": ["<1m", "<6m", "<10m", "4d"],
+        // As Anki 26.09 words them: each number in Fluent's isolates.
+        "nextReviews": ["<\u{2068}1\u{2069}m", "<\u{2068}6\u{2069}m", "<\u{2068}10\u{2069}m", "\u{2068}4\u{2069}d"],
     })
+}
+
+fn deck_names(s: &State) -> Vec<String> {
+    let mut d: Vec<String> = s.cards.iter().map(|c| c.deck.clone()).collect();
+    d.push("日本語".into());
+    d.sort();
+    d.dedup();
+    d
 }
 
 fn note_info(n: &Note) -> Value {
@@ -613,4 +629,85 @@ impl Http for Fake {
     fn stream(&self, _req: Request) -> BoxFut<Result<Lines, HttpError>> {
         Box::pin(async { Err(HttpError::Offline("no streams here".into())) })
     }
+}
+
+#[derive(Default)]
+/// The launcher of the tests: it "starts" Anki by opening the fake, remembers how it was asked, and closes it again.
+pub struct Launcher {
+    pub fake: Mutex<Option<Fake>>,
+    pub started: Mutex<Vec<bool>>,
+    pub played: Mutex<Vec<Vec<PathBuf>>>,
+    /// The Anki started here runs; how it was ended (`true`: SIGKILL).
+    pub running: Mutex<bool>,
+    pub closes: Mutex<Vec<bool>>,
+    pub adopted: Mutex<Option<u32>>,
+    pub installed: bool,
+    /// Anki has never run (no `prefs21.db`).
+    pub first: bool,
+    /// The started Anki never answers (a dialog on no screen).
+    pub silent: bool,
+}
+
+impl Launch for Launcher {
+    fn on_path(&self, program: &str) -> bool {
+        self.installed || program == "mpv"
+    }
+    fn first_run(&self) -> bool {
+        self.first
+    }
+    fn anki(&self, hidden: bool) -> std::io::Result<()> {
+        self.started.lock().unwrap().push(hidden);
+        *self.running.lock().unwrap() = true;
+        if let Some(f) = self.fake.lock().unwrap().as_ref()
+            && !self.silent
+        {
+            f.state().closed = false;
+        }
+        Ok(())
+    }
+    fn running(&self) -> bool {
+        *self.running.lock().unwrap()
+    }
+    fn pid(&self) -> Option<u32> {
+        self.running().then_some(4242)
+    }
+    fn adopt(&self, pid: u32) -> bool {
+        *self.adopted.lock().unwrap() = Some(pid);
+        *self.running.lock().unwrap() = true;
+        true
+    }
+    fn close(&self, force: bool) -> bool {
+        let mut r = self.running.lock().unwrap();
+        if !*r {
+            return false;
+        }
+        *r = false;
+        self.closes.lock().unwrap().push(force);
+        if let Some(f) = self.fake.lock().unwrap().as_ref() {
+            f.state().closed = true;
+        }
+        true
+    }
+    fn play(&self, files: Vec<PathBuf>) -> std::io::Result<()> {
+        self.played.lock().unwrap().push(files);
+        Ok(())
+    }
+}
+
+/// The mod's state over `fake` at the tests' moment (`now_s`), with a launcher and a state file of the test's own.
+pub fn shared(
+    fake: &Fake,
+    launch: Arc<dyn Launch>,
+    now_s: i64,
+    cache: Option<PathBuf>,
+) -> kurashi_mod_anki::Shared {
+    kurashi_mod_anki::Shared::new(
+        kurashi_mod_anki::connect::Conn::new(Arc::new(fake.clone()), "http://127.0.0.1:8765"),
+        launch,
+        Arc::new(kurashi_mod_kit::secret::MemoryKeyring::default()),
+        kurashi_mod_kit::texts::Texts::default(),
+        Arc::new(move || now_s * 1000),
+        None,
+        cache,
+    )
 }

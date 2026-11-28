@@ -8,7 +8,8 @@ import "Anki.js" as A
 // keeps one baseline — and wraps between characters (Japanese) or words (Latin); one without is a single styled text.
 // Images come from the collection's media folder (`file://`), a sound is a chip that plays it, the type-in box is the
 // comparison on the answer (the field itself is the reviewer's, under the card), a dropped part is said in words. Colours are the theme's: a
-// cloze in the accent, a field's own colour as a data colour. It runs nothing (Ma).
+// cloze in the accent, a field's own colour as a data colour. On the answer, what lies under Anki's rule fades in once
+// (the motion profile's standard fade; none with motion off, W101b); otherwise it runs nothing (Ma).
 Column {
     id: cv
     property var blocks: []
@@ -18,6 +19,18 @@ Column {
     property bool answerSide: false
     signal play(int n)
     spacing: Math.round(cv.base * 0.35)
+    // The first block of the answer proper: the one after Anki's `<hr id=answer>` (none: the whole side is new).
+    readonly property int answerFrom: {
+        if (!cv.answerSide) return cv.blocks.length
+        for (var i = 0; i < cv.blocks.length; i++) if (cv.blocks[i].k === "hr") return i + 1
+        return 0
+    }
+    property real reveal: 1
+    onAnswerSideChanged: {
+        if (cv.answerSide && Theme.springOn && cv.visible) { cv.reveal = 0; fadeIn.restart() }
+        else { fadeIn.stop(); cv.reveal = 1 }
+    }
+    NumberAnimation { id: fadeIn; target: cv; property: "reveal"; to: 1; duration: Theme.stdMs; easing.type: Easing.OutCubic }
 
     Accessible.role: Accessible.StaticText
     Accessible.name: A.spoken(cv.blocks)
@@ -30,7 +43,9 @@ Column {
         model: cv.blocks
         Loader {
             required property var modelData
+            required property int index
             width: cv.width
+            opacity: index >= cv.answerFrom ? cv.reveal : 1
             sourceComponent: modelData.k === "p" ? (modelData.ruby ? rubyPara : plainPara)
                 : modelData.k === "img" ? image : modelData.k === "hr" ? rule
                 : modelData.k === "sound" ? sound : modelData.k === "type" ? typeBox : note
@@ -108,14 +123,19 @@ Column {
         Item {
             width: cv.width
             height: img.status === Image.Error ? broken.implicitHeight : img.height
+            // At its own size, as Anki draws it (max-width: the card), at most 12 lines high; never enlarged. No
+            // PreserveAspectFit: with it Qt scales the decoded image *up* to `sourceSize` (a 64 px icon drawn 400 px
+            // wide, W101b); without it `sourceSize` only scales a large photo down, and the box keeps the aspect itself.
             Image {
                 id: img
+                readonly property real maxH: Math.round(cv.base * 12)
+                readonly property real fitW: implicitWidth > 0 ? Math.min(cv.width, implicitWidth) : 0
+                readonly property real fitH: implicitWidth > 0 ? fitW * implicitHeight / implicitWidth : 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 source: parent.parent.block.src
                 asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                width: Math.min(cv.width, implicitWidth > 0 ? implicitWidth : cv.width)
-                height: Math.min(Math.round(cv.base * 12), implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0)
+                width: fitH > maxH ? maxH * implicitWidth / implicitHeight : fitW
+                height: Math.min(fitH, maxH)
                 sourceSize.width: Math.round(cv.width * 2)
             }
             Text {

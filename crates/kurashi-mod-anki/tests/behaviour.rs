@@ -5,45 +5,18 @@
 
 mod fake;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use fake::Fake;
+use fake::{Fake, Launcher};
 use kurashi_mod_anki::launch::Launch;
 use kurashi_mod_anki::{AnkiMod, By, Cfg, Shared, Start};
 use kurashi_mod_api::{FaceUpdate, Hooks, ModCtx, NativeMod, Registration, Settings};
 use kurashi_mod_kit::secret::{MemoryKeyring, Secrets};
-use kurashi_mod_kit::texts::Texts;
 use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 
 /// 2026-11-28 14:00 local-ish: the fake's "now" in seconds; the mod's clock in ms.
 const NOW_S: i64 = 1_795_870_800;
-
-#[derive(Default)]
-struct Launcher {
-    fake: Mutex<Option<Fake>>,
-    started: Mutex<Vec<bool>>,
-    played: Mutex<Vec<Vec<PathBuf>>>,
-    installed: bool,
-}
-
-impl Launch for Launcher {
-    fn on_path(&self, program: &str) -> bool {
-        self.installed || program == "mpv"
-    }
-    fn anki(&self, hidden: bool) -> std::io::Result<()> {
-        self.started.lock().unwrap().push(hidden);
-        if let Some(f) = self.fake.lock().unwrap().as_ref() {
-            f.state().closed = false;
-        }
-        Ok(())
-    }
-    fn play(&self, files: Vec<PathBuf>) -> std::io::Result<()> {
-        self.played.lock().unwrap().push(files);
-        Ok(())
-    }
-}
 
 struct World {
     fake: Fake,
@@ -53,23 +26,24 @@ struct World {
 }
 
 fn world(installed: bool) -> World {
+    world_with(Launcher {
+        installed,
+        ..Launcher::default()
+    })
+}
+
+fn world_with(launcher: Launcher) -> World {
     let dir = tempfile::tempdir().unwrap();
     let media = dir.path().join("collection.media");
     std::fs::create_dir_all(&media).unwrap();
     std::fs::write(media.join("tori.mp3"), b"ID3").unwrap();
     let fake = Fake::new(media, &today_of(&Cfg::default()), NOW_S);
-    let launch = Arc::new(Launcher {
-        installed,
-        ..Launcher::default()
-    });
+    let launch = Arc::new(launcher);
     *launch.fake.lock().unwrap() = Some(fake.clone());
-    let s = Arc::new(Shared::new(
-        kurashi_mod_anki::connect::Conn::new(Arc::new(fake.clone()), "http://127.0.0.1:8765"),
+    let s = Arc::new(fake::shared(
+        &fake,
         launch.clone(),
-        Arc::new(MemoryKeyring::default()),
-        Texts::default(),
-        Arc::new(|| NOW_S * 1000),
-        None,
+        NOW_S,
         Some(dir.path().join("anki.json")),
     ));
     World {
@@ -235,14 +209,120 @@ async fn a_closed_anki_is_said_and_started_only_when_allowed() {
     assert!(doc["anki"]["closes_ms"].as_i64().is_some());
     assert_eq!(w.s.review_document(&auto)["state"], "question");
 
-    // Closing the mod's own: synced first, then Anki's own close.
+    // Closing the mod's own: synced first, then Anki's own close (SIGTERM to the Anki it started, not guiExitAnki,
+    // which never fires in Anki 26.09).
     w.s.close_own(&auto).await.unwrap();
-    let (syncs, exits) = {
-        let f = w.fake.state();
-        (f.syncs, f.exits)
-    };
-    assert_eq!((syncs, exits), (1, 1));
+    assert_eq!(w.fake.state().syncs, 1);
+    assert_eq!(*w.launch.closes.lock().unwrap(), vec![false]);
+    assert_eq!(w.fake.state().exits, 0, "guiExitAnki is not relied on");
     assert_eq!(w.s.document(&auto)["anki"]["state"], "closed");
+}
+
+#[tokio::test]
+async fn an_anki_with_a_full_sync_to_choose_is_not_closed() {
+    // Anki 26.09 asks for the direction of a full sync when it closes, on no screen when hidden: it would never end.
+    let w = world(true);
+    w.fake.state().closed = true;
+    let cfg = Cfg::default();
+    w.s.ensure(&cfg).await.unwrap();
+    w.fake.state().sync_error = Some(
+        "Sync status 4 not one of [0, 1] - see SyncCollectionResponse.ChangesRequired for list of sync statuses: \
+         https://github.com/ankitects/anki/blob/e41c4573d789afe8b020fab5d9d1eede50c3fa3d/proto/anki/sync.proto#L57-L65"
+            .into(),
+    );
+    assert_eq!(w.s.close_own(&cfg).await, Err("mod-anki.sync.full"));
+    assert!(w.launch.closes.lock().unwrap().is_empty(), "left open");
+    let doc = w.s.document(&cfg);
+    assert_eq!(doc["sync"]["reason"], "mod-anki.sync.full");
+    assert_eq!(doc["anki"]["state"], "ready");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_first_start_is_shown_and_a_silent_hidden_anki_is_ended() {
+    // Anki has never run: its first start asks for the language, so it comes up on a screen, and the state says why.
+    let w = world_with(Launcher {
+        installed: true,
+        first: true,
+        ..Launcher::default()
+    });
+    w.fake.state().closed = true;
+    let cfg = Cfg::default();
+    w.s.ensure(&cfg).await.unwrap();
+    assert_eq!(*w.launch.started.lock().unwrap(), vec![false]);
+    assert_eq!(w.s.document(&cfg)["anki"]["window"], "shown");
+
+    // A hidden Anki that runs and never answers waits on a dialog no one can see: ended, and Show Anki offered.
+    let w = world_with(Launcher {
+        installed: true,
+        silent: true,
+        ..Launcher::default()
+    });
+    w.fake.state().closed = true;
+    assert_eq!(w.s.ensure(&cfg).await, Err("mod-anki.error.hidden_wait"));
+    assert_eq!(*w.launch.closes.lock().unwrap(), vec![true]);
+    assert!(!w.launch.running());
+    let doc = w.s.document(&cfg);
+    assert_eq!(doc["anki"]["state"], "error");
+    assert_eq!(doc["anki"]["reason"], "mod-anki.error.hidden_wait");
+}
+
+#[tokio::test]
+async fn the_anki_the_mod_started_stays_its_own_after_the_mod_is_turned_on_again() {
+    let w = world(true);
+    w.fake.state().closed = true;
+    let cfg = Cfg::default();
+    w.s.ensure(&cfg).await.unwrap();
+    // The mod off and on: a new state, the same launcher (it lives with the mod's registration).
+    let again = fake::shared(&w.fake, w.launch.clone(), NOW_S, None);
+    again.refresh(&cfg).await;
+    assert_eq!(again.lock().anki.by, Some(By::Shell));
+    again.close_own(&cfg).await.unwrap();
+    assert_eq!(*w.launch.closes.lock().unwrap(), vec![false]);
+}
+
+#[tokio::test]
+async fn the_anki_the_mod_started_is_taken_back_after_a_daemon_restart() {
+    let w = world(true);
+    w.fake.state().closed = true;
+    let cfg = Cfg::default();
+    w.s.ensure(&cfg).await.unwrap();
+    let file = w._dir.path().join("anki.json");
+    let saved: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(saved["anki_pid"], 4242, "{saved}");
+    // A new daemon: a launcher that knows nothing, the state file left behind.
+    let fresh = Arc::new(Launcher {
+        installed: true,
+        ..Launcher::default()
+    });
+    let again = fake::shared(&w.fake, fresh.clone(), NOW_S, Some(file));
+    assert_eq!(*fresh.adopted.lock().unwrap(), Some(4242));
+    assert_eq!(
+        again.lock().last_use_ms,
+        NOW_S * 1000,
+        "close_after counts from the restart"
+    );
+    again.refresh(&cfg).await;
+    assert_eq!(again.lock().anki.by, Some(By::Shell));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_anki_that_hands_over_to_one_already_open_is_not_the_mods() {
+    // `anki` finds the user's Anki open, hands over and exits: AnkiConnect answers, but that Anki is the user's.
+    let w = world(true);
+    w.fake.state().closed = true;
+    w.launch.started.lock().unwrap().clear();
+    let cfg = Cfg::default();
+    let s = w.s.clone();
+    let launch = w.launch.clone();
+    let run = tokio::spawn(async move { s.ensure(&cfg).await });
+    tokio::task::yield_now().await;
+    *launch.running.lock().unwrap() = false;
+    run.await.unwrap().unwrap();
+    assert_eq!(w.s.lock().anki.by, Some(By::User));
+    assert_eq!(
+        w.s.close_own(&Cfg::default()).await,
+        Err("mod-anki.error.not_ours")
+    );
 }
 
 #[tokio::test]
@@ -482,15 +562,7 @@ fn the_cache_keeps_the_last_counts_for_a_closed_anki() {
     let cfg = Cfg::default();
     rt.block_on(w.s.refresh(&cfg));
     let file = w._dir.path().join("anki.json");
-    let again = Shared::new(
-        kurashi_mod_anki::connect::Conn::new(Arc::new(w.fake.clone()), "http://127.0.0.1:8765"),
-        w.launch.clone(),
-        Arc::new(MemoryKeyring::default()),
-        Texts::default(),
-        Arc::new(|| NOW_S * 1000),
-        None,
-        Some(file),
-    );
+    let again = fake::shared(&w.fake, w.launch.clone(), NOW_S, Some(file));
     let doc = again.document(&cfg);
     assert_eq!(doc["anki"]["state"], "closed");
     assert_eq!(

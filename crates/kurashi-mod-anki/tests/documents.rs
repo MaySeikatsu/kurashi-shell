@@ -6,29 +6,11 @@ mod fake;
 
 use std::sync::Arc;
 
-use fake::Fake;
-use kurashi_mod_anki::launch::Launch;
-use kurashi_mod_anki::{Cfg, Shared};
-use kurashi_mod_kit::secret::MemoryKeyring;
-use kurashi_mod_kit::texts::Texts;
+use fake::{Fake, Launcher};
+use kurashi_mod_anki::Cfg;
 use serde_json::{Map, Value, json};
 
 const NOW_S: i64 = 1_795_870_800;
-
-struct Quiet(Fake);
-
-impl Launch for Quiet {
-    fn on_path(&self, _program: &str) -> bool {
-        true
-    }
-    fn anki(&self, _hidden: bool) -> std::io::Result<()> {
-        self.0.state().closed = false;
-        Ok(())
-    }
-    fn play(&self, _files: Vec<std::path::PathBuf>) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipc/server")
@@ -59,15 +41,12 @@ fn missing(fixture: &Value, doc: &Value, path: &str, out: &mut Vec<String>) {
 async fn moment() -> (Value, Value) {
     let dir = tempfile::tempdir().unwrap();
     let fake = Fake::new(dir.path().to_path_buf(), "2026-11-28", NOW_S);
-    let s = Shared::new(
-        kurashi_mod_anki::connect::Conn::new(Arc::new(fake.clone()), "http://127.0.0.1:8765"),
-        Arc::new(Quiet(fake.clone())),
-        Arc::new(MemoryKeyring::default()),
-        Texts::default(),
-        Arc::new(|| NOW_S * 1000),
-        None,
-        None,
-    );
+    let launch = Arc::new(Launcher {
+        installed: true,
+        fake: std::sync::Mutex::new(Some(fake.clone())),
+        ..Launcher::default()
+    });
+    let s = fake::shared(&fake, launch, NOW_S, None);
     let cfg = Cfg {
         deck: "日本語".into(),
         ..Cfg::default()
@@ -80,6 +59,7 @@ async fn moment() -> (Value, Value) {
     let mut f = Map::new();
     f.insert("Expression".into(), json!("猫"));
     s.check(&cfg, "日本語", "Japanese", &f).await;
+    s.preview("猫[ねこ]");
     s.ask_view("review", None, None);
     (s.document(&cfg), s.review_document(&cfg))
 }

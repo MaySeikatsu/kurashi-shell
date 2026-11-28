@@ -139,20 +139,35 @@ pub fn counts_of(decks: &[Deck], deck: &str) -> Counts {
     }
 }
 
-/// `getDeckStats`'s answer as decks, in name order (Anki's deck list order).
-pub fn decks_from(stats: &Value) -> Vec<Deck> {
+/// `deckNamesAndIds`' answer (`{name: id}`) as the full name of each id.
+pub fn deck_ids(v: &Value) -> BTreeMap<i64, String> {
+    v.as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, id)| Some((id.as_i64()?, name.clone())))
+        .collect()
+}
+
+/// `getDeckStats`'s answer as decks, in name order (Anki's deck list order). Anki names each deck there by its last
+/// part only (`文法` for `日本語::文法`, the deck tree's node name): the full name comes from `full` by the deck's id, and
+/// a deck `full` does not know keeps the name it came with (the mod's own cache stores full names).
+pub fn decks_from(stats: &Value, full: &BTreeMap<i64, String>) -> Vec<Deck> {
     let mut out: Vec<Deck> = stats
         .as_object()
         .into_iter()
         .flatten()
         .filter_map(|(id, d)| {
             let n = |k: &str| d.get(k).and_then(Value::as_u64).unwrap_or(0) as u32;
+            let id = id
+                .parse()
+                .ok()
+                .or_else(|| d.get("deck_id").and_then(Value::as_i64))?;
             Some(Deck {
-                name: d.get("name")?.as_str()?.to_string(),
-                id: id
-                    .parse()
-                    .ok()
-                    .or_else(|| d.get("deck_id").and_then(Value::as_i64))?,
+                name: full
+                    .get(&id)
+                    .cloned()
+                    .or_else(|| Some(d.get("name")?.as_str()?.to_string()))?,
+                id,
                 due: Counts {
                     new: n("new_count"),
                     learn: n("learn_count"),
@@ -294,7 +309,13 @@ pub fn card_from(info: &Value, model: Option<&Model>, media: Option<&Path>) -> O
         a,
         q_sounds,
         a_sounds,
-        intervals: info.get("nextReviews").map(names).unwrap_or_default(),
+        intervals: info
+            .get("nextReviews")
+            .map(names)
+            .unwrap_or_default()
+            .iter()
+            .map(|s| crate::connect::plain_words(s))
+            .collect(),
         fields: fields.into_iter().map(|f| (f.1, f.2)).collect(),
         expected,
     })
@@ -444,11 +465,16 @@ mod tests {
 
     #[test]
     fn counts_add_up_the_top_level_decks_or_name_one() {
-        let decks = decks_from(&json!({
-            "1": {"deck_id": 1, "name": "日本語", "new_count": 5, "learn_count": 2, "review_count": 20, "total_in_deck": 900},
-            "2": {"deck_id": 2, "name": "日本語::Kanji", "new_count": 3, "learn_count": 1, "review_count": 8, "total_in_deck": 300},
-            "3": {"deck_id": 3, "name": "Deutsch", "new_count": 1, "learn_count": 0, "review_count": 4, "total_in_deck": 50}
-        }));
+        // As Anki 26.09 answers: a sub-deck by its last part only; its full name from `deckNamesAndIds`.
+        let full = deck_ids(&json!({"日本語": 1, "日本語::Kanji": 2, "Deutsch": 3}));
+        let decks = decks_from(
+            &json!({
+                "1": {"deck_id": 1, "name": "日本語", "new_count": 5, "learn_count": 2, "review_count": 20, "total_in_deck": 900},
+                "2": {"deck_id": 2, "name": "Kanji", "new_count": 3, "learn_count": 1, "review_count": 8, "total_in_deck": 300},
+                "3": {"deck_id": 3, "name": "Deutsch", "new_count": 1, "learn_count": 0, "review_count": 4, "total_in_deck": 50}
+            }),
+            &full,
+        );
         assert_eq!(decks[0].name, "Deutsch");
         assert_eq!(counts_of(&decks, "").total(), 32);
         assert_eq!(counts_of(&decks, "日本語::Kanji").review, 8);

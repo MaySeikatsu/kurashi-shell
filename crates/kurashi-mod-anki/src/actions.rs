@@ -200,6 +200,10 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
         s.check(&cfg, &deck, &model, &f).await;
         Ok(None)
     })?;
+    on(ctx, s, u, "anki.preview", |s, _, _, args| async move {
+        s.preview(&text(&args, "text").unwrap_or_default());
+        Ok(None)
+    })?;
     on(ctx, s, u, "anki.add", |s, cfg, u, args| async move {
         let f = fields(&args)?;
         let deck = text(&args, "deck").unwrap_or_else(|| cfg.add_deck.clone());

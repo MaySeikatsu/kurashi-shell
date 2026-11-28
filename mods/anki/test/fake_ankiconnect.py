@@ -117,7 +117,8 @@ class Collection:
             a = q + "<hr id=answer><span class=jp>%s</span><br>%s<br>%s%s" % (
                 self.furigana(f["Reading"]), f["Meaning"], play(f["Audio"]), f["Picture"])
         elif n["model"] == "Cloze":
-            q, a = "<span class=cloze>[verb]</span> to eat", "<span class=cloze>食べる</span> to eat<br>" + f["Extra"]
+            q = '<span class="cloze" data-cloze="食べる" data-ordinal="1">[verb]</span> to eat'
+            a = '<span class="cloze" data-ordinal="1">食べる</span> to eat<br>\n' + f["Extra"]
         else:
             q = "%s<br>[[type:Back]]" % f["Front"]
             a = "%s<hr id=answer>[[type:Back]]" % f["Front"]
@@ -127,7 +128,8 @@ class Collection:
                 "fields": {k: {"value": f.get(k, ""), "order": i} for i, k in enumerate(keys)}, "fieldOrder": 0,
                 "queue": c["queue"], "type": max(0, c["queue"]), "due": c["due"], "reps": c["reps"], "interval": 3,
                 "factor": 2500, "lapses": 0, "left": 0, "mod": 0, "flags": 0,
-                "nextReviews": ["<1m", "<6m", "<10m", "4d"]}
+                # As Anki 26.09 words them: each number in Fluent's isolates (U+2068 … U+2069).
+                "nextReviews": ["<⁨1⁩m", "<⁨6⁩m", "<⁨10⁩m", "⁨4⁩d"]}
 
     def note_info(self, n):
         keys = MODELS[n["model"]][0]
@@ -160,13 +162,22 @@ class Collection:
             return [self.handle(a) for a in p["actions"]]
         if action == "version":
             return 6
+        decks = sorted({c["deck"] for c in self.cards} | {"Default"})
         if action == "deckNames":
-            return sorted({c["deck"] for c in self.cards} | {"Default"})
+            return decks
+        if action == "deckNamesAndIds":
+            return {d: i + 1 for i, d in enumerate(decks)}
         if action == "getDeckStats":
+            # As Anki 26.09: keyed by deck id, each deck named by its last part only; an empty Default left out.
             out = {}
-            for i, name in enumerate(p["decks"]):
+            for name in p["decks"]:
+                if name not in decks:
+                    continue
+                i = decks.index(name)
                 cs = [c for c in self.cards if self.inside(c, name)]
-                out[str(i + 1)] = {"deck_id": i + 1, "name": name,
+                if name == "Default" and not cs:
+                    continue
+                out[str(i + 1)] = {"deck_id": i + 1, "name": name.split("::")[-1],
                                    "new_count": sum(c["queue"] == 0 for c in cs),
                                    "learn_count": sum(c["queue"] == 1 and c["due"] <= now for c in cs),
                                    "review_count": sum(c["queue"] == 2 and c["due_now"] for c in cs),
@@ -245,9 +256,9 @@ class Collection:
             self.record(event="sync")
             return None
         if action in ("guiDeckBrowser", "guiExitAnki"):
+            # guiExitAnki as in Anki 26.09: answered, and nothing happens (its QTimer is collected before it fires).
+            # The mod closes the Anki it started with SIGTERM, which ends this stand-in too.
             self.record(event=action)
-            if action == "guiExitAnki":
-                os._exit(0)
             return None
         if action == "findNotes":
             q = p.get("query", "")

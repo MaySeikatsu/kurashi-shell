@@ -1,6 +1,6 @@
 # Anki (mod) — UX brief and plan
-Status: built against a fake AnkiConnect (session 37, card W101); `preview = true` until it has been used with a real
-collection. "Built" at the end says what differs from this plan.
+Status: built (session 37, W101) and finished against a real Anki 26.09 with AnkiConnect (W101b); `preview = true` until
+the user's own collection has been used. "Built" at the end says what differs from this plan and what a real Anki taught.
 
 Asked by the user (session 37): "A proper Anki integration mod with correct card formatting … used in the sidebar but
 also from the bar itself or as its own module window … vocab overviews, streaks, adding/editing vocab and MAINLY going
@@ -249,15 +249,65 @@ load); the note type's own colours give way to the theme, a field's colour is ke
 documents, `mod.anki` (state, decks, streak, browse, add, view) and `mod.anki.review` (the session), so an answer never
 resends the decks.
 
-## Built (session 37, card W101)
-- **Everything in the Design table** but the motion of the answer (the answer replaces the question at once; the
-  brief's short fade is a BACKLOG row) and the Island's daily "N due" reminder, which is built but untested on niri.
+## Built (session 37, card W101; finished against a real Anki in W101b)
+- **Everything in the Design table.** The answer fades in under Anki's rule (the motion profile's standard fade, none
+  with motion off; only the blocks after `<hr id=answer>` fade, the question stays). The Island's daily "N due" face was
+  seen on nested niri ("7 due").
 - **Tabs are pills** (the `Pick` the deck and note-type choices use), not the health panel's underlined tabs: the same
   block in two mods is a shared component not yet written (K153; CONTRACT-CHANGE 825 asks for one).
-- **Edit has no live ruby preview**: a field is edited as Anki keeps it (`猫[ねこ]`); Browse's rows draw the ruby.
+- **A live ruby preview** under the field that holds the keys, in Edit and Add, when it has a reading in brackets: the
+  daemon draws it (`anki.preview`, `mod.anki.preview {text, blocks}`) after a 250 ms pause in typing, the last one dimmed
+  until the new one is there.
 - **Sounds play through `mpv`** from the media folder (the HM option ships it); Anki's own `guiPlayAudio` only works
-  while its reviewer window shows the card.
-- **Untested with a real Anki**: the whole mod was built and checked against stand-ins of AnkiConnect (the crate's
-  in-memory one, the suite's Python one, both read from AnkiConnect 25.11.9.0's source). Open: Anki 26.09 hidden with
-  `QT_QPA_PLATFORM=offscreen` (QtWebEngine offscreen), the exact `nextReviews` labels, `guiUndo` undoing an
-  `answerCards` answer, a full sync's error text. `preview = true` until then.
+  while its reviewer window shows the card. Checked: the answer's `[sound:tori.wav]` reached mpv as the collection's file
+  and played (to a null device in the sandbox).
+- **Images at their own size** (never enlarged; at most 12 lines high): `PreserveAspectFit` made Qt scale the decoded
+  image up to `sourceSize` — a 64 px picture was drawn 400 px wide.
+
+### Checked with a real Anki (W101b)
+Anki 26.09.3 with AnkiConnect 25.11.9.0 (nixpkgs, the Home-Manager default), in the sandbox, never the user's:
+`mods/anki/test/test-anki-real.sh` (by hand, not in the merge set: it builds Anki and runs it; 41 checks) and
+`mods/anki/test/niri-real.sh` (the same Anki under nested niri, for shots). The answers the mod reads are pinned in
+`crates/kurashi-mod-anki/tests/golden/anki-26.09.json` (`tests/real.rs`). What a real Anki does that the stand-ins did not:
+- **Hidden works:** `QT_QPA_PLATFORM=offscreen` starts Anki and AnkiConnect in ~4 s; no window, QtWebEngine fine.
+- **Anki's first start** (no `prefs21.db` in its base folder) asks for the language in a modal dialog before it opens a
+  profile; hidden, it waits for ever. The mod now starts that one on a screen whatever `window` says, and says why
+  ("its first start asks for its language"); closed before choosing, it says Anki is closed.
+- **A hidden Anki that never answers** while it runs (a dialog on no screen: a profile to choose) is ended after the
+  start's minute (SIGKILL to its process group: no collection is open yet; Anki's idle mpv goes with it), and the state
+  offers Show Anki ("hidden Anki did not answer…").
+- **`guiExitAnki` does nothing** in Anki 26.09 (AnkiConnect's `QTimer` is collected before it fires). The mod closes the
+  Anki it started by its PID: SIGTERM is Anki's own close (`onUnixSignal`: the profile unloaded, a backup, the sync on
+  close). Seen: the process gone in ~3 s, the reviews in `collection.anki2`. After 60 s unanswered (Show Anki: 10 s)
+  SIGKILL — a collection ended so was checked whole (Anki commits every change as it is made). The PID is kept in the
+  mod's state file, so an Anki the mod started stays its own across a daemon restart (checked) and a mod off/on.
+- **A full sync to choose** blocks Anki's close the same way (the direction asked on no screen). The mod syncs before it
+  closes; when that sync answers "full sync", it leaves Anki open, says "Anki needs you to choose a full sync" with Show
+  Anki, and tries again a `close_after` later.
+- **`getDeckStats` names a sub-deck by its last part only** (`文法` for `日本語::文法`, keyed by deck id): the full name
+  now comes from `deckNamesAndIds`. An empty Default deck is left out.
+- **`nextReviews` and Anki's errors wrap every number in Fluent's isolates** (U+2068 … U+2069: `"<⁨1⁩m"`); stripped.
+  The labels are Anki's own: `<1m · <6m · <10m · 3d` on a new card, `<1m · <10m · 1d · 3d` in learning.
+- **`guiUndo` undoes an `answerCards` answer** (reps and queue back, the revlog row gone): checked.
+- **Sync errors in Anki's words:** no login → `sync: auth not configured` ("Log in to AnkiWeb in Anki once");
+  unreachable → `A network error occurred. …` (offline); a full sync → `Sync status 4 not one of [0, 1] …` (seen against
+  Anki's own sync server, `anki --syncserver`, which also gave a real logged-in sync: `sync` answered in 0.3 s).
+- **No permission prompt:** the daemon's requests carry no `Origin`; AnkiConnect never asked (no `apiKey` set).
+- **Anki already running:** one the user opened is read as theirs and never closed (checked); `anki` started while an
+  Anki runs hands over to it and exits ("Already running; reusing existing instance."), and the mod then reads that one
+  as the user's.
+- **Ma:** 0 requests to AnkiConnect in 20 s with the glance up and nothing changing (AnkiConnect's own request log).
+- The real cloze (`<span class="cloze" data-cloze=…>`), the type-in left as `[[type:Back]]` with the note type's
+  newlines, a field's own colour (`rgb(221, 51, 51)` kept as a data colour), two readings in one field, a remote image
+  said in words: drawn right. The stand-ins (`tests/fake`, `fake_ankiconnect.py`) now answer in these shapes.
+
+### Known limits (BACKLOG proposals)
+- **While a hidden Anki runs, Anki started by hand shows no window:** it hands over to the hidden one (one Anki per
+  user), which raises a window on no screen. The panel says Anki runs hidden and offers Show Anki; the mod's Anki closes
+  `close_after` minutes after its last use. With `service.enable` + `hidden` it lasts the session (the HM option says
+  so). Proposal: the launcher's Anki entry goes through `anki.start {window: "shown"}` while the mod's hidden Anki runs.
+- **Still unverified:** a real AnkiWeb account (the protocol was checked with Anki's own sync server), the queue order
+  against Anki's own reviewer on a large FSRS collection, `systemd-run --scope` on a real user systemd (a stand-in that
+  execs in the sandbox; systemd-run's scope mode executes the command in its own process, so the PID is Anki's), the
+  Home-Manager service running, sound on a real audio device. `preview = true` until the user's own collection has been
+  used.
