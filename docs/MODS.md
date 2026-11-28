@@ -201,7 +201,7 @@ island-face = "a wallpaper has no live activity to show"
 1. **Manifest:** `icon` (Material Symbols; its Settings page, its Mods row, its launcher and menu rows), `name` and
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
-   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile); they are the
+   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon); they are the
    shell's own components, drawn by every look, so a mod never restyles. The bundled mods still import
    `qs.components` (the check notes it, BACKLOG I557).
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
@@ -581,6 +581,13 @@ session: the card as blocks — paragraphs of styled runs with readings, images,
 answer, the four buttons with Anki's intervals, what is left); their meaning is at the top of
 `crates/kurashi-mod-anki/src/doc.rs`, pinned by `fixtures/ipc/server/snap_mod_anki*.json`. Anki runs as the user's app
 (`start = auto | ask | service`), never as a K38 host.
+
+### Screen time (K174, `docs/ux/screen-time.md`)
+A native mod that counts use from the shell's own documents (`svc.idle`, `runtime.lock`, `svc.workspaces`, `config`):
+use is active and unlocked, credited to the focused window's app; idle is back-dated by the idle policy's timeout,
+suspend is left out by the monotonic clock, time held awake is counted and said apart. Document `mod.screentime`
+(`crates/kurashi-mod-screentime/src/doc.rs`, `fixtures/ipc/server/snap_mod_screentime.json`); the history is
+`kurashi_mod_kit::history::Months`, shared with the health mod.
 
 ## Lifecycle
 - **Enable/disable is live.** Enabling: daemon validates manifest → registers services

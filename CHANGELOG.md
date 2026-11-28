@@ -8,6 +8,12 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+### Added
+- **Screen time, a new mod (work in progress).** How long you used the computer today and this week, per app, with
+  pickups, first and last use, the longest stretch and the uptime; idle and locked time and suspend are not counted.
+  Daily and per-app limits with a gentle reminder (opt-in), names hidden for private apps, export and forget. Bar,
+  peek, panel (day and week), desk card, launcher (`> screen time`, `uptime`).
+
 ## [0.7.0] — 2026-11-28
 
 ### Added

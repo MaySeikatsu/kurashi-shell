@@ -2060,3 +2060,12 @@ Evidence: KDE System Settings' headed categories, macOS's per-pane "Advanced…"
 (§2); the inbox lines I595, I596, I598.
 **Contract.** `schema.settings` gains `groups`, pages' `group`/`icon`/`related`/`open`, sections' `icon` (PROTOCOL, golden fixture). Every old page id still opens.
 
+## K174 — Screen time: counted from the shell's own documents, idle back-dated, suspend left out (session 37, W104)
+**Context.** The user: a mod to track display time, app usage and uptime, like Screen Time on iOS/Android; Noctalia's integration as a reference. Brief: `docs/ux/screen-time.md`.
+**Decision.** Screen time is a first-party native mod `screentime` (off by default, `preview`), counting use event-driven from the
+shell's own documents (`svc.idle`, `runtime.lock`, `svc.workspaces`, `config`), never by polling or a compositor
+protocol of its own. Use = active and unlocked; idle is back-dated by the idle policy's own timeout; suspend is excluded
+by the monotonic clock; time held awake is counted and said apart. A private monthly JSON history shared with the health
+mod through `kurashi_mod_kit::history`. Evidence: Noctalia's service (no idle handling, 14 days), ActivityWatch's AFK
+back-dating, GNOME 48's "active and not idle".
+

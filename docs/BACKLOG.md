@@ -886,3 +886,11 @@ Status: `new` (not looked at) · `accepted` (agreed, needs design or a card) · 
 | I643 | 2026-11-28 | W102 report (session 37) | Settings › Quick settings › Tiles lists raw ids (`wifi`, `bluetooth`, `volume_level`) on nested niri: the `quick.tiles` offers carry no readable labels there (older than W102). | new |
 | I644 | 2026-11-28 | W102 report (session 37) | Settings in Japanese: long page names are cut off in the sidebar (バーとレイア…, ウィンドウと…, アクセシビリ…): a wider sidebar or shorter names. | new |
 | I645 | 2026-11-28 | W102 report (session 37) | Settings › Bars and layout › Bar preview: a zone wider than the strip is cut at the right; it could wrap into a second row. | new |
+| I646 | 2026-11-28 | W104 report (session 37) | A shared real-shell suite starter in `frontend/test-lib.sh` (sandbox, own XDG dirs, kurashid, qs): the mod suites repeat it. | new |
+| I647 | 2026-11-28 | W104 report (session 37) | Daemon-side app names (desktop entry `Name`) for screen time's reminders and launcher rows; today the app id's last part. | new |
+| I648 | 2026-11-28 | W104 report (session 37) | Screen time: categories from desktop entries' `Categories` (iOS-style). | new |
+| I649 | 2026-11-28 | W104 report (session 37) | Screen time: a week-start setting (Monday is fixed). | new |
+| I650 | 2026-11-28 | W104 report (session 37) | Screen time: per-app time per hour, for a stacked hour chart (Noctalia has it). | new |
+| I651 | 2026-11-28 | W104 report (session 37) | Screen time: notifications per app (iOS) from `svc.notifications`. | new |
+| I652 | 2026-11-28 | W104 report (session 37) | Screen time: a new subscriber sees the count as of the last minute boundary; credit the running stretch on subscribe. | new |
+| I653 | 2026-11-28 | W104 report (session 37) | Health and screen time each have a `Clock`: one in `kurashi-mod-kit` (K153). | new |
