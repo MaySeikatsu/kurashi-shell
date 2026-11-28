@@ -5,7 +5,7 @@
 #      keys work at once: Down, Enter flips Dark mode (`theme.colors.scheme`) and the menu stays; Esc closes it;
 #   2. near the output's far corner the card turns left and up, still on the output;
 #   3. a right click on an empty part of the bar opens the bar's menu (`bar:<output>/top`); a row changes its setting
-#      (`bar.popups_follow`) and the menu stays; a right click on the clock still opens the clock's own menu;
+#      (`bar.popups`, through its submenu) and the menu stays; a right click on the clock still opens the clock's own menu;
 #   4. the keyboard path without a pointer: `tray.menu.open {id: desktop}` opens it centred, Esc closes;
 #   5. the desktop widgets' cards answer the right click with the same menu;
 #   6. two outputs: the desktop's and the bar's menus open on the output that was pressed;
@@ -57,8 +57,9 @@ swaymsg output HEADLESS-1 pos 0 0 >/dev/null 2>&1
 W1=$(swaymsg -t get_outputs -r | jq '.[] | select(.name == "HEADLESS-1") | .rect.width')
 swaymsg output HEADLESS-2 pos "$W1" 0 >/dev/null 2>&1
 swaymsg output '*' bg '#5d7f8f' solid_color >/dev/null 2>&1 || true
-# A layer above the user (K15) forces one of the bar's rows: the menu shows it grey and says who holds it.
-printf '[_managed]\nenforce = true\n\n[bar]\ncard_keep_loaded = true\n' > "$XDG_CONFIG_HOME/kurashi/managed.toml"
+# A layer above the user (K15) forces one of the bar's rows: the menu shows it grey and says who holds it. (A row the menu
+# shows: Advanced rows stay in Settings, and W102 made `bar.card_keep_loaded` and `bar.popups_follow` Advanced.)
+printf '[_managed]\nenforce = true\n\n[bar]\nhover = "preview"\n' > "$XDG_CONFIG_HOME/kurashi/managed.toml"
 
 env DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" PULSE_SERVER="unix:$R/no-pulse/native" PULSE_RUNTIME_PATH="$R/no-pulse" \
   "$W/kurashid" >> "$R/kurashid.log" 2>&1 &
@@ -139,7 +140,7 @@ placed_line "$since"
 [ "$PX" = $(( W_OUT * 3 / 4 )) ] || fail "the bar's menu logged the pointer at $PX"
 ok "a right click on the bar's empty part opens the bar's menu at the pointer"
 rows=$(tail -c +"$(( since + 1 ))" "$R/qs.log" | grep -a 'stage-menu-rows ' | tail -1 | sed 's/.*stage-menu-rows //')
-case "$rows" in *"|-Keep a closed card ready|-forced: "*) ;; *) fail "the forced row is not grey with its reason: $rows" ;; esac
+case "$rows" in *"|-On hover: Its preview|-forced: "*) ;; *) fail "the forced row is not grey with its reason: $rows" ;; esac
 case "$rows" in *"|+Edit layout…") ;; *) fail "the bar's menu does not end in Edit layout…: $rows" ;; esac
 ok "a forced row stays, grey, and says who holds it ($(echo "$rows" | grep -o 'forced: [^|]*'))"
 shot context-menu-bar "$CX,$CY ${CW}x${CH}"
@@ -149,13 +150,15 @@ wait_until 5 eval '[ -n "$(tail -c +"$(( since + 1 ))" "$R/qs.log" | grep -a "st
   || fail "a second right click on the bar did not move its menu"
 ui_is "\"tray\":\"bar:$OUT/top\"" || fail "the second right click on the bar closed its menu"
 ok "a right click elsewhere on the bar opens its menu there"
-# Rows: edges.top.bar, .visibility, .reserve, .draw, bar.height, bar.popups, bar.popups_follow (7th).
-keys down down down down down down down return
-follow_off() { K get bar.popups_follow | grep -q false; }
-wait_until 5 follow_off || fail "the bar menu's row did not set bar.popups_follow: $(K get bar.popups_follow)"
+# Rows (W102's order; Advanced ones left out): edges.top.bar, .visibility, .reserve, bar.height, bar.popups (5th: Enter
+# opens its choices), bar.card_max_height, .card_max_width, bar.hover. Its second choice is "At the bar's centre".
+keys down down down down down return down down return
+centred() { K get bar.popups | grep -q centre; }
+wait_until 5 centred || fail "the bar menu's row did not set bar.popups: $(K get bar.popups)"
 ui_is "\"tray\":\"bar:$OUT/top\"" || fail "the bar's menu closed after a change"
-ok "a bar row changes its setting (bar.popups_follow) and the menu stays"
+ok "a bar row changes its setting (bar.popups) and the menu stays"
 close_menu
+K set bar.popups module >/dev/null   # (the cards open where the rest of this suite expects them)
 ptr "$(( W_OUT - 40 ))" 14 right
 wait_until 5 ui_is '"tray":"module:clock"' || fail "the clock's right click no longer opens its own menu: $(doc runtime.ui)"
 ok "a module keeps its own right click"

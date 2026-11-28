@@ -100,7 +100,8 @@ env DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
     PULSE_SERVER="unix:$R/no-pulse/native" PULSE_RUNTIME_PATH="$R/no-pulse" \
     "$W/kurashid" >> "$R/server.log" 2>&1 &
 pids+=("$!")
-wait_until 10 K ping || fail "kurashid did not come up (see $R/server.log)"
+# (a debug daemon takes some 5 s to listen, more on a loaded machine: a condition, with room)
+wait_until 30 K ping || fail "kurashid did not come up (see $R/server.log)"
 swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
 
 said_hello() { [ "$(grep -c 'hello.*frontend' "$R/server.log" || true)" -gt "$1" ]; }
