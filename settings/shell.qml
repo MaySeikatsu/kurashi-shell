@@ -88,9 +88,11 @@ ShellRoot {
         win.parent = slot
         Qt.callLater(function () {
             Theme.hosted = true
-            // K171 (W102): a Settings that opens takes the keyboard in its search field, so typing searches at once.
+            // K171 (W102): a Settings that opens takes the keyboard on its list, where typing starts a search at once (the
+            // first key goes into the search field). Not the field itself: its blinking caret would draw frames while Settings
+            // stands still (Ma; the dock and sheet suites count them).
             if (had && root.inside(had)) had.forceActiveFocus()
-            else search.focusInput()
+            else keys.forceActiveFocus()
         })
     }
     // The sheet's (or the dock's) corners, which the content draws itself (header, sidebar, ground); square in a window.
@@ -412,7 +414,7 @@ ShellRoot {
             function jump(key: string): void { root.showUser(); win.openKey(key) }
             // A page link (I40): `keys`, `mod:<id>`; the daemon's `settings.open {page}` calls it on a running window.
             function page(link: string): void { root.showUser(); win.openPage(link) }
-            function open(): string { root.showUser(); search.focusInput(); return win.current }
+            function open(): string { root.showUser(); if (!root.inside(win.Window.activeFocusItem)) keys.forceActiveFocus(); return win.current }
             // W77 tests: whether the user's host is open, the dock's "Show here" asked for, and the drawer of a narrow host.
             function userOpen(): string { return root.userOpen ? "true" : "false" }
             function showHere(): void { if (root.host === "dock") root.preferDock = false; else if (root.dock) root.preferDock = true }

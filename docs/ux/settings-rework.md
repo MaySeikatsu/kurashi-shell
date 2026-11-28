@@ -194,7 +194,9 @@ group headings and new pages translated; long names elide in the sidebar.
 ## Keyboard and a11y
 Group headings are `Accessible.Heading`, skipped by Tab. "n more settings" is a button named with its count and card.
 The Advanced tag is text, not colour. A view opened by a bind or an action takes the keyboard (K171): Settings opening
-(window or sheet) puts the focus in its search field, so typing searches at once.
+(window, sheet, or brought up again by `settings.open`) puts the focus on its list, where the first key typed goes into
+the search field — not the field itself, whose blinking caret would draw frames while Settings stands still (Ma: the
+sheet and dock suites count 0 frames). The compositor-side focus of the window is the host's (the lead's K171 work).
 
 ## Build (how it stays one schema)
 - `kurashi_schema::v1::PAGES` (id, group, icon, sections in order, related, open) and `SECTIONS` (id, English name,
@@ -213,7 +215,7 @@ The Advanced tag is text, not colour. A view opened by a bind or an action takes
 - [x] page Open buttons; sidebar's per-side line; links from tiles/recorder follow the moves; the island's clock and
   notifications cards link to their settings (`SettingsLink`); the other surfaces: CONTRACT-CHANGE 830
 - [x] the screen card's strips pick the edge; the radio row gone
-- [x] Settings' search takes the keys on open
+- [x] Settings takes the keys on open (the list; typing searches at once)
 - [ ] settings suites green alone; suites naming moved pages updated
 - [ ] niri shots old/new: sidebar, Layout, Appearance, Effects, Quick settings, Sidebars, a search with an Advanced hit, ja
 

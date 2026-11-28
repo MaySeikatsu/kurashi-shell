@@ -117,8 +117,10 @@ read -r x y w h out sw shh <<< "$(geom)"
   || fail "the sheet is ${w}x$h on ${sw}x$shh"
 [ $(( 2 * x + w - sw )) -ge -2 ] && [ $(( 2 * x + w - sw )) -le 2 ] && [ $(( 2 * y + h - shh )) -ge -2 ] && [ $(( 2 * y + h - shh )) -le 2 ] \
   || fail "the sheet is not centred: $x,$y ${w}x$h on ${sw}x$shh"
+# (W102: waits for the condition — a sheet opened on a page that makes its cards first, Effects, draws a moment later)
+sheet_drawn() {
 grim -t ppm -o HEADLESS-1 "$R/open.ppm"
-python3 -I - "$R/open.ppm" "$x" "$y" "$w" "$h" <<'PY' || fail "the desktop round the sheet is not dimmed, or the sheet not drawn"
+python3 -I - "$R/open.ppm" "$x" "$y" "$w" "$h" <<'PY'
 import sys
 p, x, y, w, h = sys.argv[1], *map(int, sys.argv[2:])
 d = open(p, "rb").read()
@@ -138,6 +140,9 @@ dimmed = all(c < b * 0.8 for c, b in zip(corner, bg))
 print(f"desktop {bg} -> {corner} under the scrim; sheet ground {inside}")
 sys.exit(0 if dimmed and inside != corner else 1)
 PY
+}
+for _ in $(seq 25); do sheet_drawn >/dev/null && break; sleep 0.2; done
+sheet_drawn || fail "the desktop round the sheet is not dimmed, or the sheet not drawn"
 # The material is on the sheet (K63): a patch of the sidebar's empty lower part varies (the style kami's dotted paper);
 # step 8 checks the same patch is flat under a style without a texture.
 grain() {   # <ppm> <x> <y>: the standard deviation of a 32×32 patch's luminance
@@ -190,14 +195,14 @@ K set settings.window '"window"' | grep -q '^applied' || fail "settings.window w
 for _ in $(seq 50); do [ "$(Q host)" = window ] && break; sleep 0.2; done
 [ "$(Q host)" = window ] || fail "no re-host to the window ($(Q host))"
 sleep 0.5
-[ "$(Q current)" = appearance ] && [ "$(Q scrollY)" = "$y0" ] || fail "the window is on $(Q current) at $(Q scrollY), not appearance at $y0"
+[ "$(Q current)" = effects ] && [ "$(Q scrollY)" = "$y0" ] || fail "the window is on $(Q current) at $(Q scrollY), not effects at $y0"
 K set settings.window '"sheet"' | grep -q '^applied' || fail "settings.window sheet refused"
 for _ in $(seq 50); do [[ "$(Q host)" == sheet* ]] && break; sleep 0.2; done
 [[ "$(Q host)" == sheet* ]] || fail "no re-host back to the sheet ($(Q host))"
 sleep 0.5
-[ "$(Q current)" = appearance ] && [ "$(Q scrollY)" = "$y0" ] || fail "the sheet came back on $(Q current) at $(Q scrollY)"
+[ "$(Q current)" = effects ] && [ "$(Q scrollY)" = "$y0" ] || fail "the sheet came back on $(Q current) at $(Q scrollY)"
 kill -0 "$qs_pid" 2>/dev/null || fail "the app ended on a re-host"
-echo "re-host: sheet → window → sheet, the same process on appearance at scroll $y0"
+echo "re-host: sheet → window → sheet, the same process on effects (W102: the pen's page) at scroll $y0"
 
 # --- 5. the wave 32 rows in the sheet ---------------------------------------------------------------------------------
 apply '[{"set":"theme.texture.kind","value":"brush"},{"set":"theme.light.mode","value":"spotlight"},{"set":"theme.light.angle","value":20},{"set":"theme.light.beam","value":30},{"set":"theme.light.color","value":"warm"}]'
