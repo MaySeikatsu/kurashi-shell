@@ -1,0 +1,1205 @@
+{
+ "anki": "26.09.3",
+ "ankiconnect": "25.11.9.0",
+ "version": 6,
+ "deckNames": [
+  "Default",
+  "Deutsch",
+  "日本語",
+  "日本語::文法"
+ ],
+ "deckNamesAndIds": {
+  "Default": 1,
+  "Deutsch": 1795898346258,
+  "日本語": 1795898346206,
+  "日本語::文法": 1795898346236
+ },
+ "getDeckStats": {
+  "1795898346258": {
+   "deck_id": 1795898346258,
+   "name": "Deutsch",
+   "new_count": 2,
+   "learn_count": 0,
+   "review_count": 0,
+   "total_in_deck": 2
+  },
+  "1795898346206": {
+   "deck_id": 1795898346206,
+   "name": "日本語",
+   "new_count": 5,
+   "learn_count": 0,
+   "review_count": 0,
+   "total_in_deck": 4
+  },
+  "1795898346236": {
+   "deck_id": 1795898346236,
+   "name": "文法",
+   "new_count": 1,
+   "learn_count": 0,
+   "review_count": 0,
+   "total_in_deck": 1
+  }
+ },
+ "cardsInfo": [
+  {
+   "cardId": 1795898346334,
+   "fields": {
+    "Expression": {
+     "value": "猫",
+     "order": 0
+    },
+    "Reading": {
+     "value": "猫[ねこ]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "cat <span style=\"color: rgb(221, 51, 51);\">ね</span>こ",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>猫</span>",
+   "answer": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>猫</span><hr id=answer><span class=jp><ruby><rb>猫</rb><rt>ねこ</rt></ruby></span><br>cat <span style=\"color: rgb(221, 51, 51);\">ね</span>こ<br>",
+   "modelName": "Japanese",
+   "ord": 0,
+   "deckName": "日本語",
+   "css": ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346334,
+   "type": 0,
+   "queue": 0,
+   "due": 1,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨5⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346360,
+   "fields": {
+    "Expression": {
+     "value": "犬",
+     "order": 0
+    },
+    "Reading": {
+     "value": "犬[いぬ]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "dog",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>犬</span>",
+   "answer": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>犬</span><hr id=answer><span class=jp><ruby><rb>犬</rb><rt>いぬ</rt></ruby></span><br>dog<br>",
+   "modelName": "Japanese",
+   "ord": 0,
+   "deckName": "日本語",
+   "css": ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346360,
+   "type": 0,
+   "queue": 0,
+   "due": 2,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨4⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346387,
+   "fields": {
+    "Expression": {
+     "value": "鳥",
+     "order": 0
+    },
+    "Reading": {
+     "value": "鳥[とり]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "<b>bird</b>",
+     "order": 2
+    },
+    "Audio": {
+     "value": "[sound:tori.wav]",
+     "order": 3
+    },
+    "Picture": {
+     "value": "<img src=\"tori.png\"><img src=\"https://example.com/x.png\">",
+     "order": 4
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>鳥</span>",
+   "answer": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>鳥</span><hr id=answer><span class=jp><ruby><rb>鳥</rb><rt>とり</rt></ruby></span><br><b>bird</b><br>[anki:play:a:0]<img src=\"tori.png\"><img src=\"https://example.com/x.png\">",
+   "modelName": "Japanese",
+   "ord": 0,
+   "deckName": "日本語",
+   "css": ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346387,
+   "type": 0,
+   "queue": 0,
+   "due": 3,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨3⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346407,
+   "fields": {
+    "Expression": {
+     "value": "日本語",
+     "order": 0
+    },
+    "Reading": {
+     "value": "日本語[にほんご]を 話[はな]す",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "to speak <i>Japanese</i>",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>日本語</span>",
+   "answer": "<style>.card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }</style><span class=jp>日本語</span><hr id=answer><span class=jp><ruby><rb>日本語</rb><rt>にほんご</rt></ruby>を<ruby><rb>話</rb><rt>はな</rt></ruby>す</span><br>to speak <i>Japanese</i><br>",
+   "modelName": "Japanese",
+   "ord": 0,
+   "deckName": "日本語",
+   "css": ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346407,
+   "type": 0,
+   "queue": 0,
+   "due": 4,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨4⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346446,
+   "fields": {
+    "Text": {
+     "value": "{{c1::食べる::verb}} to eat",
+     "order": 0
+    },
+    "Back Extra": {
+     "value": "<i>ichidan</i>",
+     "order": 1
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n.cloze {\n    font-weight: bold;\n    color: blue;\n}\n.nightMode .cloze {\n    color: lightblue;\n}\n</style><span class=\"cloze\" data-cloze=\"食べる\" data-ordinal=\"1\">[verb]</span> to eat",
+   "answer": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n.cloze {\n    font-weight: bold;\n    color: blue;\n}\n.nightMode .cloze {\n    color: lightblue;\n}\n</style><span class=\"cloze\" data-ordinal=\"1\">食べる</span> to eat<br>\n<i>ichidan</i>",
+   "modelName": "Cloze",
+   "ord": 0,
+   "deckName": "日本語::文法",
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n.cloze {\n    font-weight: bold;\n    color: blue;\n}\n.nightMode .cloze {\n    color: lightblue;\n}\n",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346446,
+   "type": 0,
+   "queue": 0,
+   "due": 5,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨4⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346459,
+   "fields": {
+    "Front": {
+     "value": "Haus",
+     "order": 0
+    },
+    "Back": {
+     "value": "house",
+     "order": 1
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n</style>Haus\n\n[[type:Back]]",
+   "answer": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n</style>Haus\n\n<hr id=answer>\n\n[[type:Back]]",
+   "modelName": "Basic (type in the answer)",
+   "ord": 0,
+   "deckName": "Deutsch",
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346459,
+   "type": 0,
+   "queue": 0,
+   "due": 6,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨4⁩d"
+   ],
+   "flags": 0
+  },
+  {
+   "cardId": 1795898346484,
+   "fields": {
+    "Front": {
+     "value": "Baum",
+     "order": 0
+    },
+    "Back": {
+     "value": "tree",
+     "order": 1
+    }
+   },
+   "fieldOrder": 0,
+   "question": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n</style>Baum",
+   "answer": "<style>.card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n</style>Baum\n\n<hr id=answer>\n\ntree",
+   "modelName": "Basic",
+   "ord": 0,
+   "deckName": "Deutsch",
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "factor": 0,
+   "interval": 0,
+   "note": 1795898346484,
+   "type": 0,
+   "queue": 0,
+   "due": 7,
+   "reps": 0,
+   "lapses": 0,
+   "left": 0,
+   "mod": 1795898346,
+   "nextReviews": [
+    "<⁨1⁩m",
+    "<⁨6⁩m",
+    "<⁨10⁩m",
+    "⁨5⁩d"
+   ],
+   "flags": 0
+  }
+ ],
+ "notesInfo": [
+  {
+   "noteId": 1795898346334,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Expression": {
+     "value": "猫",
+     "order": 0
+    },
+    "Reading": {
+     "value": "猫[ねこ]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "cat <span style=\"color: rgb(221, 51, 51);\">ね</span>こ",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "modelName": "Japanese",
+   "mod": 1795898346,
+   "cards": [
+    1795898346334
+   ]
+  },
+  {
+   "noteId": 1795898346360,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Expression": {
+     "value": "犬",
+     "order": 0
+    },
+    "Reading": {
+     "value": "犬[いぬ]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "dog",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "modelName": "Japanese",
+   "mod": 1795898346,
+   "cards": [
+    1795898346360
+   ]
+  },
+  {
+   "noteId": 1795898346387,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Expression": {
+     "value": "鳥",
+     "order": 0
+    },
+    "Reading": {
+     "value": "鳥[とり]",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "<b>bird</b>",
+     "order": 2
+    },
+    "Audio": {
+     "value": "[sound:tori.wav]",
+     "order": 3
+    },
+    "Picture": {
+     "value": "<img src=\"tori.png\"><img src=\"https://example.com/x.png\">",
+     "order": 4
+    }
+   },
+   "modelName": "Japanese",
+   "mod": 1795898346,
+   "cards": [
+    1795898346387
+   ]
+  },
+  {
+   "noteId": 1795898346407,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Expression": {
+     "value": "日本語",
+     "order": 0
+    },
+    "Reading": {
+     "value": "日本語[にほんご]を 話[はな]す",
+     "order": 1
+    },
+    "Meaning": {
+     "value": "to speak <i>Japanese</i>",
+     "order": 2
+    },
+    "Audio": {
+     "value": "",
+     "order": 3
+    },
+    "Picture": {
+     "value": "",
+     "order": 4
+    }
+   },
+   "modelName": "Japanese",
+   "mod": 1795898346,
+   "cards": [
+    1795898346407
+   ]
+  },
+  {
+   "noteId": 1795898346446,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Text": {
+     "value": "{{c1::食べる::verb}} to eat",
+     "order": 0
+    },
+    "Back Extra": {
+     "value": "<i>ichidan</i>",
+     "order": 1
+    }
+   },
+   "modelName": "Cloze",
+   "mod": 1795898346,
+   "cards": [
+    1795898346446
+   ]
+  },
+  {
+   "noteId": 1795898346459,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Front": {
+     "value": "Haus",
+     "order": 0
+    },
+    "Back": {
+     "value": "house",
+     "order": 1
+    }
+   },
+   "modelName": "Basic (type in the answer)",
+   "mod": 1795898346,
+   "cards": [
+    1795898346459
+   ]
+  },
+  {
+   "noteId": 1795898346484,
+   "profile": "User 1",
+   "tags": [
+    "kurashi"
+   ],
+   "fields": {
+    "Front": {
+     "value": "Baum",
+     "order": 0
+    },
+    "Back": {
+     "value": "tree",
+     "order": 1
+    }
+   },
+   "modelName": "Basic",
+   "mod": 1795898346,
+   "cards": [
+    1795898346484
+   ]
+  }
+ ],
+ "findModelsByName": [
+  {
+   "id": 1795898341434,
+   "name": "Basic",
+   "type": 0,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Card 1",
+     "ord": 0,
+     "qfmt": "{{Front}}",
+     "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": -7456245861833920619
+    }
+   ],
+   "flds": [
+    {
+     "name": "Front",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": -7146906410758485113,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Back",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": -1175634253869623121,
+     "tag": null,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0
+     ]
+    ]
+   ],
+   "originalStockKind": 1
+  },
+  {
+   "id": 1795898341435,
+   "name": "Basic (and reversed card)",
+   "type": 0,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Card 1",
+     "ord": 0,
+     "qfmt": "{{Front}}",
+     "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": 2018721658434562120
+    },
+    {
+     "name": "Card 2",
+     "ord": 1,
+     "qfmt": "{{Back}}",
+     "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": 7819173439730184044
+    }
+   ],
+   "flds": [
+    {
+     "name": "Front",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 2432235572059965432,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Back",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 6346199130916976486,
+     "tag": null,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0
+     ]
+    ],
+    [
+     1,
+     "any",
+     [
+      1
+     ]
+    ]
+   ],
+   "originalStockKind": 2
+  },
+  {
+   "id": 1795898341436,
+   "name": "Basic (optional reversed card)",
+   "type": 0,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Card 1",
+     "ord": 0,
+     "qfmt": "{{Front}}",
+     "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Back}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": -4184305027420159980
+    },
+    {
+     "name": "Card 2",
+     "ord": 1,
+     "qfmt": "{{#Add Reverse}}{{Back}}{{/Add Reverse}}",
+     "afmt": "{{FrontSide}}\n\n<hr id=answer>\n\n{{Front}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": -7687662820299962532
+    }
+   ],
+   "flds": [
+    {
+     "name": "Front",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 1822507428624397207,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Back",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 3263091220728352237,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Add Reverse",
+     "ord": 2,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": -6404098141716898223,
+     "tag": null,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0
+     ]
+    ],
+    [
+     1,
+     "all",
+     [
+      1,
+      2
+     ]
+    ]
+   ],
+   "originalStockKind": 3
+  },
+  {
+   "id": 1795898341437,
+   "name": "Basic (type in the answer)",
+   "type": 0,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Card 1",
+     "ord": 0,
+     "qfmt": "{{Front}}\n\n{{type:Back}}",
+     "afmt": "{{Front}}\n\n<hr id=answer>\n\n{{type:Back}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": 9216635196485946086
+    }
+   ],
+   "flds": [
+    {
+     "name": "Front",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 4184101981903904661,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Back",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 6334783575008860489,
+     "tag": null,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0,
+      1
+     ]
+    ]
+   ],
+   "originalStockKind": 4
+  },
+  {
+   "id": 1795898341438,
+   "name": "Cloze",
+   "type": 1,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Cloze",
+     "ord": 0,
+     "qfmt": "{{cloze:Text}}",
+     "afmt": "{{cloze:Text}}<br>\n{{Back Extra}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": 983915858240020739
+    }
+   ],
+   "flds": [
+    {
+     "name": "Text",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 4586899736295550800,
+     "tag": 0,
+     "preventDeletion": true
+    },
+    {
+     "name": "Back Extra",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 5649846321901655830,
+     "tag": 1,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card {\n    font-family: arial;\n    font-size: 20px;\n    line-height: 1.5;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n.cloze {\n    font-weight: bold;\n    color: blue;\n}\n.nightMode .cloze {\n    color: lightblue;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0
+     ]
+    ]
+   ],
+   "originalStockKind": 5
+  },
+  {
+   "id": 1795898341439,
+   "name": "Image Occlusion",
+   "type": 1,
+   "mod": 0,
+   "usn": 0,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Image Occlusion",
+     "ord": 0,
+     "qfmt": "{{#Header}}<div>{{Header}}</div>{{/Header}}\n<div style=\"display: none\">{{cloze:Occlusion}}</div>\n<div id=\"err\"></div>\n<div id=\"image-occlusion-container\">\n    {{Image}}\n    <canvas id=\"image-occlusion-canvas\"></canvas>\n</div>\n<script>\ntry {\n    anki.imageOcclusion.setup();\n} catch (exc) {\n    document.getElementById(\"err\").innerHTML = `Error loading image occlusion. Is your Anki version up to date?<br><br>${exc}`;\n}\n</script>\n",
+     "afmt": "{{#Header}}<div>{{Header}}</div>{{/Header}}\n<div style=\"display: none\">{{cloze:Occlusion}}</div>\n<div id=\"err\"></div>\n<div id=\"image-occlusion-container\">\n    {{Image}}\n    <canvas id=\"image-occlusion-canvas\"></canvas>\n</div>\n<script>\ntry {\n    anki.imageOcclusion.setup();\n} catch (exc) {\n    document.getElementById(\"err\").innerHTML = `Error loading image occlusion. Is your Anki version up to date?<br><br>${exc}`;\n}\n</script>\n\n<div><button id=\"toggle\">Toggle Masks</button></div>\n{{#Back Extra}}<div>{{Back Extra}}</div>{{/Back Extra}}\n",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": 2581677098614495104
+    }
+   ],
+   "flds": [
+    {
+     "name": "Occlusion",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": -2350147751930639093,
+     "tag": 0,
+     "preventDeletion": true
+    },
+    {
+     "name": "Image",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 3859176371709304619,
+     "tag": 1,
+     "preventDeletion": true
+    },
+    {
+     "name": "Header",
+     "ord": 2,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 9045253611559191593,
+     "tag": 2,
+     "preventDeletion": true
+    },
+    {
+     "name": "Back Extra",
+     "ord": 3,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": -2456593767620962459,
+     "tag": 3,
+     "preventDeletion": true
+    },
+    {
+     "name": "Comments",
+     "ord": 4,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 3779702400923415693,
+     "tag": 4,
+     "preventDeletion": false
+    }
+   ],
+   "css": "#image-occlusion-canvas {\n    --inactive-shape-color: #ffeba2;\n    --active-shape-color: #ff8e8e;\n    --inactive-shape-border: 1px #212121;\n    --active-shape-border: 1px #212121;\n    --highlight-shape-color: #ff8e8e00;\n    --highlight-shape-border: 1px #ff8e8e;\n}\n\n.card {\n    font-family: arial;\n    font-size: 20px;\n    text-align: center;\n    color: black;\n    background-color: white;\n}\n",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0,
+      1,
+      2
+     ]
+    ]
+   ],
+   "originalStockKind": 6
+  },
+  {
+   "id": 1795898346311,
+   "name": "Japanese",
+   "type": 0,
+   "mod": 1795898346,
+   "usn": -1,
+   "sortf": 0,
+   "did": null,
+   "tmpls": [
+    {
+     "name": "Card 1",
+     "ord": 0,
+     "qfmt": "<span class=jp>{{Expression}}</span>",
+     "afmt": "{{FrontSide}}<hr id=answer><span class=jp>{{furigana:Reading}}</span><br>{{Meaning}}<br>{{Audio}}{{Picture}}",
+     "bqfmt": "",
+     "bafmt": "",
+     "did": null,
+     "bfont": "",
+     "bsize": 0,
+     "id": -4246760746560683367
+    }
+   ],
+   "flds": [
+    {
+     "name": "Expression",
+     "ord": 0,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 2003191401493827123,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Reading",
+     "ord": 1,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 7045227633774769706,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Meaning",
+     "ord": 2,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 218699220314611603,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Audio",
+     "ord": 3,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 4968316907454920388,
+     "tag": null,
+     "preventDeletion": false
+    },
+    {
+     "name": "Picture",
+     "ord": 4,
+     "sticky": false,
+     "rtl": false,
+     "font": "Arial",
+     "size": 20,
+     "description": "",
+     "plainText": false,
+     "collapsed": false,
+     "excludeFromSearch": false,
+     "id": 8782147735075153063,
+     "tag": null,
+     "preventDeletion": false
+    }
+   ],
+   "css": ".card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; } .jp { font-size: 44px; } .pitch { color: #d33; }",
+   "latexPre": "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n",
+   "latexPost": "\\end{document}",
+   "latexsvg": false,
+   "req": [
+    [
+     0,
+     "any",
+     [
+      0
+     ]
+    ]
+   ],
+   "originalStockKind": 1
+  }
+ ],
+ "canAddNotesWithErrorDetail": [
+  {
+   "canAdd": false,
+   "error": "cannot create note because it is a duplicate"
+  },
+  {
+   "canAdd": false,
+   "error": "cannot create note because it is empty"
+  },
+  {
+   "canAdd": true
+  }
+ ],
+ "sync": {
+  "result": null,
+  "error": "A network error occurred.\n\nError details: ⁨error sending request for url ()⁩"
+ }
+}

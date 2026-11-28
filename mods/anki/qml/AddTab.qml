@@ -98,6 +98,7 @@ Column {
             required property int index
             width: ad.width
             label: modelData
+            preview: ad.doc
             bad: index === 0 && ad.check.ok === false && ad.check.text === text
             onTextChanged: if (index === 0) { ad.done = ""; pause.restart() }
             onAccepted: { var n = rep.itemAt(index + 1); if (n) n.input.forceActiveFocus(); else ad.add() }

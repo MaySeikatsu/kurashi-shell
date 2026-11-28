@@ -72,6 +72,7 @@
 "mod-anki.ui.found.some" = "Notes found: {n}, the newest {shown} shown"
 "mod-anki.ui.found.none" = "Nothing found."
 "mod-anki.ui.save" = "Save"
+"mod-anki.ui.preview" = "Preview with readings"
 "mod-anki.ui.cancel" = "Cancel"
 
 "mod-anki.ui.add.no_types" = "Anki's note types come when Anki is open."

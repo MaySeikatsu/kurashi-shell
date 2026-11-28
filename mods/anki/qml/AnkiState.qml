@@ -5,8 +5,9 @@ import "Anki.js" as A
 
 // Where Anki is, in words, with the one step that helps (W101, docs/ux/anki.md "States"): not installed (the
 // Home-Manager option), closed (Start Anki), starting, AnkiConnect silent (its name and number), its key asked (a hidden
-// field, kept in the keyring), too old, an error with Anki's words, a session that could not start. Nothing while Anki
-// answers and nothing failed.
+// field, kept in the keyring), too old, an error with Anki's words, a session that could not start; Anki's first start
+// (shown, it asks for its language) and a hidden Anki that waited on a dialog (W101b). Nothing while Anki answers and
+// nothing failed.
 Column {
     id: s
     property var doc: ({})
@@ -22,7 +23,7 @@ Column {
     Text {
         width: s.width
         wrapMode: Text.Wrap
-        text: s.st === "starting" ? s.tr("mod-anki.state.starting") : s.tr(s.why)
+        text: s.st === "starting" ? s.tr(s.anki.reason || "mod-anki.state.starting") : s.tr(s.why)
         color: s.st === "error" || s.st === "old" ? Theme.error : Theme.fg
         font.pixelSize: Theme.fs
         font.family: Theme.fam(text, Theme.families)
@@ -33,6 +34,7 @@ Column {
         wrapMode: Text.Wrap
         text: s.st === "missing" ? s.tr("mod-anki.state.missing.how")
             : s.why === "mod-anki.error.no_answer" ? s.tr("mod-anki.state.no_connect.how")
+            : s.why === "mod-anki.error.hidden_wait" ? s.tr("mod-anki.error.hidden_wait.how")
             : s.anki.detail || ""
         color: Theme.dim
         font.pixelSize: Theme.fsCaption

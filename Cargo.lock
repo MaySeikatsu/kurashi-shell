@@ -1226,6 +1226,7 @@ dependencies = [
  "chrono",
  "kurashi-mod-api",
  "kurashi-mod-kit",
+ "rustix",
  "serde_json",
  "tempfile",
  "tokio",

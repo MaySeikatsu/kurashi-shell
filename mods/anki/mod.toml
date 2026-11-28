@@ -344,6 +344,15 @@ label = "mod-anki.action.check"
   name = "model"
   type = "string"
 
+# A field being typed, drawn into `mod.anki`'s `preview` (Edit's and Add's ruby preview; nothing reaches Anki).
+[[action]]
+id = "anki.preview"
+label = "mod-anki.action.preview"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+
 [[action]]
 id = "anki.add"
 label = "mod-anki.action.add"

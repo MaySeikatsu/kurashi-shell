@@ -35,6 +35,13 @@ pub const KEY_ATTRS: [&str; 4] = ["service", "kurashi-anki", "account", "ankicon
 /// How long a start of Anki may take before the mod says it did not answer.
 pub const START_WAIT: Duration = Duration::from_secs(60);
 
+/// How long Anki's own close (it syncs on its way out) may take before the Anki the mod started is ended.
+pub const CLOSE_WAIT: Duration = Duration::from_secs(60);
+
+/// The same when the user asked to see Anki (Show Anki): they wait for it, and a hidden Anki with a full sync to choose
+/// never ends on its own.
+pub const SHOW_WAIT: Duration = Duration::from_secs(10);
+
 /// Who runs the Anki the mod talks to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum By {
@@ -158,6 +165,8 @@ pub struct State {
     pub models: BTreeMap<String, Model>,
     pub browse: Value,
     pub check: Value,
+    /// A field as it is being typed, drawn (Edit's and Add's ruby preview): `{text, blocks}`.
+    pub preview: Value,
     pub view: Value,
     view_seq: u64,
     pub session: Option<Session>,
@@ -206,9 +215,21 @@ impl Shared {
             .and_then(|f| std::fs::read_to_string(f).ok())
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         {
-            state.decks = review::decks_from(&cached["decks"]);
+            state.decks = review::decks_from(&cached["decks"], &BTreeMap::new());
             state.due_at_ms = cached["due_at_ms"].as_i64().unwrap_or(0);
             state.days = streak::parse(&cached["days"]);
+            // The Anki this mod started before the daemon restarted is still the mod's to close (W101b): a hidden one
+            // nobody closes would stay for the session and take over every Anki the user starts.
+            if let Some(pid) = cached["anki_pid"]
+                .as_u64()
+                .and_then(|p| u32::try_from(p).ok())
+                && launch.adopt(pid)
+            {
+                state.anki.by = Some(By::Shell);
+                state.anki.hidden = cached["anki_hidden"].as_bool().unwrap_or(true);
+                // Its `close_after` counts from now, not from the epoch: the keeper would close it at once.
+                state.last_use_ms = (*now)();
+            }
         }
         Self {
             conn,
@@ -321,7 +342,7 @@ impl Shared {
             .conn
             .multi(vec![
                 ("version", json!({})),
-                ("deckNames", json!({})),
+                ("deckNamesAndIds", json!({})),
                 ("getNumCardsReviewedByDay", json!({})),
                 ("getNumCardsReviewedToday", json!({})),
             ])
@@ -348,11 +369,12 @@ impl Shared {
             self.changed();
             return;
         }
-        let names = parts
+        let full = parts
             .get(1)
             .and_then(|r| r.as_ref().ok())
-            .map(review::names)
+            .map(review::deck_ids)
             .unwrap_or_default();
+        let names: Vec<&String> = full.values().collect();
         let days = parts
             .get(2)
             .and_then(|r| r.as_ref().ok())
@@ -376,7 +398,7 @@ impl Shared {
         let decks = rest
             .first()
             .and_then(|r| r.as_ref().ok())
-            .map(review::decks_from)
+            .map(|v| review::decks_from(v, &full))
             .unwrap_or_default();
         let mut at = 1;
         let media = if need_media {
@@ -423,7 +445,10 @@ impl Shared {
             st.anki.version = version;
             st.anki.checked_ms = now;
             if st.anki.by.is_none() {
-                st.anki.by = Some(if cfg.start == Start::Service {
+                // The Anki this mod started is still its own after the mod was turned off and on again.
+                st.anki.by = Some(if self.launch.running() {
+                    By::Shell
+                } else if cfg.start == Start::Service {
                     By::Service
                 } else {
                     By::User
@@ -480,7 +505,13 @@ impl Shared {
             .take(800)
             .map(|(d, n)| json!([d.format("%Y-%m-%d").to_string(), n]))
             .collect();
-        let v = json!({"decks": decks, "due_at_ms": st.due_at_ms, "days": days});
+        let mut v = json!({"decks": decks, "due_at_ms": st.due_at_ms, "days": days});
+        if st.anki.by == Some(By::Shell)
+            && let Some(pid) = self.launch.pid()
+        {
+            v["anki_pid"] = json!(pid);
+            v["anki_hidden"] = json!(st.anki.hidden);
+        }
         drop(st);
         if let Some(dir) = file.parent() {
             let _ = std::fs::create_dir_all(dir);
@@ -523,18 +554,22 @@ impl Shared {
             Err(st.anki.reason.unwrap_or("mod-anki.state.closed"))
         }
     }
-
-    /// Starts Anki (hidden or shown) and waits until AnkiConnect answers, at most [`START_WAIT`].
+    /// Starts Anki (hidden or shown) and waits until AnkiConnect answers, at most [`START_WAIT`]. Anki's very first
+    /// start asks for its language in a dialog before it opens a profile: then it is started on a screen whatever the
+    /// setting says, and the state says why. A hidden Anki that stays silent while it runs is waiting on a dialog no
+    /// one can see (a profile to choose, a question): it is ended and the state offers Show Anki.
     pub async fn start_anki(&self, cfg: &Cfg, hidden: bool) -> Result<(), &'static str> {
         if !self.launch.on_path(ANKI) {
             self.set_anki_error(&ConnError::Closed);
             self.changed();
             return Err("mod-anki.state.missing");
         }
+        let first = hidden && self.launch.first_run();
+        let hidden = hidden && !first;
         {
             let mut st = self.lock();
             st.anki.state = "starting";
-            st.anki.reason = None;
+            st.anki.reason = first.then_some("mod-anki.state.first_run");
             st.anki.detail = None;
             st.anki.hidden = hidden;
         }
@@ -548,22 +583,59 @@ impl Shared {
             self.changed();
             return Err("mod-anki.error.start");
         }
+        // The first start waits for the user's answer on screen: as long as that Anki runs.
         let deadline = tokio::time::Instant::now() + START_WAIT;
         loop {
             tokio::time::sleep(Duration::from_millis(700)).await;
+            let running = self.launch.running();
             if self.conn.call("version", json!({})).await.is_ok() {
-                self.lock().anki.by = Some(By::Shell);
+                // Ours only while the started one runs: an `anki` that found another Anki open hands over and exits.
+                self.lock().anki.by = Some(if running { By::Shell } else { By::User });
                 self.refresh(cfg).await;
                 return self.ready_or_reason();
             }
+            if first {
+                if running {
+                    continue;
+                }
+                // The user closed it before choosing: nothing else can answer (no other Anki has run here).
+                self.set_anki_error(&ConnError::Closed);
+                self.changed();
+                return Err("mod-anki.state.closed");
+            }
             if tokio::time::Instant::now() >= deadline {
+                let reason = if hidden && running {
+                    // Silent but running: a dialog on no screen. Ended (no collection is open before a profile is).
+                    self.end_own(Duration::ZERO).await;
+                    "mod-anki.error.hidden_wait"
+                } else {
+                    "mod-anki.error.no_answer"
+                };
                 let mut st = self.lock();
                 st.anki.state = "error";
-                st.anki.reason = Some("mod-anki.error.no_answer");
+                st.anki.reason = Some(reason);
                 drop(st);
                 self.changed();
-                return Err("mod-anki.error.no_answer");
+                return Err(reason);
             }
+        }
+    }
+
+    /// Ends the Anki the mod started and waits until it is gone: SIGTERM (Anki's own close, which syncs on its way out
+    /// and may take a while), then after `wait` SIGKILL — for a hidden Anki whose close asks a question on no screen.
+    /// Anki commits every change as it is made: a collection ended so is whole (checked with Anki 26.09, W101b).
+    /// `Duration::ZERO`: SIGKILL at once, for a hidden Anki that never answered (no collection open yet).
+    async fn end_own(&self, wait: Duration) {
+        if !self.launch.close(wait.is_zero()) {
+            return;
+        }
+        let deadline = tokio::time::Instant::now() + wait;
+        while self.launch.running() {
+            if tokio::time::Instant::now() >= deadline {
+                self.launch.close(true);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
         }
     }
 
@@ -572,8 +644,17 @@ impl Shared {
         if self.lock().anki.by != Some(By::Shell) {
             return Err("mod-anki.error.not_ours");
         }
-        let _ = self.sync(cfg).await;
-        let _ = self.conn.call("guiExitAnki", json!({})).await;
+        // A sync needs an Anki that answers: one still starting (its first start, waiting on the user) is only closed.
+        // A full sync to choose stays open: Anki's own close would ask the same question on no screen and never end
+        // (Anki 26.09); the sync's state says so with Show Anki, and the keeper tries again a `close_after` later.
+        if self.lock().anki.state == "ready"
+            && let Err(reason @ "mod-anki.sync.full") = self.sync(cfg).await
+        {
+            self.used();
+            self.changed();
+            return Err(reason);
+        }
+        self.end_own(CLOSE_WAIT).await;
         {
             let mut st = self.lock();
             st.anki = AnkiState {
@@ -588,27 +669,24 @@ impl Shared {
         Ok(())
     }
 
-    /// Shows a hidden Anki the mod started on a screen: closed gracefully, started again shown.
+    /// Shows Anki on a screen: a hidden one the mod started is closed (Anki's own close) and started again shown;
+    /// one the mod started that never answered is ended first.
     pub async fn show_anki(&self, cfg: &Cfg) -> Result<(), &'static str> {
         let (state, by, hidden) = {
             let st = self.lock();
             (st.anki.state, st.anki.by, st.anki.hidden)
         };
         if state == "ready" && by == Some(By::Shell) && hidden {
-            let _ = self.conn.call("guiExitAnki", json!({})).await;
-            // Anki needs a moment to close and let go of its single-instance lock.
-            for _ in 0..30 {
-                tokio::time::sleep(Duration::from_millis(500)).await;
-                if self.conn.call("version", json!({})).await.is_err() {
-                    break;
-                }
-            }
+            self.end_own(SHOW_WAIT).await;
             return self.start_anki(cfg, false).await;
         }
         if state == "ready" {
             // Shown already (by the user, a service or the mod): bring the deck list up.
             let _ = self.conn.call("guiDeckBrowser", json!({})).await;
             return Ok(());
+        }
+        if self.launch.running() {
+            self.end_own(SHOW_WAIT).await;
         }
         self.start_anki(cfg, false).await
     }
@@ -904,7 +982,13 @@ impl Shared {
 
     /// The counts again after an answer (Anki keeps the limits; the shell shows Anki's).
     async fn recount(&self) {
-        let names: Vec<String> = self.lock().decks.iter().map(|d| d.name.clone()).collect();
+        let full: BTreeMap<i64, String> = self
+            .lock()
+            .decks
+            .iter()
+            .map(|d| (d.id, d.name.clone()))
+            .collect();
+        let names: Vec<&String> = full.values().collect();
         let r = self
             .conn
             .multi(vec![
@@ -916,7 +1000,7 @@ impl Shared {
         if let Ok(parts) = r {
             let mut st = self.lock();
             if let Some(Ok(stats)) = parts.first() {
-                let decks = review::decks_from(stats);
+                let decks = review::decks_from(stats, &full);
                 if !decks.is_empty() {
                     st.decks = decks;
                 }
@@ -1260,6 +1344,23 @@ impl Shared {
     }
 
     // ---- What the views are asked to show.
+
+    /// A field being typed, drawn as Browse draws a field (`猫[ねこ]` as ruby, the note type's CSS left out): the live
+    /// preview under the field in Edit and Add. Asked after a pause in typing; nothing reaches Anki.
+    pub fn preview(&self, text: &str) {
+        let blocks: Vec<Block> = render::blocks(
+            text,
+            &render::Ctx {
+                brackets: true,
+                ..render::Ctx::default()
+            },
+        )
+        .into_iter()
+        .filter(|b| matches!(b, Block::P { .. }))
+        .collect();
+        self.lock().preview = json!({"text": text, "blocks": render::to_json(&blocks)});
+        self.changed();
+    }
 
     /// The panel opens on `tab` (and Browse on `query`, Add with `text`): the view follows `view.seq`.
     pub fn ask_view(&self, tab: &str, query: Option<String>, text: Option<String>) {

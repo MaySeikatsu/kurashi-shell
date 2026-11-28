@@ -72,6 +72,7 @@
 "mod-anki.ui.found.some" = "{n} 件のノート、新しい {shown} 件を表示"
 "mod-anki.ui.found.none" = "見つかりませんでした。"
 "mod-anki.ui.save" = "保存"
+"mod-anki.ui.preview" = "ふりがな付きのプレビュー"
 "mod-anki.ui.cancel" = "キャンセル"
 
 "mod-anki.ui.add.no_types" = "ノートタイプは Anki が開いているときに読み込まれます。"
