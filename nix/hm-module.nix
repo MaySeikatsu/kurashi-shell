@@ -6,6 +6,7 @@ let
   wd = cfg.webdock;
   term = cfg.terminal;
   ses = cfg.sessions;
+  anki = cfg.anki;
   toml = pkgs.formats.toml { };
   envList = lib.mapAttrsToList (k: v: "${k}=${v}") cfg.extraEnvironment;
   exportsTo = app: cfg.themeExport.includes && lib.elem app cfg.themeExport.apps;
@@ -69,8 +70,10 @@ let
   # W83: the terminal's host (`exec:qs-terminal`) likewise.
   # W86: the sessions' noren and the tools it runs (zellij, zoxide, fzf, git, eza) likewise, only with the option on.
   sessionPackages = [ ses.package ] ++ (with pkgs; [ zellij zoxide fzf git eza ]);
+  # W101: Anki with AnkiConnect (the mod starts it by name, `exec:anki`) and mpv for a card's sounds, only with the option on.
+  ankiPackages = [ anki.package pkgs.mpv ];
   hostPackages = lib.optional wd.enable wd.package ++ lib.optional term.enable term.package
-    ++ lib.optionals ses.enable sessionPackages;
+    ++ lib.optionals ses.enable sessionPackages ++ lib.optionals anki.enable ankiPackages;
   daemonPackage =
     if hostPackages != [ ] then
       pkgs.runCommand "kurashid-hosts" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
@@ -285,6 +288,40 @@ in
           `kurashi act`; Yakuake's F12 without taking F12). Written only while
           {option}`programs.kurashi.niri.binds.enable` is set. `null` adds no bind.
         '';
+      };
+    };
+
+    anki = {
+      enable = lib.mkEnableOption ''
+        the Anki mod (W101, docs/ux/anki.md): Anki with the AnkiConnect add-on and mpv (a card's sounds) on the daemon's
+        PATH and in home.packages, and the mod `anki` turned on. The mod starts Anki when a review, an add or a sync needs it
+        (hidden by default) and closes the one it started; its settings are the mod's own keys
+        (`programs.kurashi.settings.mods.anki`)'';
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = pkgs.anki.withAddons [ pkgs.ankiAddons.anki-connect ];
+        defaultText = lib.literalExpression "pkgs.anki.withAddons [ pkgs.ankiAddons.anki-connect ]";
+        description = ''
+          Anki with AnkiConnect (add-on 2055492159). Another build works if its `bin/anki` has AnkiConnect, e.g.
+          `pkgs.anki.withAddons [ (pkgs.ankiAddons.anki-connect.withConfig { config.apiKey = "…"; }) ]`.
+        '';
+      };
+
+      service = {
+        enable = lib.mkEnableOption ''
+          Anki kept running for the whole session as a systemd user service (`kurashi-anki`), so AnkiConnect always
+          answers and Anki syncs on its own when the session ends. Sets the mod's `start` to `service`: the mod then never
+          starts or closes Anki'';
+
+        hidden = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Run the service's Anki on no screen (`QT_QPA_PLATFORM=offscreen`). A hidden Anki cannot ask anything: log in
+            to AnkiWeb once with it shown (false), or from Anki started by hand.
+          '';
+        };
       };
     };
 
@@ -530,6 +567,47 @@ in
         loaded = [ "terminal" ];
         enabled = [ "terminal" ];
       };
+    })
+
+    (lib.mkIf anki.enable {
+      assertions = [
+        {
+          assertion = cfg.enable;
+          message = "programs.kurashi.anki.enable needs programs.kurashi.enable = true.";
+        }
+      ];
+      home.packages = ankiPackages;
+      programs.kurashi.settings.mods = {
+        loaded = [ "anki" ];
+        enabled = [ "anki" ];
+        anki = lib.mkIf anki.service.enable { start = "service"; };
+      };
+      systemd.user.services.kurashi-anki = lib.mkIf anki.service.enable {
+        Unit = {
+          Description = "Anki for the Kurashi shell (AnkiConnect)";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = "${anki.package}/bin/anki";
+          Environment = lib.optional anki.service.hidden "QT_QPA_PLATFORM=offscreen";
+          Restart = "on-failure";
+          RestartSec = 5;
+          # Anki closes on SIGTERM and syncs on its way out: give it the time.
+          TimeoutStopSec = 60;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
+    })
+
+    (lib.mkIf (anki.service.enable && !anki.enable) {
+      assertions = [
+        {
+          assertion = false;
+          message = "programs.kurashi.anki.service.enable needs programs.kurashi.anki.enable = true.";
+        }
+      ];
     })
 
     (lib.mkIf ses.enable {

@@ -2201,6 +2201,89 @@
 # history = 50
 #
 
+# [mods.anki]
+#
+# Anki — Review your Anki cards from the bar, the sidebar or the Island, with furigana and cloze
+# drawn right; decks, streaks, browse and add. Over AnkiConnect, in your real collection. Work in
+# progress: tried against a stand-in of AnkiConnect, not yet with a real collection.
+#
+# Deck to review — The deck a review takes its cards from, sub-decks included. All decks reviews
+# everything that is due.
+#   choices: from `anki.decks` (resolved at runtime)
+# deck = ""
+#
+# Starting Anki — AnkiConnect lives inside Anki, so Anki must run. Automatically: the shell starts
+# Anki when you review, add or sync, and closes the Anki it started after a while unused. Ask: the
+# shell never starts it. A service: Home-Manager keeps it running
+# (programs.kurashi.anki.service.enable).
+#   choices: "auto" | "ask" | "service"
+# start = "auto"
+#
+# Anki's window — An Anki the shell starts: on no screen, or on a screen. A hidden Anki cannot ask
+# you anything: log in to AnkiWeb once with it shown.
+#   choices: "hidden" | "shown"
+# window = "hidden"
+#
+# Close Anki after — Minutes after you last used it before the shell syncs and closes the Anki it
+# started; 0 keeps it open. An Anki you opened yourself is never closed.
+#   range: 0..=240 · unit: min
+# close_after = 10
+#
+# Sync after a review — When a review ends, Anki syncs with AnkiWeb, so your phone has the
+# results.
+# sync_after = true
+#
+# Play sounds — A card's sounds play when its side shows, as in Anki. R plays them again.
+# autoplay = true
+#
+# Streak in the bar — The bar shows your streak beside the cards due.
+# glance_streak = true
+#
+# Remind me on the Island — Once a day, while cards are due, the Island says so for a moment.
+# island_due = false
+#
+# Opens — Where the panel stands. Where it was opened: under the bar, or at its widget. The others
+# stand it apart on the screen, like a window of its own.
+#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+# panel_place = "opened"
+#
+# Large card — The panel takes a large card on the screen: more room for long answers and
+# pictures.
+# large = false
+#
+# Launcher prefix — Characters that make the launcher search your notes only, with Add as the last
+# row. Empty: notes whose word matches show after the apps.
+# launcher_prefix = ""
+#
+# Read Anki every — How often the due counts are read while a view of the mod is shown. Nothing is
+# read while none is.
+#   range: 1..=60 · unit: min
+# refresh = 5
+#
+# AnkiConnect's address — Where AnkiConnect listens (its webBindAddress and webBindPort).
+# url = "http://127.0.0.1:8765"
+#
+# The day starts at — The hour Anki's next day starts (Anki's preferences: Next day starts at), so
+# the streak counts the same days as Anki.
+#   range: 0..=23 · unit: h
+# rollover = 4
+#
+# Learn ahead — When nothing else is left, a learning card due within these minutes is shown early
+# (Anki's learn ahead limit).
+#   range: 0..=120 · unit: min
+# learn_ahead = 20
+#
+# Deck for new notes — Remembered from the last note you added.
+#   choices: from `anki.decks` (resolved at runtime)
+# add_deck = ""
+#
+# Note type for new notes — Remembered from the last note you added.
+# add_model = ""
+#
+# Tags for new notes — Remembered from the last note you added; separated by spaces.
+# add_tags = ""
+#
+
 # [mods.calendar]
 #
 # Calendar — Your calendars in the clock card, on the desk and in the bar: .ics files, a
