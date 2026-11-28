@@ -54,6 +54,7 @@ pub fn linked() -> Vec<Box<dyn NativeMod>> {
         Box::new(kurashi_mod_health::HealthMod::new()),
         Box::new(kurashi_mod_anki::AnkiMod::new()),
         Box::new(kurashi_mod_screentime::ScreentimeMod::new()),
+        Box::new(kurashi_mod_automations::AutomationsMod::new()),
     ];
     #[cfg(feature = "test-mods")]
     let mods = mods
@@ -428,6 +429,8 @@ struct Link {
     actions: ActionRegistry,
     /// Where a feed's forwarder runs.
     runtime: Option<Handle>,
+    /// K175: the manifest declares `automate`, so the mod's `Reach` reaches what the user's rules name.
+    automate: bool,
     /// Slot contributions that need setup, with their reason (row 72). A lock of their own, never held while the
     /// hub is touched: `slots()` reads it under the slots document's lock, and `state` is held across hub calls
     /// (a choice source's change), so sharing `state` here deadlocked (found by the live all-mods test).
@@ -577,6 +580,60 @@ impl Hooks for Link {
                 ActionError::Internal(m) => E::Internal(m),
             })
         })
+    }
+
+    /// K175: any document, for a mod with `automate` (the same feed as `follow`).
+    fn reach_follow(&self, doc: &str) -> watch::Receiver<Value> {
+        if !self.automate {
+            return kurashi_mod_api::unavailable_feed();
+        }
+        self.follow(doc)
+    }
+
+    /// K175: any registered action outside the `never` class (`kurashi_mods::reach_class`), for a mod with `automate`.
+    fn reach_call(
+        &self,
+        action: &str,
+        args: Value,
+    ) -> kurashi_mod_api::BoxFuture<Result<Option<Value>, kurashi_mod_api::ActionError>> {
+        use kurashi_mod_api::ActionError as E;
+        if !self.automate {
+            return Box::pin(async {
+                Err(E::Unavailable(kurashi_mod_api::USE_UNAVAILABLE.into()))
+            });
+        }
+        if kurashi_mods::reach_class(action) == kurashi_mods::ReachClass::Never {
+            tracing::warn!(mod_id = %self.mod_id, action, "a reach call of a never-class action is refused");
+            return Box::pin(async { Err(E::Invalid(kurashi_mod_api::REACH_NEVER.into())) });
+        }
+        self.call(action, args)
+    }
+
+    /// K175: the action registry as the mod's editor offers it, each action with its class.
+    fn reach_catalogue(&self) -> Vec<kurashi_mod_api::Reachable> {
+        if !self.automate || !self.state.lock().expect("link").live {
+            return Vec::new();
+        }
+        let mut list = self.actions.list();
+        list.sort_by(|a, b| a.id.cmp(&b.id));
+        list.into_iter()
+            .map(|m| kurashi_mod_api::Reachable {
+                class: match kurashi_mods::reach_class(&m.id) {
+                    kurashi_mods::ReachClass::Free => kurashi_mod_api::ReachClass::Free,
+                    kurashi_mods::ReachClass::Ask => kurashi_mod_api::ReachClass::Ask,
+                    kurashi_mods::ReachClass::Never => kurashi_mod_api::ReachClass::Never,
+                },
+                schema: m
+                    .decl
+                    .as_ref()
+                    .and_then(|d| d.args.as_ref())
+                    .map(|a| json!(a)),
+                id: m.id,
+                label: m.label,
+                args: m.args,
+                module: m.module,
+            })
+            .collect()
     }
 
     fn set_setting(&self, key: &str, value: Value) -> Result<(), SettingsError> {
@@ -874,6 +931,9 @@ impl Native {
             hub: Arc::downgrade(&self.hub),
             actions: self.actions.clone(),
             runtime: self.runtime.clone(),
+            automate: capabilities
+                .iter()
+                .any(|c| c == kurashi_mods::contract::AUTOMATE),
             slot_reasons: Mutex::default(),
             state: Mutex::default(),
         });

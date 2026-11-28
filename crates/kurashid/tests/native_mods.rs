@@ -1550,6 +1550,106 @@ async fn a_mod_waits_for_a_required_use_then_follows_and_calls_it() {
     assert_eq!(pokes.load(Ordering::SeqCst), 1);
 }
 
+// ---- K175: a mod with `automate` reaches what the user's rules name, under the daemon's policy ----
+
+/// Reaches `mod.giver` and `giver.poke` without naming them; `robot.try {action}` calls any action through its reach.
+struct Robot;
+
+impl NativeMod for Robot {
+    fn id(&self) -> &'static str {
+        "robot"
+    }
+
+    fn enable(&self, ctx: &mut ModCtx) -> Result<(), ModError> {
+        let reach = ctx.reach()?;
+        let r = reach.clone();
+        ctx.service("robot", json!({"seen": 0}), move |publish, _settings| {
+            let r = r.clone();
+            async move {
+                let mut rx = r.follow("mod.giver");
+                loop {
+                    let catalogue: Vec<Value> = r
+                        .catalogue()
+                        .into_iter()
+                        .map(|a| json!({"id": a.id, "class": a.class.name()}))
+                        .collect();
+                    publish(json!({ "seen": rx.borrow_and_update()["n"], "catalogue": catalogue }));
+                    if rx.changed().await.is_err() {
+                        std::future::pending::<()>().await;
+                    }
+                }
+            }
+        })?;
+        ctx.action("robot.try", "action.robot.try", move |args| {
+            let reach = reach.clone();
+            async move {
+                let action = args["action"].as_str().unwrap_or_default().to_string();
+                reach.call(&action, json!({"id": "giver"})).await
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_mod_with_automate_reaches_any_document_and_action_but_never_the_mods_switches() {
+    let extra = scratch("reach-mods");
+    write(
+        &extra.join("giver/mod.toml"),
+        &manifest("giver", "\"service:giver\", \"action:giver.poke\"", ""),
+    );
+    write(
+        &extra.join("robot/mod.toml"),
+        &format!(
+            "{}capabilities = [\"automate\"]\n",
+            manifest("robot", "\"service:robot\", \"action:robot.try\"", "")
+        ),
+    );
+    let pokes = Arc::new(AtomicUsize::new(0));
+    let d = start(
+        &scratch("reach"),
+        std::slice::from_ref(&extra),
+        vec![
+            Box::new(Giver(pokes.clone())) as Box<dyn NativeMod>,
+            Box::new(Robot),
+        ],
+    );
+    d.act("mod.enable", "giver").await.unwrap();
+    d.act("mod.enable", "robot").await.unwrap();
+    assert_eq!(d.entry("robot")["errors"], json!([]));
+
+    // It reads a document no `uses` names, as a subscriber while its own service runs (Ma).
+    d.hub.subscribe("mod.robot").unwrap();
+    eventually(|| d.hub.snapshot("mod.robot").unwrap().1["seen"] == 1).await;
+    assert_eq!(d.hub.subscribers("mod.giver"), 1);
+    let doc = d.hub.snapshot("mod.robot").unwrap().1;
+    let class = |id: &str| {
+        doc["catalogue"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == id)
+            .map(|a| a["class"].clone())
+    };
+    assert_eq!(class("giver.poke"), Some(json!("free")));
+    assert_eq!(class("mod.disable"), Some(json!("never")));
+    d.hub.unsubscribe("mod.robot");
+    eventually(|| d.hub.subscribers("mod.giver") == 0).await;
+
+    // It calls an action no `uses` names; the mods' own switches are refused by the daemon, whatever the mod says.
+    d.actions
+        .invoke("robot.try", json!({"action": "giver.poke"}))
+        .await
+        .unwrap();
+    assert_eq!(pokes.load(Ordering::SeqCst), 1);
+    let refused = d
+        .actions
+        .invoke("robot.try", json!({"action": "mod.disable"}))
+        .await
+        .unwrap_err();
+    assert_eq!(refused, ActionError::Invalid("mods.reach.never".into()));
+    assert_eq!(d.state("giver"), "enabled", "the other mod stays on");
+}
+
 /// I592: a mod of views alone (no crate, no program) is held to its required uses too: switched on, with the use's
 /// name as the reason, and the reason goes when the use is there.
 #[tokio::test]

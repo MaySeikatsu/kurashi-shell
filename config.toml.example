@@ -2311,6 +2311,41 @@
 # add_tags = ""
 #
 
+# [mods.automations]
+#
+# Automations — Rules over your desk: when an app opens, a device connects, the night comes or a
+# focus block starts, the shell does what you would have done — through the same actions a key
+# bind reaches. Nothing destructive without asking, a guard against rules that trigger each other,
+# and a log of every run. Work in progress.
+#
+# Rules — One row per rule. The panel builds them from pickers; here they are the text the config
+# keeps: When and Only if are facts (app steam, time 22:00-07:00, not wifi Home), Do and When it
+# ends are steps joined with ; (launch discord.desktop; notify.dnd {"on":true}).
+#   records: a list of tables
+# rules = []
+#
+# Pause all — No rule runs, and nothing is watched for them, until this is off again.
+# paused = false
+#
+# Runs a minute before a rule is held — A rule that runs this often within a minute is held until
+# you resume it: it is likely set off by its own doing.
+#   range: 2..=50
+# storm = 5
+#
+# Wait for an answer — How long a rule that asks first waits for Run before it counts as Not now.
+#   range: 10..=600 · unit: s
+# ask_timeout = 120
+#
+# Runs kept in the log — The newest runs are kept, across restarts.
+#   range: 10..=500
+# log_size = 100
+#
+# Opens — Where the panel stands. Where it was opened: under the bar. The others stand it apart on
+# the screen, like a window of its own.
+#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+# panel_place = "centre"
+#
+
 # [mods.calendar]
 #
 # Calendar — Your calendars in the clock card, on the desk and in the bar: .ics files, a
