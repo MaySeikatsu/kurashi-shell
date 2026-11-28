@@ -885,7 +885,7 @@ Scope {
             AmbientEdge {
                 anchors.fill: parent
                 shown: bar.carries && bar.shownAmt > 0
-                x0: win.sheetHole[0]; y0: win.sheetHole[1]; x1: win.sheetHole[2]; y1: win.sheetHole[3]; radius: win.sheetHole[4]
+                hole: win.sheetHole
                 origin: win.sheetOrigin
                 sw: bar.scr ? bar.scr.width : 0
                 sh: bar.scr ? bar.scr.height : 0

@@ -98,6 +98,26 @@ pub fn parse_presets(text: &str) -> Vec<u64> {
     }
 }
 
+/// The settings' defaults as a `Cfg`, for the crate's tests (one place: K153).
+#[cfg(test)]
+pub(crate) fn test_cfg() -> Cfg {
+    Cfg {
+        presets: vec![5, 10, 25],
+        cycle: Cycle {
+            focus_ms: 25 * MINUTE_MS,
+            short_ms: 5 * MINUTE_MS,
+            long_ms: 15 * MINUTE_MS,
+            rounds: 4,
+            auto_advance: true,
+        },
+        sound: true,
+        focus_quiet: true,
+        ambient: true,
+        goal: 8,
+        workday: None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,18 +156,7 @@ mod tests {
     fn the_default_countdown_is_the_last_one_started_or_the_first_preset() {
         let cfg = Cfg {
             presets: vec![15, 5],
-            cycle: Cycle {
-                focus_ms: 25 * MINUTE_MS,
-                short_ms: 5 * MINUTE_MS,
-                long_ms: 15 * MINUTE_MS,
-                rounds: 4,
-                auto_advance: true,
-            },
-            sound: true,
-            focus_quiet: true,
-            ambient: true,
-            goal: 8,
-            workday: None,
+            ..test_cfg()
         };
         assert_eq!(cfg.default_minutes(None), 15);
         assert_eq!(cfg.default_minutes(Some(3 * MINUTE_MS)), 3);

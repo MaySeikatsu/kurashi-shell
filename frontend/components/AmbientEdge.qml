@@ -12,11 +12,13 @@ import "../core"
 // when the drawn length moves by a pixel; nothing is made while no claim is shown on the edge.
 Canvas {
     id: ae
-    property real x0: 0
-    property real y0: 0
-    property real x1: 0
-    property real y1: 0
-    property real radius: 0
+    // The hole as the sheet hands it round (FG.hole): [x0, y0, x1, y1, radius], output px.
+    property var hole: [0, 0, 0, 0, 0]
+    readonly property real x0: hole[0]
+    readonly property real y0: hole[1]
+    readonly property real x1: hole[2]
+    readonly property real y1: hole[3]
+    readonly property real radius: hole[4]
     property point origin: Qt.point(0, 0)
     // The output's size (output px): an edge of the hole with no sheet lies far off (FG.hole), so the ring is kept on
     // the screen — along the screen's own edge there.

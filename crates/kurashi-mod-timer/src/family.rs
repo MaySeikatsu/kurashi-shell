@@ -221,26 +221,12 @@ fn session(state: &State, end_face_until: Option<u64>, now: u64, tx: &Texts) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Cycle, MINUTE_MS};
+    use crate::model::MINUTE_MS;
 
     const T0: u64 = 1_800_000_000_000;
 
     fn cfg() -> Cfg {
-        Cfg {
-            presets: vec![5],
-            cycle: Cycle {
-                focus_ms: 25 * MINUTE_MS,
-                short_ms: 5 * MINUTE_MS,
-                long_ms: 15 * MINUTE_MS,
-                rounds: 4,
-                auto_advance: true,
-            },
-            sound: true,
-            focus_quiet: true,
-            ambient: true,
-            goal: 8,
-            workday: None,
-        }
+        crate::settings::test_cfg()
     }
 
     fn tx() -> Texts {

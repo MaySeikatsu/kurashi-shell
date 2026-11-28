@@ -195,7 +195,7 @@ Scope {
         AmbientEdge {
             anchors.fill: parent
             shown: strip.host.on
-            x0: strip.hole[0]; y0: strip.hole[1]; x1: strip.hole[2]; y1: strip.hole[3]; radius: strip.hole[4]
+            hole: strip.hole
             origin: Qt.point(strip.ox, strip.oy)
             sw: strip.host.modelData ? strip.host.modelData.width : 0
             sh: strip.host.modelData ? strip.host.modelData.height : 0
