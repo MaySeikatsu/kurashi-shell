@@ -248,7 +248,7 @@ Item {
             }
             IconButton {
                 id: pauseBtn
-                icon: p.d.state === "paused" ? "play_circle" : "pause_circle"
+                icon: p.d.state === "paused" ? "play_arrow" : "pause"
                 glyph: p.d.state === "paused" ? "▶" : "⏸"
                 lit: p.d.state === "paused"
                 a11y: p.tr(p.d.state === "paused" ? "mod-screentime.ui.resume" : "mod-screentime.action.pause")

@@ -297,6 +297,14 @@ async fn the_actions_open_the_panel_browse_the_days_and_weeks_and_write_limits()
     );
     assert_eq!(r.doc()["view"]["tab"], "week");
     assert_eq!(r.doc()["view"]["seq"], 1);
+    // Open already: the panel turns to the tab asked for and stays open.
+    r.fake
+        .doc("runtime.ui", json!({"panel": "mod:screentime:screentime"}));
+    r.act("screentime.show", json!({"tab": "day"}))
+        .await
+        .unwrap();
+    assert_eq!(r.fake.calls("mod.panel.open").len(), 1);
+    assert_eq!(r.doc()["view"]["seq"], 2);
     let day = r
         .act("screentime.day", json!({"date": "2026-11-28"}))
         .await

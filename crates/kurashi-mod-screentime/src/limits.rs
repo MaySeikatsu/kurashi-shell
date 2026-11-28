@@ -21,7 +21,13 @@ pub struct Due {
 /// `org.mozilla.firefox` → "Firefox", `foot` → "Foot": the daemon's own name for an app (the views use the desktop
 /// entry's).
 pub fn app_name(id: &str) -> String {
-    let last = id.rsplit('.').next().unwrap_or(id).replace(['-', '_'], " ");
+    // `org.telegram.desktop` names its app in the part before a generic last one.
+    let mut parts = id.rsplit('.');
+    let mut last = parts.next().unwrap_or(id);
+    if ["desktop", "app", "client", "bin"].contains(&last.to_ascii_lowercase().as_str()) {
+        last = parts.next().unwrap_or(last);
+    }
+    let last = last.replace(['-', '_'], " ");
     let mut c = last.chars();
     match c.next() {
         Some(f) => f.to_uppercase().chain(c).collect(),
@@ -130,6 +136,7 @@ mod tests {
         assert_eq!(app_name("org.gnome.Nautilus"), "Nautilus");
         assert_eq!(app_name("foot"), "Foot");
         assert_eq!(app_name("code-oss"), "Code oss");
+        assert_eq!(app_name("org.telegram.desktop"), "Telegram");
         let t = Texts::default();
         assert_eq!(duration(&t, 65 * 60_000), "mod-screentime.dur.hm");
     }

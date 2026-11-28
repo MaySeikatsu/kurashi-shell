@@ -68,7 +68,8 @@ Item {
             width: parent.width
             wrapMode: Text.Wrap
             text: {
-                var parts = [S.fill(pk.tr("mod-screentime.ui.pickups"), { n: pk.today.pickups || 0 })]
+                var n = pk.today.pickups || 0
+                var parts = [S.fill(pk.tr(n === 1 ? "mod-screentime.ui.pickups.one" : "mod-screentime.ui.pickups"), { n: n })]
                 if (pk.today.first_ms) parts.push(S.fill(pk.tr("mod-screentime.ui.first"), { t: S.clock(pk.today.first_ms) }))
                 var up = (pk.d.uptime || {}).boot_ms
                 if (up) parts.push(S.fill(pk.tr("mod-screentime.ui.up"), { t: S.since(up, pk.now, pk.tr) }))

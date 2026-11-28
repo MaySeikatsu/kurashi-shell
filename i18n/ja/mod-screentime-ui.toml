@@ -41,6 +41,7 @@
 "mod-screentime.ui.change.same" = "前の週と同じ"
 
 "mod-screentime.ui.pickups" = "利用開始 {n} 回"
+"mod-screentime.ui.pickups.one" = "利用開始 1 回"
 "mod-screentime.ui.first" = "最初の使用 {t}"
 "mod-screentime.ui.up" = "稼働 {t}"
 "mod-screentime.ui.session" = "セッション {t}"

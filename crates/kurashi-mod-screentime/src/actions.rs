@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
-use kurashi_mod_api::{ActionError, Call, LauncherRow, ModCtx, ModError, Settings, SettingsWriter};
+use kurashi_mod_api::{
+    ActionError, Call, Follow, LauncherRow, ModCtx, ModError, Settings, SettingsWriter,
+};
 use kurashi_mod_kit::history::{downloads, make_private_dir, write_private};
 use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
@@ -17,6 +19,8 @@ use crate::shared::Shared;
 
 pub struct Uses {
     pub panel: Call,
+    /// `runtime.ui`: whether the panel is open already (`mod.panel.open` toggles it).
+    pub ui: Follow,
     pub writer: SettingsWriter,
 }
 
@@ -90,10 +94,14 @@ async fn handle(s: Arc<Shared>, cfg: Cfg, u: Arc<Uses>, id: &'static str, a: Val
                 g.view.seq += 1;
             }
             s.changed();
-            let _ = u
-                .panel
-                .call(json!({"id": "screentime", "panel": "screentime"}))
-                .await;
+            // An open panel stays open and turns to what was asked.
+            let shown = u.ui.watch().borrow()["panel"] == "mod:screentime:screentime";
+            if !shown {
+                let _ = u
+                    .panel
+                    .call(json!({"id": "screentime", "panel": "screentime"}))
+                    .await;
+            }
             Ok(None)
         }
         "screentime.pause" => {

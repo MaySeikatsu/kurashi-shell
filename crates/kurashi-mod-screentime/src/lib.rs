@@ -151,6 +151,7 @@ impl NativeMod for ScreentimeMod {
         })?;
         let act_uses = actions::Uses {
             panel: ctx.calls("mod.panel.open")?,
+            ui: ctx.follow("runtime.ui")?,
             writer: ctx.settings_writer(),
         };
         actions::register(ctx, &shared, act_uses)?;

@@ -53,7 +53,10 @@ magick -size 1920x1080 gradient:'#8aa6b8-#d6c6a6' "$KURASHI_NIRI_SB_OUT/wall.png
 
 conf() { # conf <scheme>
   cat > "$KURASHI_NIRI_SB_OUT/config.toml" <<TOML
-idle.enabled = false
+idle.enabled = true
+idle.dim_after = 7200
+idle.lock_after = 7200
+idle.screen_off_after = 7200
 theme.style = "sekai"
 theme.colors.scheme = "$1"
 theme.motion.profile = "none"
@@ -81,7 +84,7 @@ sleep 6
 take() { # take <scheme>
   local s=$1
   "$SB" shot "$s-bar" "1300,0 620x40" 1
-  "$SB" move 1700 18; sleep 1.5
+  "$SB" move 1795 14; sleep 2
   "$SB" shot "$s-peek" "1300,0 620x420" 1
   "$SB" move 960 700; sleep 0.5
   "$SB" act act screentime.show '{"tab": "day"}' > /dev/null; sleep 1.5

@@ -41,6 +41,7 @@
 "mod-screentime.ui.change.same" = "as much as the week before"
 
 "mod-screentime.ui.pickups" = "{n} pickups"
+"mod-screentime.ui.pickups.one" = "1 pickup"
 "mod-screentime.ui.first" = "first use {t}"
 "mod-screentime.ui.up" = "up {t}"
 "mod-screentime.ui.session" = "session {t}"
