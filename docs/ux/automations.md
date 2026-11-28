@@ -120,9 +120,10 @@ mod has no special case for any of them.
   logged.
 - **Storm guard:** a rule that ran 5 times in 60 s is **held** (`held: storm`) — it runs no more until the user resumes
   it (panel button, `automations.resume`), and the log says so. 5/60 s is the setting `storm` (advanced).
-- **Loop guard:** a run started by a change another rule's steps made (within 2 s of that run) carries the cause; a
-  chain deeper than 3 is refused (`loop`) and logged. A rule's own steps cannot re-fire it: changes during its run and
-  for 2 s after only move its truth.
+- **Loop guard:** a judgement whose documents moved while a run was going (or within 2 s after it) is that run's
+  doing, and carries its chain of rules. A rule that would fire from a chain it is already in — it set itself off,
+  directly or through other rules — is refused (`loop`) and logged, and so is a chain deeper than 3. The cost, said
+  plainly: a change the user makes in those 2 s is blamed on the run too.
 - **Ask first:** a notification "Automation · <name>: <what it will do>" with **Run** and **Not now** (the shell's own
   notification server, so do-not-disturb and the centre apply). No answer in 2 minutes is Not now. The rule's steps run
   on Run; When it ends then runs only if Do ran.
@@ -161,6 +162,28 @@ would have to edit the mod. Chosen: **a capability the user grants, and a reach 
 - **What does not change:** every other mod's reach; `uses` stays the way to declare a *fixed* dependency (the mod's
   own views read only `mod.automations*`); a host program (K155) cannot hold `automate` in this version (its scope stays
   its `uses`; a later row).
+
+### K174 — the draft for docs/DECISIONS.md (the lead assigns the id)
+> ## K174 — A mod that reaches what the user's rules name: the capability `automate` and the daemon's reach policy (session 37, W105)
+> **A mod's reach can be the user's rules** (W105, docs/ux/automations.md "The contract question"). A mod that declares
+> the capability `automate` is handed a `Reach` (`ModCtx::reach`): it follows any document, read-only and counted as a
+> subscriber while held (Ma), and calls any registered action with its declared arguments checked — except the
+> daemon's `never` class (the mods' own switches and authoring, `profile.import`, the test hooks, the frontend's
+> reports), which the daemon refuses (`mods.reach.never`) whatever the mod says. The `ask` class (power off, log out,
+> reboot, suspend, close a window, clear the clipboard, record the screen, export a profile) is the mod's to confirm
+> with the user before every call; the catalogue (`Reach::catalogue`) carries each action's class, so an editor offers
+> only what exists and draws what cannot run with its reason. The policy is one list in `kurashi_mods::contract`
+> (`reach_class`), tested. Settings asks before the first enable of a mod with `automate` (as for a host program, K155).
+> A host program cannot hold `automate` in this version (`automate_host`). Rejected: a wildcard `uses = ["action:*"]`
+> (it would make "declared" mean nothing and tell the user nothing) and rules' targets in the manifest (the user's config
+> would edit the mod). Evidence: Apple Shortcuts' personal automations ask per automation ("Run After Confirmation") and
+> list a fixed set of triggers; Home Assistant's automation modes and its `max_exceeded` guard; Android routines'
+> per-routine undo.
+> **Contract.** `kurashi-mod-api`: `ModCtx::reach`, `Reach`, `Reachable`, `ReachClass`, `AUTOMATE`, `REACH_NEVER`, the
+> `Hooks` methods `reach_follow`, `reach_call`, `reach_catalogue` (defaults reach nothing). `kurashi-mods`: the
+> capability `automate`, `contract::{AUTOMATE, ReachClass, REACH_NEVER, REACH_ASK, reach_class}`, the manifest error
+> `automate_host`. kurashid `native.rs`: `Link` implements the reach for a manifest with `automate`. No wire message
+> changes (PROTOCOL §6 names the new documents and the refusal; MODS.md "Reach", "Automations").
 
 ## Where the rules live (one schema, rule 3)
 The mod's records setting `rules` (K38 records): one row per rule, fields `id` (slug, unique), `name`, `enabled` (bool),
@@ -243,4 +266,20 @@ editor is open. CPU on a change: one evaluation of the rules that read that docu
 5. `just check` green; the clone ratchet does not rise.
 
 ## Built (session 37)
-See the bottom of the card's report; differences from the plan are listed here when the build is done.
+As planned, with these differences, each found while building:
+- **A debounce of 300 ms** on an edge a document change shows (the clock and the first look count at once). In the sway
+  sandbox foot's window was mapped, gone and mapped again while it opened, and the rule ran twice; Home Assistant's
+  `for:` is the same idea, kept short and fixed. A flicker shorter than that is no edge (a behaviour test).
+- **The loop guard blames by chain**, not "a rule's own changes only move its truth": every judgement whose documents
+  moved while a run was going or settling (2 s) carries that run's chain; a rule found in it, or a chain of 3, is
+  refused. A rule's own When it ends after its own Do is not a loop (its Do closed the window it matched: that is its
+  end). The cause is decided by comparing the documents with the last judgement, so a run's change read before the
+  run's own end message is still blamed on it.
+- **The rule list names actions by id** until the editor has been opened once in that panel (the catalogue comes with
+  `mod.automations.editor`, which exists only while the editor is open — Ma over a nicer summary).
+- **Variants:** the panel opens as a card of its own (`panel_place = centre` by default), from `> automations`, a bind,
+  the module menu (its header) and Settings. No glance, peek, desk card, island face or quick tile (`[skips]`).
+- **Settings' ask before the first enable** (K174) is a CONTRACT-CHANGE row (870): `settings/` is not the card's.
+- Not built, rows asked for: window width/maximize (872), the shown workspace in `svc.workspaces` (873), `config.set`
+  (874). Shots: `mods/automations/shots/` (sway suite; nested niri: `w105-rules`, `w105-editor`, `w105-editor-do`,
+  `w105-pick`, `w105-actions2`, `w105-log`).

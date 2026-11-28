@@ -75,7 +75,8 @@ Column {
             }
             Line {
                 visible: fr.spec.picks !== "phases"
-                text: fr.fact.value || ""
+                // Typed only when the value is not one of the picks (then the pick above says it).
+                text: (((fr.ed.options || {})[fr.spec.picks]) || []).indexOf(fr.fact.value) >= 0 ? "" : (fr.fact.value || "")
                 hint: fr.tr("mod-automations-ui.editor.value_hint." + (fr.spec.picks || "value"))
                 onEdited: t => fr.set("value", t, false)
             }

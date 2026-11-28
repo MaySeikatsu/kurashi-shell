@@ -16,7 +16,7 @@ Column {
     function tr(k) { return I18n.tr(k) }
     function stateWords(r) {
         var s = tr("mod-automations-ui.state." + r.state)
-        if (r.reason && r.state !== "ready") {
+        if (r.reason && r.state !== "ready" && r.state !== "off" && r.state !== "paused") {
             var why = A.put(tr(r.reason), { what: r.detail || "" })
             s = s + " — " + why
         }

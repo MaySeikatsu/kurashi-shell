@@ -89,7 +89,7 @@ function freshFact(kind) {
     case "time": return { kind: kind, from: "22:00", to: "07:00" }
     case "weekday": return { kind: kind, days: [1, 2, 3, 4, 5] }
     case "month": return { kind: kind, days: [new Date().getMonth() + 1] }
-    case "doc": return { kind: kind, doc: "svc.media", path: "state", op: "=", value: "playing" }
+    case "doc": return { kind: kind, doc: "", path: "", op: "" }
     case "pomodoro": return { kind: kind, value: "focus" }
     case "app": case "focused": case "output": case "wifi": case "bluetooth": return { kind: kind, value: "" }
     default: return { kind: kind }

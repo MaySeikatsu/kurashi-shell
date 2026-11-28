@@ -27,6 +27,8 @@ pub type Now = Arc<dyn Fn() -> DateTime<FixedOffset> + Send + Sync>;
 
 /// A change within this long after a run (or during it) counts as the run's doing: the loop guard's window.
 pub const SETTLE_MS: i64 = 2_000;
+/// A document's change holds this long before it makes an edge (a flicker is none).
+pub const DEBOUNCE_MS: i64 = 300;
 /// A chain of runs started by each other's changes is cut at this depth.
 pub const MAX_CHAIN: usize = 3;
 /// The storm guard's window.
@@ -150,6 +152,8 @@ pub struct Status {
     pub chain: Vec<String>,
     /// The key its truth is saved under (id + When's text): a changed When starts afresh.
     pub key: String,
+    /// An edge seen in a change, waiting for DEBOUNCE_MS before it counts.
+    pub pending: Option<Pending>,
 }
 
 impl Status {
@@ -168,8 +172,17 @@ impl Status {
             started_ms: 0,
             chain: Vec::new(),
             key,
+            pending: None,
         }
     }
+}
+
+/// An edge a change showed, counted once it held until `due` (the cause is the one that showed it, for the loop guard).
+#[derive(Debug, Clone)]
+pub struct Pending {
+    pub truth: bool,
+    pub due: i64,
+    pub cause: Cause,
 }
 
 /// A question to the user that waits for its answer.
@@ -519,11 +532,24 @@ pub async fn run(s: Arc<Shared>, job: JobCtx) {
             .iter()
             .filter_map(|r| r.when.as_ref().and_then(|w| fact::next_change(w, &world)))
             .min();
-        let sleep = next.map_or(Duration::from_secs(24 * 3600), |n| {
-            let ms = (n - world.now).num_milliseconds().max(0) as u64;
-            // Woken at the minute itself, plus a hair so the clock reads the new minute.
-            Duration::from_millis(ms + 50)
-        });
+        // A pending edge wakes the engine when it is due.
+        let due = s
+            .lock()
+            .status
+            .values()
+            .filter_map(|x| x.pending.as_ref().map(|p| p.due))
+            .min();
+        let now_ms = world.now.timestamp_millis();
+        // Woken at the minute itself, plus a hair so the clock reads the new minute.
+        let to_next = next.map(|n| (n - world.now).num_milliseconds().max(0) as u64 + 50);
+        let to_due = due.map(|d| (d - now_ms).max(0) as u64 + 5);
+        let sleep = Duration::from_millis(
+            [to_next, to_due]
+                .into_iter()
+                .flatten()
+                .min()
+                .unwrap_or(24 * 3600 * 1000),
+        );
         tokio::select! {
             changed = settings.changed() => {
                 if !changed {
@@ -616,6 +642,30 @@ impl Shared {
             status.missing = if t.is_none() { missing } else { Vec::new() };
             let Some(t) = t else { continue };
             let prev = status.truth;
+            let mut cause = if fresh { Cause::Start } else { cause.clone() };
+            // A change of a document holds for DEBOUNCE_MS before it counts: a window that is mapped, unmapped and
+            // mapped again while it opens, a device that drops for a beat, is one edge or none (found in the sway
+            // sandbox: foot's first frames). The clock and the first look count at once.
+            if !fresh && prev.is_some_and(|p| p != t) {
+                match status.pending.clone() {
+                    Some(p) if p.truth == t && now >= p.due => {
+                        cause = p.cause.clone();
+                        status.pending = None;
+                    }
+                    Some(p) if p.truth == t => continue,
+                    _ if matches!(cause, Cause::Change { .. }) => {
+                        status.pending = Some(Pending {
+                            truth: t,
+                            due: now + DEBOUNCE_MS,
+                            cause: cause.clone(),
+                        });
+                        continue;
+                    }
+                    _ => status.pending = None,
+                }
+            } else {
+                status.pending = None;
+            }
             status.truth = Some(t);
             let edge = match (fresh, prev, saved) {
                 // The first look: the saved truth decides (what changed while the shell was not watching).
@@ -634,7 +684,6 @@ impl Shared {
             };
             let ran = status.ran;
             st.saved.insert(key.clone(), Saved { truth: t, ran });
-            let cause = if fresh { Cause::Start } else { cause.clone() };
             match edge {
                 Some(true) => {
                     if let Some(l) = self.fire(&mut st, rule, Kind::Do, bind, &cause, now, &world.now, world) {
@@ -734,7 +783,9 @@ impl Shared {
             return refuse(st, "busy", None);
         }
         let chain = cause.chain();
-        if chain.iter().any(|c| *c == rule.id) || chain.len() >= MAX_CHAIN {
+        // A rule that set itself off loops; its own When it ends after its own Do does not (that is its end).
+        let own = kind != Kind::End && chain.iter().any(|c| *c == rule.id);
+        if own || chain.len() >= MAX_CHAIN {
             return refuse(st, "loop", Some(chain.join(" → ")));
         }
         if kind == Kind::Do {

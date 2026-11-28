@@ -61,21 +61,25 @@ Column {
     }
 
     Part {
+        host: ed
         field: "when"
         title: ed.tr("mod-automations-ui.editor.when")
         help: ed.tr("mod-automations-ui.editor.when_help")
     }
     Part {
+        host: ed
         field: "only_if"
         title: ed.tr("mod-automations-ui.editor.only_if")
         help: ed.tr("mod-automations-ui.editor.only_if_help")
     }
     StepPart {
+        host: ed
         field: "then"
         title: ed.tr("mod-automations-ui.editor.then")
         help: ed.tr("mod-automations-ui.editor.then_help")
     }
     StepPart {
+        host: ed
         field: "else"
         title: ed.tr("mod-automations-ui.editor.else")
         help: ed.tr("mod-automations-ui.editor.else_help")
@@ -148,12 +152,13 @@ Column {
     // A fact list (When, Only if): all or any, the rows, Add; a part that mixes and with or is edited as its text.
     component Part: Column {
         id: part
+        required property Item host
         required property string field
         required property string title
         required property string help
-        readonly property var value: ed.draft[field]
+        readonly property var value: host.draft[field]
         readonly property bool asText: typeof value === "string"
-        width: ed.width
+        width: host.width
         spacing: Theme.xs
         Label { text: part.title; font.pixelSize: Theme.fsLabel }
         Label { text: part.help; dim: true; font.pixelSize: Theme.fsCaption; width: part.width; wrapMode: Text.Wrap }
@@ -162,14 +167,14 @@ Column {
             width: part.width
             text: part.asText ? part.value : ""
             a11y: part.title
-            bad: ed.problemAt(part.field) !== ""
-            onEdited: t => { ed.draft[part.field] = t; ed.changed(false) }
+            bad: host.problemAt(part.field) !== ""
+            onEdited: t => { host.draft[part.field] = t; host.changed(false) }
         }
         Button {
             visible: !part.asText && (part.value.facts || []).length > 1
-            label: ed.tr(part.value.join === "or" ? "mod-automations-ui.join.any" : "mod-automations-ui.join.all")
+            label: host.tr(part.value.join === "or" ? "mod-automations-ui.join.any" : "mod-automations-ui.join.all")
             icon: "swap_horiz"
-            onClicked: { part.value.join = part.value.join === "or" ? "and" : "or"; ed.changed(true) }
+            onClicked: { part.value.join = part.value.join === "or" ? "and" : "or"; host.changed(true) }
         }
         Repeater {
             model: part.asText ? 0 : (part.value.facts || []).length
@@ -183,29 +188,30 @@ Column {
                     y: Theme.gap
                     width: parent.width - 2 * Theme.gap
                     fact: part.value.facts[index]
-                    ed: ed.cat
-                    onChanged: s => ed.changed(s)
-                    onRemoved: { part.value.facts.splice(index, 1); ed.changed(true) }
+                    ed: host.cat
+                    onChanged: s => host.changed(s)
+                    onRemoved: { part.value.facts.splice(index, 1); host.changed(true) }
                 }
             }
         }
         Button {
             visible: !part.asText
-            label: ed.tr("mod-automations-ui.editor.add_fact")
+            label: host.tr("mod-automations-ui.editor.add_fact")
             icon: "add"
-            onClicked: { part.value.facts.push(A.freshFact("app")); ed.changed(true) }
+            onClicked: { part.value.facts.push(A.freshFact("app")); host.changed(true) }
         }
-        Words { field: part.field }
+        Words { host: part.host; field: part.field }
     }
 
     // A step list (Do, When it ends): the rows in order, Add.
     component StepPart: Column {
         id: sp
+        required property Item host
         required property string field
         required property string title
         required property string help
-        readonly property var list: ed.draft[field] || []
-        width: ed.width
+        readonly property var list: host.draft[field] || []
+        width: host.width
         spacing: Theme.xs
         Label { text: sp.title; font.pixelSize: Theme.fsLabel }
         Label { text: sp.help; dim: true; font.pixelSize: Theme.fsCaption; width: sp.width; wrapMode: Text.Wrap }
@@ -221,41 +227,42 @@ Column {
                     y: Theme.gap
                     width: parent.width - 2 * Theme.gap
                     step: sp.list[index]
-                    ed: ed.cat
+                    ed: host.cat
                     first: index === 0
                     last: index === sp.list.length - 1
-                    onChanged: s => ed.changed(s)
-                    onRemoved: { sp.list.splice(index, 1); ed.changed(true) }
+                    onChanged: s => host.changed(s)
+                    onRemoved: { sp.list.splice(index, 1); host.changed(true) }
                     onMoved: by => {
                         var to = index + by
                         var it = sp.list.splice(index, 1)[0]
                         sp.list.splice(to, 0, it)
-                        ed.changed(true)
+                        host.changed(true)
                     }
                 }
             }
         }
         Button {
-            label: ed.tr("mod-automations-ui.editor.add_step")
+            label: host.tr("mod-automations-ui.editor.add_step")
             icon: "add"
             onClicked: {
-                if (!ed.draft[sp.field]) ed.draft[sp.field] = []
-                ed.draft[sp.field].push(A.freshStep("act"))
-                ed.changed(true)
+                if (!host.draft[sp.field]) host.draft[sp.field] = []
+                host.draft[sp.field].push(A.freshStep("act"))
+                host.changed(true)
             }
         }
-        Words { field: sp.field }
+        Words { host: sp.host; field: sp.field }
     }
 
     // Under a part: its text form as the config holds it, or the problem the daemon found in it.
     component Words: Label {
+        required property Item host
         required property string field
-        readonly property string bad: ed.problemAt(field)
-        width: ed.width
+        readonly property string bad: host.problemAt(field)
+        width: host.width
         wrapMode: Text.WrapAnywhere
         font.pixelSize: Theme.fsCaption
         color: bad !== "" ? Theme.error : Theme.dim
-        text: bad !== "" ? bad : (ed.texts[field] ? ed.tr("mod-automations-ui.editor.as_text") + " " + ed.texts[field] : "")
+        text: bad !== "" ? bad : (host.texts[field] ? host.tr("mod-automations-ui.editor.as_text") + " " + host.texts[field] : "")
         visible: text !== ""
     }
 }

@@ -91,8 +91,9 @@ item_label = "title"
 **Capabilities** (declared, shown in Settings, checked by the validator): `dbus:session`, `dbus:system`,
 `network`, `audio`, `notifications`, `fs:scoped` (the mod's own state folders), `fs:read` (system files,
 e.g. `/proc` and `/sys` for the figures), `proc:signal` (signals a process of the user), `exec:<binary>`
-(runs one program, named by its file name: `exec:awww`), `secrets`. The bare `exec` predates the named
-form and stays valid until the manifests move to `exec:<binary>`. Anything else is `capability_unknown`.
+(runs one program, named by its file name: `exec:awww`), `secrets`, `automate` (K174: reaches the documents and
+actions the user's own rules name, below "Reach"). The bare `exec` predates the named form and stays valid until the
+manifests move to `exec:<binary>`. Anything else is `capability_unknown`.
 
 ## Integration contract (K154)
 A mod is a guest. Its manifest says three things, and nothing about it works outside them.
@@ -413,6 +414,26 @@ label = "mod-tea.action.start"
 - **Templates.** `kurashi mod new --host python|rust|go` writes a host that says hello, publishes one document and
   answers one action, and passes `kurashi mod check`. No client library is shipped: the protocol is ten lines of NDJSON.
 
+### Reach (K174): what the user's rules name
+`uses` declares what a mod reaches; a mod that runs the user's own rules (Automations, docs/ux/automations.md) reaches
+what those rules name, which no manifest can list. Such a mod declares the capability **`automate`**; Settings asks
+before its first enable, as for a host program ("<name> can run any of the shell's actions your rules name, and read
+the state they watch"), and the Mods page lists it.
+- **API** (`kurashi-mod-api`): `ctx.reach() -> Reach` (refused with `mods.error.not_declared` without `automate`).
+  `reach.follow(doc)` — any document, read-only; while held it counts as a subscriber, exactly as `Follow::watch` (Ma).
+  `reach.call(action, args)` — any registered action, its declared arguments checked as always, except the `never`
+  class. `reach.catalogue()` — every action registered now as `Reachable {id, label, args, schema?, module?, class}`.
+- **The policy is the daemon's** (`kurashi_mods::contract::reach_class`, one list, tested): `never` — `mod.enable`,
+  `mod.disable`, `mod.load`, `mod.unload`, `mod.new`, `mod.check`, `mod.rescan`, `profile.import`, `test.*`, and the
+  frontend's reports `ui.polkit`, `ui.title`, `ui.peek`: the daemon refuses them through a reach whatever the mod says
+  (`invalid`, `mods.reach.never`). `ask` — `session.logout`, `session.poweroff`, `session.reboot`, `session.suspend`,
+  `session.hibernate`, `window.close`, `launcher.clip.clear`, `launcher.clip.delete`, `recorder.toggle`,
+  `profile.export`: the mod asks the user before every such call (the daemon cannot see the answer; the first-party mod
+  does, and a reviewer reads any other mod with `automate`). `free` — everything else.
+- **Not for a host program** in this version (`automate_host`): a program's scope stays its `uses`.
+- `uses` still declares a mod's fixed needs; a mod with `automate` reads its own documents from its views and nothing
+  else (`kurashi mod check` holds the QML to that as for any mod).
+
 ### First native mod: wallpaper (K26)
 Rendering by an external daemon — **awww** (or **swww**), chosen by `mods.wallpaper.backend`
 (`choices_from = "wallpaper.backends"`: each installed backend enabled, a missing one disabled with its
@@ -581,6 +602,18 @@ session: the card as blocks — paragraphs of styled runs with readings, images,
 answer, the four buttons with Anki's intervals, what is left); their meaning is at the top of
 `crates/kurashi-mod-anki/src/doc.rs`, pinned by `fixtures/ipc/server/snap_mod_anki*.json`. Anki runs as the user's app
 (`start = auto | ask | service`), never as a K38 host.
+
+### Automations (K174, `docs/ux/automations.md`)
+A native mod with the capability `automate` (above, "Reach"): rules over the shell's documents and actions. A rule is
+When (a state that becomes true) · Only if · Do · When it ends · Ask first; the rules are the records setting
+`mods.automations.rules` (`id`, `name`, `enabled`, `when`, `only_if`, `then`, `else`, `ask`), whose parts are the text
+forms the brief defines (`app steam`, `time 22:00-07:00`, `doc svc.media:state = playing`; `launch discord.desktop on
+HDMI-A-1; notify.dnd {"on":true}`), parsed and printed by `crates/kurashi-mod-automations/src/model.rs`. Its job
+`engine` runs while the mod is on and follows exactly the documents its rules read. Documents `mod.automations` (the
+rules as the engine knows them, the questions waiting, the log, the presets) and `mod.automations.editor` (the
+catalogue and the picks, only while the editor is open); their meaning is at the top of `src/doc.rs`, pinned by
+`fixtures/ipc/server/snap_mod_automations*.json`. Actions `automations.*` (run, toggle, save, preview, delete, preset,
+pause, resume, answer, clear_log, open).
 
 ## Lifecycle
 - **Enable/disable is live.** Enabling: daemon validates manifest → registers services

@@ -21,7 +21,6 @@ Item {
 
     property real fillHeight: 0
     property int cardWidth: 720
-    readonly property bool cardLarge: true
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
     width: parent ? parent.width : implicitWidth
     implicitHeight: body.implicitHeight
@@ -49,6 +48,8 @@ Item {
         p.view = v
         Qt.callLater(function () { (tabRep.itemAt(v === "log" ? 1 : 0) || p).forceActiveFocus() })
     }
+    // A closed panel opens on the rules again; an unsaved draft is dropped with it (Cancel).
+    onVisibleChanged: if (!visible) { p.view = "rules"; p.draft = null }
     Keys.onEscapePressed: event => {
         if (p.view === "editor") { p.back(); event.accepted = true }
         else event.accepted = false

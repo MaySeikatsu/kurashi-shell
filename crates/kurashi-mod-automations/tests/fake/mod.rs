@@ -102,6 +102,7 @@ const CATALOGUE: &[(&str, ReachClass)] = &[
     ("launcher.launch", ReachClass::Free),
     ("window.move", ReachClass::Free),
     ("session.poweroff", ReachClass::Ask),
+    ("window.close", ReachClass::Ask),
     ("mod.disable", ReachClass::Never),
 ];
 
@@ -233,7 +234,8 @@ pub async fn settle() {
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }
-    tokio::time::sleep(Duration::from_millis(10)).await;
+    // Past the debounce a change waits before it makes an edge.
+    tokio::time::sleep(Duration::from_millis(engine::DEBOUNCE_MS as u64 + 100)).await;
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }

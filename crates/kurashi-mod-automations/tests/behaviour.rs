@@ -320,3 +320,37 @@ async fn a_rule_that_does_not_read_is_inert_with_its_problem() {
     assert_eq!(r["problems"][0]["field"], "when");
     assert_eq!(r["problems"][0]["key"], "mod-automations.problem.unknown_fact");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_flicker_shorter_than_the_debounce_makes_no_edge() {
+    let rig = Rig::new(NOON, vec![rule("f", "app foot", "notify.dnd {\"on\":true}")]);
+    rig.fake.windows(json!([]));
+    settle().await;
+    rig.fake.open(1, "foot");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    rig.fake.close("foot");
+    settle().await;
+    assert!(rig.fake.calls("notify.dnd").is_empty(), "mapped and gone again: no edge");
+    rig.fake.open(2, "foot");
+    settle().await;
+    assert_eq!(rig.fake.calls("notify.dnd").len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rules_own_end_after_its_own_do_is_not_a_loop() {
+    // Do closes the window When matched, so When ends at once: When it ends runs, and that is no loop.
+    let mut r = rule("tidy", "app foot", "window.close {\"id\":\"{window}\"}");
+    r["else"] = json!("notify.dnd {\"on\":false}");
+    let rig = Rig::new(NOON, vec![r]);
+    rig.fake.on("window.close", |f, _| f.close("foot"));
+    rig.fake.windows(json!([]));
+    settle().await;
+    rig.fake.open(3, "foot");
+    settle().await;
+    // `window.close` is an ask-class action: the user answers Run.
+    rig.notes.press(1, "run");
+    settle().await;
+    settle().await;
+    assert_eq!(rig.fake.calls("window.close"), [json!({"id": 3})]);
+    assert_eq!(rig.outcomes("tidy"), ["do:ran", "end:ended"]);
+}
