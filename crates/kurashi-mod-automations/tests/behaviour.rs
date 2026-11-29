@@ -7,7 +7,7 @@ mod fake;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake::{Fake, Rig, rule, settle};
+use fake::{Fake, Rig, Windows, rule, settle};
 use kurashi_mod_automations::engine;
 use serde_json::json;
 

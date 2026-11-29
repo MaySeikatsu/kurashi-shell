@@ -6,16 +6,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kurashi_mod_api::{
-    ActionError, Ambient, AmbientLevel, AmbientRole, FaceUpdate, Hooks, Job, JobCtx, ModCtx,
-    NativeMod, QuietHold, Registration, Settings, Values,
-};
+use kurashi_mod_api::{ActionError, AmbientLevel, AmbientRole, FaceUpdate, Values};
 use kurashi_mod_timer::notify::Recorder as Server;
 use kurashi_mod_timer::shared::Clock;
 use kurashi_mod_timer::texts::Texts;
 use kurashi_mod_timer::{TimerMod, store};
+use kurashi_testkit::mods::Enabled;
 use serde_json::{Value, json};
-use tokio::sync::watch;
 
 /// Wall-clock milliseconds: a base, plus the paused tokio time, plus a skew the test adds while "the daemon is down".
 #[derive(Clone)]
@@ -48,78 +45,35 @@ impl Wall {
     }
 }
 
-#[derive(Default)]
-struct Faces {
-    updates: Mutex<Vec<FaceUpdate>>,
-    /// W103: the last ambient claim of each name, and the last hold of each name.
-    ambient: Mutex<std::collections::BTreeMap<String, Option<Ambient>>>,
-    quiet: Mutex<std::collections::BTreeMap<String, Option<QuietHold>>>,
-}
+/// One enable of the mod, as the daemon does it (the harness's, I626), with the timer's own ways in: its actions
+/// resolve at once, and its document is read a millisecond after a view subscribes.
+struct Timer(Enabled);
 
-impl Hooks for Faces {
-    fn face(&self, _face: &str, update: FaceUpdate) {
-        self.updates.lock().unwrap().push(update);
-    }
-
-    fn choices_changed(&self, _source: &str) {}
-
-    fn ambient(&self, name: &str, claim: Option<Ambient>) {
-        self.ambient.lock().unwrap().insert(name.into(), claim);
-    }
-
-    fn quiet(&self, name: &str, hold: Option<QuietHold>) {
-        self.quiet.lock().unwrap().insert(name.into(), hold);
+impl std::ops::Deref for Timer {
+    type Target = Enabled;
+    fn deref(&self) -> &Enabled {
+        &self.0
     }
 }
 
-impl Faces {
-    fn claim(&self, name: &str) -> Option<Ambient> {
-        self.ambient.lock().unwrap().get(name).cloned().flatten()
-    }
-
-    fn hold(&self, name: &str) -> Option<QuietHold> {
-        self.quiet.lock().unwrap().get(name).cloned().flatten()
-    }
-}
-
-/// One enable of the mod, as the daemon does it: the registrations, the job, and the settings feed (kept alive: its
-/// sender ending is the mod's disable).
-struct Enabled {
-    regs: Vec<Registration>,
-    job: Option<Job>,
-    settings: Settings,
-    _feed: watch::Sender<Values>,
-    faces: Arc<Faces>,
-}
-
-impl Enabled {
+impl Timer {
     fn action(&self, id: &str, args: Value) -> Result<Option<Value>, ActionError> {
-        let handler = Registration::action(&self.regs, id)
-            .unwrap_or_else(|| panic!("action {id} is registered"));
-        futures_block_on(handler(args))
+        futures_block_on(self.handler(id)(args))
     }
 
     /// The document as a view sees it now: the registered service runs (as it does while a view subscribes) and its
     /// last publish is read. The first publish comes at once; the test lets the service run before it reads.
     async fn document(&self) -> Value {
-        let run = Registration::service(&self.regs, "timer").expect("the document is registered");
-        let last = Arc::new(Mutex::new(Value::Null));
-        let slot = last.clone();
-        let publish: kurashi_mod_api::Publish = Arc::new(move |v| *slot.lock().unwrap() = v);
-        let task = tokio::spawn(run(publish, self.settings.clone()));
-        tokio::time::sleep(Duration::from_millis(1)).await;
-        task.abort();
-        let doc = last.lock().unwrap().clone();
-        assert_ne!(doc, Value::Null, "the service published its document");
-        doc
+        self.doc_after("timer", tokio::time::sleep(Duration::from_millis(1)))
+            .await
     }
 
     /// Starts the deadline job the way the daemon does: its own settings feed and a sink for "has work".
     fn start_job(&self, active: Arc<Mutex<Option<bool>>>) -> tokio::task::JoinHandle<()> {
-        let job = self.job.as_ref().expect("the job is declared");
-        let sink = Arc::new(move |on: bool| *active.lock().unwrap() = Some(on));
-        let ctx = JobCtx::with_active(self.settings.clone(), sink);
-        tokio::spawn((job.run)(ctx))
+        self.start_job_with(
+            0,
+            Arc::new(move |on: bool| *active.lock().unwrap() = Some(on)),
+        )
     }
 }
 
@@ -147,32 +101,8 @@ fn settings() -> Values {
     v
 }
 
-fn enable(module: &TimerMod, values: Values) -> Enabled {
-    let (feed, rx) = watch::channel(values);
-    let settings = Settings::new(rx);
-    let faces = Arc::new(Faces::default());
-    let provides: Vec<String> = [
-        "service:timer",
-        "action:timer.*",
-        "job:deadline",
-        "island-face:timer",
-        "ambient:session",
-        "ambient:day",
-        "quiet:focus",
-    ]
-    .map(String::from)
-    .to_vec();
-    let mut ctx = ModCtx::new(&provides, settings.clone(), faces.clone());
-    module.enable(&mut ctx).expect("the mod enables");
-    let jobs = ctx.take_jobs();
-    let regs = ctx.finish().expect("nothing is left behind");
-    Enabled {
-        regs,
-        job: jobs.into_iter().next(),
-        settings,
-        _feed: feed,
-        faces,
-    }
+fn enable(module: &TimerMod, values: Values) -> Timer {
+    Timer(kurashi_testkit::mods::enable(module, values))
 }
 
 fn module(path: &std::path::Path, wall: &Wall, server: &Arc<Server>) -> TimerMod {
@@ -203,10 +133,10 @@ async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the
 
     e.action("timer.focus", json!({"minutes": 10, "label": "Report"}))
         .unwrap();
-    let hold = e.faces.hold("focus").expect("a focus holds do-not-disturb");
+    let hold = e.shell.hold("focus").expect("a focus holds do-not-disturb");
     assert_eq!(hold.label, "Focus · Report");
     assert_eq!(hold.until_ms, Some(T0 + 10 * MIN));
-    let edge = e.faces.claim("session").expect("the edge shows the focus");
+    let edge = e.shell.claim("session").expect("the edge shows the focus");
     assert_eq!(edge.level, AmbientLevel::Session);
     assert_eq!(edge.role, AmbientRole::Accent);
     assert_eq!(
@@ -221,10 +151,10 @@ async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the
 
     tokio::time::sleep(Duration::from_secs(10 * 60 + 1)).await;
     assert!(
-        e.faces.hold("focus").is_none(),
+        e.shell.hold("focus").is_none(),
         "the end lets notifications through"
     );
-    let end = e.faces.claim("session").expect("the end flashes the edge");
+    let end = e.shell.claim("session").expect("the end flashes the edge");
     assert_eq!(end.level, AmbientLevel::Alert);
     assert!(end.pulse);
     assert_eq!(server.shown()[0].body, "Focus done · 10 min");
@@ -239,7 +169,7 @@ async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the
     // The end face goes down: nothing runs, the edge is clear.
     tokio::time::sleep(Duration::from_secs(13)).await;
     assert!(
-        e.faces.claim("session").is_none(),
+        e.shell.claim("session").is_none(),
         "nothing runs: the edge is clear"
     );
 
@@ -248,18 +178,18 @@ async fn a_focus_holds_quiet_fills_the_edge_flashes_at_its_end_and_counts_in_the
         .action("timer.pomodoro.start", json!({"label": "Report"}))
         .unwrap()
         .unwrap();
-    assert!(e.faces.hold("focus").is_some());
+    assert!(e.shell.hold("focus").is_some());
     e.action("timer.skip", json!({"id": p["id"]})).unwrap();
     assert!(
-        e.faces.hold("focus").is_none(),
+        e.shell.hold("focus").is_none(),
         "a break lets notifications through"
     );
     assert_eq!(
-        e.faces.claim("session").unwrap().role,
+        e.shell.claim("session").unwrap().role,
         AmbientRole::Tertiary
     );
     e.action("timer.stop", json!({"id": p["id"]})).unwrap();
-    assert!(e.faces.claim("session").is_none());
+    assert!(e.shell.claim("session").is_none());
 }
 
 #[tokio::test(start_paused = true)]
@@ -273,8 +203,8 @@ async fn the_ambient_setting_keeps_the_edge_clear_and_the_quiet_setting_the_noti
     values.insert("focus_quiet".into(), json!(false));
     let e = enable(&module(&path, &wall, &server), values);
     e.action("timer.focus", json!({"minutes": 5})).unwrap();
-    assert!(e.faces.claim("session").is_none());
-    assert!(e.faces.hold("focus").is_none());
+    assert!(e.shell.claim("session").is_none());
+    assert!(e.shell.hold("focus").is_none());
     assert_eq!(
         e.action("timer.focus", json!({"until_ms": T0 + 30_000})),
         Err(ActionError::Invalid("mod-timer.error.duration".into())),
@@ -308,11 +238,8 @@ async fn a_countdown_ends_with_no_view_open_and_its_plus_one_button_runs_it_agai
         "the job has work while a timer runs"
     );
     assert!(
-        e.faces
-            .updates
-            .lock()
-            .unwrap()
-            .contains(&FaceUpdate::Raise {
+        e.shell.faces().iter().any(|(_, u)| *u
+            == FaceUpdate::Raise {
                 relevance: 40,
                 ttl: None
             }),
@@ -333,11 +260,8 @@ async fn a_countdown_ends_with_no_view_open_and_its_plus_one_button_runs_it_agai
     );
     assert!(shown[0].sound, "the sound setting reaches the notice");
     assert!(
-        e.faces
-            .updates
-            .lock()
-            .unwrap()
-            .contains(&FaceUpdate::Raise {
+        e.shell.faces().iter().any(|(_, u)| *u
+            == FaceUpdate::Raise {
                 relevance: 90,
                 ttl: None
             }),

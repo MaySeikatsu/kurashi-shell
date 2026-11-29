@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{pass, shell, start};
+use common::{Desk, pass, shell, start};
 use kurashi_mod_kit::history::{Months, parse_date};
 use kurashi_mod_screentime::Clock;
 use kurashi_mod_screentime::model::{Day, Owner};

@@ -7,7 +7,7 @@ mod fake;
 
 use std::time::Duration;
 
-use fake::{Rig, rule, settle};
+use fake::{Rig, Windows, rule, settle};
 use kurashi_mod_automations::doc::{self, EditorDocs};
 use kurashi_testkit::mods::fixture_shape;
 use serde_json::{Value, json};
