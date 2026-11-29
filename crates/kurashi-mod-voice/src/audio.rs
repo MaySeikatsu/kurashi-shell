@@ -144,7 +144,8 @@ pub fn read_wav(bytes: &[u8]) -> Option<Vec<i16>> {
     let mut at = 12;
     while at + 8 <= bytes.len() {
         let id = &bytes[at..at + 4];
-        let len = u32::from_le_bytes([bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]]) as usize;
+        let len = u32::from_le_bytes([bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]])
+            as usize;
         let body = at + 8;
         if id == b"data" {
             let end = body.saturating_add(len).min(bytes.len());
@@ -266,7 +267,10 @@ mod tests {
     fn silence_ends_a_turn_only_after_speech() {
         let mut s = Silence::default();
         for _ in 0..30 {
-            assert!(!s.block(0.0, 67, 1500), "quiet before any speech never ends the turn");
+            assert!(
+                !s.block(0.0, 67, 1500),
+                "quiet before any speech never ends the turn"
+            );
         }
         for _ in 0..5 {
             assert!(!s.block(0.8, 67, 1500));
@@ -293,6 +297,9 @@ mod tests {
         w.finish().unwrap();
         assert_eq!(read_wav_file(&p).unwrap().len(), samples_of(200));
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 }

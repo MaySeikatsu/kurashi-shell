@@ -112,7 +112,10 @@ impl Phase {
         }
     }
     fn busy(self) -> bool {
-        matches!(self, Self::Listening | Self::Transcribing | Self::Cleaning | Self::Thinking)
+        matches!(
+            self,
+            Self::Listening | Self::Transcribing | Self::Cleaning | Self::Thinking
+        )
     }
 }
 
@@ -259,12 +262,18 @@ pub struct Cfg {
 }
 
 fn text(s: &Settings, key: &str, default: &str) -> String {
-    s.text(key).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| default.into())
+    s.text(key)
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or_else(|| default.into())
 }
 
 impl Cfg {
     pub fn from(s: &Settings) -> Self {
-        let list = |key: &str| -> Vec<Value> { s.get(key).and_then(|v| v.as_array().cloned()).unwrap_or_default() };
+        let list = |key: &str| -> Vec<Value> {
+            s.get(key)
+                .and_then(|v| v.as_array().cloned())
+                .unwrap_or_default()
+        };
         Self {
             language: text(s, "language", "auto"),
             model: text(s, "model", "base"),
@@ -273,7 +282,8 @@ impl Cfg {
             cloud_url: text(s, "cloud_url", "https://api.openai.com/v1"),
             cloud_model: text(s, "cloud_model", "whisper-1"),
             cloud_key: KeySource::new(
-                &s.text("cloud_key_env").unwrap_or_else(|| "OPENAI_API_KEY".into()),
+                &s.text("cloud_key_env")
+                    .unwrap_or_else(|| "OPENAI_API_KEY".into()),
                 &s.text("cloud_key_secret").unwrap_or_default(),
             ),
             deliver: text(s, "deliver", "type"),
@@ -289,7 +299,10 @@ impl Cfg {
                     ))
                 })
                 .collect(),
-            vocabulary: list("vocabulary").iter().filter_map(|v| v.as_str().map(String::from)).collect(),
+            vocabulary: list("vocabulary")
+                .iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect(),
             snippets: list("snippets")
                 .iter()
                 .filter_map(|r| {
@@ -316,13 +329,20 @@ impl Cfg {
     /// The style and the delivery for `app` (the `apps` records first, then the app's kind, then the settings).
     pub fn for_app(&self, app: &str) -> (Style, Delivery) {
         let a = app.to_lowercase();
-        let rule = self.apps.iter().find(|(id, _, _)| !id.is_empty() && a.contains(id.as_str()));
+        let rule = self
+            .apps
+            .iter()
+            .find(|(id, _, _)| !id.is_empty() && a.contains(id.as_str()));
         let style = match rule.map(|r| r.1.as_str()) {
             Some(s) if s != "auto" => Style::from_id(s),
             _ => clean::style_for_app(&a).unwrap_or(self.style),
         };
         let terminal = clean::style_for_app(&a) == Some(Style::Code);
-        let how = match rule.map(|r| r.2.as_str()).filter(|d| *d != "default").unwrap_or(&self.deliver) {
+        let how = match rule
+            .map(|r| r.2.as_str())
+            .filter(|d| *d != "default")
+            .unwrap_or(&self.deliver)
+        {
             "paste" => Delivery::Paste { terminal },
             "clipboard" => Delivery::Copy,
             _ => Delivery::Type,
@@ -515,7 +535,9 @@ impl Shared {
             return None;
         }
         match audio.get("source") {
-            None if audio["sources"].as_array().is_some_and(|a| a.is_empty()) => Some("mod-voice.error.no_microphone"),
+            None if audio["sources"].as_array().is_some_and(|a| a.is_empty()) => {
+                Some("mod-voice.error.no_microphone")
+            }
             Some(src) if src["muted"] == true => Some("mod-voice.error.muted"),
             _ => None,
         }
@@ -566,7 +588,12 @@ impl Shared {
             return Err(unavailable(why));
         }
         self.hush();
-        let capture = self.d.machine.mic.open().map_err(|f| unavailable(f.reason))?;
+        let capture = self
+            .d
+            .machine
+            .mic
+            .open()
+            .map_err(|f| unavailable(f.reason))?;
         let app = self.focused_app();
         let cfg = self.cfg();
         let (style, _) = cfg.for_app(&app);
@@ -595,7 +622,9 @@ impl Shared {
         (self.d.face)(95);
         self.cue("open");
         let stop = Arc::new(Notify::new());
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let st = stop.clone();
         let task = tokio::spawn(async move { me.run_turn(capture, st, cfg).await });
         let mut t = self.tasks.lock().unwrap();
@@ -636,7 +665,12 @@ impl Shared {
         self.update_face();
     }
 
-    async fn run_turn(self: Arc<Self>, mut capture: crate::io::Capture, stop: Arc<Notify>, cfg: Cfg) {
+    async fn run_turn(
+        self: Arc<Self>,
+        mut capture: crate::io::Capture,
+        stop: Arc<Notify>,
+        cfg: Cfg,
+    ) {
         let mut pcm: Vec<i16> = Vec::new();
         let mut silence = Silence::default();
         loop {
@@ -670,7 +704,10 @@ impl Shared {
         if audio::ms_of(pcm.len()) < MIN_TURN_MS {
             return self.finish(Outcome {
                 kind: "nothing",
-                say: Say { key: "nothing".into(), fields: vec![] },
+                say: Say {
+                    key: "nothing".into(),
+                    fields: vec![],
+                },
                 ..Outcome::default()
             });
         }
@@ -681,7 +718,10 @@ impl Shared {
         if heard.trim().is_empty() {
             return self.finish(Outcome {
                 kind: "nothing",
-                say: Say { key: "nothing".into(), fields: vec![] },
+                say: Say {
+                    key: "nothing".into(),
+                    fields: vec![],
+                },
                 ..Outcome::default()
             });
         }
@@ -698,9 +738,14 @@ impl Shared {
 
     /// The turn's audio as text: a private WAV in the cache, the recognizer, the WAV gone.
     async fn recognize(&self, pcm: &[i16], cfg: &Cfg) -> Result<String, Fail> {
-        kurashi_mod_kit::history::make_private_dir(&self.d.cache).map_err(|e| Fail::new("mod-voice.error.disk", e.to_string()))?;
-        let wav = self.d.cache.join(format!("turn-{}.wav", self.state.borrow().turn));
-        kurashi_mod_kit::history::write_private(&wav, &audio::wav(pcm)).map_err(|e| Fail::new("mod-voice.error.disk", e.to_string()))?;
+        kurashi_mod_kit::history::make_private_dir(&self.d.cache)
+            .map_err(|e| Fail::new("mod-voice.error.disk", e.to_string()))?;
+        let wav = self
+            .d
+            .cache
+            .join(format!("turn-{}.wav", self.state.borrow().turn));
+        kurashi_mod_kit::history::write_private(&wav, &audio::wav(pcm))
+            .map_err(|e| Fail::new("mod-voice.error.disk", e.to_string()))?;
         let r = self.transcribe_file(&wav, cfg).await;
         let _ = std::fs::remove_file(&wav);
         r
@@ -731,7 +776,10 @@ impl Shared {
         let mut fallback = false;
         if cfg.cleanup == "ai" {
             self.state.send_modify(|s| s.phase = Phase::Cleaning);
-            match self.ai_complete(&local, &clean::ai_system(style), cfg.ai_timeout).await {
+            match self
+                .ai_complete(&local, &clean::ai_system(style), cfg.ai_timeout)
+                .await
+            {
                 Some(t) if !t.trim().is_empty() => text = t.trim().to_string(),
                 _ => fallback = true,
             }
@@ -739,7 +787,10 @@ impl Shared {
         if text.is_empty() {
             return Some(Outcome {
                 kind: "nothing",
-                say: Say { key: "nothing".into(), fields: vec![] },
+                say: Say {
+                    key: "nothing".into(),
+                    fields: vec![],
+                },
                 ..Outcome::default()
             });
         }
@@ -751,7 +802,11 @@ impl Shared {
         };
         match target {
             Target::Window | Target::Clipboard => {
-                let how = if target == Target::Clipboard { Delivery::Copy } else { how };
+                let how = if target == Target::Clipboard {
+                    Delivery::Copy
+                } else {
+                    how
+                };
                 let first = self.d.machine.typist.deliver(how, text.clone()).await;
                 let (kind, key, failed) = match (&first, how) {
                     (Ok(()), Delivery::Type) => ("typed", "typed", None),
@@ -761,7 +816,14 @@ impl Shared {
                 };
                 if let Some(f) = failed {
                     // Typing refused (no wtype, a compositor without the virtual keyboard): the clipboard has it.
-                    if self.d.machine.typist.deliver(Delivery::Copy, text.clone()).await.is_err() {
+                    if self
+                        .d
+                        .machine
+                        .typist
+                        .deliver(Delivery::Copy, text.clone())
+                        .await
+                        .is_err()
+                    {
                         return Some(Outcome {
                             kind: "failed",
                             reason: f.reason.into(),
@@ -771,23 +833,37 @@ impl Shared {
                     }
                     return Some(Outcome {
                         kind,
-                        say: Say { key: key.into(), fields: vec![("words".into(), words)] },
+                        say: Say {
+                            key: key.into(),
+                            fields: vec![("words".into(), words)],
+                        },
                         reason: f.reason.into(),
                         detail: f.detail,
                         ..base
                     });
                 }
-                let mut say = Say { key: key.into(), fields: vec![("words".into(), words)] };
+                let mut say = Say {
+                    key: key.into(),
+                    fields: vec![("words".into(), words)],
+                };
                 if !app.is_empty() && kind != "copied" {
                     say.key = format!("{key}_into");
                     say.fields.push(("app".into(), app.to_string()));
                 }
                 Some(Outcome { kind, say, ..base })
             }
-            Target::Launcher => match self.d.shell.call("launcher.open", json!({"query": text})).await {
+            Target::Launcher => match self
+                .d
+                .shell
+                .call("launcher.open", json!({"query": text}))
+                .await
+            {
                 Ok(_) => Some(Outcome {
                     kind: "sent",
-                    say: Say { key: "to_launcher".into(), fields: vec![] },
+                    say: Say {
+                        key: "to_launcher".into(),
+                        fields: vec![],
+                    },
                     action: "launcher.open".into(),
                     ..base
                 }),
@@ -799,7 +875,10 @@ impl Shared {
                 self.propose(
                     "terminal.run",
                     json!({"text": raw, "show": true}),
-                    Say { key: "terminal".into(), fields: vec![("text".into(), raw.clone())] },
+                    Say {
+                        key: "terminal".into(),
+                        fields: vec![("text".into(), raw.clone())],
+                    },
                     "line",
                 );
                 None
@@ -833,75 +912,163 @@ impl Shared {
             ..Outcome::default()
         };
         match intent {
-            Some(Intent::Run { action, args, say }) => self.run_action(&action, args, say, cfg.confirm_all, base).await,
+            Some(Intent::Run { action, args, say }) => {
+                self.run_action(&action, args, say, cfg.confirm_all, base)
+                    .await
+            }
             Some(Intent::App(name)) => {
                 let apps = self.d.apps.clone();
                 let n = name.clone();
-                let found = tokio::task::spawn_blocking(move || apps(&n)).await.ok().flatten();
+                let found = tokio::task::spawn_blocking(move || apps(&n))
+                    .await
+                    .ok()
+                    .flatten();
                 match found {
                     Some((id, label)) => {
-                        let say = Say { key: "opened".into(), fields: vec![("app".into(), label)] };
-                        self.run_action("launcher.launch", json!({"id": id}), say, cfg.confirm_all, base).await
+                        let say = Say {
+                            key: "opened".into(),
+                            fields: vec![("app".into(), label)],
+                        };
+                        self.run_action(
+                            "launcher.launch",
+                            json!({"id": id}),
+                            say,
+                            cfg.confirm_all,
+                            base,
+                        )
+                        .await
                     }
                     None => Some(Outcome {
                         kind: "unknown",
-                        say: Say { key: "no_app".into(), fields: vec![("app".into(), name)] },
+                        say: Say {
+                            key: "no_app".into(),
+                            fields: vec![("app".into(), name)],
+                        },
                         ..base
                     }),
                 }
             }
             Some(Intent::Dictate(t)) => self.dictate(&t, Target::Window, app, cfg).await,
             Some(Intent::Ask(q)) => self.ask_ai(&q, cfg).await,
-            Some(Intent::Calendar { title, start, all_day }) => {
+            Some(Intent::Calendar {
+                title,
+                start,
+                all_day,
+            }) => {
                 let mut args = json!({"title": title, "all_day": all_day});
                 let mut fields = vec![("title".to_string(), title.clone())];
                 if let Some(t) = start {
                     args["start"] = json!(t.format("%Y-%m-%dT%H:%M").to_string());
-                    fields.push(("when".into(), t.format(if all_day { "%Y-%m-%d" } else { "%Y-%m-%d %H:%M" }).to_string()));
+                    fields.push((
+                        "when".into(),
+                        t.format(if all_day {
+                            "%Y-%m-%d"
+                        } else {
+                            "%Y-%m-%d %H:%M"
+                        })
+                        .to_string(),
+                    ));
                 }
                 let catalogue = self.d.shell.catalogue();
                 if class_of(&catalogue, "calendar.add").is_none() {
                     return Some(Outcome {
                         kind: "unavailable",
-                        say: Say { key: "no_calendar".into(), fields },
+                        say: Say {
+                            key: "no_calendar".into(),
+                            fields,
+                        },
                         action: "calendar.add".into(),
                         reason: "mod-voice.error.no_calendar".into(),
                         ..base
                     });
                 }
-                self.run_action("calendar.add", args, Say { key: "calendar".into(), fields }, true, base).await
+                self.run_action(
+                    "calendar.add",
+                    args,
+                    Say {
+                        key: "calendar".into(),
+                        fields,
+                    },
+                    true,
+                    base,
+                )
+                .await
             }
             Some(Intent::Yes | Intent::No) => Some(Outcome {
                 kind: "nothing",
-                say: Say { key: "nothing_to_answer".into(), fields: vec![] },
+                say: Say {
+                    key: "nothing_to_answer".into(),
+                    fields: vec![],
+                },
                 ..base
             }),
             Some(Intent::CloseWindow) => {
                 let ws = self.d.shell.follow("svc.workspaces").borrow().clone();
-                let win = ws["windows"].as_array().and_then(|w| w.iter().find(|x| x["focused"] == true)).cloned();
-                match win.and_then(|w| w["id"].as_u64().map(|id| (id, w["app_id"].as_str().unwrap_or_default().to_string()))) {
+                let win = ws["windows"]
+                    .as_array()
+                    .and_then(|w| w.iter().find(|x| x["focused"] == true))
+                    .cloned();
+                match win.and_then(|w| {
+                    w["id"]
+                        .as_u64()
+                        .map(|id| (id, w["app_id"].as_str().unwrap_or_default().to_string()))
+                }) {
                     Some((id, app)) => {
-                        let say = Say { key: "close_window".into(), fields: vec![("app".into(), app)] };
-                        self.run_action("window.close", json!({"id": id}), say, cfg.confirm_all, base).await
+                        let say = Say {
+                            key: "close_window".into(),
+                            fields: vec![("app".into(), app)],
+                        };
+                        self.run_action(
+                            "window.close",
+                            json!({"id": id}),
+                            say,
+                            cfg.confirm_all,
+                            base,
+                        )
+                        .await
                     }
                     None => Some(Outcome {
                         kind: "unknown",
-                        say: Say { key: "no_window".into(), fields: vec![] },
+                        say: Say {
+                            key: "no_window".into(),
+                            fields: vec![],
+                        },
                         ..base
                     }),
                 }
             }
             Some(Intent::Hush) => {
                 self.hush();
-                Some(Outcome { kind: "ran", say: Say { key: "hushed".into(), fields: vec![] }, ..base })
+                Some(Outcome {
+                    kind: "ran",
+                    say: Say {
+                        key: "hushed".into(),
+                        fields: vec![],
+                    },
+                    ..base
+                })
             }
             Some(Intent::Record) => match self.record_start() {
-                Ok(_) => Some(Outcome { kind: "ran", say: Say { key: "recording".into(), fields: vec![] }, ..base }),
+                Ok(_) => Some(Outcome {
+                    kind: "ran",
+                    say: Say {
+                        key: "recording".into(),
+                        fields: vec![],
+                    },
+                    ..base
+                }),
                 Err(e) => Some(failed_call(base, "voice.record", &e)),
             },
             Some(Intent::RecordStop) => {
                 let _ = self.record_stop();
-                Some(Outcome { kind: "ran", say: Say { key: "recorded".into(), fields: vec![] }, ..base })
+                Some(Outcome {
+                    kind: "ran",
+                    say: Say {
+                        key: "recorded".into(),
+                        fields: vec![],
+                    },
+                    ..base
+                })
             }
             None => self.unknown_command(heard, cfg, base).await,
         }
@@ -916,19 +1083,36 @@ impl Shared {
             .map(|r| (r.id.clone(), (self.d.label)(&r.label)))
             .collect();
         if let Some(id) = intent::from_catalogue(heard, &rows) {
-            let label = rows.iter().find(|(i, _)| i == id).map(|(_, l)| l.clone()).unwrap_or_default();
-            let say = Say { key: "ran_action".into(), fields: vec![("action".into(), label)] };
-            return self.run_action(id, json!({}), say, cfg.confirm_all, base).await;
+            let label = rows
+                .iter()
+                .find(|(i, _)| i == id)
+                .map(|(_, l)| l.clone())
+                .unwrap_or_default();
+            let say = Say {
+                key: "ran_action".into(),
+                fields: vec![("action".into(), label)],
+            };
+            return self
+                .run_action(id, json!({}), say, cfg.confirm_all, base)
+                .await;
         }
         if cfg.commands_ai && class_of_use(&self.d.shell, "ai.complete") {
             self.state.send_modify(|s| s.phase = Phase::Thinking);
             (self.d.face)(90);
             let list: Vec<String> = catalogue
                 .iter()
-                .filter(|r| r.class != ReachClass::Never && !r.id.starts_with("voice.") && !r.id.contains(".host."))
+                .filter(|r| {
+                    r.class != ReachClass::Never
+                        && !r.id.starts_with("voice.")
+                        && !r.id.contains(".host.")
+                })
                 .take(400)
                 .map(|r| {
-                    let args = if r.args.is_empty() { String::new() } else { format!(" {}", r.args) };
+                    let args = if r.args.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" {}", r.args)
+                    };
                     format!("{}{} — {}", r.id, args, (self.d.label)(&r.label))
                 })
                 .collect();
@@ -942,20 +1126,37 @@ impl Shared {
                 && let Some((id, args)) = parse_guess(&answer)
                 && class_of(&catalogue, &id).is_some_and(|c| c != ReachClass::Never)
             {
-                let label = catalogue.iter().find(|r| r.id == id).map(|r| (self.d.label)(&r.label)).unwrap_or_default();
-                let say = Say { key: "ran_action".into(), fields: vec![("action".into(), label)] };
+                let label = catalogue
+                    .iter()
+                    .find(|r| r.id == id)
+                    .map(|r| (self.d.label)(&r.label))
+                    .unwrap_or_default();
+                let say = Say {
+                    key: "ran_action".into(),
+                    fields: vec![("action".into(), label)],
+                };
                 self.propose(&id, args, say, "guess");
                 return None;
             }
         }
         Some(Outcome {
             kind: "unknown",
-            say: Say { key: "unknown".into(), fields: vec![] },
+            say: Say {
+                key: "unknown".into(),
+                fields: vec![],
+            },
             ..base
         })
     }
 
-    async fn run_action(&self, action: &str, args: Value, say: Say, confirm: bool, base: Outcome) -> Option<Outcome> {
+    async fn run_action(
+        &self,
+        action: &str,
+        args: Value,
+        say: Say,
+        confirm: bool,
+        base: Outcome,
+    ) -> Option<Outcome> {
         let catalogue = self.d.shell.catalogue();
         let class = class_of(&catalogue, action);
         match class {
@@ -963,7 +1164,10 @@ impl Shared {
                 kind: "unavailable",
                 say: Say {
                     key: "unavailable".into(),
-                    fields: vec![("module".into(), action.split('.').next().unwrap_or(action).into())],
+                    fields: vec![(
+                        "module".into(),
+                        action.split('.').next().unwrap_or(action).into(),
+                    )],
                 },
                 action: action.into(),
                 reason: "mod-voice.error.action_missing".into(),
@@ -1018,7 +1222,13 @@ impl Shared {
         let Some(me) = self.me() else { return };
         let task = tokio::spawn(async move {
             tokio::time::sleep(ASK_TIMEOUT).await;
-            if me.state.borrow().pending.as_ref().is_some_and(|p| p.id == id) {
+            if me
+                .state
+                .borrow()
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.id == id)
+            {
                 me.answer(false);
             }
         });
@@ -1039,7 +1249,10 @@ impl Shared {
         if !yes {
             self.finish(Outcome {
                 kind: "cancelled",
-                say: Say { key: "cancelled".into(), fields: vec![] },
+                say: Say {
+                    key: "cancelled".into(),
+                    fields: vec![],
+                },
                 action: p.action,
                 ..base
             });
@@ -1065,11 +1278,18 @@ impl Shared {
             let mut o = failed_call(base, "ai.ask", &e);
             if matches!(e, ActionError::Unavailable(_)) {
                 o.kind = "unavailable";
-                o.say = Say { key: "no_ai".into(), fields: vec![] };
+                o.say = Say {
+                    key: "no_ai".into(),
+                    fields: vec![],
+                };
             }
             return Some(o);
         }
-        let _ = self.d.shell.call("mod.panel.open", json!({"id": "ai", "panel": "ai"})).await;
+        let _ = self
+            .d
+            .shell
+            .call("mod.panel.open", json!({"id": "ai", "panel": "ai"}))
+            .await;
         if cfg.speak_replies
             && let Some(me) = self.me()
         {
@@ -1078,7 +1298,10 @@ impl Shared {
         }
         Some(Outcome {
             kind: "asked",
-            say: Say { key: "asked".into(), fields: vec![] },
+            say: Say {
+                key: "asked".into(),
+                fields: vec![],
+            },
             action: "ai.ask".into(),
             ..base
         })
@@ -1124,7 +1347,10 @@ impl Shared {
 
     /// `ai.complete` with a timeout; `None` when the AI is off, slow or fails.
     async fn ai_complete(&self, prompt: &str, system: &str, timeout: Duration) -> Option<String> {
-        let call = self.d.shell.call("ai.complete", json!({"prompt": prompt, "system": system}));
+        let call = self
+            .d
+            .shell
+            .call("ai.complete", json!({"prompt": prompt, "system": system}));
         match tokio::time::timeout(timeout, call).await {
             Ok(Ok(Some(v))) => v["text"].as_str().map(String::from),
             _ => None,
@@ -1208,9 +1434,21 @@ impl Shared {
         let cfg = self.cfg();
         let voice = models::voice_path(&self.d.data, &cfg.voice);
         self.hush();
-        let (rate, cap) = self.d.machine.synth.speak(text, voice).map_err(|f| unavailable(f.reason))?;
-        let out = self.d.machine.speakers.open(rate).map_err(|f| unavailable(f.reason))?;
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let (rate, cap) = self
+            .d
+            .machine
+            .synth
+            .speak(text, voice)
+            .map_err(|f| unavailable(f.reason))?;
+        let out = self
+            .d
+            .machine
+            .speakers
+            .open(rate)
+            .map_err(|f| unavailable(f.reason))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         self.state.send_modify(|s| {
             s.speaking = true;
             s.speak_level = 0.0;
@@ -1256,7 +1494,12 @@ impl Shared {
 
     /// `voice.record {}`: starts a recording (or resumes a paused one); while one runs, stops it.
     pub fn record(&self) -> Result<Option<Value>, ActionError> {
-        let running = self.state.borrow().recording.as_ref().map(|r| r.since_ms.is_some());
+        let running = self
+            .state
+            .borrow()
+            .recording
+            .as_ref()
+            .map(|r| r.since_ms.is_some());
         match running {
             Some(true) => return self.record_stop(),
             Some(false) => return self.record_resume(),
@@ -1282,12 +1525,14 @@ impl Shared {
         let now = self.now();
         let (id, path) = {
             let lib = self.lib.lock().unwrap();
-            lib.ensure_dir().map_err(|_| unavailable("mod-voice.error.disk"))?;
+            lib.ensure_dir()
+                .map_err(|_| unavailable("mod-voice.error.disk"))?;
             let id = lib.new_id(now);
             let p = lib.wav(&id);
             (id, p)
         };
-        let writer = audio::WavWriter::create(&path).map_err(|_| unavailable("mod-voice.error.disk"))?;
+        let writer =
+            audio::WavWriter::create(&path).map_err(|_| unavailable("mod-voice.error.disk"))?;
         *self.rec.lock().unwrap() = Some(RecWork {
             writer,
             raw: Vec::new(),
@@ -1312,10 +1557,21 @@ impl Shared {
 
     /// The microphone opened again for the paused recording.
     pub fn record_resume(&self) -> Result<Option<Value>, ActionError> {
-        if !self.state.borrow().recording.as_ref().is_some_and(|r| r.since_ms.is_none()) {
+        if !self
+            .state
+            .borrow()
+            .recording
+            .as_ref()
+            .is_some_and(|r| r.since_ms.is_none())
+        {
             return Err(err("mod-voice.error.not_recording"));
         }
-        let capture = self.d.machine.mic.open().map_err(|f| unavailable(f.reason))?;
+        let capture = self
+            .d
+            .machine
+            .mic
+            .open()
+            .map_err(|f| unavailable(f.reason))?;
         let now = self.now();
         self.state.send_modify(|s| {
             if let Some(r) = s.recording.as_mut() {
@@ -1329,7 +1585,9 @@ impl Shared {
             };
         });
         self.update_face();
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let task = tokio::spawn(async move {
             // The whole capture moves in (not only its channel): its guard holds the microphone's program.
             let mut capture = capture;
@@ -1352,7 +1610,13 @@ impl Shared {
                 me.state.send_modify(|s| s.mic.level = level);
             }
             // The program ended on its own (the device went away): the recording is kept as it is.
-            if me.state.borrow().recording.as_ref().is_some_and(|r| r.since_ms.is_some()) {
+            if me
+                .state
+                .borrow()
+                .recording
+                .as_ref()
+                .is_some_and(|r| r.since_ms.is_some())
+            {
                 let _ = me.record_stop();
             }
         });
@@ -1363,7 +1627,12 @@ impl Shared {
     /// `voice.record.pause {}`: the microphone closes; the recording waits.
     pub fn record_pause(&self) -> Result<Option<Value>, ActionError> {
         let now = self.now();
-        let running = self.state.borrow().recording.as_ref().and_then(|r| r.since_ms);
+        let running = self
+            .state
+            .borrow()
+            .recording
+            .as_ref()
+            .and_then(|r| r.since_ms);
         let Some(since) = running else {
             return Err(err("mod-voice.error.not_recording"));
         };
@@ -1434,19 +1703,34 @@ impl Shared {
     // ---- The library
 
     fn known(&self, id: &str) -> Result<Recording, ActionError> {
-        self.lib.lock().unwrap().get(id).cloned().ok_or_else(|| err("mod-voice.error.unknown_recording"))
+        self.lib
+            .lock()
+            .unwrap()
+            .get(id)
+            .cloned()
+            .ok_or_else(|| err("mod-voice.error.unknown_recording"))
     }
 
     pub fn rename(&self, id: &str, title: &str) -> Result<Option<Value>, ActionError> {
         self.known(id)?;
-        self.lib.lock().unwrap().rename(id, title).ok_or_else(|| unavailable("mod-voice.error.disk"))?;
+        self.lib
+            .lock()
+            .unwrap()
+            .rename(id, title)
+            .ok_or_else(|| unavailable("mod-voice.error.disk"))?;
         self.state.send_modify(|s| s.library += 1);
         Ok(None)
     }
 
     pub fn delete(&self, id: &str) -> Result<Option<Value>, ActionError> {
         self.known(id)?;
-        if self.state.borrow().playing.as_ref().is_some_and(|p| p.id == id) {
+        if self
+            .state
+            .borrow()
+            .playing
+            .as_ref()
+            .is_some_and(|p| p.id == id)
+        {
             self.stop_playing();
         }
         self.lib.lock().unwrap().delete(id);
@@ -1456,10 +1740,21 @@ impl Shared {
 
     pub fn trim(&self, id: &str, start_ms: u64, end_ms: u64) -> Result<Option<Value>, ActionError> {
         self.known(id)?;
-        if self.state.borrow().playing.as_ref().is_some_and(|p| p.id == id) {
+        if self
+            .state
+            .borrow()
+            .playing
+            .as_ref()
+            .is_some_and(|p| p.id == id)
+        {
             self.stop_playing();
         }
-        let r = self.lib.lock().unwrap().trim(id, start_ms, end_ms).map_err(err)?;
+        let r = self
+            .lib
+            .lock()
+            .unwrap()
+            .trim(id, start_ms, end_ms)
+            .map_err(err)?;
         self.state.send_modify(|s| s.library += 1);
         Ok(Some(json!({"duration_ms": r.duration_ms})))
     }
@@ -1468,13 +1763,18 @@ impl Shared {
     pub fn transcribe(&self, id: &str) -> Result<Option<Value>, ActionError> {
         self.known(id)?;
         self.refresh_setup();
-        if let Some(why) = self.not_ready(&self.state.borrow()).filter(|w| *w != "mod-voice.error.no_recorder") {
+        if let Some(why) = self
+            .not_ready(&self.state.borrow())
+            .filter(|w| *w != "mod-voice.error.no_recorder")
+        {
             return Err(unavailable(why));
         }
         if self.state.borrow().transcribing.contains(id) {
             return Ok(None);
         }
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let wav = self.lib.lock().unwrap().wav(id);
         let (cfg, key) = (self.cfg(), id.to_string());
         self.state.send_modify(|s| {
@@ -1497,7 +1797,11 @@ impl Shared {
             });
             me.tasks.lock().unwrap().transcripts.remove(&key);
         });
-        self.tasks.lock().unwrap().transcripts.insert(id.to_string(), Abort(task));
+        self.tasks
+            .lock()
+            .unwrap()
+            .transcripts
+            .insert(id.to_string(), Abort(task));
         Ok(None)
     }
 
@@ -1523,7 +1827,11 @@ impl Shared {
         }
         let text = format!("{prompt}\n\n{}", r.transcript);
         self.d.shell.call("ai.ask", json!({"text": text})).await?;
-        let _ = self.d.shell.call("mod.panel.open", json!({"id": "ai", "panel": "ai"})).await;
+        let _ = self
+            .d
+            .shell
+            .call("mod.panel.open", json!({"id": "ai", "panel": "ai"}))
+            .await;
         Ok(None)
     }
 
@@ -1539,11 +1847,20 @@ impl Shared {
             .as_ref()
             .filter(|p| p.id == id && p.since_ms.is_none())
             .map(|p| p.offset_ms);
-        let from = from_ms.or(paused_at).unwrap_or(0).min(r.duration_ms.saturating_sub(1));
+        let from = from_ms
+            .or(paused_at)
+            .unwrap_or(0)
+            .min(r.duration_ms.saturating_sub(1));
         self.stop_playing();
         let wav = self.lib.lock().unwrap().wav(id);
-        let pcm = audio::read_wav_file(&wav).ok_or_else(|| unavailable("mod-voice.error.recording_gone"))?;
-        let out = self.d.machine.speakers.open(audio::RATE).map_err(|f| unavailable(f.reason))?;
+        let pcm = audio::read_wav_file(&wav)
+            .ok_or_else(|| unavailable("mod-voice.error.recording_gone"))?;
+        let out = self
+            .d
+            .machine
+            .speakers
+            .open(audio::RATE)
+            .map_err(|f| unavailable(f.reason))?;
         let now = self.now();
         let duration = audio::ms_of(pcm.len());
         self.state.send_modify(|s| {
@@ -1554,7 +1871,9 @@ impl Shared {
                 duration_ms: duration,
             });
         });
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let key = id.to_string();
         let task = tokio::spawn(async move {
             let crate::io::Playback { tx, done, guard } = out;
@@ -1568,7 +1887,10 @@ impl Shared {
             let _ = done.await;
             drop(guard);
             me.state.send_if_modified(|s| {
-                if s.playing.as_ref().is_some_and(|p| p.id == key && p.since_ms.is_some()) {
+                if s.playing
+                    .as_ref()
+                    .is_some_and(|p| p.id == key && p.since_ms.is_some())
+                {
                     s.playing = None;
                     return true;
                 }
@@ -1611,21 +1933,33 @@ impl Shared {
         let (key, jobs): (String, Vec<(String, PathBuf)>) = match kind {
             "model" => {
                 models::model(name).ok_or_else(|| err("mod-voice.error.unknown_model"))?;
-                (format!("model:{name}"), vec![(models::model_url(name), models::model_file(&self.d.data, name))])
+                (
+                    format!("model:{name}"),
+                    vec![(
+                        models::model_url(name),
+                        models::model_file(&self.d.data, name),
+                    )],
+                )
             }
             "voice" => {
-                let [onnx, json] = models::voice_urls(name).ok_or_else(|| err("mod-voice.error.unknown_voice"))?;
+                let [onnx, json] =
+                    models::voice_urls(name).ok_or_else(|| err("mod-voice.error.unknown_voice"))?;
                 let path = models::voice_path(&self.d.data, name);
                 let mut cfg_path = path.as_os_str().to_owned();
                 cfg_path.push(".json");
-                (format!("voice:{name}"), vec![(json, PathBuf::from(cfg_path)), (onnx, path)])
+                (
+                    format!("voice:{name}"),
+                    vec![(json, PathBuf::from(cfg_path)), (onnx, path)],
+                )
             }
             _ => return Err(err("mod-voice.error.args")),
         };
         if self.tasks.lock().unwrap().fetches.contains_key(&key) {
             return Ok(None);
         }
-        let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
+        let me = self
+            .me()
+            .ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let k = key.clone();
         self.state.send_modify(|s| {
             s.fetching.insert(k.clone(), (0, 0));
@@ -1648,8 +1982,7 @@ impl Shared {
                             // A percent at a time: the document is not a byte counter.
                             me.state.send_if_modified(|s| {
                                 let e = s.fetching.entry(k.clone()).or_default();
-                                let pct = |(g, t): (u64, u64)| if t > 0 { g * 100 / t } else { 0 };
-                                if pct(*e) == pct(p) && e.1 == p.1 { return false; }
+                                                                if crate::doc::pct(*e) == crate::doc::pct(p) && e.1 == p.1 { return false; }
                                 *e = p;
                                 true
                             });
@@ -1708,7 +2041,12 @@ impl Shared {
         };
         let text = text.ok_or_else(|| err("mod-voice.error.nothing"))?;
         let (_, how) = self.cfg().for_app(&self.focused_app());
-        self.d.machine.typist.deliver(how, text).await.map_err(|f| unavailable(f.reason))?;
+        self.d
+            .machine
+            .typist
+            .deliver(how, text)
+            .await
+            .map_err(|f| unavailable(f.reason))?;
         Ok(None)
     }
 
@@ -1719,10 +2057,23 @@ impl Shared {
             s.history
                 .iter()
                 .find(|t| id.is_none_or(|i| t.id == i))
-                .map(|t| if t.outcome.text.is_empty() { t.heard.clone() } else { t.outcome.text.clone() })
+                .map(|t| {
+                    if t.outcome.text.is_empty() {
+                        t.heard.clone()
+                    } else {
+                        t.outcome.text.clone()
+                    }
+                })
         };
-        let text = text.filter(|t| !t.is_empty()).ok_or_else(|| err("mod-voice.error.nothing"))?;
-        self.d.machine.typist.deliver(Delivery::Copy, text).await.map_err(|f| unavailable(f.reason))?;
+        let text = text
+            .filter(|t| !t.is_empty())
+            .ok_or_else(|| err("mod-voice.error.nothing"))?;
+        self.d
+            .machine
+            .typist
+            .deliver(Delivery::Copy, text)
+            .await
+            .map_err(|f| unavailable(f.reason))?;
         Ok(None)
     }
 
@@ -1761,7 +2112,10 @@ fn failed_call(base: Outcome, action: &str, e: &ActionError) -> Outcome {
     };
     Outcome {
         kind,
-        say: Say { key: "failed".into(), fields: vec![("action".into(), action.into())] },
+        say: Say {
+            key: "failed".into(),
+            fields: vec![("action".into(), action.into())],
+        },
         action: action.into(),
         reason,
         ..base
@@ -1808,14 +2162,19 @@ mod tests {
             Some(("timer.start".into(), json!({"minutes": 3})))
         );
         assert_eq!(parse_guess("{\"action\": null}"), None);
-        assert_eq!(parse_guess("I think {\"action\": \"idle.lock_now\"}"), Some(("idle.lock_now".into(), json!({}))));
+        assert_eq!(
+            parse_guess("I think {\"action\": \"idle.lock_now\"}"),
+            Some(("idle.lock_now".into(), json!({})))
+        );
         assert_eq!(parse_guess("nope"), None);
     }
 
     #[test]
     fn schemas_without_required_args() {
         assert!(no_required_args(None));
-        assert!(no_required_args(Some(&json!([{"name": "on", "optional": true}]))));
+        assert!(no_required_args(Some(
+            &json!([{"name": "on", "optional": true}])
+        )));
         assert!(!no_required_args(Some(&json!([{"name": "rule"}]))));
     }
 }

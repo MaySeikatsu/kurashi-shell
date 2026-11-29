@@ -16,7 +16,10 @@ fn bad() -> ActionError {
 }
 
 fn str_arg<'a>(a: &'a Value, key: &str) -> Result<&'a str, ActionError> {
-    a[key].as_str().filter(|s| !s.trim().is_empty()).ok_or_else(bad)
+    a[key]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(bad)
 }
 
 fn id_arg(a: &Value) -> Result<String, ActionError> {
@@ -70,7 +73,9 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
         let (_, t) = mode_target(&a, Mode::Dictate)?;
         s.listen(Mode::Dictate, t)
     })?;
-    sync(ctx, s, "voice.command", |s, _| s.listen(Mode::Command, Target::Window))?;
+    sync(ctx, s, "voice.command", |s, _| {
+        s.listen(Mode::Command, Target::Window)
+    })?;
     sync(ctx, s, "voice.ask", |s, _| s.listen(Mode::Ask, Target::Ai))?;
     sync(ctx, s, "voice.stop", |s, _| {
         s.stop();
@@ -88,21 +93,30 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
             Err(ActionError::Invalid("mod-voice.error.nothing_asked".into()))
         }
     })?;
-    sync(ctx, s, "voice.speak", |s, a| s.speak(str_arg(&a, "text")?.to_string()))?;
+    sync(ctx, s, "voice.speak", |s, a| {
+        s.speak(str_arg(&a, "text")?.to_string())
+    })?;
     sync(ctx, s, "voice.hush", |s, _| {
         s.hush();
         Ok(None)
     })?;
     sync(ctx, s, "voice.record", |s, _| s.record())?;
     sync(ctx, s, "voice.record.pause", |s, _| {
-        if s.state.borrow().recording.as_ref().is_some_and(|r| r.since_ms.is_none()) {
+        if s.state
+            .borrow()
+            .recording
+            .as_ref()
+            .is_some_and(|r| r.since_ms.is_none())
+        {
             s.record_resume()
         } else {
             s.record_pause()
         }
     })?;
     sync(ctx, s, "voice.record.stop", |s, _| s.record_stop())?;
-    sync(ctx, s, "voice.play", |s, a| s.play(&id_arg(&a)?, ms_arg(&a, "from_ms")?))?;
+    sync(ctx, s, "voice.play", |s, a| {
+        s.play(&id_arg(&a)?, ms_arg(&a, "from_ms")?)
+    })?;
     sync(ctx, s, "voice.pause", |s, _| s.pause_playing())?;
     sync(ctx, s, "voice.stop_playing", |s, _| {
         s.stop_playing();
@@ -118,13 +132,19 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
         s.trim(&id_arg(&a)?, start, end)
     })?;
     sync(ctx, s, "voice.delete", |s, a| s.delete(&id_arg(&a)?))?;
-    sync(ctx, s, "voice.transcribe", |s, a| s.transcribe(&id_arg(&a)?))?;
-    sync(ctx, s, "voice.fetch", |s, a| s.fetch(str_arg(&a, "kind")?, str_arg(&a, "name")?))?;
+    sync(ctx, s, "voice.transcribe", |s, a| {
+        s.transcribe(&id_arg(&a)?)
+    })?;
+    sync(ctx, s, "voice.fetch", |s, a| {
+        s.fetch(str_arg(&a, "kind")?, str_arg(&a, "name")?)
+    })?;
     sync(ctx, s, "voice.fetch.cancel", |s, a| {
         s.fetch_cancel(str_arg(&a, "kind")?, str_arg(&a, "name")?);
         Ok(None)
     })?;
-    sync(ctx, s, "voice.forget", |s, a| s.forget(str_arg(&a, "kind")?, str_arg(&a, "name")?))?;
+    sync(ctx, s, "voice.forget", |s, a| {
+        s.forget(str_arg(&a, "kind")?, str_arg(&a, "name")?)
+    })?;
     // A downloaded model put in use: a write of the setting, one undo step.
     let (x, writer) = (s.clone(), ctx.settings_writer());
     ctx.action("voice.model", "mod-voice.action.model", move |a| {
@@ -158,7 +178,9 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
             if ui["panel"] == "mod:voice:voice" {
                 return Ok(None);
             }
-            s.d.shell.call("mod.panel.open", json!({"id": "voice", "panel": "voice"})).await
+            s.d.shell
+                .call("mod.panel.open", json!({"id": "voice", "panel": "voice"}))
+                .await
         }
     })?;
     // The async ones: they wait on a program or another mod.

@@ -134,42 +134,144 @@ macro_rules! re {
     };
 }
 
-re!(YES, r"^(?:yes|yeah|yep|yup|sure|do it|go ahead|ok|okay|confirm|correct)$");
-re!(NO, r"^(?:no|nope|cancel|don't|do not|never mind|nevermind|stop)$");
-re!(HUSH, r"^(?:stop (?:talking|speaking|reading)|be quiet|quiet|shut up|hush|silence)$");
-re!(RECORD, r"^(?:start |begin |make )?(?:a )?(?:recording|record(?:ing)?(?: a)? (?:voice )?(?:memo|note)|voice memo|record)$");
-re!(RECORD_STOP, r"^(?:stop|end|finish) (?:the )?(?:recording|memo|voice memo)$");
-re!(STOP_TIMERS, r"^(?:stop|cancel|clear|end) (?:all )?(?:the |my )?timers?$");
-re!(POMODORO, r"^(?:start |begin )?(?:a )?pomodoro(?: (?:session|timer))?(?: (?:called|named|for) (?P<label>.+))?$");
-re!(FOCUS, r"^(?:start |begin )?(?:a )?focus(?: session| block| time| mode)?(?: for (?P<dur>.+))?$");
-re!(TIMER_A, r"^(?:set |start |make |create )?(?:a |an )?(?:new )?(?:timer|countdown)(?: for| of)? (?P<dur>.+?)(?: (?:called|named|labell?ed|for) (?P<label>.+))?$");
-re!(TIMER_B, r"^(?:set |start |make |create )?(?:a |an )?(?P<dur>.+?) (?:timer|countdown)(?: (?:called|named|labell?ed|for) (?P<label>.+))?$");
-re!(REMIND, r"^remind me (?:in|after) (?P<dur>.+?) to (?P<label>.+)$");
-re!(DND_ON, r"^(?:(?:turn|switch|put) on |enable |start |activate )(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:mute|silence|hold) (?:the )?notifications$");
-re!(DND_OFF, r"^(?:(?:turn|switch) off |disable |stop |end |deactivate )(?:do not disturb|dnd|silent mode|quiet mode)$|^(?:do not disturb|dnd|silent mode|quiet mode) off$|^(?:turn |switch )?(?:do not disturb|dnd) off$|^(?:unmute|show|allow) (?:the )?notifications$");
-re!(LOGOUT, r"^(?:log out|log me out|sign out|end (?:the|my) session)$");
-re!(POWEROFF, r"^(?:shut down|shutdown|power off|turn off the (?:computer|pc))(?: the computer| now)?$");
-re!(REBOOT, r"^(?:restart|reboot)(?: the (?:computer|pc))?(?: now)?$");
-re!(SUSPEND, r"^(?:suspend|go to sleep|sleep)(?: the (?:computer|pc))?(?: now)?$");
-re!(CLOSE_WINDOW, r"^close (?:this |the |that |my )?(?:window|app)$");
-re!(LOCK, r"^lock(?: (?:the|my))?(?: (?:screen|computer|session|desktop|pc))?$");
-re!(VOL_UP, r"^(?:turn (?:it |the volume )?up|volume up|louder|raise (?:the )?volume|increase (?:the )?volume)$");
-re!(VOL_DOWN, r"^(?:turn (?:it |the volume )?down|volume down|quieter|softer|lower (?:the )?volume|decrease (?:the )?volume)$");
-re!(MUTE, r"^(?:mute|unmute)(?: (?:the )?(?:sound|audio|volume|speakers))?$");
-re!(BRIGHT_UP, r"^(?:brightness up|brighter|(?:raise|increase) (?:the )?brightness|(?:make )?(?:the )?screen brighter)$");
-re!(BRIGHT_DOWN, r"^(?:brightness down|dimmer|darker|(?:lower|decrease|dim) (?:the )?(?:brightness|screen)|(?:make )?(?:the )?screen darker)$");
-re!(PLAY, r"^(?:play|pause|resume|stop)(?: (?:the )?(?:music|media|song|track|playback|video))?$|^play pause$");
-re!(NEXT, r"^(?:next|skip)(?: (?:the )?(?:song|track))?$|^skip (?:this )?(?:song|track)$");
+re!(
+    YES,
+    r"^(?:yes|yeah|yep|yup|sure|do it|go ahead|ok|okay|confirm|correct)$"
+);
+re!(
+    NO,
+    r"^(?:no|nope|cancel|don't|do not|never mind|nevermind|stop)$"
+);
+re!(
+    HUSH,
+    r"^(?:stop (?:talking|speaking|reading)|be quiet|quiet|shut up|hush|silence)$"
+);
+re!(
+    RECORD,
+    r"^(?:start |begin |make )?(?:a )?(?:recording|record(?:ing)?(?: a)? (?:voice )?(?:memo|note)|voice memo|record)$"
+);
+re!(
+    RECORD_STOP,
+    r"^(?:stop|end|finish) (?:the )?(?:recording|memo|voice memo)$"
+);
+re!(
+    STOP_TIMERS,
+    r"^(?:stop|cancel|clear|end) (?:all )?(?:the |my )?timers?$"
+);
+re!(
+    POMODORO,
+    r"^(?:start |begin )?(?:a )?pomodoro(?: (?:session|timer))?(?: (?:called|named|for) (?P<label>.+))?$"
+);
+re!(
+    FOCUS,
+    r"^(?:start |begin )?(?:a )?focus(?: session| block| time| mode)?(?: for (?P<dur>.+))?$"
+);
+re!(
+    TIMER_A,
+    r"^(?:set |start |make |create )?(?:a |an )?(?:new )?(?:timer|countdown)(?: for| of)? (?P<dur>.+?)(?: (?:called|named|labell?ed|for) (?P<label>.+))?$"
+);
+re!(
+    TIMER_B,
+    r"^(?:set |start |make |create )?(?:a |an )?(?P<dur>.+?) (?:timer|countdown)(?: (?:called|named|labell?ed|for) (?P<label>.+))?$"
+);
+re!(
+    REMIND,
+    r"^remind me (?:in|after) (?P<dur>.+?) to (?P<label>.+)$"
+);
+re!(
+    DND_ON,
+    r"^(?:(?:turn|switch|put) on |enable |start |activate )(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:mute|silence|hold) (?:the )?notifications$"
+);
+re!(
+    DND_OFF,
+    r"^(?:(?:turn|switch) off |disable |stop |end |deactivate )(?:do not disturb|dnd|silent mode|quiet mode)$|^(?:do not disturb|dnd|silent mode|quiet mode) off$|^(?:turn |switch )?(?:do not disturb|dnd) off$|^(?:unmute|show|allow) (?:the )?notifications$"
+);
+re!(
+    LOGOUT,
+    r"^(?:log out|log me out|sign out|end (?:the|my) session)$"
+);
+re!(
+    POWEROFF,
+    r"^(?:shut down|shutdown|power off|turn off the (?:computer|pc))(?: the computer| now)?$"
+);
+re!(
+    REBOOT,
+    r"^(?:restart|reboot)(?: the (?:computer|pc))?(?: now)?$"
+);
+re!(
+    SUSPEND,
+    r"^(?:suspend|go to sleep|sleep)(?: the (?:computer|pc))?(?: now)?$"
+);
+re!(
+    CLOSE_WINDOW,
+    r"^close (?:this |the |that |my )?(?:window|app)$"
+);
+re!(
+    LOCK,
+    r"^lock(?: (?:the|my))?(?: (?:screen|computer|session|desktop|pc))?$"
+);
+re!(
+    VOL_UP,
+    r"^(?:turn (?:it |the volume )?up|volume up|louder|raise (?:the )?volume|increase (?:the )?volume)$"
+);
+re!(
+    VOL_DOWN,
+    r"^(?:turn (?:it |the volume )?down|volume down|quieter|softer|lower (?:the )?volume|decrease (?:the )?volume)$"
+);
+re!(
+    MUTE,
+    r"^(?:mute|unmute)(?: (?:the )?(?:sound|audio|volume|speakers))?$"
+);
+re!(
+    BRIGHT_UP,
+    r"^(?:brightness up|brighter|(?:raise|increase) (?:the )?brightness|(?:make )?(?:the )?screen brighter)$"
+);
+re!(
+    BRIGHT_DOWN,
+    r"^(?:brightness down|dimmer|darker|(?:lower|decrease|dim) (?:the )?(?:brightness|screen)|(?:make )?(?:the )?screen darker)$"
+);
+re!(
+    PLAY,
+    r"^(?:play|pause|resume|stop)(?: (?:the )?(?:music|media|song|track|playback|video))?$|^play pause$"
+);
+re!(
+    NEXT,
+    r"^(?:next|skip)(?: (?:the )?(?:song|track))?$|^skip (?:this )?(?:song|track)$"
+);
 re!(PREV, r"^(?:previous|last|go back)(?: (?:song|track))?$");
-re!(WALL, r"^(?:next|another|new|change(?: the)?|switch(?: the)?) wallpaper$|^change (?:the )?background$");
-re!(TASK, r"^(?:add (?:a )?(?:task|to ?do)|new (?:task|to ?do)|to ?do|task|remind me to)(?: to)? (?P<text>.+)$");
-re!(TASK_B, r"^add (?P<text>.+) to (?:my |the )?(?:tasks|task list|to ?do(?: list)?|list)$");
-re!(NOTE, r"^(?:(?:take|make|add|write) (?:a )?note|new note|note)(?: that)? (?P<text>.+)$");
-re!(SEARCH, r"^(?:search(?: for)?|find|look up|look for) (?P<q>.+)$");
-re!(ASK, r"^(?:ask(?: the)?(?: ai)?|hey ai|question|ai) (?P<q>.+)$");
+re!(
+    WALL,
+    r"^(?:next|another|new|change(?: the)?|switch(?: the)?) wallpaper$|^change (?:the )?background$"
+);
+re!(
+    TASK,
+    r"^(?:add (?:a )?(?:task|to ?do)|new (?:task|to ?do)|to ?do|task|remind me to)(?: to)? (?P<text>.+)$"
+);
+re!(
+    TASK_B,
+    r"^add (?P<text>.+) to (?:my |the )?(?:tasks|task list|to ?do(?: list)?|list)$"
+);
+re!(
+    NOTE,
+    r"^(?:(?:take|make|add|write) (?:a )?note|new note|note)(?: that)? (?P<text>.+)$"
+);
+re!(
+    SEARCH,
+    r"^(?:search(?: for)?|find|look up|look for) (?P<q>.+)$"
+);
+re!(
+    ASK,
+    r"^(?:ask(?: the)?(?: ai)?|hey ai|question|ai) (?P<q>.+)$"
+);
 re!(TYPE, r"^(?:type|write|dictate|insert) (?P<t>.+)$");
-re!(OPEN, r"^(?:open|launch|start|run|show me) (?:the |my |up )?(?P<app>.+?)(?: app(?:lication)?)?$");
-re!(CAL, r"^(?:add |create |make |put |schedule |new )?(?:an? )?(?:calendar entry|calendar event|event|appointment|meeting|entry in (?:my |the )?calendar)(?: for| called| named| about)? (?P<rest>.+)$");
+re!(
+    OPEN,
+    r"^(?:open|launch|start|run|show me) (?:the |my |up )?(?P<app>.+?)(?: app(?:lication)?)?$"
+);
+re!(
+    CAL,
+    r"^(?:add |create |make |put |schedule |new )?(?:an? )?(?:calendar entry|calendar event|event|appointment|meeting|entry in (?:my |the )?calendar)(?: for| called| named| about)? (?P<rest>.+)$"
+);
 
 fn parse_en(s: &str, today: NaiveDate) -> Option<Intent> {
     if YES.is_match(s) {
@@ -344,8 +446,26 @@ pub fn span(secs: u64) -> String {
 }
 
 const ONES: [&str; 20] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-    "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
 ];
 const TENS: [&str; 10] = [
     "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
@@ -454,7 +574,10 @@ fn split_digits(w: &str) -> (Option<f64>, &str) {
     (w[..end].parse().ok(), &w[end..])
 }
 
-re!(AT_TIME, r"\b(?:at )?(?P<h>\d{1,2})(?::(?P<m>\d{2}))?(?: ?(?P<ap>am|pm|a m|p m|o'clock))?\b");
+re!(
+    AT_TIME,
+    r"\b(?:at )?(?P<h>\d{1,2})(?::(?P<m>\d{2}))?(?: ?(?P<ap>am|pm|a m|p m|o'clock))?\b"
+);
 const WEEKDAYS: [(&str, Weekday); 7] = [
     ("monday", Weekday::Mon),
     ("tuesday", Weekday::Tue),
@@ -466,7 +589,8 @@ const WEEKDAYS: [(&str, Weekday); 7] = [
 ];
 
 fn next_weekday(today: NaiveDate, wd: Weekday) -> NaiveDate {
-    let ahead = (7 + wd.num_days_from_monday() as i64 - today.weekday().num_days_from_monday() as i64) % 7;
+    let ahead =
+        (7 + wd.num_days_from_monday() as i64 - today.weekday().num_days_from_monday() as i64) % 7;
     today + Duration::days(if ahead == 0 { 7 } else { ahead })
 }
 
@@ -474,14 +598,23 @@ fn next_weekday(today: NaiveDate, wd: Weekday) -> NaiveDate {
 fn calendar_en(rest: &str, today: NaiveDate) -> Intent {
     let mut words = format!(" {rest} ");
     let mut day: Option<NaiveDate> = None;
-    for (w, d) in [(" today ", 0), (" tonight ", 0), (" tomorrow ", 1), (" day after tomorrow ", 2)] {
+    for (w, d) in [
+        (" today ", 0),
+        (" tonight ", 0),
+        (" tomorrow ", 1),
+        (" day after tomorrow ", 2),
+    ] {
         if words.contains(w) {
             day = Some(today + Duration::days(d));
             words = words.replace(w, " ");
         }
     }
     for (name, wd) in WEEKDAYS {
-        for form in [format!(" on {name} "), format!(" next {name} "), format!(" {name} ")] {
+        for form in [
+            format!(" on {name} "),
+            format!(" next {name} "),
+            format!(" {name} "),
+        ] {
             if words.contains(&form) {
                 day = Some(next_weekday(today, wd));
                 words = words.replace(&form, " ");
@@ -528,40 +661,106 @@ fn calendar_en(rest: &str, today: NaiveDate) -> Intent {
 
 // ---- Japanese
 
-re!(JA_YES, r"^(?:はい|うん|ええ|お願い(?:します)?|実行(?:して)?|オッケー|いいよ|そう)$");
-re!(JA_NO, r"^(?:いいえ|いや|やめて|やめる|キャンセル|だめ|いらない|ストップ)$");
-re!(JA_HUSH, r"^(?:黙って|静かに|読み上げを?(?:止めて|やめて)|話すのを?やめて)$");
-re!(JA_REC_STOP, r"^(?:録音|ボイスメモ)を?(?:止めて|停止|終了|やめて)$");
-re!(JA_REC, r"^(?:録音|ボイスメモ)(?:を)?(?:開始|して|始めて|スタート)?$");
-re!(JA_STOP_TIMERS, r"^(?:全部の|すべての)?タイマーを?(?:止めて|停止|キャンセル|消して)$");
+re!(
+    JA_YES,
+    r"^(?:はい|うん|ええ|お願い(?:します)?|実行(?:して)?|オッケー|いいよ|そう)$"
+);
+re!(
+    JA_NO,
+    r"^(?:いいえ|いや|やめて|やめる|キャンセル|だめ|いらない|ストップ)$"
+);
+re!(
+    JA_HUSH,
+    r"^(?:黙って|静かに|読み上げを?(?:止めて|やめて)|話すのを?やめて)$"
+);
+re!(
+    JA_REC_STOP,
+    r"^(?:録音|ボイスメモ)を?(?:止めて|停止|終了|やめて)$"
+);
+re!(
+    JA_REC,
+    r"^(?:録音|ボイスメモ)(?:を)?(?:開始|して|始めて|スタート)?$"
+);
+re!(
+    JA_STOP_TIMERS,
+    r"^(?:全部の|すべての)?タイマーを?(?:止めて|停止|キャンセル|消して)$"
+);
 re!(JA_POMO, r"^ポモドーロ(?:を)?(?:開始|始めて|スタート)?$");
-re!(JA_FOCUS, r"^(?:(?P<dur>.+?)(?:の|間)?)?集中(?:タイム|時間|モード)?(?:を)?(?:開始|始めて|スタート)?$");
-re!(JA_TIMER_A, r"^(?P<dur>[0-9０-９一二三四五六七八九十百半]+.*?)(?:の)?タイマー(?:を)?(?:セット|設定|かけて|お願い|して|開始|スタート)?(?:して)?$");
-re!(JA_TIMER_B, r"^タイマー(?:を)?(?P<dur>.+?)(?:で|に)?(?:セット|設定|かけて|お願い|して|開始|スタート)?(?:して)?$");
-re!(JA_DND_OFF, r"^(?:おやすみモード|集中モード|サイレントモード|通知オフ)を?(?:オフ|解除|切って|やめて|終了)(?:にして|して)?$|^通知を?(?:オン|戻して)(?:にして|して)?$");
-re!(JA_DND_ON, r"^(?:おやすみモード|集中モード|サイレントモード)(?:を)?(?:オン|開始|つけて|にして)?(?:にして)?$|^通知を?(?:オフ|切って|止めて)(?:にして)?$");
+re!(
+    JA_FOCUS,
+    r"^(?:(?P<dur>.+?)(?:の|間)?)?集中(?:タイム|時間|モード)?(?:を)?(?:開始|始めて|スタート)?$"
+);
+re!(
+    JA_TIMER_A,
+    r"^(?P<dur>[0-9０-９一二三四五六七八九十百半]+.*?)(?:の)?タイマー(?:を)?(?:セット|設定|かけて|お願い|して|開始|スタート)?(?:して)?$"
+);
+re!(
+    JA_TIMER_B,
+    r"^タイマー(?:を)?(?P<dur>.+?)(?:で|に)?(?:セット|設定|かけて|お願い|して|開始|スタート)?(?:して)?$"
+);
+re!(
+    JA_DND_OFF,
+    r"^(?:おやすみモード|集中モード|サイレントモード|通知オフ)を?(?:オフ|解除|切って|やめて|終了)(?:にして|して)?$|^通知を?(?:オン|戻して)(?:にして|して)?$"
+);
+re!(
+    JA_DND_ON,
+    r"^(?:おやすみモード|集中モード|サイレントモード)(?:を)?(?:オン|開始|つけて|にして)?(?:にして)?$|^通知を?(?:オフ|切って|止めて)(?:にして)?$"
+);
 re!(JA_LOGOUT, r"^ログアウト(?:して)?$");
-re!(JA_POWEROFF, r"^(?:シャットダウン|電源を切って|電源オフ)(?:して)?$");
+re!(
+    JA_POWEROFF,
+    r"^(?:シャットダウン|電源を切って|電源オフ)(?:して)?$"
+);
 re!(JA_REBOOT, r"^再起動(?:して)?$");
 re!(JA_SUSPEND, r"^(?:スリープ|サスペンド)(?:して)?$");
 re!(JA_CLOSE, r"^(?:この)?ウィンドウを?閉じて$");
 re!(JA_LOCK, r"^(?:画面|パソコン|PC)?を?ロック(?:して)?$");
-re!(JA_VOL_UP, r"^(?:音量|ボリューム)を?(?:上げて|大きく(?:して)?|アップ)$");
-re!(JA_VOL_DOWN, r"^(?:音量|ボリューム)を?(?:下げて|小さく(?:して)?|ダウン)$");
+re!(
+    JA_VOL_UP,
+    r"^(?:音量|ボリューム)を?(?:上げて|大きく(?:して)?|アップ)$"
+);
+re!(
+    JA_VOL_DOWN,
+    r"^(?:音量|ボリューム)を?(?:下げて|小さく(?:して)?|ダウン)$"
+);
 re!(JA_MUTE, r"^(?:ミュート|消音)(?:して|解除)?$");
-re!(JA_BRIGHT_UP, r"^(?:画面を?)?(?:明るく(?:して)?|明るさを?上げて)$");
-re!(JA_BRIGHT_DOWN, r"^(?:画面を?)?(?:暗く(?:して)?|明るさを?下げて)$");
+re!(
+    JA_BRIGHT_UP,
+    r"^(?:画面を?)?(?:明るく(?:して)?|明るさを?上げて)$"
+);
+re!(
+    JA_BRIGHT_DOWN,
+    r"^(?:画面を?)?(?:暗く(?:して)?|明るさを?下げて)$"
+);
 re!(JA_PLAY, r"^(?:音楽を?)?(?:再生|一時停止|停止)(?:して)?$");
-re!(JA_NEXT, r"^次の?(?:曲|トラック)?(?:へ|に)?(?:スキップ)?$|^(?:曲を)?スキップ(?:して)?$");
+re!(
+    JA_NEXT,
+    r"^次の?(?:曲|トラック)?(?:へ|に)?(?:スキップ)?$|^(?:曲を)?スキップ(?:して)?$"
+);
 re!(JA_PREV, r"^前の?(?:曲|トラック)(?:へ|に)?$");
 re!(JA_WALL, r"^壁紙を?(?:変えて|次に(?:して)?|変更(?:して)?)$");
-re!(JA_TASK, r"^(?P<text>.+?)を(?:タスク|やること|todo)(?:リスト)?に追加(?:して)?$|^(?:タスク|やること)(?:を追加|追加)?[:：]?(?P<text2>.+)$");
-re!(JA_NOTE, r"^メモ(?:して|を追加)?[:：]?(?P<text>.+)$|^(?P<text2>.+?)(?:と|を)メモ(?:して)?$");
+re!(
+    JA_TASK,
+    r"^(?P<text>.+?)を(?:タスク|やること|todo)(?:リスト)?に追加(?:して)?$|^(?:タスク|やること)(?:を追加|追加)?[:：]?(?P<text2>.+)$"
+);
+re!(
+    JA_NOTE,
+    r"^メモ(?:して|を追加)?[:：]?(?P<text>.+)$|^(?P<text2>.+?)(?:と|を)メモ(?:して)?$"
+);
 re!(JA_SEARCH, r"^(?P<q>.+?)を?(?:検索|調べて|探して)(?:して)?$");
-re!(JA_ASK, r"^(?:ai|AI|エーアイ)に(?:質問|聞いて)?[:：]?(?P<q>.+)$|^質問[:：]?(?P<q2>.+)$");
+re!(
+    JA_ASK,
+    r"^(?:ai|AI|エーアイ)に(?:質問|聞いて)?[:：]?(?P<q>.+)$|^質問[:：]?(?P<q2>.+)$"
+);
 re!(JA_TYPE, r"^(?P<t>.+?)(?:と)?(?:入力|タイプ)(?:して)?$");
-re!(JA_OPEN, r"^(?P<app>.+?)を?(?:開いて|起動して|開く|起動|立ち上げて|開けて)$");
-re!(JA_CAL, r"^(?P<rest>.+?)を?(?:カレンダーに(?:追加|登録|入れて)|予定に(?:追加|入れて)|予定を(?:追加|入れて))(?:して)?$");
+re!(
+    JA_OPEN,
+    r"^(?P<app>.+?)を?(?:開いて|起動して|開く|起動|立ち上げて|開けて)$"
+);
+re!(
+    JA_CAL,
+    r"^(?P<rest>.+?)を?(?:カレンダーに(?:追加|登録|入れて)|予定に(?:追加|入れて)|予定を(?:追加|入れて))(?:して)?$"
+);
 
 fn parse_ja(s: &str, today: NaiveDate) -> Option<Intent> {
     let s = s.trim_end_matches("ください").trim_end_matches("下さい");
@@ -681,7 +880,9 @@ fn parse_ja(s: &str, today: NaiveDate) -> Option<Intent> {
         ));
     }
     if let Some(c) = JA_ASK.captures(s) {
-        return Some(Intent::Ask(c.name("q").or(c.name("q2"))?.as_str().to_string()));
+        return Some(Intent::Ask(
+            c.name("q").or(c.name("q2"))?.as_str().to_string(),
+        ));
     }
     if let Some(c) = JA_SEARCH.captures(s) {
         let q = c["q"].to_string();
@@ -712,7 +913,12 @@ fn number_ja(s: &str) -> Option<u64> {
     if let Ok(n) = ascii.parse() {
         return Some(n);
     }
-    let digit = |c: char| "〇一二三四五六七八九".chars().position(|d| d == c).map(|i| i as u64);
+    let digit = |c: char| {
+        "〇一二三四五六七八九"
+            .chars()
+            .position(|d| d == c)
+            .map(|i| i as u64)
+    };
     let (mut total, mut cur) = (0u64, 0u64);
     let mut any = false;
     for c in ascii.chars() {
@@ -735,7 +941,11 @@ fn number_ja(s: &str) -> Option<u64> {
 
 /// "5分", "五分", "1時間半", "1時間30分", "30秒", "２分半".
 pub fn duration_ja(text: &str) -> Option<u64> {
-    let t = text.trim().trim_end_matches('間').trim_end_matches("ぐらい").trim_end_matches("くらい");
+    let t = text
+        .trim()
+        .trim_end_matches('間')
+        .trim_end_matches("ぐらい")
+        .trim_end_matches("くらい");
     let mut total = 0u64;
     let mut num = String::new();
     let mut last_unit = 0u64;
@@ -781,7 +991,14 @@ pub fn duration_ja(text: &str) -> Option<u64> {
 fn calendar_ja(rest: &str, today: NaiveDate) -> Intent {
     let mut s = rest.to_string();
     let mut day = None;
-    for (w, d) in [("明後日", 2), ("あさって", 2), ("明日", 1), ("あした", 1), ("今日", 0), ("きょう", 0)] {
+    for (w, d) in [
+        ("明後日", 2),
+        ("あさって", 2),
+        ("明日", 1),
+        ("あした", 1),
+        ("今日", 0),
+        ("きょう", 0),
+    ] {
         if s.contains(w) {
             day = Some(today + Duration::days(d));
             s = s.replace(w, "");
@@ -850,7 +1067,10 @@ pub fn from_catalogue<'a>(text: &str, rows: &'a [(String, String)]) -> Option<&'
         if l.is_empty() {
             continue;
         }
-        let lw: Vec<&str> = l.split_whitespace().filter(|w| w.len() > 2 || w.chars().any(is_cjk)).collect();
+        let lw: Vec<&str> = l
+            .split_whitespace()
+            .filter(|w| w.len() > 2 || w.chars().any(is_cjk))
+            .collect();
         let hit = if l.chars().any(is_cjk) {
             n.contains(&l)
         } else {
@@ -860,7 +1080,7 @@ pub fn from_catalogue<'a>(text: &str, rows: &'a [(String, String)]) -> Option<&'
             best.push((id, lw.len().max(1)));
         }
     }
-    best.sort_by(|a, b| b.1.cmp(&a.1));
+    best.sort_by_key(|a| std::cmp::Reverse(a.1));
     match best.as_slice() {
         [] => None,
         [one] => Some(one.0),
@@ -910,32 +1130,71 @@ mod tests {
 
     #[test]
     fn timers() {
-        assert_eq!(act("Set a timer for five minutes."), ("timer.start".into(), json!({"minutes": 5})));
-        assert_eq!(act("timer 10 minutes"), ("timer.start".into(), json!({"minutes": 10})));
-        assert_eq!(act("Please start a 25 minute timer"), ("timer.start".into(), json!({"minutes": 25})));
-        assert_eq!(act("timer for 90 seconds"), ("timer.start".into(), json!({"seconds": 90})));
+        assert_eq!(
+            act("Set a timer for five minutes."),
+            ("timer.start".into(), json!({"minutes": 5}))
+        );
+        assert_eq!(
+            act("timer 10 minutes"),
+            ("timer.start".into(), json!({"minutes": 10}))
+        );
+        assert_eq!(
+            act("Please start a 25 minute timer"),
+            ("timer.start".into(), json!({"minutes": 25}))
+        );
+        assert_eq!(
+            act("timer for 90 seconds"),
+            ("timer.start".into(), json!({"seconds": 90}))
+        );
         assert_eq!(
             act("set a timer for 3 minutes called tea"),
             ("timer.start".into(), json!({"minutes": 3, "label": "tea"}))
         );
         assert_eq!(
             act("remind me in 10 minutes to check the oven"),
-            ("timer.start".into(), json!({"minutes": 10, "label": "check the oven"}))
+            (
+                "timer.start".into(),
+                json!({"minutes": 10, "label": "check the oven"})
+            )
         );
-        assert_eq!(act("5分のタイマー"), ("timer.start".into(), json!({"minutes": 5})));
-        assert_eq!(act("タイマーを3分でセットして"), ("timer.start".into(), json!({"minutes": 3})));
-        assert_eq!(act("十分タイマーお願いします"), ("timer.start".into(), json!({"minutes": 10})));
+        assert_eq!(
+            act("5分のタイマー"),
+            ("timer.start".into(), json!({"minutes": 5}))
+        );
+        assert_eq!(
+            act("タイマーを3分でセットして"),
+            ("timer.start".into(), json!({"minutes": 3}))
+        );
+        assert_eq!(
+            act("十分タイマーお願いします"),
+            ("timer.start".into(), json!({"minutes": 10}))
+        );
         assert_eq!(act("stop all timers").0, "timer.stop_all");
-        assert_eq!(act("focus for 50 minutes"), ("timer.focus".into(), json!({"minutes": 50})));
+        assert_eq!(
+            act("focus for 50 minutes"),
+            ("timer.focus".into(), json!({"minutes": 50}))
+        );
         assert_eq!(act("start a pomodoro").0, "timer.pomodoro.start");
     }
 
     #[test]
     fn the_desk() {
-        assert_eq!(act("Do not disturb on"), ("notify.dnd".into(), json!({"on": true})));
-        assert_eq!(act("turn off do not disturb"), ("notify.dnd".into(), json!({"on": false})));
-        assert_eq!(act("おやすみモードをオン"), ("notify.dnd".into(), json!({"on": true})));
-        assert_eq!(act("おやすみモードを解除して"), ("notify.dnd".into(), json!({"on": false})));
+        assert_eq!(
+            act("Do not disturb on"),
+            ("notify.dnd".into(), json!({"on": true}))
+        );
+        assert_eq!(
+            act("turn off do not disturb"),
+            ("notify.dnd".into(), json!({"on": false}))
+        );
+        assert_eq!(
+            act("おやすみモードをオン"),
+            ("notify.dnd".into(), json!({"on": true}))
+        );
+        assert_eq!(
+            act("おやすみモードを解除して"),
+            ("notify.dnd".into(), json!({"on": false}))
+        );
         assert_eq!(act("Lock the screen").0, "session.lock");
         assert_eq!(act("画面をロックして").0, "session.lock");
         assert_eq!(act("log out").0, "session.logout");
@@ -948,20 +1207,50 @@ mod tests {
         assert_eq!(act("next song").0, "media.next");
         assert_eq!(act("pause the music").0, "media.play_pause");
         assert_eq!(act("next wallpaper").0, "wallpaper.next");
-        assert_eq!(act("add a task buy milk"), ("tasks.add".into(), json!({"text": "buy milk"})));
-        assert_eq!(act("add buy milk to my list"), ("tasks.add".into(), json!({"text": "buy milk"})));
-        assert_eq!(act("牛乳を買うをタスクに追加して"), ("tasks.add".into(), json!({"text": "牛乳を買う"})));
-        assert_eq!(act("note the wifi password is on the fridge").0, "tasks.notes.add");
-        assert_eq!(act("search for rust lifetimes"), ("launcher.open".into(), json!({"query": "rust lifetimes"})));
+        assert_eq!(
+            act("add a task buy milk"),
+            ("tasks.add".into(), json!({"text": "buy milk"}))
+        );
+        assert_eq!(
+            act("add buy milk to my list"),
+            ("tasks.add".into(), json!({"text": "buy milk"}))
+        );
+        assert_eq!(
+            act("牛乳を買うをタスクに追加して"),
+            ("tasks.add".into(), json!({"text": "牛乳を買う"}))
+        );
+        assert_eq!(
+            act("note the wifi password is on the fridge").0,
+            "tasks.notes.add"
+        );
+        assert_eq!(
+            act("search for rust lifetimes"),
+            ("launcher.open".into(), json!({"query": "rust lifetimes"}))
+        );
     }
 
     #[test]
     fn apps_the_ai_dictation_and_answers() {
-        assert_eq!(parse("Open Firefox.", d()), Some(Intent::App("firefox".into())));
-        assert_eq!(parse("launch the terminal app", d()), Some(Intent::App("terminal".into())));
-        assert_eq!(parse("Firefoxを開いて", d()), Some(Intent::App("firefox".into())));
-        assert_eq!(parse("ask what is a monad", d()), Some(Intent::Ask("what is a monad".into())));
-        assert_eq!(parse("type hello world", d()), Some(Intent::Dictate("hello world".into())));
+        assert_eq!(
+            parse("Open Firefox.", d()),
+            Some(Intent::App("firefox".into()))
+        );
+        assert_eq!(
+            parse("launch the terminal app", d()),
+            Some(Intent::App("terminal".into()))
+        );
+        assert_eq!(
+            parse("Firefoxを開いて", d()),
+            Some(Intent::App("firefox".into()))
+        );
+        assert_eq!(
+            parse("ask what is a monad", d()),
+            Some(Intent::Ask("what is a monad".into()))
+        );
+        assert_eq!(
+            parse("type hello world", d()),
+            Some(Intent::Dictate("hello world".into()))
+        );
         assert_eq!(parse("Yes.", d()), Some(Intent::Yes));
         assert_eq!(parse("no", d()), Some(Intent::No));
         assert_eq!(parse("はい", d()), Some(Intent::Yes));
@@ -1012,12 +1301,21 @@ mod tests {
     fn the_catalogue_takes_a_clear_label_only() {
         let rows = vec![
             ("idle.lock_now".to_string(), "Lock now".to_string()),
-            ("notify.dismiss".to_string(), "Dismiss notifications".to_string()),
+            (
+                "notify.dismiss".to_string(),
+                "Dismiss notifications".to_string(),
+            ),
             ("settings.open".to_string(), "Open Settings".to_string()),
             ("appearance.open".to_string(), "Open appearance".to_string()),
         ];
-        assert_eq!(from_catalogue("please dismiss the notifications", &rows), Some("notify.dismiss"));
-        assert_eq!(from_catalogue("open settings", &rows), Some("settings.open"));
+        assert_eq!(
+            from_catalogue("please dismiss the notifications", &rows),
+            Some("notify.dismiss")
+        );
+        assert_eq!(
+            from_catalogue("open settings", &rows),
+            Some("settings.open")
+        );
         assert_eq!(from_catalogue("open", &rows), None);
         assert_eq!(from_catalogue("make me a sandwich", &rows), None);
     }

@@ -417,30 +417,35 @@ impl Shared {
         if let Some(system) = args["system"].as_str().filter(|s| !s.trim().is_empty()) {
             p.system = system.to_string();
         }
-        let unavailable = |(reason, _): (&'static str, String)| ActionError::Unavailable(reason.into());
+        let unavailable =
+            |(reason, _): (&'static str, String)| ActionError::Unavailable(reason.into());
         let key = key_of(e, &p).await.map_err(unavailable)?;
         let model = model_of(e, &p).await.map_err(unavailable)?;
         let req = p.chat_request(&model, &[("user".to_string(), prompt)], key.as_ref());
-        let mut lines = e
-            .deps
-            .http
-            .stream(req)
-            .await
-            .map_err(|err| ActionError::Unavailable(provider::describe(p.format, &err).0.into()))?;
+        let mut lines =
+            e.deps.http.stream(req).await.map_err(|err| {
+                ActionError::Unavailable(provider::describe(p.format, &err).0.into())
+            })?;
         let mut parser = Parser::new(p.format);
         let mut grow = Grow::default();
         'read: while let Some(line) = lines.recv().await {
-            let line = line.map_err(|err| ActionError::Unavailable(provider::describe(p.format, &err).0.into()))?;
+            let line = line.map_err(|err| {
+                ActionError::Unavailable(provider::describe(p.format, &err).0.into())
+            })?;
             for ev in parser.line(&line) {
                 match &ev {
                     Event::Done => break 'read,
-                    Event::Error(_) => return Err(ActionError::Unavailable("mod-ai.error.provider".into())),
+                    Event::Error(_) => {
+                        return Err(ActionError::Unavailable("mod-ai.error.provider".into()));
+                    }
                     _ => grow.push(&ev),
                 }
             }
         }
         grow.close();
-        Ok(Some(json!({"text": blocks::without_think(&grow.text).trim(), "model": model})))
+        Ok(Some(
+            json!({"text": blocks::without_think(&grow.text).trim(), "model": model}),
+        ))
     }
 }
 

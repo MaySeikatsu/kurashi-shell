@@ -39,7 +39,11 @@ impl Recording {
             duration_ms: v["duration_ms"].as_u64().unwrap_or(0),
             peaks: v["peaks"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|p| p.as_u64().map(|p| p.min(100) as u8)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|p| p.as_u64().map(|p| p.min(100) as u8))
+                        .collect()
+                })
                 .unwrap_or_default(),
             transcript: v["transcript"].as_str().unwrap_or_default().to_string(),
             bytes,
@@ -142,10 +146,10 @@ impl Library {
 
     /// A fresh id for a recording started at `now_ms` (local time).
     pub fn new_id(&self, now_ms: i64) -> String {
-        let base = Local
-            .timestamp_millis_opt(now_ms)
-            .single()
-            .map_or_else(|| "recording".into(), |t| t.format("%Y%m%d-%H%M%S").to_string());
+        let base = Local.timestamp_millis_opt(now_ms).single().map_or_else(
+            || "recording".into(),
+            |t| t.format("%Y%m%d-%H%M%S").to_string(),
+        );
         let mut id = base.clone();
         let mut n = 2;
         while self.wav(&id).exists() || self.list.iter().any(|r| r.id == id) {
@@ -168,7 +172,11 @@ impl Library {
         rec.bytes = crate::models::size(&self.wav(&rec.id));
         self.save(&rec)?;
         self.list.retain(|r| r.id != rec.id);
-        let at = self.list.iter().position(|r| r.created_ms <= rec.created_ms).unwrap_or(self.list.len());
+        let at = self
+            .list
+            .iter()
+            .position(|r| r.created_ms <= rec.created_ms)
+            .unwrap_or(self.list.len());
         self.list.insert(at, rec);
         Ok(())
     }
@@ -192,7 +200,12 @@ impl Library {
 
     /// Keeps `[start_ms, end_ms)` of the recording; its waveform and length follow. The transcript is dropped (it
     /// speaks for audio that may be gone).
-    pub fn trim(&mut self, id: &str, start_ms: u64, end_ms: u64) -> Result<Recording, &'static str> {
+    pub fn trim(
+        &mut self,
+        id: &str,
+        start_ms: u64,
+        end_ms: u64,
+    ) -> Result<Recording, &'static str> {
         let path = self.wav(id);
         let pcm = audio::read_wav_file(&path).ok_or("mod-voice.error.recording_gone")?;
         let a = audio::samples_of(start_ms).min(pcm.len());
@@ -201,7 +214,8 @@ impl Library {
             return Err("mod-voice.error.trim_short");
         }
         let kept = &pcm[a..b];
-        let mut w = audio::WavWriter::create(&path.with_extension("trim")).map_err(|_| "mod-voice.error.disk")?;
+        let mut w = audio::WavWriter::create(&path.with_extension("trim"))
+            .map_err(|_| "mod-voice.error.disk")?;
         w.write(kept).map_err(|_| "mod-voice.error.disk")?;
         w.finish().map_err(|_| "mod-voice.error.disk")?;
         std::fs::rename(path.with_extension("trim"), &path).map_err(|_| "mod-voice.error.disk")?;
@@ -231,7 +245,12 @@ impl Library {
             return Vec::new();
         }
         let cut = now_ms - (keep_days as i64) * 86_400_000;
-        let old: Vec<String> = self.list.iter().filter(|r| r.created_ms < cut).map(|r| r.id.clone()).collect();
+        let old: Vec<String> = self
+            .list
+            .iter()
+            .filter(|r| r.created_ms < cut)
+            .map(|r| r.id.clone())
+            .collect();
         for id in &old {
             self.delete(id);
         }
@@ -272,15 +291,38 @@ mod tests {
         let mut lib = Library::open(root.clone());
         record(&mut lib, "a", 1000, 1);
         record(&mut lib, "b", 2000, 2);
-        assert_eq!(std::fs::metadata(&root).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(std::fs::metadata(lib.wav("a")).unwrap().permissions().mode() & 0o777, 0o600);
-        assert_eq!(std::fs::metadata(root.join("a.json")).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            std::fs::metadata(lib.wav("a"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        assert_eq!(
+            std::fs::metadata(root.join("a.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
         lib.rename("a", "  Groceries  ").unwrap();
         lib.set_transcript("a", "milk, eggs").unwrap();
         let again = Library::open(root);
-        assert_eq!(again.list.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["b", "a"]);
+        assert_eq!(
+            again.list.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            vec!["b", "a"]
+        );
         let a = again.get("a").unwrap();
-        assert_eq!((a.title.as_str(), a.transcript.as_str(), a.duration_ms), ("Groceries", "milk, eggs", 1000));
+        assert_eq!(
+            (a.title.as_str(), a.transcript.as_str(), a.duration_ms),
+            ("Groceries", "milk, eggs", 1000)
+        );
         assert!(a.bytes > 0);
     }
 
@@ -293,11 +335,17 @@ mod tests {
         let r = lib.trim("a", 500, 2000).unwrap();
         assert_eq!(r.duration_ms, 1500);
         assert!(r.transcript.is_empty());
-        assert_eq!(audio::read_wav_file(&lib.wav("a")).unwrap().len(), audio::samples_of(1500));
+        assert_eq!(
+            audio::read_wav_file(&lib.wav("a")).unwrap().len(),
+            audio::samples_of(1500)
+        );
         assert_eq!(lib.trim("a", 0, 100), Err("mod-voice.error.trim_short"));
         record(&mut lib, "old", 500, 0);
         record(&mut lib, "new", 500, 10 * 86_400_000);
-        assert_eq!(lib.retain(5, 10 * 86_400_000), vec!["a".to_string(), "old".to_string()]);
+        assert_eq!(
+            lib.retain(5, 10 * 86_400_000),
+            vec!["a".to_string(), "old".to_string()]
+        );
         assert!(!lib.wav("old").exists());
         assert!(lib.delete("new"));
         assert!(lib.list.is_empty());

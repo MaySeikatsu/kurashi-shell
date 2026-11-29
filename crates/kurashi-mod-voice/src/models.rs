@@ -13,15 +13,51 @@ pub struct Model {
 
 /// The models offered, small to large (sizes of Hugging Face's `ggerganov/whisper.cpp` files).
 pub const MODELS: &[Model] = &[
-    Model { id: "tiny", mb: 75, english: false },
-    Model { id: "tiny.en", mb: 75, english: true },
-    Model { id: "base", mb: 142, english: false },
-    Model { id: "base.en", mb: 142, english: true },
-    Model { id: "small", mb: 466, english: false },
-    Model { id: "small.en", mb: 466, english: true },
-    Model { id: "medium", mb: 1500, english: false },
-    Model { id: "large-v3-turbo-q5_0", mb: 547, english: false },
-    Model { id: "large-v3-turbo", mb: 1620, english: false },
+    Model {
+        id: "tiny",
+        mb: 75,
+        english: false,
+    },
+    Model {
+        id: "tiny.en",
+        mb: 75,
+        english: true,
+    },
+    Model {
+        id: "base",
+        mb: 142,
+        english: false,
+    },
+    Model {
+        id: "base.en",
+        mb: 142,
+        english: true,
+    },
+    Model {
+        id: "small",
+        mb: 466,
+        english: false,
+    },
+    Model {
+        id: "small.en",
+        mb: 466,
+        english: true,
+    },
+    Model {
+        id: "medium",
+        mb: 1500,
+        english: false,
+    },
+    Model {
+        id: "large-v3-turbo-q5_0",
+        mb: 547,
+        english: false,
+    },
+    Model {
+        id: "large-v3-turbo",
+        mb: 1620,
+        english: false,
+    },
 ];
 
 pub fn model(id: &str) -> Option<&'static Model> {
@@ -71,7 +107,9 @@ pub fn voice_urls(voice: &str) -> Option<[String; 2]> {
     if region.len() < 2 || name.is_empty() || quality.is_empty() || voice.contains('/') {
         return None;
     }
-    let base = format!("https://huggingface.co/rhasspy/piper-voices/resolve/main/{lang}/{region}/{name}/{quality}/{voice}");
+    let base = format!(
+        "https://huggingface.co/rhasspy/piper-voices/resolve/main/{lang}/{region}/{name}/{quality}/{voice}"
+    );
     Some([format!("{base}.onnx"), format!("{base}.onnx.json")])
 }
 
@@ -99,13 +137,28 @@ mod tests {
     #[test]
     fn paths_and_urls() {
         let d = Path::new("/d");
-        assert_eq!(model_file(d, "base"), PathBuf::from("/d/models/ggml-base.bin"));
-        assert_eq!(model_path(d, "base", "/nix/store/x-ggml.bin"), PathBuf::from("/nix/store/x-ggml.bin"));
-        assert_eq!(model_url("tiny.en"), "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin");
-        assert_eq!(voice_path(d, "en_US-lessac-medium"), PathBuf::from("/d/voices/en_US-lessac-medium.onnx"));
+        assert_eq!(
+            model_file(d, "base"),
+            PathBuf::from("/d/models/ggml-base.bin")
+        );
+        assert_eq!(
+            model_path(d, "base", "/nix/store/x-ggml.bin"),
+            PathBuf::from("/nix/store/x-ggml.bin")
+        );
+        assert_eq!(
+            model_url("tiny.en"),
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin"
+        );
+        assert_eq!(
+            voice_path(d, "en_US-lessac-medium"),
+            PathBuf::from("/d/voices/en_US-lessac-medium.onnx")
+        );
         assert_eq!(voice_path(d, "/m/v.onnx"), PathBuf::from("/m/v.onnx"));
         let [onnx, json] = voice_urls("en_US-lessac-medium").unwrap();
-        assert_eq!(onnx, "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx");
+        assert_eq!(
+            onnx,
+            "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+        );
         assert!(json.ends_with(".onnx.json"));
         assert!(voice_urls("nonsense").is_none());
         assert!(model("base").is_some() && model("huge").is_none());
@@ -115,7 +168,11 @@ mod tests {
     fn a_voice_says_its_rate() {
         let dir = tempfile::tempdir().unwrap();
         let onnx = dir.path().join("v.onnx");
-        std::fs::write(dir.path().join("v.onnx.json"), r#"{"audio": {"sample_rate": 16000}}"#).unwrap();
+        std::fs::write(
+            dir.path().join("v.onnx.json"),
+            r#"{"audio": {"sample_rate": 16000}}"#,
+        )
+        .unwrap();
         assert_eq!(voice_rate(&onnx), 16000);
         assert_eq!(voice_rate(&dir.path().join("none.onnx")), 22050);
     }

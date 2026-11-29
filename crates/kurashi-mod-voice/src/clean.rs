@@ -44,10 +44,28 @@ impl Style {
 pub fn style_for_app(app: &str) -> Option<Style> {
     let a = app.to_lowercase();
     const CODE: &[&str] = &[
-        "foot", "kitty", "alacritty", "wezterm", "ghostty", "konsole", "terminal", "xterm", "code", "codium",
-        "zed", "nvim", "neovide", "emacs", "helix", "jetbrains", "kate", "qs-terminal",
+        "foot",
+        "kitty",
+        "alacritty",
+        "wezterm",
+        "ghostty",
+        "konsole",
+        "terminal",
+        "xterm",
+        "code",
+        "codium",
+        "zed",
+        "nvim",
+        "neovide",
+        "emacs",
+        "helix",
+        "jetbrains",
+        "kate",
+        "qs-terminal",
     ];
-    const MESSAGE: &[&str] = &["discord", "slack", "telegram", "signal", "element", "whatsapp", "vesktop", "teams"];
+    const MESSAGE: &[&str] = &[
+        "discord", "slack", "telegram", "signal", "element", "whatsapp", "vesktop", "teams",
+    ];
     if CODE.iter().any(|c| a.contains(c)) {
         return Some(Style::Code);
     }
@@ -58,10 +76,12 @@ pub fn style_for_app(app: &str) -> Option<Style> {
 }
 
 static FILLERS_EN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:^|\s|,)(?:um+|uh+|uhm+|erm*|er|ah+|hmm+|mhm|you know,|i mean,)(?:,|\s|$)").unwrap()
+    Regex::new(r"(?i)(?:^|\s|,)(?:um+|uh+|uhm+|erm*|er|ah+|hmm+|mhm|you know,|i mean,)(?:,|\s|$)")
+        .unwrap()
 });
-static FILLERS_JA: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:えーと|えっと|えー|あのー|あの、|うーん|まあ、|なんか、)").unwrap());
+static FILLERS_JA: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:えーと|えっと|えー|あのー|あの、|うーん|まあ、|なんか、)").unwrap()
+});
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]+").unwrap());
 static SPACE_BEFORE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r" +([,.;:!?])").unwrap());
 
@@ -93,7 +113,9 @@ pub struct Snippet {
 
 /// The local cleanup of `text` for `style`.
 pub fn local(text: &str, style: Style, snippets: &[Snippet]) -> String {
-    let ja = text.chars().any(|c| matches!(c as u32, 0x3040..=0x30ff | 0x4e00..=0x9fff));
+    let ja = text
+        .chars()
+        .any(|c| matches!(c as u32, 0x3040..=0x30ff | 0x4e00..=0x9fff));
     let mut s = format!(" {} ", text.trim());
     // Fillers, twice so that "um, uh," goes in one call.
     for _ in 0..2 {
@@ -120,7 +142,9 @@ pub fn local(text: &str, style: Style, snippets: &[Snippet]) -> String {
     s = SPACE_BEFORE.replace_all(&s, "$1").to_string();
     let lines: Vec<String> = s.split('\n').map(|l| l.trim().to_string()).collect();
     let mut s = lines.join("\n");
-    s = s.trim_matches(|c: char| c == ' ' || c == ',' || c == '、').to_string();
+    s = s
+        .trim_matches(|c: char| c == ' ' || c == ',' || c == '、')
+        .to_string();
     if s.is_empty() {
         return s;
     }
@@ -164,9 +188,18 @@ fn undouble(s: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     for w in s.split(' ') {
         if let Some(prev) = out.last() {
-            let a = prev.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-            let b = w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-            if !a.is_empty() && a == b && a != "had" && a != "that" && !a.chars().all(|c| c.is_ascii_digit()) {
+            let a = prev
+                .trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase();
+            let b = w
+                .trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase();
+            if !a.is_empty()
+                && a == b
+                && a != "had"
+                && a != "that"
+                && !a.chars().all(|c| c.is_ascii_digit())
+            {
                 continue;
             }
         }
@@ -182,7 +215,9 @@ pub fn ai_system(style: Style) -> String {
         Style::Formal => "Make it formal and polished, as for work email.",
         Style::Casual => "Keep it casual and relaxed.",
         Style::Message => "Make it a short chat message: casual, no full stop at the end.",
-        Style::Code => "This goes into a terminal or code editor: keep commands, names and symbols exactly; no prose.",
+        Style::Code => {
+            "This goes into a terminal or code editor: keep commands, names and symbols exactly; no prose."
+        }
     };
     format!(
         "You clean up dictated text. Remove filler words, stutters and false starts; when the speaker corrects \
@@ -196,7 +231,8 @@ pub fn ai_system(style: Style) -> String {
 pub fn for_speech(text: &str, max: usize) -> String {
     static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)```.*?```").unwrap());
     static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").unwrap());
-    static MARKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#+\s*|[*_`>]|^\s*[-+]\s+").unwrap());
+    static MARKS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)^#+\s*|[*_`>]|^\s*[-+]\s+").unwrap());
     let s = CODE.replace_all(text, " ");
     let s = LINK.replace_all(&s, "$1");
     let s = MARKS.replace_all(&s, "");
@@ -217,17 +253,38 @@ mod tests {
 
     #[test]
     fn fillers_and_stumbles_go() {
-        assert_eq!(local("um so I I think we should uh ship it", Style::Plain, &[]), "So I think we should ship it.");
-        assert_eq!(local("Um, hello, uh, world", Style::Plain, &[]), "Hello, world.");
-        assert_eq!(local("えーと、明日は休みです", Style::Plain, &[]), "明日は休みです。");
-        assert_eq!(local("we had had enough", Style::Plain, &[]), "We had had enough.");
+        assert_eq!(
+            local("um so I I think we should uh ship it", Style::Plain, &[]),
+            "So I think we should ship it."
+        );
+        assert_eq!(
+            local("Um, hello, uh, world", Style::Plain, &[]),
+            "Hello, world."
+        );
+        assert_eq!(
+            local("えーと、明日は休みです", Style::Plain, &[]),
+            "明日は休みです。"
+        );
+        assert_eq!(
+            local("we had had enough", Style::Plain, &[]),
+            "We had had enough."
+        );
     }
 
     #[test]
     fn spoken_punctuation() {
-        assert_eq!(local("hello there new line second line", Style::Plain, &[]), "Hello there\nsecond line.");
-        assert_eq!(local("is it done question mark", Style::Plain, &[]), "Is it done?");
-        assert_eq!(local("first new paragraph second", Style::Plain, &[]), "First\n\nsecond.");
+        assert_eq!(
+            local("hello there new line second line", Style::Plain, &[]),
+            "Hello there\nsecond line."
+        );
+        assert_eq!(
+            local("is it done question mark", Style::Plain, &[]),
+            "Is it done?"
+        );
+        assert_eq!(
+            local("first new paragraph second", Style::Plain, &[]),
+            "First\n\nsecond."
+        );
     }
 
     #[test]
@@ -236,19 +293,34 @@ mod tests {
         assert_eq!(local("see you soon.", Style::Message, &[]), "See you soon");
         assert_eq!(local("see you soon", Style::Formal, &[]), "See you soon.");
         assert_eq!(style_for_app("foot"), Some(Style::Code));
-        assert_eq!(style_for_app("com.discordapp.Discord"), Some(Style::Message));
+        assert_eq!(
+            style_for_app("com.discordapp.Discord"),
+            Some(Style::Message)
+        );
         assert_eq!(style_for_app("firefox"), None);
     }
 
     #[test]
     fn snippets_expand() {
-        let sn = [Snippet { say: "my email".into(), text: "mia@example.org".into() }];
-        assert_eq!(local("send it to my email", Style::Plain, &sn), "Send it to mia@example.org.");
+        let sn = [Snippet {
+            say: "my email".into(),
+            text: "mia@example.org".into(),
+        }];
+        assert_eq!(
+            local("send it to my email", Style::Plain, &sn),
+            "Send it to mia@example.org."
+        );
     }
 
     #[test]
     fn speech_text() {
-        assert_eq!(for_speech("# Title\n**Bold** and [a link](http://x).\n```\ncode\n```", 100), "Title Bold and a link.");
+        assert_eq!(
+            for_speech(
+                "# Title\n**Bold** and [a link](http://x).\n```\ncode\n```",
+                100
+            ),
+            "Title Bold and a link."
+        );
         assert_eq!(for_speech("One. Two three four five.", 12), "One.");
     }
 }

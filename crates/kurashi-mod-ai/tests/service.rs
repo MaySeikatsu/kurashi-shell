@@ -834,15 +834,27 @@ async fn a_one_shot_answer_is_kept_nowhere() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(v, json!({"text": "Send it to Tom.", "model": "llama3.2:latest"}));
+    assert_eq!(
+        v,
+        json!({"text": "Send it to Tom.", "model": "llama3.2:latest"})
+    );
     let body: Value = serde_json::from_str(fake.last().body.as_deref().unwrap()).unwrap();
     assert_eq!(
         body["messages"][0],
         json!({"role": "system", "content": "Clean up dictated text."})
     );
-    assert_eq!(body["messages"][1]["content"], "um send it to mia no to tom");
-    let d = r.until("the document", |d| d.get("current").is_some()).await;
-    assert_eq!(d["current"], json!({"messages": []}), "nothing joined a conversation");
+    assert_eq!(
+        body["messages"][1]["content"],
+        "um send it to mia no to tom"
+    );
+    let d = r
+        .until("the document", |d| d.get("current").is_some())
+        .await;
+    assert_eq!(
+        d["current"],
+        json!({"messages": []}),
+        "nothing joined a conversation"
+    );
     assert_eq!(d["conversations"], json!([]));
     assert_eq!(
         r.act("ai.complete", json!({"prompt": " "})).await,

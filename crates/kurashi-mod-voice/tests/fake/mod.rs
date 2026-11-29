@@ -14,8 +14,8 @@ use kurashi_mod_api::{ActionError, BoxFuture, ReachClass, Reachable, Settings, V
 use kurashi_mod_voice::audio::{self, LEVEL_SAMPLES};
 use kurashi_mod_voice::engine::{Deps, Shared};
 use kurashi_mod_voice::io::{
-    Abort, Capture, Delivery, Fail, Fetch, Machine, Mic, Playback, Programs, Recognizer, Speakers, SttRequest, Synth,
-    Typist,
+    Abort, Capture, Delivery, Fail, Fetch, Machine, Mic, Playback, Programs, Recognizer, Speakers,
+    SttRequest, Synth, Typist,
 };
 use kurashi_mod_voice::programs::CloudCfg;
 use kurashi_mod_voice::shell::Shell;
@@ -113,7 +113,10 @@ pub struct FakeTypist {
 impl Typist for FakeTypist {
     fn deliver(&self, how: Delivery, text: String) -> BoxFuture<Result<(), Fail>> {
         let r = if how == Delivery::Type && self.refuse_typing.load(Ordering::SeqCst) {
-            Err(Fail::new("mod-voice.error.typing", "wtype: Compositor does not support the virtual keyboard protocol"))
+            Err(Fail::new(
+                "mod-voice.error.typing",
+                "wtype: Compositor does not support the virtual keyboard protocol",
+            ))
         } else {
             self.got.lock().unwrap().push((how, text));
             Ok(())
@@ -187,7 +190,12 @@ pub struct FakeFetch {
 }
 
 impl Fetch for FakeFetch {
-    fn fetch(&self, url: String, dest: PathBuf, progress: watch::Sender<(u64, u64)>) -> BoxFuture<Result<(), Fail>> {
+    fn fetch(
+        &self,
+        url: String,
+        dest: PathBuf,
+        progress: watch::Sender<(u64, u64)>,
+    ) -> BoxFuture<Result<(), Fail>> {
         self.urls.lock().unwrap().push(url);
         let fail = self.fail.load(Ordering::SeqCst);
         Box::pin(async move {
@@ -195,7 +203,10 @@ impl Fetch for FakeFetch {
                 tokio::time::sleep(Duration::from_millis(100)).await;
                 let _ = progress.send((i * 25, 100));
                 if fail && i == 2 {
-                    return Err(Fail::new("mod-voice.error.offline", "the network went away"));
+                    return Err(Fail::new(
+                        "mod-voice.error.offline",
+                        "the network went away",
+                    ));
                 }
             }
             std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
@@ -210,7 +221,17 @@ pub struct FakePrograms(pub Mutex<BTreeSet<String>>);
 impl FakePrograms {
     pub fn all() -> Self {
         Self(Mutex::new(
-            ["pw-record", "pw-cat", "whisper-cli", "wtype", "wl-copy", "piper"].iter().map(|s| s.to_string()).collect(),
+            [
+                "pw-record",
+                "pw-cat",
+                "whisper-cli",
+                "wtype",
+                "wl-copy",
+                "piper",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
         ))
     }
 }
@@ -245,7 +266,11 @@ impl FakeShell {
             .clone()
     }
     pub fn followers(&self, doc: &str) -> usize {
-        self.docs.lock().unwrap().get(doc).map_or(0, |d| d.receiver_count())
+        self.docs
+            .lock()
+            .unwrap()
+            .get(doc)
+            .map_or(0, |d| d.receiver_count())
     }
     /// An action the shell has now, with its class and label; `f` answers it.
     pub fn has(
@@ -269,7 +294,13 @@ impl FakeShell {
         self.has(id, class, &format!("action.{id}"), |_| Ok(None));
     }
     pub fn called(&self, id: &str) -> Vec<Value> {
-        self.calls.lock().unwrap().iter().filter(|(a, _)| a == id).map(|(_, v)| v.clone()).collect()
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(a, _)| a == id)
+            .map(|(_, v)| v.clone())
+            .collect()
     }
 }
 
@@ -278,7 +309,10 @@ impl Shell for FakeShell {
         self.sender(doc).subscribe()
     }
     fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
-        self.calls.lock().unwrap().push((action.into(), args.clone()));
+        self.calls
+            .lock()
+            .unwrap()
+            .push((action.into(), args.clone()));
         let r = match self.handlers.lock().unwrap().get(action) {
             Some(h) => h(&args),
             None => Err(ActionError::Unavailable("mods.uses.unavailable".into())),
@@ -362,7 +396,9 @@ impl Rig {
                 let start = tokio::time::Instant::now();
                 Arc::new(move || 1_764_400_000_000 + start.elapsed().as_millis() as i64)
             },
-            apps: Arc::new(|w: &str| (w == "firefox").then(|| ("firefox.desktop".to_string(), "Firefox".to_string()))),
+            apps: Arc::new(|w: &str| {
+                (w == "firefox").then(|| ("firefox.desktop".to_string(), "Firefox".to_string()))
+            }),
             label: Arc::new(|k: &str| match k {
                 "action.notify.dismiss" => "Dismiss notifications".into(),
                 "action.session.lock" => "Lock".into(),
@@ -397,7 +433,11 @@ impl Rig {
 
     pub fn outcome(&self) -> (String, String) {
         let s = self.s.state.borrow();
-        s.outcome.as_ref().map_or((String::new(), String::new()), |o| (o.kind.into(), o.say.key.clone()))
+        s.outcome
+            .as_ref()
+            .map_or((String::new(), String::new()), |o| {
+                (o.kind.into(), o.say.key.clone())
+            })
     }
 
     /// Lets the engine run until `f` holds (tokio's paused clock moves on by itself while every task waits).
@@ -408,7 +448,11 @@ impl Rig {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        panic!("never: {what} (phase {}, outcome {:?})", self.phase(), self.s.state.borrow().outcome);
+        panic!(
+            "never: {what} (phase {}, outcome {:?})",
+            self.phase(),
+            self.s.state.borrow().outcome
+        );
     }
 
     pub fn set(&self, key: &str, v: Value) {

@@ -50,8 +50,8 @@ fn outcome_json(o: &Outcome) -> Value {
     v
 }
 
-fn pct((got, total): (u64, u64)) -> u64 {
-    if total == 0 { 0 } else { (got * 100 / total).min(100) }
+pub(crate) fn pct((got, total): (u64, u64)) -> u64 {
+    (got * 100).checked_div(total).unwrap_or(0).min(100)
 }
 
 /// The microphone as the core's `svc.audio` says it is.
@@ -67,7 +67,9 @@ pub fn microphone(audio: &Value) -> Value {
             }
             v
         }
-        None if audio["sources"].as_array().is_some_and(|a| a.is_empty()) => json!({"state": "none"}),
+        None if audio["sources"].as_array().is_some_and(|a| a.is_empty()) => {
+            json!({"state": "none"})
+        }
         None => json!({"state": "unknown"}),
     }
 }
@@ -84,7 +86,12 @@ pub fn voice(s: &State, cfg: &Cfg, audio: &Value, label: &dyn Fn(&str) -> String
     if let Some(m) = models::model(&cfg.model) {
         rec["mb"] = json!(m.mb);
     }
-    let fetch_err = |key: &str| s.fetch_error.as_ref().filter(|(k, _)| k == key).map(|(_, f)| f.clone());
+    let fetch_err = |key: &str| {
+        s.fetch_error
+            .as_ref()
+            .filter(|(k, _)| k == key)
+            .map(|(_, f)| f.clone())
+    };
     let rstate = if su.cloud {
         rec["host"] = json!(su.cloud_host);
         "ready"

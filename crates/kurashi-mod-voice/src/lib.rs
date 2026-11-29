@@ -25,7 +25,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use kurashi_mod_api::{FaceSpec, LauncherRow, LauncherSpec, ModCtx, ModError, NativeMod, Publish, Settings};
+use kurashi_mod_api::{
+    FaceSpec, LauncherRow, LauncherSpec, ModCtx, ModError, NativeMod, Publish, Settings,
+};
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 
@@ -121,7 +123,10 @@ fn labels() -> engine::Label {
             }
         }
     }
-    let catalogues: Vec<Texts> = files.iter().map(|f| Texts::load(&root, &locale, f)).collect();
+    let catalogues: Vec<Texts> = files
+        .iter()
+        .map(|f| Texts::load(&root, &locale, f))
+        .collect();
     Arc::new(move |key: &str| {
         for t in &catalogues {
             let s = t.t(key, &[]);
@@ -225,16 +230,29 @@ impl NativeMod for VoiceMod {
                 let face_h = face.clone();
                 Deps {
                     machine: real_machine(cloud.clone()),
-                    shell: Arc::new(shell::CtxShell { follows, calls, reach }),
+                    shell: Arc::new(shell::CtxShell {
+                        follows,
+                        calls,
+                        reach,
+                    }),
                     settings: ctx.settings().clone(),
                     data: kurashi_mod_kit::history::data_dir("voice"),
                     cache: std::env::var_os("XDG_CACHE_HOME")
                         .filter(|v| !v.is_empty())
                         .map(PathBuf::from)
-                        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cache"))
+                        .unwrap_or_else(|| {
+                            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                                .join(".cache")
+                        })
                         .join("kurashi")
                         .join("voice"),
-                    face: Arc::new(move |r| if r == 0 { face_h.clear() } else { face_h.raise(r) }),
+                    face: Arc::new(move |r| {
+                        if r == 0 {
+                            face_h.clear()
+                        } else {
+                            face_h.raise(r)
+                        }
+                    }),
                     clock: Arc::new(system_clock_ms),
                     apps: Arc::new(find_app),
                     label: label.clone(),
@@ -245,20 +263,28 @@ impl NativeMod for VoiceMod {
         let shared = Shared::new(deps);
         let texts = Texts::from_env(TEXTS);
         let (s, l) = (shared.clone(), label.clone());
-        ctx.service("voice", serde_json::json!({"available": true, "phase": "idle", "loading": true}), move |p, st| {
-            run_voice(s.clone(), l.clone(), p, st)
-        })?;
+        ctx.service(
+            "voice",
+            serde_json::json!({"available": true, "phase": "idle", "loading": true}),
+            move |p, st| run_voice(s.clone(), l.clone(), p, st),
+        )?;
         let s = shared.clone();
-        ctx.service("voice.recordings", serde_json::json!({"available": true, "list": [], "loading": true}), move |p, st| {
-            run_recordings(s.clone(), p, st)
-        })?;
+        ctx.service(
+            "voice.recordings",
+            serde_json::json!({"available": true, "list": [], "loading": true}),
+            move |p, st| run_recordings(s.clone(), p, st),
+        )?;
         actions::register(ctx, &shared, texts.clone())?;
         let (s, settings) = (shared.clone(), ctx.settings().clone());
         let prefix_settings = settings.clone();
         ctx.launcher(
             "voice",
             LauncherSpec {
-                prefix: Arc::new(move || prefix_settings.text("launcher_prefix").filter(|p| !p.trim().is_empty())),
+                prefix: Arc::new(move || {
+                    prefix_settings
+                        .text("launcher_prefix")
+                        .filter(|p| !p.trim().is_empty())
+                }),
                 query: Arc::new(move |q| launcher_rows(&s, &texts, q)),
             },
         )?;
@@ -278,9 +304,17 @@ fn launcher_rows(s: &Shared, texts: &Texts, q: &str) -> Vec<LauncherRow> {
         .take(6)
         .map(|r| {
             let when = chrono::DateTime::from_timestamp_millis(r.created_ms)
-                .map(|t| t.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
+                .map(|t| {
+                    t.with_timezone(&chrono::Local)
+                        .format("%Y-%m-%d %H:%M")
+                        .to_string()
+                })
                 .unwrap_or_default();
-            let name = if r.title.is_empty() { texts.t("mod-voice.launcher.memo", &[("when", &when)]) } else { r.title.clone() };
+            let name = if r.title.is_empty() {
+                texts.t("mod-voice.launcher.memo", &[("when", &when)])
+            } else {
+                r.title.clone()
+            };
             let secs = r.duration_ms / 1000;
             LauncherRow {
                 key: format!("rec:{}", r.id),
