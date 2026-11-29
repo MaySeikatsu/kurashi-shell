@@ -154,7 +154,8 @@
 # draw = "auto"
 #
 # Start — The modules at the start of the edge (the left, or the top of a side edge), in
-# order. "Other mods' widgets" stands for every mod widget no list names.
+# order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once,
+# and after that the lists are yours.
 #   choices: from `modules` (resolved at runtime) · per-output · since schema v3
 # start = ["sidebar_left", "workspaces", "windows"]
 #
@@ -165,7 +166,7 @@
 # End — The modules at the end of the edge (the right, or the bottom of a side edge), in
 # order.
 #   choices: from `modules` (resolved at runtime) · per-output · since schema v3
-# end = ["volume", "mods", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]
+# end = ["volume", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]
 
 # [edges.bottom]
 #
@@ -192,7 +193,8 @@
 # draw = "auto"
 #
 # Start — The modules at the start of the edge (the left, or the top of a side edge), in
-# order. "Other mods' widgets" stands for every mod widget no list names.
+# order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once,
+# and after that the lists are yours.
 #   choices: from `modules` (resolved at runtime) · per-output · since schema v3
 # start = []
 #
@@ -230,7 +232,8 @@
 # draw = "auto"
 #
 # Start — The modules at the start of the edge (the left, or the top of a side edge), in
-# order. "Other mods' widgets" stands for every mod widget no list names.
+# order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once,
+# and after that the lists are yours.
 #   choices: from `modules` (resolved at runtime) · per-output · since schema v3
 # start = []
 #
@@ -268,7 +271,8 @@
 # draw = "auto"
 #
 # Start — The modules at the start of the edge (the left, or the top of a side edge), in
-# order. "Other mods' widgets" stands for every mod widget no list names.
+# order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once,
+# and after that the lists are yours.
 #   choices: from `modules` (resolved at runtime) · per-output · since schema v3
 # start = []
 #
