@@ -14,8 +14,9 @@ Item {
     required property var theme
     required property var i18n
     id: w
-    property bool vertical: false
+    // Set by the bar (B48): a crowded bar's short form, and a side bar's column.
     property bool compact: false
+    property bool vertical: false
 
     Watch { doc: "mod.voice"; active: w.visible }
     Watch { doc: "mod.voice.recordings"; active: w.visible && w.recording }
@@ -65,7 +66,6 @@ Item {
     }
 
     Row {
-        id: row
         visible: !w.vertical
         anchors.centerIn: parent
         spacing: Theme.xs

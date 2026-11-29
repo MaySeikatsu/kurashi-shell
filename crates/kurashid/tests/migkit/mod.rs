@@ -36,3 +36,20 @@ pub fn migrated(src: &str, keys: &[&str]) -> (String, Vec<serde_json::Value>) {
     let _ = std::fs::remove_dir_all(&root);
     (out, values)
 }
+
+/// The file after the store opened (and migrated) it, as a table (the mod-move migrations v8, v9).
+#[allow(dead_code)] // (not every migration test reads the file as a table)
+pub fn migrated_table(src: &str) -> toml::Table {
+    let (out, _) = migrated(src, &[]);
+    out.parse().unwrap_or_else(|e| panic!("{e}: {out}"))
+}
+
+/// A string list of the migrated file (`mods.enabled`, a desk column).
+#[allow(dead_code)]
+pub fn strings(v: &toml::Value) -> Vec<&str> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect()
+}

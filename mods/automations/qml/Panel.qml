@@ -64,16 +64,11 @@ Item {
         return A.put(p.tr("mod-automations-ui.head.counts"), { rules: c.rules || 0, on: c.on || 0, today: c.today || 0 })
     }
 
-    Column {
+    PanelColumn {
         id: body
         width: p.width - Theme.pad - Theme.xs
-        spacing: Theme.pad
-
-        LoadingText {
-            visible: p.d.available !== true
-            loading: visible
-            words: p.tr("mod-automations-ui.loading")
-        }
+        ready: p.d.available === true
+        loadingWords: p.tr("mod-automations-ui.loading")
 
         // ---- What the engine does, in words; Pause and New rule.
         Row {

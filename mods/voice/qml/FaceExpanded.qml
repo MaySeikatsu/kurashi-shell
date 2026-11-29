@@ -131,24 +131,13 @@ FocusScope {
         }
 
         // The mode, before and between turns.
-        Row {
+        ModeRow {
             visible: !fx.recording && fx.phase !== "asking"
-            spacing: Theme.xs
-            Repeater {
-                model: ["dictate", "command", "ask"]
-                delegate: Button {
-                    required property string modelData
-                    icon: modelData === "dictate" ? "keyboard_voice" : modelData === "command" ? "record_voice_over" : "voice_chat"
-                    label: fx.tr("mod-voice.ui.mode." + modelData)
-                    primary: (fx.d.mode || "dictate") === modelData
-                    enabled: !fx.busy
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: label
-                    onClicked: {
-                        if (fx.live) fx.act("voice.cancel")
-                        fx.act("voice.listen", { mode: modelData, target: modelData === "ask" ? "ai" : "window" })
-                    }
-                }
+            chosen: fx.d.mode || "dictate"
+            busy: fx.busy
+            onPicked: function (mode) {
+                if (fx.live) fx.act("voice.cancel")
+                fx.act("voice.listen", { mode: mode, target: mode === "ask" ? "ai" : "window" })
             }
         }
 
@@ -217,14 +206,6 @@ FocusScope {
             font.pixelSize: Theme.fsCaption
             font.family: Theme.fam(text, Theme.families)
         }
-        Text {
-            visible: fx.errorKey !== ""
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: fx.tr(fx.errorKey)
-            color: Theme.error
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
-        }
+        Note { error: true; visible: fx.errorKey !== ""; text: fx.tr(fx.errorKey) }
     }
 }

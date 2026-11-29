@@ -3861,3 +3861,20 @@ pub fn watch(store: Arc<ConfigStore>) -> notify::Result<notify::RecommendedWatch
     });
     Ok(watcher)
 }
+
+/// A store over a fresh directory, for a unit test of a module that reads or holds config (rule 10: the setup was
+/// copied into each such module). `tag` keeps parallel tests apart.
+#[cfg(test)]
+pub(crate) fn test_store(tag: &str) -> (Arc<crate::hub::Hub>, Arc<ConfigStore>) {
+    let root = std::env::temp_dir().join(format!("kurashid-test-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let hub = crate::hub::Hub::new();
+    let s = ConfigStore::open(
+        hub.clone(),
+        kurashi_schema::v1::registry(),
+        kurashi_config::Paths::rooted(&root),
+        kurashi_config::Options::default(),
+    );
+    (hub, s)
+}

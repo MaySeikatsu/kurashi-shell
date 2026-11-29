@@ -18,7 +18,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::audio::{self, LEVEL_SAMPLES, RATE};
 use crate::io::{
-    Abort, Capture, Delivery, Fail, Fetch, Mic, Playback, Programs, Recognizer, Speakers,
+    Abort, Capture, Delivery, Fail, Fetch, Mic, Playback, Programs, Progress, Recognizer, Speakers,
     SttRequest, Synth, Typist,
 };
 
@@ -435,12 +435,7 @@ impl Synth for Piper {
 pub struct Download;
 
 impl Fetch for Download {
-    fn fetch(
-        &self,
-        url: String,
-        dest: PathBuf,
-        progress: watch::Sender<(u64, u64)>,
-    ) -> BoxFuture<Result<(), Fail>> {
+    fn fetch(&self, url: String, dest: PathBuf, progress: Progress) -> BoxFuture<Result<(), Fail>> {
         Box::pin(async move {
             tokio::task::spawn_blocking(move || download(&url, &dest, &progress))
                 .await

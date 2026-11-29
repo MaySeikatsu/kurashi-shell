@@ -92,17 +92,7 @@ mod tests {
     use super::*;
 
     fn store(tag: &str) -> (std::sync::Arc<Hub>, std::sync::Arc<ConfigStore>) {
-        let root = std::env::temp_dir().join(format!("kurashid-caps-{}-{tag}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let hub = Hub::new();
-        let s = ConfigStore::open(
-            hub.clone(),
-            kurashi_schema::v1::registry(),
-            kurashi_config::Paths::rooted(&root),
-            kurashi_config::Options::default(),
-        );
-        (hub, s)
+        crate::config::test_store(&format!("caps-{tag}"))
     }
 
     #[test]

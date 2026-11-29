@@ -19,6 +19,7 @@ ureq = { version = "3", default-features = false, features = ["rustls", "gzip", 
 
 [dev-dependencies]
 tempfile = "3"
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

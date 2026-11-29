@@ -205,12 +205,12 @@ island-face = "a wallpaper has no live activity to show"
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
    Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
-   Tabs, Pill); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
+   Tabs, Pill, Note, PanelColumn); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
    import `qs.components` (the check notes it, BACKLOG I557). W106 (I629, I631): **TextField** is the one-line field (the
    look's `field.form` — box, filled or FieldLine's underline — and caret; `label`, `placeholder`, `secret`, `bad`;
    Return `accepted`, Ctrl+Return `acceptedHard`, `downKey` for a list under it); **Tabs** `{model; current; label(id);
    count(id); form: pill | line}` is a view's tab row (Tab reaches it, Left/Right move and open, Return/Space open,
-   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few.
+   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few; **Note** is the caption line under a view (`error: true` for what went wrong); **PanelColumn** `{ready; loadingWords}` is a panel's body with the loading line until the document is served.
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,

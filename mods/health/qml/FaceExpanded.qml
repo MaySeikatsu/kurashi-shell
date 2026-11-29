@@ -239,14 +239,6 @@ FocusScope {
             Button { label: fx.tr("mod-health.ui.open"); onClicked: Store.act("health.show", { tab: "today" }, function () {}) }
             Button { label: fx.tr("mod-health.action.breath"); onClicked: fx.act("health.breath.start", { pattern: "even", rounds: 6 }) }
         }
-        Text {
-            visible: fx.errorKey !== ""
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: fx.tr(fx.errorKey)
-            color: Theme.error
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
-        }
+        Note { error: true; visible: fx.errorKey !== ""; text: fx.tr(fx.errorKey) }
     }
 }

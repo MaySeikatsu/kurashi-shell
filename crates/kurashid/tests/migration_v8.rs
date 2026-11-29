@@ -3,19 +3,7 @@
 
 mod migkit;
 
-/// The file after the store opened (and migrated) it.
-fn migrated(src: &str) -> toml::Table {
-    let (out, _) = migkit::migrated(src, &[]);
-    out.parse().unwrap_or_else(|e| panic!("{e}: {out}"))
-}
-
-fn strings(v: &toml::Value) -> Vec<&str> {
-    v.as_array()
-        .unwrap()
-        .iter()
-        .filter_map(toml::Value::as_str)
-        .collect()
-}
+use migkit::{migrated_table as migrated, strings};
 
 #[test]
 fn the_weather_card_keeps_its_place_under_the_mods_id() {

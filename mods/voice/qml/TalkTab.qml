@@ -151,21 +151,11 @@ Column {
     }
 
     // ---- The mode.
-    Row {
+    ModeRow {
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Theme.xs
-        Repeater {
-            model: ["dictate", "command", "ask"]
-            delegate: Button {
-                required property string modelData
-                icon: modelData === "dictate" ? "keyboard_voice" : modelData === "command" ? "record_voice_over" : "voice_chat"
-                label: t.tr("mod-voice.ui.mode." + modelData)
-                primary: t.chosen === modelData
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: label + (primary ? ": " + t.tr("mod-voice.ui.tab.open") : "")
-                onClicked: t.chosen = modelData
-            }
-        }
+        chosen: t.chosen
+        openWord: t.tr("mod-voice.ui.tab.open")
+        onPicked: function (mode) { t.chosen = mode }
     }
     Text {
         width: parent.width

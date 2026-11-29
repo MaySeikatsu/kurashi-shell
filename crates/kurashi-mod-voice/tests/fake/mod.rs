@@ -14,8 +14,8 @@ use kurashi_mod_api::{ActionError, BoxFuture, ReachClass, Reachable, Settings, V
 use kurashi_mod_voice::audio::{self, LEVEL_SAMPLES};
 use kurashi_mod_voice::engine::{Deps, Shared};
 use kurashi_mod_voice::io::{
-    Abort, Capture, Delivery, Fail, Fetch, Machine, Mic, Playback, Programs, Recognizer, Speakers,
-    SttRequest, Synth, Typist,
+    Abort, Capture, Delivery, Fail, Fetch, Machine, Mic, Playback, Programs, Progress, Recognizer,
+    Speakers, SttRequest, Synth, Typist,
 };
 use kurashi_mod_voice::programs::CloudCfg;
 use kurashi_mod_voice::shell::Shell;
@@ -190,12 +190,7 @@ pub struct FakeFetch {
 }
 
 impl Fetch for FakeFetch {
-    fn fetch(
-        &self,
-        url: String,
-        dest: PathBuf,
-        progress: watch::Sender<(u64, u64)>,
-    ) -> BoxFuture<Result<(), Fail>> {
+    fn fetch(&self, url: String, dest: PathBuf, progress: Progress) -> BoxFuture<Result<(), Fail>> {
         self.urls.lock().unwrap().push(url);
         let fail = self.fail.load(Ordering::SeqCst);
         Box::pin(async move {
@@ -247,7 +242,8 @@ type Handler = Box<dyn Fn(&Value) -> Result<Option<Value>, ActionError> + Send +
 /// The shell: documents the test sets, the catalogue (id → class, schema), handlers, every call recorded.
 #[derive(Default)]
 pub struct FakeShell {
-    docs: Mutex<BTreeMap<String, watch::Sender<Value>>>,
+    /// The documents, kept by the mods' shared harness (rule 10).
+    docs: Arc<kurashi_testkit::mods::Shell>,
     pub calls: Mutex<Vec<(String, Value)>>,
     handlers: Mutex<BTreeMap<String, Handler>>,
     pub catalogue: Mutex<Vec<Reachable>>,
@@ -255,22 +251,10 @@ pub struct FakeShell {
 
 impl FakeShell {
     pub fn set(&self, doc: &str, v: Value) {
-        self.sender(doc).send_replace(v);
-    }
-    fn sender(&self, doc: &str) -> watch::Sender<Value> {
-        self.docs
-            .lock()
-            .unwrap()
-            .entry(doc.into())
-            .or_insert_with(|| watch::channel(json!({"available": false})).0)
-            .clone()
+        self.docs.set(doc, v);
     }
     pub fn followers(&self, doc: &str) -> usize {
-        self.docs
-            .lock()
-            .unwrap()
-            .get(doc)
-            .map_or(0, |d| d.receiver_count())
+        self.docs.followers(doc)
     }
     /// An action the shell has now, with its class and label; `f` answers it.
     pub fn has(
@@ -306,7 +290,7 @@ impl FakeShell {
 
 impl Shell for FakeShell {
     fn follow(&self, doc: &str) -> watch::Receiver<Value> {
-        self.sender(doc).subscribe()
+        self.docs.sender(doc).subscribe()
     }
     fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
         self.calls

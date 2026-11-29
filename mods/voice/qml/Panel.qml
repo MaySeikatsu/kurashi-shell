@@ -39,16 +39,11 @@ Item {
     // Not ready: the panel opens on Setup, which says what is missing.
     onVisibleChanged: if (visible && d.ready === false && !(d.mic && d.mic.live)) p.tab = "setup"
 
-    Column {
+    PanelColumn {
         id: body
         width: p.width - Theme.pad - Theme.xs
-        spacing: Theme.pad
-
-        LoadingText {
-            visible: p.d.available !== true
-            loading: visible
-            words: p.tr("mod-voice.ui.loading")
-        }
+        ready: p.d.available === true
+        loadingWords: p.tr("mod-voice.ui.loading")
 
         Row {
             visible: p.d.available === true

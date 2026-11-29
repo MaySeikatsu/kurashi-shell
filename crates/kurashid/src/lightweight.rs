@@ -103,17 +103,7 @@ mod tests {
     #[test]
     fn the_hold_turns_the_mode_on_with_its_reason_and_gives_everything_back() {
         use kurashi_core::Source;
-        let root =
-            std::env::temp_dir().join(format!("kurashid-lightweight-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let hub = Hub::new();
-        let s = ConfigStore::open(
-            hub.clone(),
-            kurashi_schema::v1::registry(),
-            kurashi_config::Paths::rooted(&root),
-            kurashi_config::Options::default(),
-        );
+        let (_hub, s) = crate::config::test_store("lightweight");
         let texture = || s.get("theme.texture.kind", None).unwrap();
         let before = texture();
 
@@ -137,6 +127,5 @@ mod tests {
         assert_eq!(s.get("lightweight.on", None).unwrap().value, json!(false));
         let t = texture();
         assert_eq!((t.value, t.source), (before.value, before.source));
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -62,7 +62,7 @@ Column {
             y: Theme.pad
             width: parent.width - 2 * Theme.pad
             spacing: Theme.gap
-            Text {
+            Label {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: {
@@ -70,9 +70,7 @@ Column {
                     var m = (s.d.models || []).filter(function (x) { return x.id === s.consent })[0] || {}
                     return V.put(s.tr("mod-voice.ui.setup.consent"), { model: s.consent, mb: m.mb || 0 })
                 }
-                color: Theme.fg
                 font.pixelSize: Theme.fsLabel
-                font.family: Theme.fam(text, Theme.families)
             }
             Row {
                 spacing: Theme.gap

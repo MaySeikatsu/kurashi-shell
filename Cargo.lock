@@ -1435,6 +1435,7 @@ dependencies = [
  "kurashi-launcher",
  "kurashi-mod-api",
  "kurashi-mod-kit",
+ "kurashi-testkit",
  "regex",
  "serde_json",
  "tempfile",

@@ -102,13 +102,11 @@ pub trait Synth: Send + Sync + 'static {
 }
 
 /// A download to `dest` (resumed from `dest.part`), `progress` = (bytes, total).
+/// A download's progress: bytes got and the whole.
+pub type Progress = watch::Sender<(u64, u64)>;
+
 pub trait Fetch: Send + Sync + 'static {
-    fn fetch(
-        &self,
-        url: String,
-        dest: PathBuf,
-        progress: watch::Sender<(u64, u64)>,
-    ) -> BoxFuture<Result<(), Fail>>;
+    fn fetch(&self, url: String, dest: PathBuf, progress: Progress) -> BoxFuture<Result<(), Fail>>;
 }
 
 /// Whether a program is on the daemon's `PATH`.

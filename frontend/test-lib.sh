@@ -125,6 +125,14 @@ wait_log_quiet() {
 export KIT=$ROOT/tools/testkit
 tk_ipc() { timeout 10 python3 -I "$KIT/ipc.py" "$@"; }
 
+# The head of a suite's config.toml (W55, rule 10): motion off, no idle lock, and a fixed look, so a suite's shots and
+# pixel reads do not depend on the machine's defaults. `tk_quiet_config [style] [scheme]` (sekai, dark by default); the
+# suite appends its own keys after it.
+tk_quiet_config() {
+  printf 'theme.motion.profile = "none"\nidle.enabled = false\ntheme.colors.scheme = "%s"\ntheme.style = "%s"\n' \
+    "${2:-dark}" "${1:-sekai}"
+}
+
 # Nested-niri suites (tools/bench/niri-sandbox.sh as $SB; rule 10, W93): the CLI against the sandbox's daemon, one raw
 # message's first answer, a document's first snapshot, a substring test. A suite that defines its own after sourcing
 # this file keeps its own.

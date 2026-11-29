@@ -86,11 +86,7 @@ dot_px() { grim -t ppm -g "$DOT_GEOM" "$W/dot.ppm" && KIT=$KIT python3 -I "$W/do
 dot_shows() { [ "$(dot_px)" -gt 20 ]; }
 dot_gone() { [ "$(dot_px)" -le 20 ]; }
 
-cat > "$XDG_CONFIG_HOME/kurashi/config.toml" <<'TOML'
-theme.motion.profile = "none"
-idle.enabled = false
-theme.colors.scheme = "dark"
-theme.style = "sekai"
+{ tk_quiet_config; cat <<'TOML'; } > "$XDG_CONFIG_HOME/kurashi/config.toml"
 edges.top.start = ["workspaces"]
 edges.top.center = ["island"]
 edges.top.end = ["mod:voice:voice", "clock"]

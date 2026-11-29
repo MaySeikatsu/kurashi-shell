@@ -31,11 +31,7 @@ rule_is() { is mod.automations "any(r.get('id') == '$1' and ($2) for r in d.get(
 logged() { is mod.automations "any(e.get('rule') == '$1' and e.get('outcome') == '$2' for e in d.get('log', []))"; }
 
 # The config: one rule — while foot has a window, do-not-disturb is on — then the look (motion off, no idle lock).
-cat > "$XDG_CONFIG_HOME/kurashi/config.toml" <<'TOML'
-theme.motion.profile = "none"
-idle.enabled = false
-theme.colors.scheme = "dark"
-theme.style = "sekai"
+{ tk_quiet_config; cat <<'TOML'; } > "$XDG_CONFIG_HOME/kurashi/config.toml"
 edges.top.end = ["clock"]
 
 [[mods.automations.rules]]
