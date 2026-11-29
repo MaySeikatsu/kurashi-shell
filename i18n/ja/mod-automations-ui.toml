@@ -206,3 +206,5 @@
 "mod-automations-ui.fact.time.not_words" = "{value} 以外"
 "mod-automations-ui.fact.weekday.not_words" = "{value}曜以外"
 "mod-automations-ui.fact.month.not_words" = "{value} 以外"
+"mod-automations-ui.glance.name" = "オートメーション"
+"mod-automations-ui.glance.asking" = "{n} 件があなたの返事を待っています"

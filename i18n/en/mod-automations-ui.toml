@@ -206,3 +206,5 @@
 "mod-automations-ui.fact.time.not_words" = "it is not {value}"
 "mod-automations-ui.fact.weekday.not_words" = "it is not {value}"
 "mod-automations-ui.fact.month.not_words" = "it is not {value}"
+"mod-automations-ui.glance.name" = "Automations"
+"mod-automations-ui.glance.asking" = "{n} waiting for your answer"

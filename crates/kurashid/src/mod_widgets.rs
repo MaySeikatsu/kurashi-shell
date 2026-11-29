@@ -5,7 +5,7 @@
 //! replaced by the widgets it showed, at its place. A mod switched on gets its widgets added **once**, after the last mod
 //! widget on a bar (else after the volume, else before the clock, else at the end of the first bar); from then on the
 //! list is the user's — a widget taken out stays out, and Settings lists it as not placed (Shōjiki) with its offer to
-//! pin it. Which mods were offered their place is a record in the state dir, not a setting.
+//! pin it. Which widgets were offered their place is a record in the state dir, not a setting.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -65,7 +65,8 @@ fn spot(edges: &Edges, bars: [bool; 4]) -> (usize, usize, usize) {
     (e, 2, edges[e][2].len())
 }
 
-/// Places the enabled mods' widgets in `edges` and records the mods in `placed`; true when `edges` changed.
+/// Places the enabled mods' widgets in `edges` and records them (`mod:<id>:<widget>`) in `placed`; true when `edges`
+/// changed.
 ///
 /// `first`: no record yet (the first start with this rule). `kept_out`: the user had taken the catch-all out of their
 /// lists, so on that first start the widgets it no longer showed stay where they were (not placed).
@@ -100,20 +101,26 @@ pub fn place(
         for l in edges.iter_mut().flatten() {
             l.retain(|m| m != MODS);
         }
-        placed.extend(enabled.iter().map(|m| m.id.clone()));
+        placed.extend(
+            enabled
+                .iter()
+                .flat_map(|m| m.widgets.iter().map(|w| entry(&m.id, w))),
+        );
         changed = true;
     }
     for m in enabled {
-        if !placed.insert(m.id.clone()) || (first && kept_out) {
-            continue;
-        }
-        let names = named(edges);
-        let missing: Vec<String> = m
+        // Recorded per widget: a mod that gains a widget in an update gets it placed once too.
+        let fresh: Vec<String> = m
             .widgets
             .iter()
             .map(|w| entry(&m.id, w))
-            .filter(|w| !names.contains(w))
+            .filter(|w| placed.insert(w.clone()))
             .collect();
+        if fresh.is_empty() || (first && kept_out) {
+            continue;
+        }
+        let names = named(edges);
+        let missing: Vec<String> = fresh.into_iter().filter(|w| !names.contains(w)).collect();
         if missing.is_empty() {
             continue;
         }
@@ -124,7 +131,7 @@ pub fn place(
     changed
 }
 
-/// The record: the mods whose widgets were offered their place. `None` before the first start with this rule.
+/// The record: the widgets (`mod:<id>:<widget>`) that were offered their place. `None` before the first start with this rule.
 fn read(path: &Path) -> Option<BTreeSet<String>> {
     let text = std::fs::read_to_string(path).ok()?;
     let v: Value = serde_json::from_str(&text).ok()?;
@@ -261,13 +268,14 @@ mod tests {
         assert!(place(&mut e, BARS, &mods, &mut placed, true, false));
         assert_eq!(e[0][2], ["volume", "mod:weather:weather", "clock"]);
         assert_eq!(e[0][0], ["workspaces", "mod:timer:timer"]);
-        assert!(placed.contains("weather") && placed.contains("timer") && !placed.contains("anki"));
+        assert!(placed.contains("mod:weather:weather") && placed.contains("mod:timer:timer"));
+        assert!(!placed.contains("mod:anki:anki"));
     }
 
     #[test]
     fn a_mod_switched_on_is_added_once_then_the_list_is_the_users() {
         let mut e = top(&["volume", "mod:timer:timer", "clock"]);
-        let mut placed: BTreeSet<String> = ["timer".to_string()].into();
+        let mut placed: BTreeSet<String> = ["mod:timer:timer".to_string()].into();
         let mut mods = vec![m("timer", true), m("anki", true)];
         assert!(place(&mut e, BARS, &mods, &mut placed, false, false));
         assert_eq!(
@@ -312,7 +320,20 @@ mod tests {
             true
         ));
         assert_eq!(e[0][2], ["volume", "clock"]);
-        assert!(placed.contains("anki"));
+        assert!(placed.contains("mod:anki:anki"));
+    }
+
+    #[test]
+    fn a_widget_a_mod_gains_in_an_update_is_placed_once() {
+        let mut e = top(&["volume", "mod:timer:timer", "clock"]);
+        let mut placed: BTreeSet<String> = ["mod:timer:timer".to_string()].into();
+        let timer = ModWidgets {
+            id: "timer".into(),
+            enabled: true,
+            widgets: vec!["timer".into(), "pomodoro".into()],
+        };
+        assert!(place(&mut e, BARS, &[timer], &mut placed, false, false));
+        assert_eq!(e[0][2], ["volume", "mod:timer:timer", "mod:timer:pomodoro", "clock"]);
     }
 
     #[test]
@@ -328,7 +349,7 @@ mod tests {
             false,
             false
         ));
-        assert!(placed.contains("anki"));
+        assert!(placed.contains("mod:anki:anki"));
     }
 
     #[test]
@@ -346,7 +367,7 @@ mod tests {
             serde_json::from_value(store.get("edges.top.end", None).unwrap().value).unwrap();
         assert!(end.contains(&"mod:anki:anki".to_string()), "{end:?}");
         assert!(!end.contains(&MODS.to_string()));
-        assert_eq!(read(&record).unwrap(), ["anki".to_string()].into());
+        assert_eq!(read(&record).unwrap(), ["mod:anki:anki".to_string()].into());
         let _ = std::fs::remove_file(&record);
     }
 }
