@@ -1068,6 +1068,15 @@ async fn apps_group_their_processes_and_end_as_one() {
     let ask = e.procs_docs.lock().unwrap().last().unwrap()["ask"].clone();
     assert_eq!(ask["id"], json!("app:firefox"));
     assert_eq!(ask["n"], json!(2));
+    // No app of that name, but a program: its app and the program, so End ends only it.
+    act(&e, "sysmon.app.ask", json!({"app": "isolated"}))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let ask = e.procs_docs.lock().unwrap().last().unwrap()["ask"].clone();
+    assert_eq!(ask["id"], json!("app:firefox"), "{ask}");
+    assert_eq!(ask["program"], json!("Isolated Web Co"));
+    assert_eq!(ask["n"], json!(1));
     act(&e, "sysmon.app.ask", json!({"app": "nothing-like-it"}))
         .await
         .unwrap();

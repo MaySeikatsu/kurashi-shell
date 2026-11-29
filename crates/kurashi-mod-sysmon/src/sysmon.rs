@@ -979,6 +979,38 @@ fn asked(query: &str, groups: &[Group]) -> Value {
     }
 }
 
+/// No app has that name: a program does (`> kill stress` while `stress` runs in a terminal's scope). The question names
+/// the program and its app, and End ends only that program's processes (`program`), never the terminal around it.
+fn asked_program(shared: &Shared, query: &str, scan: &[Row]) -> Value {
+    let q = query.trim().to_lowercase();
+    let keys = shared
+        .grouper
+        .lock()
+        .expect("grouper lock")
+        .keys(&shared.roots, scan);
+    let mut hits: HashMap<(&str, &str), Vec<Row>> = HashMap::new();
+    for (r, k) in scan.iter().zip(&keys) {
+        if names::clean_comm(&r.comm).to_lowercase().starts_with(&q) {
+            hits.entry((k.as_str(), r.comm.as_str()))
+                .or_default()
+                .push(r.clone());
+        }
+    }
+    let Some(((key, comm), mut rows)) = hits
+        .into_iter()
+        .max_by(|a, b| a.1.len().cmp(&b.1.len()).then(b.0.cmp(&a.0)))
+    else {
+        return json!({"query": query});
+    };
+    for r in &mut rows {
+        checked(shared, r);
+    }
+    let reason = doc::group_refusal(&rows, shared.roots.uid, shared.me);
+    let app = apps::name_of(&shared.roots, &shared.apps, key, comm);
+    json!({"query": query, "id": key, "program": comm, "name": names::clean_comm(comm), "app_name": app,
+        "n": rows.len(), "can_end": reason.is_none(), "end_reason": reason})
+}
+
 fn publish_procs(shared: &Shared, publish: &Publish, scan: &[Row], by_mem: bool) -> Value {
     let mut rows = procs::top(&shared.roots, scan.to_vec(), by_mem);
     for row in &mut rows {
@@ -1004,10 +1036,13 @@ fn publish_procs(shared: &Shared, publish: &Publish, scan: &[Row], by_mem: bool)
     let ask = shared.ask.borrow().clone().map(|q| {
         let hit = asked(&q, &groups);
         if hit.get("id").is_some() {
-            hit
-        } else {
-            asked(&q, &groups_of(shared, scan, by_mem, usize::MAX))
+            return hit;
         }
+        let hit = asked(&q, &groups_of(shared, scan, by_mem, usize::MAX));
+        if hit.get("id").is_some() {
+            return hit;
+        }
+        asked_program(shared, &q, scan)
     });
     doc::with_groups(&mut value, &groups, shared.roots.uid, shared.me, ask);
     publish(value.clone());

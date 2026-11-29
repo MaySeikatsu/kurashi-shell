@@ -40,7 +40,7 @@ W=$R/work
 DATA=$R/data
 FIX=$R/fixture
 # The runtime dir is reused by a later run of the same sandbox: nothing of an earlier run is kept.
-rm -rf "$DATA" "$FIX" "$R/xdg" "$R/qs.log" "$R/kurashid.log" "$R/keys.log"
+rm -rf "$DATA" "$FIX" "$R/xdg" "$R/qs.log" "$R/kurashid.log" "$R/keys.log" "$R/kurashi/locked"
 mkdir -p "$W" "$R/kurashi" "$DATA" "$R/xdg/config" "$R/xdg/state" "$R/xdg/data" "$R/xdg/cache"
 cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
 for _ in $(seq 150); do timeout 5 swaymsg -t get_outputs >/dev/null 2>&1 && break; sleep 0.2; done
@@ -225,6 +225,7 @@ start_all() {  # width load settings...
   stop_all
   # (each state from a clean session state: no lock or idle step left by the one before)
   rm -rf "$XDG_STATE_HOME" && mkdir -p "$XDG_STATE_HOME"
+  rm -f "$R/kurashi/locked"
   prep_data "$width"
   rm -rf "$FIX"
   mkdir -p "$FIX"
@@ -360,15 +361,23 @@ open_panel
 press tab tab tab tab tab return tab tab tab tab return
 sleep 1
 shot panel-460-force-confirm
-# End on the culprit's process, answered with Return (the question takes the keyboard on its answer): SIGTERM.
+# End on one program of an app (`> kill isolated`: Firefox's content process, not Firefox), answered with Return — the
+# question holds the keyboard on its answer: SIGTERM to 4102 only. (The row's own End is the refused state's walk below.)
 close_panel
-open_panel
-press tab tab tab tab tab return tab return return
+grim -o HEADLESS-1 "$R/bare.png"
+K act sysmon.app.ask '{"app": "isolated"}' >/dev/null
+sleep 3
+grim -o HEADLESS-1 "$R/open.png"
+at=$(card_title_at || true)
+[ -n "$at" ] && read -r FOCUS_X FOCUS_Y <<< "$at"
+focus_card
+shot panel-460-kill-program
+press return
 sleep 2
-if signals | grep -q '^4101 TERM$'; then
-  echo "signal: 4101 TERM recorded (End on the culprit)"
+if signals | grep -q '^4102 TERM$' && ! signals | grep -q '^4101 '; then
+  echo "signal: 4102 TERM recorded (End on one program of the app), 4101 untouched"
 else
-  finding "End on the culprit recorded no TERM: $(signals | tr '\n' ' ')"
+  finding "End on the program recorded no TERM for 4102 alone: $(signals | tr '\n' ' ')"
 fi
 close_panel
 stop_all
@@ -436,8 +445,8 @@ at=$(card_title_at || true)
 [ -n "$at" ] && read -r FOCUS_X FOCUS_Y <<< "$at"
 focus_card
 shot panel-460-kill-ask
-# Pause, Settings, the two sort pills, then the question's End.
-press tab tab tab tab tab return
+# The question holds the keyboard on its answer: Return ends the app.
+press return
 sleep 2
 if signals | grep -q '^4101 TERM$' && signals | grep -q '^4102 TERM$'; then
   echo "signal: > kill fire ended Firefox as one app (4101 and 4102 TERM)"
