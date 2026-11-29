@@ -276,12 +276,12 @@ impl Enable {
             settings,
             values,
             shell: self.shell,
-            tasks: Vec::new(),
+            tasks: Tasks::default(),
         };
         if self.start_jobs {
             for i in 0..e.jobs.len() {
                 let task = e.start_job(i);
-                e.tasks.push(task);
+                e.tasks.0.push(task);
             }
         }
         e
@@ -302,12 +302,16 @@ pub struct Enabled {
     pub settings: Settings,
     pub values: watch::Sender<Values>,
     pub shell: Arc<Shell>,
-    tasks: Vec<JoinHandle<()>>,
+    tasks: Tasks,
 }
 
-impl Drop for Enabled {
+/// The jobs [`Enable::start_jobs`] started: they end with the [`Enabled`].
+#[derive(Default)]
+struct Tasks(Vec<JoinHandle<()>>);
+
+impl Drop for Tasks {
     fn drop(&mut self) {
-        for t in &self.tasks {
+        for t in &self.0 {
             t.abort();
         }
     }
@@ -352,6 +356,22 @@ impl Enabled {
         });
     }
 
+    /// A subscriber of document `mod.<id>`: its service runs (with [`Enabled::feed`]) while the subscriber is held.
+    pub fn subscribe(&self, id: &str) -> Subscriber {
+        self.subscribe_with(id, self.feed())
+    }
+
+    /// A subscriber of document `mod.<id>` whose service gets `settings`.
+    pub fn subscribe_with(&self, id: &str, settings: Settings) -> Subscriber {
+        let seen = Arc::new(watch::Sender::new(Vec::new()));
+        let into = seen.clone();
+        let publish: Publish = Arc::new(move |v| into.send_modify(|all| all.push(v)));
+        Subscriber {
+            task: tokio::spawn(self.service(id)(publish, settings)),
+            seen,
+        }
+    }
+
     /// Document `mod.<id>` as a subscriber sees it after [`settle`]: its service runs, its last publish is read.
     pub async fn doc(&self, id: &str) -> Value {
         self.doc_after(id, settle()).await
@@ -359,13 +379,9 @@ impl Enabled {
 
     /// Document `mod.<id>` as a subscriber sees it once `wait` is over.
     pub async fn doc_after(&self, id: &str, wait: impl Future<Output = ()>) -> Value {
-        let last = Arc::new(Mutex::new(Value::Null));
-        let slot = last.clone();
-        let publish: Publish = Arc::new(move |v| *slot.lock().unwrap() = v);
-        let task = tokio::spawn(self.service(id)(publish, self.settings.clone()));
+        let sub = self.subscribe_with(id, self.settings.clone());
         wait.await;
-        task.abort();
-        let doc = last.lock().unwrap().clone();
+        let doc = sub.last();
         assert_ne!(
             doc,
             Value::Null,
@@ -427,6 +443,58 @@ impl Enabled {
                 _ => None,
             })
             .collect()
+    }
+}
+
+/// A subscriber of a mod's document ([`Enabled::subscribe`]): every publish, kept; the service ends when it is dropped.
+pub struct Subscriber {
+    seen: Arc<watch::Sender<Vec<Value>>>,
+    task: JoinHandle<()>,
+}
+
+impl Drop for Subscriber {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl Subscriber {
+    /// The document as last published (`null` before the first publish).
+    pub fn last(&self) -> Value {
+        self.seen.borrow().last().cloned().unwrap_or(Value::Null)
+    }
+
+    /// Every publish, oldest first.
+    pub fn all(&self) -> Vec<Value> {
+        self.seen.borrow().clone()
+    }
+
+    /// How often the service published.
+    pub fn count(&self) -> usize {
+        self.seen.borrow().len()
+    }
+
+    /// Whether the service ends within `d`, without a panic (as it does when its settings feed ends: the mod is
+    /// disabled).
+    pub async fn ends_within(mut self, d: Duration) -> bool {
+        matches!(tokio::time::timeout(d, &mut self.task).await, Ok(Ok(())))
+    }
+
+    /// Waits until the last published document satisfies `ok` (five seconds at most), and returns it.
+    pub async fn until(&self, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
+        let mut rx = self.seen.subscribe();
+        let found = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let Some(v) = rx.borrow_and_update().last().filter(|v| ok(v)) {
+                    return v.clone();
+                }
+                if rx.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        })
+        .await;
+        found.unwrap_or_else(|_| panic!("{what}: last document {:#}", self.last()))
     }
 }
 
