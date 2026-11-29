@@ -128,6 +128,8 @@ CROP="860,44 840x316"
 # act_settled <must> <action…>: the action, then the panel's region changes (a first open makes its view first: I192)
 # and settles. must = 0: a scrubbed open may hold the shape inside the bar's strip, where the region does not change.
 changed() { [ "$(screen_hash "$CROP")" != "$1" ]; }
+region_changed() { [ "$(screen_hash "$1")" != "$2" ]; }   # <crop> <hash before>
+
 act_settled() {
   local must=$1 before; shift
   before=$(screen_hash "$CROP")
@@ -347,7 +349,10 @@ if [ -n "$LANDINGS" ]; then
     for p in 0.9 0.97 1; do
       log=$R/qs-landing-$form-$sfc-$p.log
       start_fe "$log" KURASHI_MOTION_SCRUB="$p"
-      open_sfc "$sfc"; sleep 1.2; wait_settled 8 0.8 "$(crop_of "$sfc")"
+      # (the surface is on screen first — a loaded machine drew none in 1.2 s — then still)
+      h0=$(screen_hash "$(crop_of "$sfc")")
+      open_sfc "$sfc"; wait_until 10 region_changed "$(crop_of "$sfc")" "$h0" || true
+      sleep 1.2; wait_settled 8 0.8 "$(crop_of "$sfc")"
       grim -g "$(crop_of "$sfc")" "$FO/landing-$form-$sfc-$p.png"
       close_sfc "$sfc"; sleep 0.4
       form_errors "$log"
