@@ -509,7 +509,10 @@ Scope {
                     // K171: a column a bind or an action toggled out takes the keyboard at once (on demand it had none on niri,
                     // and the typing went to the window behind); its click-away closes it and gives the keys back. One that
                     // came out on hover or is pinned waits for a click, so a pointer at the edge never takes the app's keys.
-                    WlrLayershell.keyboardFocus: col.toggledHere && !col.pinned ? WlrKeyboardFocus.Exclusive
+                    // (A column with Settings docked in it leaves the keyboard to that dock, another process's layer, which
+                    // takes it outright then: settings/components/DockHost.qml. Two layers that grab it would fight.)
+                    WlrLayershell.keyboardFocus: col.toggledHere && !col.pinned && sb.sections.indexOf("settings") < 0
+                        ? WlrKeyboardFocus.Exclusive
                         : col.wanted ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
                     mask: Region {
                         item: catchArea

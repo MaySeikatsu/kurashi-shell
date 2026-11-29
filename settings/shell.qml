@@ -41,6 +41,21 @@ ShellRoot {
     readonly property var dock: Store.runtime && Store.runtime.dock ? Store.runtime.dock : null
     // A dock that moves to another output is made anew there (a layer surface keeps the output it was mapped on).
     readonly property string dockOutput: dock ? String(dock.output) : ""
+    // K171: the dock's sidebar was toggled out by a bind or an action (`runtime.ui.sidebar`, not pinned): the dock takes the
+    // keyboard. Its side is the half of the output the dock stands in (the document names the rect, not the sidebar).
+    Watch { doc: "runtime.ui"; active: root.dock !== null }
+    readonly property bool dockKeys: {
+        if (!root.dock || root.host !== "dock") return false
+        var ui = Store.docs["runtime.ui"] || ({})
+        if (typeof ui.sidebar !== "string" || ui.sidebar === "") return false
+        if (typeof ui.sidebar_output === "string" && ui.sidebar_output !== root.dockOutput) return false
+        if (Store.valueOf("sidebar." + ui.sidebar + ".visibility", root.dockOutput) === "always") return false
+        var scr = null
+        for (var i = 0; i < Quickshell.screens.length; i++) if (Quickshell.screens[i].name === root.dockOutput) scr = Quickshell.screens[i]
+        if (!scr) return false
+        var side = Number(root.dock.x) + Number(root.dock.width) / 2 < scr.width / 2 ? "left" : "right"
+        return side === ui.sidebar
+    }
     property bool dockMoving: false
     property string dockMadeOn: ""
     onDockOutputChanged: if (dockOutput !== "" && dockHost && dockMadeOn !== dockOutput) {
@@ -167,6 +182,7 @@ ShellRoot {
         DockHost {
             id: dockWin
             place: root.dock
+            takeKeys: root.dockKeys
             Component.onCompleted: { root.dockHost = dockWin; root.dockMadeOn = root.dockOutput; root.rehost() }
             Component.onDestruction: { if (root.dockHost === dockWin) root.dockHost = null; root.release(dockWin.slot) }
             // The window (or sheet) holds the content: the dock says so; "Show here" moves it (a sheet, modal over the

@@ -2307,6 +2307,8 @@ kp return
 wait_val edges.top.bar false
 wait_val edges.bottom.bar true
 wait_val edges.bottom.start '["sidebar_left","workspaces","windows"]'
+# (the page follows on the action's reply, which may come after the config: a condition, not a moment)
+for _ in $(seq 25); do [ "$(Q layoutEdge)" = bottom ] && break; sleep 0.2; done
 [ "$(Q layoutEdge)" = bottom ] || fail "move: the page did not follow the bar to the bottom edge ($(Q layoutEdge))"
 lshot washi-dark-moved
 echo "layout W3: Move bar to … took the bar and its zones to the bottom edge; the page followed it"
