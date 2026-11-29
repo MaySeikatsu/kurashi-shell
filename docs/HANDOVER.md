@@ -17,6 +17,36 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-29 — session 38 (machine A): session 37's agents finished and merged — gate fixes, kit, red suites, light core, voice
+**State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0) still open. **`feat/s37c`** (0.7.0) carries everything since,
+PR **#PRNUM** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
+ratchet at its baseline (rs 745 / qml 1110 / sh 1566). The agents' worktrees, branches and build dirs are gone; only the
+main checkout is left; 89G free. The user's live shell: their `kurashi.nix` got `firstPartyMods.enable = true;` (every
+bundled mod loaded and on, whisper on CPU); they switch with the `--override-input … feat/s37c` rebuild themselves.
+Tea wait (a sandbox mod from an earlier test, in their `~/.local/share/kurashi/mods`) is switched off on their machine,
+its folder kept.
+**Merged into `feat/s37c`** (all five agents were cut off by the usage limit; the lead finished and checked each).
+- Gate fixes from `feat/s37b-gate` (Settings window shown, context menus, motion, launcher).
+- W106 kit consolidation; the lead added kit `Note` and `PanelColumn` and voice's `ModeRow` to keep the clone ratchet.
+- W107 red suites (B145): calendar and sysmon fixed and in the merge set. **Terminal and the web dock's `test-dock` went
+  back out**: terminal fails at a different check each run, the dock's growth check reads 8–56 MiB per 20 cycles (B156).
+- W108 light core (K177, schema 9): the Lightweight mode and its first moves; I673–I675 hold the rest.
+- W109 voice mod (K178): whisper.cpp + piper, dictate / command / ask / record, HM `programs.kurashi.voice`
+  (`acceleration` cpu/vulkan/cuda/rocm, keybinds Mod+Alt+Space/C/A/R), eval test `nix/tests/voice-eval.nix`. Fixed on
+  the way: native mods now start after every core action is registered (a mod enabled from config whose `uses` named
+  `launcher.open` was refused at start); Settings' sticky header showed a raw section key until the strings loaded.
+**Next steps (in order).**
+1. The user's test of the live switch (voice, Anki, the light core): their findings into `docs/INBOX.md` / BACKLOG.
+2. After #65 merges: retarget #PRNUM to `main`; after the user merges it, tag `v0.7.0` on `main` and push the tag.
+3. Small links: Anki's due count in health's morning brief (I634), a Pomodoro break counting as health's break (I654);
+   voice's follow-ups I676–I679, the `ModWidget` base (I680).
+4. B145's two suites (terminal: wait on conditions; the dock's growth judged as a trend or fixed with B156).
+5. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** I640 (which built-in features become mods); the backlog triage (I568); I611 (the
+program question). I655 (the voice mod) is answered: built as W109.
+
+---
+
 ## 2026-11-29 — session 37, part 4 (machine A): a run of agents — Anki, Settings, focus, screen time, time & weather, automations
 **State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0: profiles as snapshots K167, the health mod K168–K170) is open,
 gate passed on `ba35b0e6`. Everything after it is on **`feat/s37c`** (stacked on `feat/s37b` → `feat/s37`, 0.7.0, no PR
