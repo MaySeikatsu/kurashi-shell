@@ -598,6 +598,9 @@ Flickable {
     }
     // (its own objects: the view already has handlers of these names)
     Connections { target: p; function onViewChanged() { Qt.callLater(p.refreshNav) } }
+    // The titles are copied: Settings opened on a setting (`kurashi settings <key>`) built them before the strings came,
+    // and the header showed the section's key (session 38).
+    Connections { target: I18n; function onStringsChanged() { Qt.callLater(p.refreshNav); Qt.callLater(p.findSection) } }
     Timer { interval: 0; running: true; onTriggered: p.refreshNav() }
     // I479 (scroll resistance; the user: "showing just the setting when clicked, but when scrolled a bit more it pops
     // out"): while one section is shown alone, scrolling on past its end (or back past its start) for a few notches opens

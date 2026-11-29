@@ -16,7 +16,7 @@ Block {
     property bool trimming: false
     property bool asking: false
     property bool wide: false
-    implicitHeight: col.implicitHeight + 2 * Theme.gap
+    implicitHeight: col.implicitHeight + 2 * Theme.gap + Theme.shadowDy
     function tr(k) { return I18n.tr(k) }
     readonly property bool isPlaying: playing !== null && playing.since_ms !== undefined
     readonly property real at: playing ? V.played(playing, now) / Math.max(1, rec.duration_ms) : -1

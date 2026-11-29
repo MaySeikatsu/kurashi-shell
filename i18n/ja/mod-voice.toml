@@ -296,6 +296,8 @@
 "mod-voice.ui.rec.delete_ask" = "この録音を削除しますか？"
 "mod-voice.ui.rec.footer" = "録音 {n} 件 · {size}"
 "mod-voice.ui.rec.footer.keep" = "録音 {n} 件 · {size} · {days} 日間保存"
+"mod-voice.ui.rec.footer.one" = "録音 1 件 · {size}"
+"mod-voice.ui.rec.footer.one.keep" = "録音 1 件 · {size} · {days} 日間保存"
 "mod-voice.ui.unit.kb" = "KB"
 "mod-voice.ui.unit.mb" = "MB"
 "mod-voice.ui.setup.recognizer" = "音声認識"

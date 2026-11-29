@@ -95,6 +95,12 @@ edges.top.start = ["workspaces"]
 edges.top.center = ["island"]
 edges.top.end = ["mod:voice:voice", "clock"]
 
+# Enabled from the config, as Home-Manager does (session 38: a mod whose `uses` names a launcher action never started
+# that way, while `mod.enable` at run time worked).
+[mods]
+loaded = ["timer", "voice"]
+enabled = ["timer", "voice"]
+
 [mods.voice]
 cues = false
 auto_stop = 1
@@ -104,9 +110,7 @@ env PATH="$ROOT/mods/voice/test/bin:$PATH" LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 \
   "$W/kurashid" >> "$R/kurashid.log" 2>&1 &
 PIDS+=($!)
 wait_until 40 K ping >/dev/null 2>&1 || die "kurashid did not come up (see $R/kurashid.log)"
-K act mod.enable '{"id": "timer"}' >/dev/null || die "mod.enable timer failed"
-K act mod.enable '{"id": "voice"}' >/dev/null || die "mod.enable voice failed"
-wait_until 20 is mod.voice 'd.get("available") is True and "setup" in d' || die "mod.voice is not served"
+wait_until 20 is mod.voice 'd.get("available") is True and "setup" in d' || die "mod.voice is not served (enabled from the config; see $R/kurashid.log)"
 
 dump() { tk_ipc mod.voice | python3 -c "import json,sys; d=json.load(sys.stdin); print('  voice:', d.get('phase'), d.get('mic'), d.get('heard'), d.get('outcome'), d.get('reason'))"; sed 's/^/  fakes: /' "$VOICE_TEST_LOG" | tail -8; }
 

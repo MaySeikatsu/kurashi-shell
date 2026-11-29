@@ -297,6 +297,8 @@
 "mod-voice.ui.rec.delete_ask" = "Delete this recording?"
 "mod-voice.ui.rec.footer" = "{n} recordings · {size}"
 "mod-voice.ui.rec.footer.keep" = "{n} recordings · {size} · kept {days} days"
+"mod-voice.ui.rec.footer.one" = "1 recording · {size}"
+"mod-voice.ui.rec.footer.one.keep" = "1 recording · {size} · kept {days} days"
 "mod-voice.ui.unit.kb" = "KB"
 "mod-voice.ui.unit.mb" = "MB"
 "mod-voice.ui.setup.recognizer" = "Recognizer"

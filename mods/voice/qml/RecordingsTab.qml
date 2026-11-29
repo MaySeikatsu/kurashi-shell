@@ -153,7 +153,7 @@ Column {
     Text {
         visible: r.list.length > 0
         width: r.width
-        text: V.put(r.tr(r.rd.keep_days > 0 ? "mod-voice.ui.rec.footer.keep" : "mod-voice.ui.rec.footer"),
+        text: V.put(r.tr("mod-voice.ui.rec.footer" + ((r.rd.count || 0) === 1 ? ".one" : "") + (r.rd.keep_days > 0 ? ".keep" : "")),
             { n: r.rd.count || 0, size: V.bytes(r.rd.total_bytes || 0, r.tr), days: r.rd.keep_days || 0 })
         color: Theme.dim
         font.pixelSize: Theme.fsCaption

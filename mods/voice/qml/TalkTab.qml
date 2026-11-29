@@ -203,7 +203,7 @@ Column {
             id: turn
             required property var modelData
             width: t.width
-            implicitHeight: trow.implicitHeight + 2 * Theme.gap
+            implicitHeight: trow.implicitHeight + 2 * Theme.gap + Theme.shadowDy
             Row {
                 id: trow
                 x: Theme.gap

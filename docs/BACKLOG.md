@@ -919,3 +919,4 @@ Status: `new` (not looked at) · `accepted` (agreed, needs design or a card) · 
 | I676 | 2026-11-29 | W109 (CONTRACT-CHANGE 883) | `terminal.insert {text}` so dictation into the terminal card puts the line in its prompt without running it. | new |
 | I677 | 2026-11-29 | W109 (CONTRACT-CHANGE 884) | `calendar.add {title, start, end?}` so "calendar entry … tomorrow at 3" adds the event. | new |
 | I678 | 2026-11-29 | W109 report (session 38) | Voice: a resident `whisper-server` for the big models (a model loads per turn today); the suite's real-whisper step run once with a real model and Piper voice. | new |
+| I679 | 2026-11-29 | lead (session 38, niri review of W109) | Voice: the result line's durations are formatted in Rust (`intent::span` → "5 min"), so ja reads 「タイマー · 5 min」: send seconds and format in the view with i18n units; the Setup tab opens scrolled past its tabs when opened by `voice.open {tab: setup}`. | new |

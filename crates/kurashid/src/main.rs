@@ -269,19 +269,6 @@ async fn run() -> anyhow::Result<()> {
     if let Some(store) = config.as_deref() {
         kurashid::wiring::forced_services(&hub, store);
     }
-    // The mods start once every core document and action is registered: a mod's `uses` (svc.idle, runtime.lock,
-    // svc.nightlight, nightlight.toggle …) is checked at its enable, and one registered later read as missing (K168).
-    kurashid::wiring::mods_native(
-        &hub,
-        &mut actions,
-        vec![
-            kurashid::i18n::data_dir().join("mods"),
-            kurashid::xdg_dir("data").join("mods"),
-        ],
-        config.clone(),
-        kurashid::native::linked(),
-        Some(island.clone()),
-    );
     // Island faces/default/ttl follow config; input-slot bindings resolved daemon-side (M5.11).
     // I527: the OSD's settings and its document.
     hub.register(kurashid::osd::DOC, json!({}), None);
@@ -305,6 +292,21 @@ async fn run() -> anyhow::Result<()> {
     daemon.config = config.clone();
     kurashid::wiring::launcher(&mut daemon, config.as_deref(), kurashid::xdg_dir("state"));
     kurashid::doctor::register(&mut daemon, facts);
+    // The mods start once every core document and action is registered: a mod's `uses` (svc.idle, runtime.lock,
+    // svc.nightlight, nightlight.toggle, launcher.open …) is checked at its enable, and one registered later read as
+    // missing (K168; session 38: the launcher's actions came after the mods, so a voice mod enabled in the config never
+    // started).
+    kurashid::wiring::mods_native(
+        &daemon.hub,
+        &mut daemon.actions,
+        vec![
+            kurashid::i18n::data_dir().join("mods"),
+            kurashid::xdg_dir("data").join("mods"),
+        ],
+        config.clone(),
+        kurashid::native::linked(),
+        Some(island.clone()),
+    );
     daemon.caps = vec!["undo".into(), "profiles".into(), "island".into()];
     let daemon = Arc::new(daemon);
     if let Some(b) = &bindings {
