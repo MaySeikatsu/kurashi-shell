@@ -25,7 +25,7 @@ Item {
 
     // The Stage card's outer width this panel asks for (contract row 66, I53: 360 to 720 px, and the output's
     // width). The card gives the panel its content width (the card less its margins); the panel lays out to it.
-    property int cardWidth: 660
+    property int cardWidth: hasNow && mode === "weather" ? 660 : 420
     width: parent.width
     implicitHeight: body.implicitHeight
     // (K171) the keys go to the hourly strip when the card opens on the forecast, to the search field in the places mode.

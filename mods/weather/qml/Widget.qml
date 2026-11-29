@@ -81,10 +81,11 @@ Item {
     // stays the accessible name. Both widths from metrics (a hidden text is not laid out).
     property bool compact: false
     readonly property string shownText: w.compact && w.hasNow ? w.vGlyph : w.label
-    TextMetrics { id: fullM; text: w.label; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families) }
+    TextMetrics { id: fullM; text: w.iconic ? w.pre + w.post : w.label; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families) }
     TextMetrics { id: glyphM; text: w.hasNow ? w.vGlyph : w.label; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families) }
     readonly property real fullWidth: Math.ceil(fullM.advanceWidth) + Theme.gap * 2
-    readonly property real compactWidth: Math.ceil(glyphM.advanceWidth) + Theme.gap * 2
+        + (w.iconic ? Theme.iconSize + Theme.xs * ((w.pre !== "" ? 1 : 0) + (w.post !== "" ? 1 : 0)) : 0)
+    readonly property real compactWidth: (w.iconic ? Theme.iconSize : Math.ceil(glyphM.advanceWidth)) + Theme.gap * 2
     implicitWidth: w.vertical ? Theme.barH : label_t.implicitWidth + Theme.gap * 2
     implicitHeight: w.vertical ? col.implicitHeight : Theme.controlH
     activeFocusOnTab: true
@@ -99,22 +100,56 @@ Item {
     Keys.onEnterPressed: w.primary()
     Keys.onSpacePressed: w.primary()
 
-    Text {
+    // W110: the condition is the card's icon (one visual language), drawn where the template says {glyph}; the template's
+    // other text stays text around it. States without values (no place, loading, none) are words, as before.
+    readonly property string tpl: d.template || "{glyph} {temp}"
+    readonly property bool iconic: w.hasNow && tpl.indexOf("{glyph}") >= 0
+    function part(s) {
+        return W.fill(s, { temp: W.deg(now.temp), feels: W.deg(now.feels), glyph: "" })
+    }
+    readonly property string pre: iconic ? part(tpl.substring(0, tpl.indexOf("{glyph}"))).trim() : ""
+    readonly property string post: iconic ? part(tpl.substring(tpl.indexOf("{glyph}") + 7)).trim() : ""
+    Row {
         id: label_t
         visible: !w.vertical
         anchors.centerIn: parent
-        text: w.shownText
-        color: Theme.fg
+        spacing: Theme.xs
         opacity: w.dim ? Theme.staleOpacity : 1
-        font.pixelSize: Theme.fs
-        font.family: Theme.fam(text, Theme.families)
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !w.iconic || (w.pre !== "" && !w.compact)
+            text: w.iconic ? w.pre : w.shownText
+        }
+        Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: w.iconic
+            name: w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            glyph: w.hasNow ? W.glyph(w.now.code, w.now.is_day) : ""
+            size: Theme.iconSize
+            filled: true
+        }
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: w.iconic && w.post !== "" && !w.compact
+            text: w.post
+            font.features: { "tnum": 1 }
+        }
     }
     Column {
         id: col
         visible: w.vertical
         anchors.centerIn: parent
         opacity: w.dim ? Theme.staleOpacity : 1
+        Icon {
+            visible: w.hasNow
+            width: Theme.barH
+            name: w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            glyph: w.vGlyph
+            size: Theme.iconSize
+            filled: true
+        }
         Text {
+            visible: !w.hasNow
             width: Theme.barH
             horizontalAlignment: Text.AlignHCenter
             text: w.vGlyph

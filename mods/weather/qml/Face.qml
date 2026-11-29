@@ -1,5 +1,6 @@
 import QtQuick
 import qs.core
+import qs.components
 import qs.components.faces
 import "Weather.js" as W
 
@@ -28,11 +29,13 @@ FaceBase {
         id: row
         anchors.centerIn: parent
         spacing: Theme.gap
-        Text {
+        // W110: the umbrella the card's alert line draws (one visual language).
+        Icon {
             anchors.verticalCenter: parent.verticalCenter
-            text: "☂"
+            name: "umbrella"
+            glyph: "☂"
+            filled: true
             color: Theme.dataColor(1)   // I63: rain is data, not an alarm
-            font.pixelSize: Theme.fs
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
