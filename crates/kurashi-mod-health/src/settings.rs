@@ -76,7 +76,7 @@ impl Default for Cfg {
             walk_steps: 4000,
             winddown: false,
             bedtime: 23 * 60,
-            daymarks: true,
+            daymarks: false,
             hide_when_sharing: true,
             keep_days: 0,
             backfill_days: 365,

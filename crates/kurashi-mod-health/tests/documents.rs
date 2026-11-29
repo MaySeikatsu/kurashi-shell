@@ -47,8 +47,10 @@ async fn moment() -> (Value, Value) {
             clock.clone(),
         ),
     );
+    // (the day marks on, as the fixture has them: off by default since W110)
     let cfg = Cfg {
         breaks: true,
+        daymarks: true,
         ..Cfg::default()
     };
     s.sync(&cfg).await;
