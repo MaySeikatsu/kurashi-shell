@@ -44,7 +44,7 @@ PeekLines {
             out.push(F.fill(tr("sysmon.bar.peek.cores"), { max: Math.round(max), avg: Math.round(sum / per.length) }))
         }
         if (s.pressure !== undefined && s.pressure.memory !== undefined)
-            out.push(F.fill(tr("sysmon.peek.pressure"), { v: s.pressure.memory.some }))
+            out.push(F.fill(tr("sysmon.peek.pressure"), { v: Math.round(s.pressure.memory.some) }))
         var apps = procs && procs.apps ? procs.apps : []
         if (apps.length > 0 && F.has(apps[0].cpu))
             out.push(F.fill(tr("sysmon.bar.peek.top"), { name: F.name(apps[0].name, 24), pct: F.pct(apps[0].cpu) }))

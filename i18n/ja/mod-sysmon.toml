@@ -180,7 +180,7 @@
 "sysmon.apps.end_process" = "{name} を終了"
 "sysmon.apps.confirm_end" = "{name} を終了しますか？ {n} 個のプロセスに保存する時間があります（SIGTERM）。"
 "sysmon.apps.confirm_force" = "{name} を強制終了しますか？ {n} 個のプロセスがすぐに止まり、保存していない内容は失われます（SIGKILL）。"
-"sysmon.apps.ask_title" = "{name} を終了しますか？"
+"sysmon.apps.ask_title" = "ランチャーからの依頼"
 "sysmon.apps.ask_none" = "「{query}」という名前の実行中のアプリはありません。"
 "sysmon.apps.ask_dismiss" = "OK"
 

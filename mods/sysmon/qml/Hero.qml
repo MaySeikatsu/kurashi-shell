@@ -24,7 +24,7 @@ Column {
     readonly property color ink: verdict === "trouble" ? Theme.error : verdict === "busy" ? Theme.warning
         : verdict === "fine" ? Theme.tertiary : Theme.dim
     readonly property string mark: verdict === "trouble" ? "error" : verdict === "busy" ? "warning"
-        : verdict === "paused" ? "pause_circle" : verdict === "fine" ? "check_circle" : "help"
+        : verdict === "paused" ? "pause_circle" : verdict === "fine" ? "check" : "help"
 
     function send(kind) {
         var c = h.culprit

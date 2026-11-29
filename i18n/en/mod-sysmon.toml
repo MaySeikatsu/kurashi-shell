@@ -180,7 +180,7 @@
 "sysmon.apps.end_process" = "End {name}"
 "sysmon.apps.confirm_end" = "End {name}? Its {n} processes may save first (SIGTERM)."
 "sysmon.apps.confirm_force" = "Force quit {name}? Its {n} processes stop at once; unsaved work is lost (SIGKILL)."
-"sysmon.apps.ask_title" = "End {name}?"
+"sysmon.apps.ask_title" = "Asked from the launcher"
 "sysmon.apps.ask_none" = "No running app is called “{query}”."
 "sysmon.apps.ask_dismiss" = "OK"
 

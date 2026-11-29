@@ -96,7 +96,11 @@ fn enable(sys: &Sysmon, values: Values) -> Enabled {
     let (settings, rx) = watch::channel(values);
     let rec = Arc::new(Rec::default());
     let provides: Vec<String> = PROVIDES.iter().map(|p| p.to_string()).collect();
-    let uses = ["doc:config".to_string(), "action:mod.panel.open".to_string()];
+    let uses = [
+        "doc:config".to_string(),
+        "doc:runtime.ui".to_string(),
+        "action:mod.panel.open".to_string(),
+    ];
     let mut ctx =
         ModCtx::new(&provides, Settings::new(rx.clone()), rec.clone()).with_uses(&uses);
     sys.enable(&mut ctx).unwrap();

@@ -7,7 +7,7 @@ import "format.js" as F
 // The Island's face for a sustained trouble (W111, docs/ux/sysmon.md "The Island"): the kind's gauge at the error colour,
 // the reading ("CPU 97%"), the culprit ("stress") and how long it has lasted ("2 min"). The daemon raises it only after the
 // level stayed critical for the sustain window, and takes it back when it recovers (hysteresis: no flapping). A side bar's
-// pill is a column: the gauge over the reading. It reads `mod.sysmon.trouble` (10 s cadence, plus every change the
+// pill is a column: the `!` mark over the reading. It reads `mod.sysmon.trouble` (10 s cadence, plus every change the
 // summary sees), so the face itself starts no 2 s sampling (Ma).
 FaceBase {
     // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
@@ -69,14 +69,12 @@ FaceBase {
         visible: f.vertical
         anchors.centerIn: parent
         spacing: 2
-        Gauge {
+        Icon {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Theme.iconSize + 2
-            height: width
-            stat: f.t ? f.t.kind : "cpu"
-            share: f.t && F.has(f.t.value) ? Math.min(1, f.t.value / 100) : -1
-            level: "critical"
-            line: 2.5
+            name: "priority_high"
+            glyph: "!"
+            filled: true
+            color: Theme.error
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter

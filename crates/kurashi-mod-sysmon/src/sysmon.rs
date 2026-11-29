@@ -360,6 +360,9 @@ struct Shared {
     texts: Texts,
     signaller: Arc<dyn Signaller>,
     panel: Call,
+    /// Which card is open (`runtime.ui`): `mod.panel.open` toggles, so the panel is opened only when it is not.
+    ui: Follow,
+    ui_rx: Mutex<Option<watch::Receiver<Value>>>,
     /// The shell's settings (`lightweight.on`: the Lightweight mode stretches the interval).
     config: Follow,
     /// What the process scan costs (ms, a running average), while it runs.
@@ -542,6 +545,21 @@ impl Shared {
         } else {
             text
         }
+    }
+
+    /// Opens the panel unless it is the card open now (`mod.panel.open` toggles: `> top` twice must not close it).
+    async fn show_panel(&self) -> Result<Option<Value>, ActionError> {
+        let open = {
+            let mut rx = self.ui_rx.lock().expect("ui lock");
+            let rx = rx.get_or_insert_with(|| self.ui.watch());
+            rx.borrow()["panel"] == json!("mod:sysmon:sysmon")
+        };
+        if open {
+            return Ok(None);
+        }
+        self.panel
+            .call(json!({"id": "sysmon", "panel": "sysmon"}))
+            .await
     }
 
     fn self_ref(&self) -> Weak<Shared> {
@@ -1358,6 +1376,7 @@ impl NativeMod for Sysmon {
         let ambient = ctx.ambient("trouble")?;
         let panel = ctx.calls("mod.panel.open")?;
         let config = ctx.follow("config")?;
+        let ui = ctx.follow("runtime.ui")?;
         let writer = ctx.settings_writer();
         let shared = Arc::new_cyclic(|weak: &Weak<Shared>| {
             Shared {
@@ -1384,6 +1403,8 @@ impl NativeMod for Sysmon {
                 signaller: self.signaller.clone(),
                 panel,
                 config,
+                ui,
+                ui_rx: Mutex::new(None),
                 scan_ms: Mutex::new(None),
             }
         });
@@ -1453,10 +1474,7 @@ impl NativeMod for Sysmon {
             async move {
                 // (the question waits in the document: a panel that cannot open now shows it when it opens)
                 if open {
-                    let _ = s
-                        .panel
-                        .call(json!({"id": "sysmon", "panel": "sysmon"}))
-                        .await;
+                    let _ = s.show_panel().await;
                 }
                 Ok(Some(json!({"asked": query})))
             }
@@ -1476,9 +1494,7 @@ impl NativeMod for Sysmon {
             let s = s.clone();
             async move {
                 sort?;
-                s.panel
-                    .call(json!({"id": "sysmon", "panel": "sysmon"}))
-                    .await?;
+                s.show_panel().await?;
                 Ok(Some(json!({"shown": true})))
             }
         })?;

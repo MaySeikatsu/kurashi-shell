@@ -11,7 +11,7 @@ import "format.js" as F
 // colour alone, never blinking. A sustained trouble tints the widget's ground in the error colour (as the weather widget
 // takes the rain colour), so the bar says "look here" once, without moving.
 // Forms: horizontal; compact (a crowded bar, B48: the rings alone, the figures in the accessible name and the peek);
-// vertical (a side bar: a ring over its short figure, per stat, in the bar's 36 px). Paused: dimmed (the accessible name
+// vertical (a side bar: per stat its icon, its short figure and a meter of its share, in the bar's 36 px). Paused: dimmed (the accessible name
 // and the peek say "Paused"). A click opens the panel; middle click shows one stat after another, then all again; the right
 // click is the shell's module menu (Pause, Trouble watch, By memory, Open in btop; W82). The peek is Peek.qml (K35).
 // Visible = subscribed (Ma): hidden, it holds nothing.
@@ -81,7 +81,7 @@ Item {
     readonly property real compactWidth: shown.length * markW + Math.max(0, shown.length - 1) * gapW + Theme.gap * 2
     readonly property real fullWidth: compactWidth + shown.length * (Theme.xs + pctM.width)
     implicitWidth: w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
-    implicitHeight: w.vertical ? col.implicitHeight + Theme.xs * 2 : Theme.controlH
+    implicitHeight: w.vertical ? w.shown.length * w.cellH + Math.max(0, w.shown.length - 1) * Theme.xs + Theme.xs * 2 : Theme.controlH
     opacity: w.paused ? Theme.staleOpacity : 1
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
@@ -170,7 +170,10 @@ Item {
     TextMetrics { id: pctM; text: "100%"; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: { "tnum": 1 } }
     TextMetrics { id: loadM; text: "10.00"; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: { "tnum": 1 } }
 
-    // ---- vertical: a ring over its short figure, per stat
+    // ---- vertical: per stat its icon, its short figure and a meter of its share, in the bar's 36 px (no ring: a
+    // column cell is too short for one to read, and the meter says the same at that size)
+    readonly property int cellH: Theme.iconSize - 2 + vfig.implicitHeight + 3 + 2 * 2
+    Label { id: vfig; visible: false; font.pixelSize: Theme.fsCaption; text: "0%" }
     Column {
         id: col
         visible: w.vertical
@@ -183,14 +186,15 @@ Item {
                 required property var modelData
                 readonly property var st: F.stat(w.s, modelData)
                 width: Theme.barH
-                Gauge {
+                height: w.cellH
+                spacing: 2
+                Icon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: w.ringSize
-                    height: w.ringSize
-                    stat: vcell.modelData
-                    share: vcell.st.share
-                    level: vcell.st.level
-                    line: 2.5
+                    name: vcell.st.level === "critical" ? "priority_high" : F.icon(vcell.modelData)
+                    glyph: F.glyph(vcell.modelData)
+                    size: Theme.iconSize - 2
+                    filled: true
+                    color: vcell.st.level === "normal" ? Theme.fg : F.ink(Theme, vcell.st.level)
                 }
                 Label {
                     width: parent.width
@@ -200,6 +204,19 @@ Item {
                     font.weight: vcell.st.level === "normal" ? Theme.wRegular : Theme.wBold
                     font.features: { "tnum": 1 }
                     color: vcell.st.level === "critical" ? Theme.error : Theme.fg
+                }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.round(Theme.barH * 0.6)
+                    height: 3
+                    radius: 1.5
+                    color: Qt.alpha(Theme.outline, 0.45)
+                    Rectangle {
+                        width: Math.max(vcell.st.share > 0 ? 2 : 0, parent.width * Math.max(0, vcell.st.share))
+                        height: parent.height
+                        radius: 1.5
+                        color: F.ink(Theme, vcell.st.level)
+                    }
                 }
             }
         }

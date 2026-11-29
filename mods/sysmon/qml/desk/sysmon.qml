@@ -47,7 +47,7 @@ Item {
                 spacing: Theme.gap
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: dc.verdict === "trouble" ? "error" : dc.verdict === "busy" ? "warning" : dc.verdict === "paused" ? "pause_circle" : "check_circle"
+                    name: dc.verdict === "trouble" ? "error" : dc.verdict === "busy" ? "warning" : dc.verdict === "paused" ? "pause_circle" : "check"
                     glyph: dc.verdict === "fine" ? "✓" : "!"
                     filled: true
                     color: dc.verdict === "trouble" ? Theme.error : dc.verdict === "busy" ? Theme.warning : dc.verdict === "fine" ? Theme.tertiary : Theme.dim
