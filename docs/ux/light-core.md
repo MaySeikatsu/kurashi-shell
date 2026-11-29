@@ -16,11 +16,11 @@ follow, and this brief answers both:
 one config per scenario, a motion script beside it when the scenario moves). Each run is one `measure.py --daemon real`
 call (pass a: idle CPU, wakeups, PSS/USS at 1–3 outputs; pass b: idle commits, popup latency; pass m: CPU and frames
 during the motion script), headless sway, gles2, machine A, a release `kurashid` of `feat/s37c` (`a380b2f4`).
-**Loaded:** four other agents compiled and ran suites beside it (load 15–21; the load gate was set to 60 and every run
+**Loaded:** four other agents compiled and ran suites beside it (load 4–28; the load gate was set to 60 and every run
 went ahead over it), so idle CPU and wakeups are noise here (the reference itself read 1–6 % idle CPU); PSS moves
-±15 MiB between runs of one config. What is read from the table: differences of tens of MiB, popup latency several
+±20 MiB between runs of one config. What is read from the table: differences of tens of MiB, popup latency several
 times the reference's, frames at rest where the reference has none, CPU in motion several times another scenario's.
-Medians of the interleaved runs are in docs/BENCH.md ("2026-11-29 — W108").
+Medians of two interleaved runs are in docs/BENCH.md ("2026-11-29 — W108"); a third was stopped for time.
 
 Reference (`ref`): the default style (washi) with the texture off — everything else at its default, which is off for
 every candidate. Each scenario turns one candidate on over it (`default` is washi as shipped: its paper on).
@@ -30,13 +30,13 @@ The numbers are the W108 medians (BENCH.md); "off residue" is from reading the c
 
 | # | candidate | on: measured | off residue (what is loaded while it is off) |
 |---|---|---|---|
-| 2 | **Texture and light** (`theme.texture.*`, `theme.light.*`) | **the default style carries it**: washi's paper +55–60 MiB PSS at one output, +12 per extra output, popup latency ×3 (45 against 15 ms); paint under the spotlight: the pointer sweep costs ~11 % CPU, 1 200 wakeups/s | Relief/TileSheet made only while `Theme.texOn` (Relief.qml header, `own` Loader); TextureOverlay a LazyLoader on `texOverlay` (shell.qml); LightSense an inactive Loader per window (11); Light singleton (a few properties); daemon: no tile while kind = none (texture.rs). **≈ 0** |
-| 3 | **Hand-drawn lines and font mix** (`theme.pen.*`, `theme.typography.mix.*`) | pen (sketch, all modifiers 0.5): **+80 MiB PSS, popup ×5 (77 ms)**, ~10 % CPU while a card opens (the Canvas paints on the GUI thread); font mix: +12 MiB (the generated font), no frames | PenOutline only inside Loaders keyed on the pen (Block, MenuCard, NotificationCard); font mix: the daemon builds no font while `off` (font_mix.rs). **≈ 0** |
-| — | **Text effects** (`theme.typography.fx.*`; not in §5, found here) | shimmer + typed spawn: **7 commits/s at rest** (shimmer runs while something is open — the measurement's bar counts), popup ×4 (61 ms), +100 MiB after a popup | **not zero**: every `TextFx` (32 sites, one per titled Text: tiles, cards, notifications) is an Item with ~15 bindings even with no effect (TextFx.qml header: "this object and its bindings always are", I485) |
-| 5 | **Living colour** (`theme.colors.flow.*`, `.gradient.*`, `.media.*`, `.wallpaper_grade.*`) | flow `always`: **28 commits/s at rest** (every coloured window steps), +5 MiB; gradient: nothing measurable; media colour, grade: not measured here (no player, no wallpaper in the sandbox) | ColorFlow singleton and ColorBlend (shell.qml) always made, timers gated on `running`; `svc.media` watched only while the flow wants it. **≈ 0** |
-| 4 | **Pointer effects** (`cursor.decoration`) | trail while the pointer sweeps the screen: **63 % CPU of a core, 2 000 wakeups/s** (svc.pointer's cursor sessions over the whole output, a Canvas repaint per frame); 0 at rest (the window goes) | Effects.qml: a Scope watching `svc.cursor`, a Timer, a LazyLoader — every start. Small, but code the core loads for a mod's feature → **moved (built)** |
+| 2 | **Texture and light** (`theme.texture.*`, `theme.light.*`) | **the default style carries it**: washi's paper +34 MiB PSS at one output (run 1: +60), popup latency ×2.3 (33 against 14 ms); paint under the spotlight: popup 65 ms, the pointer sweep ~10 % CPU, ~1 000 wakeups/s | Relief/TileSheet made only while `Theme.texOn` (Relief.qml header, `own` Loader); TextureOverlay a LazyLoader on `texOverlay` (shell.qml); LightSense an inactive Loader per window (11); Light singleton (a few properties); daemon: no tile while kind = none (texture.rs). **≈ 0** |
+| 3 | **Hand-drawn lines and font mix** (`theme.pen.*`, `theme.typography.mix.*`) | pen (sketch, all modifiers 0.5): **+35 MiB PSS (run 1: +80), popup ×4.5 (64 ms)**, 3.8 frames/s at rest, ~10 % CPU while a card opens (the Canvas paints on the GUI thread); font mix: within the noise, no frames | PenOutline only inside Loaders keyed on the pen (Block, MenuCard, NotificationCard); font mix: the daemon builds no font while `off` (font_mix.rs). **≈ 0** |
+| — | **Text effects** (`theme.typography.fx.*`; not in §5, found here) | shimmer + typed spawn: **4.8 commits/s at rest** (shimmer runs while something is open — the measurement's bar counts), popup 38 ms, +25 MiB once a popup was open | **not zero**: every `TextFx` (32 sites, one per titled Text: tiles, cards, notifications) is an Item with ~15 bindings even with no effect (TextFx.qml header: "this object and its bindings always are", I485) |
+| 5 | **Living colour** (`theme.colors.flow.*`, `.gradient.*`, `.media.*`, `.wallpaper_grade.*`) | flow `always`: **29 commits/s at rest** (every coloured window steps); gradient: nothing measurable; media colour, grade: not measured here (no player, no wallpaper in the sandbox) | ColorFlow singleton and ColorBlend (shell.qml) always made, timers gated on `running`; `svc.media` watched only while the flow wants it. **≈ 0** |
+| 4 | **Pointer effects** (`cursor.decoration`) | trail while the pointer sweeps the screen: **76 % CPU of a core, ~1 850 wakeups/s** (svc.pointer's cursor sessions over the whole output, a Canvas repaint per frame); 0 at rest (the window goes) | Effects.qml: a Scope watching `svc.cursor`, a Timer, a LazyLoader — every start. Small, but code the core loads for a mod's feature → **moved (built)** |
 | 6 | Screen recorder (`recorder.*`) | nothing until a recording runs (a process then) | a document, three actions, the tile's QML. ≈ 0 |
-| 7 | Desktop widgets (`desktop.*`) | +16 MiB PSS, one more mapped surface per output | no window at all while off (LazyLoader, B35). 0 |
+| 7 | Desktop widgets (`desktop.*`) | within the noise; one more mapped surface per output | no window at all while off (LazyLoader, B35). 0 |
 | 8 | Seasonal tint, sound cues (`theme.colors.season`, `theme.sounds`) | nothing measurable (a palette shift once a day; a `pw-play` per cue) | sounds: nothing loaded or watched while off (sound.rs header). 0 |
 | 9 | Lock faces (`lock.face`) | only while locked | the face is loaded by the lock surface on lock. 0 |
 | 1 | Apps that follow (`theme.export*`) | files written once per theme change (nine targets in the sandbox: one burst at start, none at rest) | the exporter runs after each theme change and finds the list empty. ≈ 0 |
@@ -55,8 +55,8 @@ that is not the shell's skeleton (K154). The one off-state residue worth a card 
 | 1 | Lightweight mode (all the on-costs at once) | everything in the table that is on | M | **built** (below) |
 | 2 | Pointer effects → `mods/pointer` | the CPU of the trail for whoever does not enable it; the effects sheet's code at start | S | **built** |
 | 3 | TextFx made lazily (a core fix, not a mod) | ~15 bindings × every titled Text, always | S–M | planned (I485) |
-| 4 | Texture and light → `mods/texture` (crate) | the default style's +55 MiB for whoever picks a look without it; `kurashi-texture` out of the daemon | L | planned |
-| 5 | Hand-drawn lines and font mix → `mods/pen` | +80 MiB and the popup latency for whoever enables it by mistake through a look | M | planned |
+| 4 | Texture and light → `mods/texture` (crate) | the default style's +34 MiB and its popup latency for whoever picks a look without it; `kurashi-texture` out of the daemon | L | planned |
+| 5 | Hand-drawn lines and font mix → `mods/pen` | +35 MiB and the popup latency for whoever enables it by mistake through a look | M | planned |
 | 6 | Living colour → `mods/colour` (grade → the wallpaper mod) | the flow's frames | M | planned |
 | 7 | Apps that follow → `mods/apps` (crate) | ~2 000 lines of exporters out of the daemon | M | planned |
 | 8 | Screen recorder → `mods/recorder` (crate) | ≈ 0 (structure) | S | planned |
@@ -84,7 +84,7 @@ that is not the shell's skeleton (K154). The one off-state residue worth a card 
   the mod on). **How looks declare it:** a look's recipe that sets texture keys gains `wants = ["texture"]`; picking it
   offers to switch the mod on (one click; Shōjiki: the look's card says "needs Texture") and, while the mod is off, the
   look applies without its material and says so — never a silent difference. The default style (washi) wants it, so a
-  fresh install switches the bundled mod on with the default look, and the user who picks kanso loses 55 MiB.
+  fresh install switches the bundled mod on with the default look, and the user who picks kanso drops its 34 MiB.
 - **Pen and font mix.** Point: an outline painter (the Block/MenuCard/NotificationCard Loaders already take a component:
   they would take the mod's `painter:outline`) and the `font.mix.*` tokens. Moves: PenOutline, PenInk, pen.js,
   `font_mix.rs` (the font generator) → `mods/pen`; settings `theme.pen.*`, `theme.typography.mix.*` → `mods.pen.*`;
@@ -147,6 +147,7 @@ Budgets: the mode's own cost is nothing at rest (a forced layer); what it saves 
   (`forced:power`); unit test (hold → forced with reason → released) and the honesty suite (every mode, every coupled key).
 - [x] Settings lists what it turns off and what it turned off.
 - [x] The pointer effects mod rests while it is on.
+- [x] `mods/pointer/test/test-pointer.sh`: off, on, gone at rest, held by the mode (5 checks).
 - [ ] A quick tile "Lightweight" (QuickPanel, the sidebar's toggles; the `module = "lightweight"` the keys name) — not
   built: next card.
 - [ ] Screenshots on niri: the Power page off and on, a held control, the battery hold (mock `svc.power`).
@@ -160,8 +161,8 @@ slower polling of the services that poll (none today besides the sysmon mod's ow
 **K-W108. The core stays light by Ma, and lighter on demand by one mode; features that are not the skeleton become
 bundled mods in the order of the weight they carry.** Measured (BENCH 2026-11-29 W108): with each candidate off, what
 stays loaded is near nothing (Ma holds, except TextFx's per-Text object, I485); the weight is in the on state — the
-default style's texture (+55 MiB, popup ×3), the pen (+80 MiB, popup ×5), text effects (frames at rest), the colour flow
-(28 commits/s), the pointer trail (63 % CPU while moving). (1) The **Lightweight mode** is a core mode like the a11y
+default style's texture (+34 MiB, popup ×2.3), the pen (+35 MiB, popup ×4.5), text effects (frames at rest), the colour
+flow (29 commits/s), the pointer trail (76 % CPU while moving). (1) The **Lightweight mode** is a core mode like the a11y
 modes: `lightweight.on` + `lightweight.auto` (never · on battery), held keys declared in the schema by `overridden_by`
 (rule 3), forced in `forced:lightweight` naming the mode; the battery hold is `forced:power` on the switch (follows
 `svc.power` only while chosen). (2) The **pointer effects** are the first moved candidate (`mods/pointer`, schema v9
