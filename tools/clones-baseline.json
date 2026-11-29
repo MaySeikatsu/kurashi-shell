@@ -302,7 +302,7 @@
    "frontend/test-module-menu.sh": 18,
    "frontend/test-morph.sh": 17,
    "frontend/test-motion-hosts.sh": 29,
-   "frontend/test-motion.sh": 37,
+   "frontend/test-motion.sh": 35,
    "frontend/test-niri-motion.sh": 1,
    "frontend/test-outline.sh": 19,
    "frontend/test-peek.sh": 39,
@@ -365,6 +365,6 @@
    "tools/bench/rerun-probes.sh": 1,
    "tools/bench/tile.sh": 16
   },
-  "windows": 1568
+  "windows": 1566
  }
 }
