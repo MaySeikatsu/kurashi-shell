@@ -8,10 +8,6 @@ import "Weather.js" as W
 // raises it once per onset and takes it back when the rain starts; this shows the daemon's fact: the
 // minutes until the rain and its strength. No fact, no words (Shōjiki: nothing is invented).
 FaceBase {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
     id: f
     // A mod's face is loaded only while it is the Island's face (ModLoader), so it is current from its first frame.
     // FaceBase draws nothing while `current` is false, and the Island's mod loader does not set it.

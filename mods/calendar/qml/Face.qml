@@ -6,10 +6,6 @@ import "Calendar.js" as C
 // Island face of the calendar mod: the peek before an event (setting `peek`; docs/ux/calendar.md "Views"). The daemon's
 // job raises it `peek_minutes` before each timed event; this shows the event that comes next and when.
 FaceBase {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
     id: f
     // A mod's face is loaded only while it is the Island's face (ModLoader), so it is current from its first frame.
     current: true

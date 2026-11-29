@@ -8,16 +8,10 @@ import "ScreenTime.js" as S
 // Paused: the paused mark, dimmed; idle or locked: the total, dimmed. Compact: the time alone. Vertical (a side bar):
 // the mark over the hours. A click (Return, Enter, Space) opens the panel, or puts it away. It watches only while it
 // shows (Ma); the daemon republishes on the minute while use is counted.
-Item {
+ModWidget {
     id: w
     Watch { doc: "mod.screentime"; active: w.visible }
     readonly property var d: Store.docs["mod.screentime"] || ({})
-    // Handed in by ModLoader (K26), and by the bar: the short form, a side bar's column.
-    required property var store
-    required property var theme
-    required property var i18n
-    property bool compact: false
-    property bool vertical: false
     readonly property bool ok: d.available === true
     readonly property var today: d.today || ({})
     readonly property bool counting: d.state === "counting"
@@ -44,8 +38,7 @@ Item {
     readonly property real compactWidth: Theme.gap * 2 + time.implicitWidth
     implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
     implicitWidth: w.vertical ? Theme.barH : (w.compact ? compactWidth : fullWidth)
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    onActivated: w.primary()
     Accessible.name: {
         var parts = [w.tr("mod-screentime.ui.name")]
         if (!w.ok) return parts.concat([w.tr("mod-screentime.ui.off")]).join(", ")
@@ -54,9 +47,6 @@ Item {
         parts.push(w.tr("mod-screentime.ui.state." + (d.state || "counting")))
         if (w.limitMin > 0) parts.push(S.fill(w.tr("mod-screentime.ui.limit.share"), { n: Math.round(w.share * 100) }))
         return parts.join(", ")
-    }
-    Keys.onPressed: function (e) {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { w.primary(); e.accepted = true }
     }
 
     Row {
@@ -122,7 +112,4 @@ Item {
             font.features: ({ "tnum": 1 })
         }
     }
-    TapHandler { onTapped: w.primary() }
-    HoverHandler { cursorShape: Qt.PointingHandCursor }
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
 }

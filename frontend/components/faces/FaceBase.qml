@@ -8,6 +8,10 @@ import "../../core"
 // face starts transparent and fades in from its first frame.
 Item {
     id: face
+    // A mod's face (K26 loader contract): the ModLoader hands these in; a core face leaves them unset.
+    property var store
+    property var theme
+    property var i18n
     property bool current: false
     property bool animate: false
     readonly property bool live: visible

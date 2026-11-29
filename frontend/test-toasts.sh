@@ -20,6 +20,7 @@
 #     timeout 900 nix develop -c frontend/test-toasts.sh [sandbox-name]
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/frontend/test-lib.sh"
 NAME=${1:-${KURASHI_SB_PREFIX:-}w34-surf-toasts}   # unique per run: other runs stop any sandbox that shares a name
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/frontend/shots/morph
@@ -97,21 +98,6 @@ start_all() { # start_all <look> [config line ...]
       --method org.freedesktop.DBus.NameHasOwner org.freedesktop.Notifications 2>/dev/null | grep -q true && break
     sleep 0.1
   done
-}
-# burst <file prefix> <ms list> <crop> <command ...>: the command, and one grim per offset, each on its own clock.
-burst() {
-  local pre=$1 at=$2 crop=$3 gp=() t t0 cp
-  shift 3
-  t0=$(date +%s%N)
-  "$@" >/dev/null &
-  cp=$!
-  for t in $at; do
-    ( now=$(date +%s%N); w=$(( t - (now - t0) / 1000000 )); [ "$w" -gt 0 ] && sleep "$(printf '%d.%03d' $((w / 1000)) $((w % 1000)))"
-      grim -g "$crop" "$pre-$t.png" ) &
-    gp+=("$!")
-  done
-  for p in "${gp[@]}"; do wait "$p" || fail "grim failed ($pre)"; done
-  wait "$cp" || fail "command failed ($pre: $*)"
 }
 last_window() { grep -oE 'toasts-window (up|down)' "$R/qs.case.log" | tail -1; }
 wait_window() { # wait_window <up|down>

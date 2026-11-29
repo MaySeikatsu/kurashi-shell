@@ -6,10 +6,6 @@ import "Calendar.js" as C
 
 // Expanded view of the calendar peek: the coming event with its time, place and calendar, and the rest of today.
 FaceBase {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
     id: f
     current: true
 

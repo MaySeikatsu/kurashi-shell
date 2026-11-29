@@ -20,3 +20,4 @@ Note 1.0 ../components/Note.qml
 PanelColumn 1.0 ../components/PanelColumn.qml
 Ring 1.0 ../components/Ring.qml
 Fact 1.0 ../components/Fact.qml
+ModWidget 1.0 ../components/ModWidget.qml

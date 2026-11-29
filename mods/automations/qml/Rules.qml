@@ -13,9 +13,17 @@ Column {
     required property var panel
     readonly property var d: panel.d
     readonly property var rules: d.rules || []
-    // Re-read when the rows or the presets are made (`itemAt` alone would not tell).
-    readonly property Item keys: rules.length > 0 ? (rows.count > 0 && rows.itemAt(0) || newBtn)
-        : (presetRep.count > 0 && presetRep.itemAt(0) || newBtn)
+    // Re-read when the rows or the presets are made (`itemAt` alone would not tell; `count` moves before the item is
+    // there when the rules are known as the panel is made — the bar's glance follows the same document —, so the adds
+    // are counted: session 38).
+    property int rowsMade: 0
+    property int presetsMade: 0
+    // (rows made while the panel itself is made are added before the handlers below listen)
+    // (and `itemAt` answers only a turn later there: read again then)
+    function recount() { rl.rowsMade = 0; rl.presetsMade = 0; rl.rowsMade = rows.count; rl.presetsMade = presetRep.count }
+    Component.onCompleted: { rl.recount(); Qt.callLater(rl.recount) }
+    readonly property Item keys: rules.length > 0 ? (rowsMade > 0 && rows.itemAt(0) || newBtn)
+        : (presetsMade > 0 && presetRep.itemAt(0) || newBtn)
     spacing: Theme.gap
     function tr(k) { return I18n.tr(k) }
     function stateWords(r) {
@@ -44,6 +52,8 @@ Column {
     Repeater {
         id: rows
         model: rl.rules
+        onItemAdded: rl.rowsMade = rows.count
+        onItemRemoved: rl.rowsMade = rows.count
         delegate: Block {
             id: row
             required property var modelData
@@ -165,6 +175,8 @@ Column {
         spacing: Theme.gap
         Repeater {
             id: presetRep
+            onItemAdded: rl.presetsMade = presetRep.count
+            onItemRemoved: rl.presetsMade = presetRep.count
             model: rl.rules.length === 0 ? (rl.d.presets || []) : []
             delegate: Block {
                 id: card
