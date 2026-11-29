@@ -254,6 +254,10 @@ fn record_json(key: &str, spec: &RecordSpec) -> Value {
     if let Some(label) = spec.label_field() {
         r.insert("item_label".into(), json!(label.key));
     }
+    // The mod's own editor (session 38): Settings' Add and Edit open it.
+    if let Some(editor) = &spec.editor {
+        r.insert("editor".into(), json!(editor));
+    }
     r.insert("fields".into(), Value::Array(fields));
     Value::Object(r)
 }
