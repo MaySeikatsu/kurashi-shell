@@ -4,6 +4,7 @@
 pub mod actions;
 pub mod alloc;
 pub mod ambient;
+pub mod automatic;
 pub mod bindings;
 pub mod browsers;
 pub mod cache;

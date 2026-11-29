@@ -217,4 +217,80 @@ Column {
             }
         }
     }
+
+    // ---- The rules your settings make (K180, `runtime.automatic`; session 38): the shell runs them itself, they are
+    // listed here beside yours, marked as made by their setting, and changed there (the button opens its row).
+    Watch { doc: "runtime.automatic"; active: rl.visible }
+    readonly property var made: ((Store.docs["runtime.automatic"] || {}).rules || []).filter(function (r) { return r.on === true })
+    function said(w) { return w ? A.put(I18n.tr(w.key), w.args || {}) : "" }
+    function madeSentence(r) {
+        var does = r.then ? [rl.said(r.then)] : (r.steps || []).map(rl.said)
+        var s = rl.said(r.when) + ", " + does.join(", ")
+        if (r.until) s += " " + rl.said(r.until)
+        if (r.unless) s += " (" + rl.said(r.unless) + ")"
+        return s
+    }
+    Label {
+        visible: rl.made.length > 0
+        topPadding: Theme.gap
+        text: I18n.tr("automatic.title")
+        font.pixelSize: Theme.fsLabel
+        font.weight: Theme.wMedium
+    }
+    Repeater {
+        model: rl.made
+        delegate: Block {
+            id: mrow
+            required property var modelData
+            readonly property var r: modelData
+            width: rl.width
+            implicitHeight: Math.max(mcol.implicitHeight, 40) + 2 * Theme.pad
+            Accessible.role: Accessible.StaticText
+            Accessible.name: msentence.text + ". " + mstatus.text
+            Icon {
+                id: micon
+                x: Theme.pad
+                anchors.verticalCenter: parent.verticalCenter
+                name: mrow.r.icon || "settings"
+                glyph: "⚙"
+                color: mrow.r.holding ? Theme.accent : Theme.dim
+            }
+            Column {
+                id: mcol
+                anchors.left: micon.right
+                anchors.leftMargin: Theme.gap
+                anchors.right: mlink.left
+                anchors.rightMargin: Theme.gap
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                Label {
+                    id: msentence
+                    width: mcol.width
+                    wrapMode: Text.Wrap
+                    text: rl.madeSentence(mrow.r)
+                }
+                Label {
+                    id: mstatus
+                    width: mcol.width
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fsCaption
+                    color: Theme.dim
+                    text: {
+                        var parts = [A.put(I18n.tr("automatic.made_by"), {
+                            setting: I18n.tr("automatic.rule." + mrow.r.id) + " › " + I18n.tr("config." + mrow.r.setting + ".label") })]
+                        if (mrow.r.holding) parts.push(I18n.tr("automatic.holding"))
+                        return parts.join(" · ")
+                    }
+                }
+            }
+            // Made by a setting: no switch of its own here — its setting is where it changes.
+            Button {
+                id: mlink
+                anchors { right: parent.right; rightMargin: Theme.pad; verticalCenter: parent.verticalCenter }
+                icon: "settings"
+                label: I18n.tr("automatic.edit")
+                onClicked: Store.act("ui.close", {}, function () { Store.act("settings.open", { key: mrow.r.setting }) })
+            }
+        }
+    }
 }

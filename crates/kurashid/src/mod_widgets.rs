@@ -191,7 +191,10 @@ pub fn run(hub: &Hub, store: &ConfigStore, record: &Path) {
             }
         }
         if let Err(errs) = store.apply(&ops) {
-            tracing::warn!(?errs, "mod widgets: the bar's lists could not take the mods' widgets");
+            tracing::warn!(
+                ?errs,
+                "mod widgets: the bar's lists could not take the mods' widgets"
+            );
         }
     }
     if first || placed != before_placed {
@@ -267,7 +270,10 @@ mod tests {
         let mut placed: BTreeSet<String> = ["timer".to_string()].into();
         let mut mods = vec![m("timer", true), m("anki", true)];
         assert!(place(&mut e, BARS, &mods, &mut placed, false, false));
-        assert_eq!(e[0][2], ["volume", "mod:timer:timer", "mod:anki:anki", "clock"]);
+        assert_eq!(
+            e[0][2],
+            ["volume", "mod:timer:timer", "mod:anki:anki", "clock"]
+        );
         // Taken out by the user: it stays out, also after the mod goes off and on again.
         e[0][2].retain(|x| x != "mod:anki:anki");
         mods[1].enabled = false;
@@ -297,7 +303,14 @@ mod tests {
     fn a_user_who_had_taken_the_catch_all_out_keeps_their_bar_on_the_first_start() {
         let mut e = top(&["volume", "clock"]);
         let mut placed = BTreeSet::new();
-        assert!(!place(&mut e, BARS, &[m("anki", true)], &mut placed, true, true));
+        assert!(!place(
+            &mut e,
+            BARS,
+            &[m("anki", true)],
+            &mut placed,
+            true,
+            true
+        ));
         assert_eq!(e[0][2], ["volume", "clock"]);
         assert!(placed.contains("anki"));
     }
@@ -307,7 +320,14 @@ mod tests {
         let mut e = top(&["volume", "clock"]);
         e[2][0] = vec!["mod:anki:anki".into()];
         let mut placed = BTreeSet::new();
-        assert!(!place(&mut e, BARS, &[m("anki", true)], &mut placed, false, false));
+        assert!(!place(
+            &mut e,
+            BARS,
+            &[m("anki", true)],
+            &mut placed,
+            false,
+            false
+        ));
         assert!(placed.contains("anki"));
     }
 

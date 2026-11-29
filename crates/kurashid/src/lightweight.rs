@@ -19,7 +19,8 @@ use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 use crate::config::{
-    ConfigStore, LIGHTWEIGHT_AUTO_KEY, LIGHTWEIGHT_LOW_AT_KEY, REASON_LOW_BATTERY, REASON_ON_BATTERY,
+    ConfigStore, LIGHTWEIGHT_AUTO_KEY, LIGHTWEIGHT_LOW_AT_KEY, REASON_LOW_BATTERY,
+    REASON_ON_BATTERY,
 };
 use crate::hub::Hub;
 
@@ -58,7 +59,9 @@ pub fn hold_for(power: &Value, rule: Rule, held: bool) -> Option<&'static str> {
     match rule {
         Rule::Battery => Some(REASON_ON_BATTERY),
         Rule::Low(at) => {
-            let low = power["percent"].as_f64().is_some_and(|p| p > 0.0 && p <= at);
+            let low = power["percent"]
+                .as_f64()
+                .is_some_and(|p| p > 0.0 && p <= at);
             (held || low).then_some(REASON_LOW_BATTERY)
         }
     }
@@ -82,7 +85,9 @@ pub fn register(rt: &Handle, hub: &Arc<Hub>, store: &Arc<ConfigStore>) {
                 let mut power = crate::follow::feed(hub.clone(), &handle, POWER_DOC);
                 let mut held: Option<&'static str> = None;
                 loop {
-                    let Some(rule) = *auto.borrow_and_update() else { break };
+                    let Some(rule) = *auto.borrow_and_update() else {
+                        break;
+                    };
                     // A change of rule starts from the battery as it is.
                     let hold = hold_for(&power.borrow_and_update(), rule, held.is_some());
                     if hold != held {
@@ -126,11 +131,19 @@ mod tests {
     fn the_battery_holds_the_mode_only_while_it_is_known_to_be_on() {
         let b = Rule::Battery;
         assert_eq!(
-            hold_for(&json!({"available": true, "present": true, "on_battery": true}), b, false),
+            hold_for(
+                &json!({"available": true, "present": true, "on_battery": true}),
+                b,
+                false
+            ),
             Some(REASON_ON_BATTERY)
         );
         assert_eq!(
-            hold_for(&json!({"available": true, "present": true, "on_battery": false}), b, false),
+            hold_for(
+                &json!({"available": true, "present": true, "on_battery": false}),
+                b,
+                false
+            ),
             None
         );
         // Nothing known (no UPower): no hold, never a guess.
@@ -144,7 +157,11 @@ mod tests {
     fn a_low_battery_holds_the_mode_until_plugged_in() {
         let low = Rule::Low(20.0);
         let at = |p: f64, bat: bool, held: bool| {
-            hold_for(&json!({"available": true, "on_battery": bat, "percent": p}), low, held)
+            hold_for(
+                &json!({"available": true, "on_battery": bat, "percent": p}),
+                low,
+                held,
+            )
         };
         assert_eq!(at(55.0, true, false), None);
         assert_eq!(at(20.0, true, false), Some(REASON_LOW_BATTERY));

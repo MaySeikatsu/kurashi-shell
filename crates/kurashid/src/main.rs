@@ -253,6 +253,8 @@ async fn run() -> anyhow::Result<()> {
     // W108 (I608): the Lightweight mode's automatic hold (`lightweight.auto = battery` follows svc.power only then).
     if let Some(store) = config.clone() {
         kurashid::lightweight::register(&tokio::runtime::Handle::current(), &hub, &store);
+        // K180: the rules the settings make, for a mod that lists automations.
+        kurashid::automatic::register(&hub, &store);
     }
     // W103: what the frame and bars show of the mods (svc.ambient), before the mods that claim it.
     kurashid::ambient::register(&hub);
@@ -309,7 +311,11 @@ async fn run() -> anyhow::Result<()> {
     );
     // K179: each enabled mod's bar widget is an entry of its own, added once when the mod is switched on.
     if let Some(store) = config.clone() {
-        kurashid::mod_widgets::follow(daemon.hub.clone(), store, kurashid::mod_widgets::record_path());
+        kurashid::mod_widgets::follow(
+            daemon.hub.clone(),
+            store,
+            kurashid::mod_widgets::record_path(),
+        );
     }
     daemon.caps = vec!["undo".into(), "profiles".into(), "island".into()];
     let daemon = Arc::new(daemon);
