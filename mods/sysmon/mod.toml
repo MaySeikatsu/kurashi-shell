@@ -200,6 +200,11 @@ label = "action.sysmon.app.end"
   type = "enum"
   choices = ["term", "kill"]
   optional = true
+  # Only the app's processes that run this program (the trouble's culprit).
+  [[action.arg]]
+  name = "program"
+  type = "string"
+  optional = true
 
 [[action]]
 id = "sysmon.process.term"

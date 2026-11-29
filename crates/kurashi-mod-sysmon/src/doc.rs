@@ -57,6 +57,10 @@ pub struct Culprit {
     pub app_id: String,
     /// How many processes the app has.
     pub app_n: usize,
+    /// The program (the kernel's command name) the culprit is, and how many of the app's processes run it: End ends
+    /// those (`sysmon.app.end {app, program}`).
+    pub program: String,
+    pub n: usize,
     /// Whether End is offered (B24: never for the shell or another user's process), else why not.
     pub end_reason: Option<&'static str>,
 }
@@ -181,6 +185,8 @@ fn culprit(c: &Culprit) -> Value {
     m.insert("app_name".into(), json!(c.app_name));
     m.insert("app_id".into(), json!(c.app_id));
     m.insert("app_n".into(), json!(c.app_n));
+    m.insert("program".into(), json!(c.program));
+    m.insert("n".into(), json!(c.n));
     m.insert("can_end".into(), json!(c.end_reason.is_none()));
     if let Some(reason) = c.end_reason {
         m.insert("end_reason".into(), json!(reason));

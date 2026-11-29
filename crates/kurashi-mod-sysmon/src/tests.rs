@@ -1070,6 +1070,15 @@ async fn apps_group_their_processes_and_end_as_one() {
 
     let refused = act(&e, "sysmon.app.end", json!({"app": "svc:kurashid"})).await;
     assert!(refused.is_err(), "the shell's group is never ended");
+    // A program of the app: only its processes (the trouble's culprit, "End firefox").
+    let none = act(
+        &e,
+        "sysmon.app.end",
+        json!({"app": "app:firefox", "program": "no-such-program"}),
+    )
+    .await;
+    assert!(none.is_err(), "no process of the app runs it");
+    assert!(sent.0.lock().unwrap().is_empty());
     let done = act(&e, "sysmon.app.end", json!({"app": "app:firefox"}))
         .await
         .unwrap()

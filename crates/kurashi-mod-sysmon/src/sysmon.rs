@@ -326,7 +326,7 @@ struct Told {
     /// The label on the edge now ("" = no claim).
     edge: String,
     /// The notification posted for the trouble now, and the process its End button ends.
-    notice: Option<(u32, i32, u64)>,
+    notice: Option<(u32, String, String)>,
     /// When each kind was last notified: one notification per trouble, and none again within [`NOTIFY_COOLDOWN`].
     notified: HashMap<&'static str, Instant>,
 }
@@ -432,8 +432,12 @@ impl Shared {
             culprit: s.procs.as_deref().and_then(|rows| culprit(self, kind, rows)),
         });
         let watching = self.watching.load(Ordering::SeqCst);
-        self.report
-            .send_replace(doc::report(s, trouble.as_ref(), false, watching));
+        // A sampler's first read has no CPU share yet: the report keeps the last one rather than going blank (several
+        // samplers feed it, and each starts with such a read).
+        if !s.baseline || self.report.borrow()["available"] != json!(true) {
+            self.report
+                .send_replace(doc::report(s, trouble.as_ref(), false, watching));
+        }
         self.tell(trouble.as_ref(), transition == Transition::Raised, Some(cfg));
         trouble
     }
@@ -481,7 +485,7 @@ impl Shared {
             .culprit
             .as_ref()
             .filter(|c| c.end_reason.is_none())
-            .map(|c| (c.pid, c.start));
+            .map(|c| (c.app.clone(), c.program.clone()));
         let name = t.culprit.as_ref().map(|c| c.name.clone());
         let args: Vec<(&str, &str)> = vec![("name", name.as_deref().unwrap_or(""))];
         let mut actions = Vec::new();
@@ -505,8 +509,8 @@ impl Shared {
         let shared = self.self_ref();
         tokio::spawn(async move {
             let id = notifier.show(notice).await;
-            if let (Some(id), Some((pid, start)), Some(shared)) = (id, target, shared.upgrade()) {
-                shared.told.lock().expect("told lock").notice = Some((id, pid, start));
+            if let (Some(id), Some((app, program)), Some(shared)) = (id, target, shared.upgrade()) {
+                shared.told.lock().expect("told lock").notice = Some((id, app, program));
             }
         });
     }
@@ -634,28 +638,81 @@ fn culprit(shared: &Shared, kind: Kind, rows: &[Row]) -> Option<doc::Culprit> {
         return None;
     }
     let by_mem = kind == Kind::Mem;
-    let mut row = procs::hottest(rows, by_mem)?.clone();
+    let weight = |r: &Row| {
+        if by_mem {
+            r.mem_bytes as f64
+        } else {
+            r.cpu.unwrap_or(0.0)
+        }
+    };
+    let keys = shared
+        .grouper
+        .lock()
+        .expect("grouper lock")
+        .keys(&shared.roots, rows);
+    // The app that uses the most, then within it the program that does (six busy loops are one culprit, not six
+    // processes of a sixth each), then that program's busiest process (its pid and start time, its name).
+    let heaviest = |sums: HashMap<&str, f64>| {
+        sums.into_iter()
+            .max_by(|a, b| {
+                a.1.partial_cmp(&b.1)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(b.0.cmp(a.0))
+            })
+            .map(|(k, _)| k.to_string())
+    };
+    let mut by_app: HashMap<&str, f64> = HashMap::new();
+    for (r, k) in rows.iter().zip(&keys) {
+        *by_app.entry(k.as_str()).or_default() += weight(r);
+    }
+    let key = heaviest(by_app)?;
+    let in_app: Vec<&Row> = rows
+        .iter()
+        .zip(&keys)
+        .filter(|(_, k)| **k == key)
+        .map(|(r, _)| r)
+        .collect();
+    let mut by_prog: HashMap<&str, f64> = HashMap::new();
+    for r in &in_app {
+        *by_prog.entry(r.comm.as_str()).or_default() += weight(r);
+    }
+    let program = heaviest(by_prog)?;
+    let mut members: Vec<Row> = in_app
+        .iter()
+        .filter(|r| r.comm == program)
+        .map(|r| (*r).clone())
+        .collect();
+    for m in &mut members {
+        checked(shared, m);
+    }
+    let end_reason = doc::group_refusal(&members, shared.roots.uid, shared.me);
+    let mut row = members
+        .iter()
+        .min_by(|a, b| {
+            weight(b)
+                .partial_cmp(&weight(a))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })?
+        .clone();
     annotate(shared, &mut row);
-    let keys = shared.grouper.lock().expect("grouper lock").keys(&shared.roots, rows);
-    let at = rows.iter().position(|r| r.pid == row.pid && r.start == row.start);
-    let key = at.map_or_else(
-        || apps::key_of(&shared.roots, row.pid, &row.comm),
-        |i| keys[i].clone(),
-    );
-    let app_n = keys.iter().filter(|k| **k == key).count().max(1);
-    let program = names::clean_comm(&row.comm).to_string();
-    let app_name = apps::name_of(&shared.roots, &shared.apps, &key, &program);
-    let end_reason = doc::group_refusal(std::slice::from_ref(&row), shared.roots.uid, shared.me);
+    let clean = names::clean_comm(&program).to_string();
+    let app_name = apps::name_of(&shared.roots, &shared.apps, &key, &row.name);
+    let cpu = members
+        .iter()
+        .any(|m| m.cpu.is_some())
+        .then(|| members.iter().filter_map(|m| m.cpu).sum());
     Some(doc::Culprit {
         pid: row.pid,
         start: row.start,
-        name: row.name,
-        cpu: row.cpu,
-        mem_pct: row.mem_pct,
+        name: if members.len() == 1 { row.name } else { clean },
+        cpu,
+        mem_pct: members.iter().map(|m| m.mem_pct).sum(),
         app_id: apps::icon_id(&key).to_string(),
+        app_n: in_app.len(),
+        n: members.len(),
+        program,
         app: key,
         app_name,
-        app_n,
         end_reason,
     })
 }
@@ -1165,17 +1222,11 @@ async fn alerts(shared: Arc<Shared>, job: JobCtx) {
                 let Signal::Invoked { id, key } = signal else {
                     continue;
                 };
-                let target = shared.told.lock().expect("told lock").notice;
+                let target = shared.told.lock().expect("told lock").notice.clone();
                 match (key.as_str(), target) {
-                    ("end", Some((nid, pid, start))) if nid == id => {
-                        let r = end_process(
-                            &shared.roots,
-                            shared.signaller.as_ref(),
-                            &json!({"pid": pid, "start": start}),
-                            Sig::Term,
-                            shared.me,
-                        );
-                        // (a refusal has no place to be shown: the process is gone or no longer the one named)
+                    ("end", Some((nid, app, program))) if nid == id => {
+                        let r = end_app(&shared, &json!({"app": app, "program": program}));
+                        // (a refusal has no place to be shown: the processes are gone, or now include the shell's)
                         let _ = r;
                     }
                     ("show", _) | ("default", _) => {
@@ -1236,13 +1287,18 @@ fn end_app(shared: &Shared, args: &Value) -> Result<Option<Value>, ActionError> 
         Some("kill") => Sig::Kill,
         Some(_) => return Err(ActionError::Invalid("sysmon.error.invalid".into())),
     };
+    // `program`: only the app's processes that run it (the trouble's culprit: "End stress-loop", six of them).
+    let program = args
+        .get("program")
+        .and_then(Value::as_str)
+        .filter(|p| !p.is_empty());
     let members = shared.grouper.lock().expect("grouper lock").members(key);
     let mut live = Vec::new();
     for (pid, start) in members {
         let Some(stat) = procs::read_stat(&shared.roots, pid) else {
             continue;
         };
-        if stat.start != start {
+        if stat.start != start || program.is_some_and(|p| p != stat.name) {
             continue;
         }
         if i64::from(pid) == i64::from(shared.me.pid) {

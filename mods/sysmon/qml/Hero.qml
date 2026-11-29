@@ -29,7 +29,8 @@ Column {
     function send(kind) {
         var c = h.culprit
         if (!c) return
-        Store.act(kind === "kill" ? "sysmon.process.kill" : "sysmon.process.term", { pid: c.pid, start: c.start },
+        // The culprit is a program of an app (all its processes that run it): ended as one, each still the process the scan saw.
+        Store.act("sysmon.app.end", { app: c.app, program: c.program, signal: kind === "kill" ? "kill" : "term" },
             function (done, err) {
                 h.pending = ""
                 h.refusal = err ? (err.msg || "sysmon.error.failed") : ""
@@ -124,7 +125,7 @@ Column {
                         font.pixelSize: Theme.fsCaption
                         font.features: { "tnum": 1 }
                         text: !h.culprit ? "" : F.fill(I18n.tr("sysmon.hero.culprit_line"), {
-                            app: h.culprit.app_name || h.culprit.name, n: h.culprit.app_n || 1,
+                            app: h.culprit.app_name || h.culprit.name, n: h.culprit.n || 1,
                             cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) })
                     }
                 }
@@ -146,8 +147,9 @@ Column {
             Confirm {
                 visible: h.pending !== ""
                 width: parent.width
-                question: !h.culprit ? "" : F.fill(I18n.tr(h.pending === "kill" ? "sysmon.panel.confirm_force" : "sysmon.panel.confirm_end"),
-                    { name: h.culprit.name })
+                question: !h.culprit ? "" : (h.culprit.n || 1) > 1
+                    ? F.fill(I18n.tr(h.pending === "kill" ? "sysmon.apps.confirm_force" : "sysmon.apps.confirm_end"), { name: h.culprit.name, n: h.culprit.n })
+                    : F.fill(I18n.tr(h.pending === "kill" ? "sysmon.panel.confirm_force" : "sysmon.panel.confirm_end"), { name: h.culprit.name })
                 yes: I18n.tr(h.pending === "kill" ? "sysmon.panel.force" : "sysmon.panel.end")
                 onAnswered: h.send(h.pending)
                 onCancelled: h.pending = ""
