@@ -2898,6 +2898,126 @@
 # sound = true
 #
 
+# [mods.voice]
+#
+# Voice — Talk to your desk. Dictate into any window, say what to do ("timer five minutes", "do
+# not disturb on", "open Firefox"), talk with the AI and hear its answer, and keep voice memos.
+# Local first with whisper.cpp; the microphone is open only while you talk, and every screen shows
+# it. Work in progress.
+#
+# Language — The language you speak. Automatic recognises it from what you say (whisper knows most
+# languages, Japanese included).
+#   choices: "auto" | "en" | "ja" | "de" | "fr" | "es" | "it" | "pt" | "nl" | "pl" | "zh" | "ko" | "ru"
+# language = "auto"
+#
+# Recognition — On this computer (whisper.cpp; nothing leaves it), or a cloud service you choose
+# (OpenAI-compatible: your audio is sent to it).
+#   choices: "local" | "cloud"
+# recognizer = "local"
+#
+# Model — Bigger models hear better and take longer. Base is quick on any computer; large-v3-turbo
+# is best with a graphics card. The ".en" ones are English only. Download one in the panel's Setup.
+#   choices: "tiny" | "tiny.en" | "base" | "base.en" | "small" | "small.en" | "medium" | "large-v3-turbo-q5_0" | "large-v3-turbo"
+# model = "base"
+#
+# Model file — A whisper.cpp model file to use instead of a downloaded one (Home-Manager sets it).
+# Empty: the model above.
+# model_file = ""
+#
+# Dictation goes in by — Typing writes the words where the cursor is. Pasting puts them on the
+# clipboard and presses Ctrl+V (faster for long text). Clipboard only leaves the pasting to you.
+#   choices: "type" | "paste" | "clipboard"
+# deliver = "type"
+#
+# Clean up — Off: the words as heard. Quick: "um" and "uh" out, "new line" becomes one, a capital
+# and a full stop. With the AI: also false starts and corrections settled, in the style of the app
+# (the AI mod, your model).
+#   choices: "off" | "local" | "ai"
+# cleanup = "local"
+#
+# Style — How dictated text reads. Terminals and editors get Code and chat apps Message by
+# themselves; per-app styles are in Advanced.
+#   choices: "plain" | "formal" | "casual" | "message" | "code"
+# style = "plain"
+#
+# Stop after a pause — Listening ends by itself after this much silence once you spoke. 0: only
+# when you press the key again.
+#   range: 0..=10 · unit: s
+# auto_stop = 2
+#
+# Words to spell right — Names and terms you use (Kurashi, niri, your colleagues): the recognizer
+# is told about them.
+# vocabulary = []
+#
+# Snippets — Say a short phrase, get a longer text: "my address" types your address.
+#   records: a list of tables
+# snippets = []
+#
+# The AI helps with commands — When a command is not one it knows, the AI mod picks the shell
+# action that does it. What it picks is always asked first.
+# commands_ai = true
+#
+# Ask before every command — Off: only what the shell marks risky (log out, power off, close a
+# window) is asked, and anything the AI guessed.
+# confirm_all = false
+#
+# Read the AI's answers aloud — After you ask the AI by voice, its answer is spoken with Piper.
+# speak_replies = false
+#
+# Speaking voice — A Piper voice by name (en_US-lessac-medium; ja_JP voices where Piper has them)
+# or the path of an .onnx file. Download it in the panel's Setup.
+# voice = "en_US-lessac-medium"
+#
+# Keep recordings for — Recordings older than this are deleted. 0: kept until you delete them.
+#   range: 0..=3650 · unit: d
+# keep_days = 0
+#
+# Transcribe recordings — Each new recording gets its words written out, on this computer, when it
+# ends.
+# auto_transcribe = false
+#
+# Sounds — A short sound when the microphone opens and closes.
+# cues = true
+#
+# Per-app style — An app (its id, or part of it) and how dictation reads and goes in there.
+#   records: a list of tables
+# apps = []
+#
+# Longest turn — Listening ends after this long whatever happens.
+#   range: 10..=900 · unit: s
+# max_seconds = 120
+#
+# Turns remembered — The last turns the panel lists, kept in memory only. 0: none.
+#   range: 0..=200
+# history = 20
+#
+# Wait for the AI — How long the clean-up waits for the AI before it types the quick version.
+#   range: 2..=60 · unit: s
+# ai_timeout = 8
+#
+# Cloud address — An OpenAI-compatible server (OpenAI, Groq, a speaches or LocalAI server).
+# cloud_url = "https://api.openai.com/v1"
+#
+# Cloud model — The server's speech model (whisper-1, whisper-large-v3…).
+# cloud_model = "whisper-1"
+#
+# Key: environment variable — The variable that holds the API key. The key is never a setting.
+# cloud_key_env = "OPENAI_API_KEY"
+#
+# Key: secret-tool attributes — Attributes of the key in your keyring (service openai), tried
+# before the variable.
+# cloud_key_secret = ""
+#
+# Launcher prefix — Characters that make the launcher search your recordings only. Empty: matching
+# recordings show among the results.
+# launcher_prefix = ""
+#
+# Opens — Where the panel stands. Where it was opened: under its glance. The others stand it apart
+# on the screen.
+#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+# panel_place = "opened"
+#
+
 # [mods.wallpaper]
 #
 # Wallpaper — Wallpapers per output with awww or swww: a picker with thumbnails and palette chips,
