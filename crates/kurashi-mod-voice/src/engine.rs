@@ -1190,7 +1190,7 @@ impl Shared {
         let cfg = self.cfg();
         let voice = models::voice_path(&self.d.data, &cfg.voice);
         self.hush();
-        let (rate, mut cap) = self.d.machine.synth.speak(text, voice).map_err(|f| unavailable(f.reason))?;
+        let (rate, cap) = self.d.machine.synth.speak(text, voice).map_err(|f| unavailable(f.reason))?;
         let out = self.d.machine.speakers.open(rate).map_err(|f| unavailable(f.reason))?;
         let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         self.state.send_modify(|s| {
@@ -1199,6 +1199,8 @@ impl Shared {
         });
         self.update_face();
         let task = tokio::spawn(async move {
+            // The whole capture moves in: its guard holds Piper.
+            let mut cap = cap;
             let crate::io::Playback { tx, done, guard } = out;
             while let Some(block) = cap.blocks.recv().await {
                 let level = audio::level(&block);
@@ -1236,7 +1238,8 @@ impl Shared {
 
     /// `voice.record {}`: starts a recording (or resumes a paused one); while one runs, stops it.
     pub fn record(&self) -> Result<Option<Value>, ActionError> {
-        match self.state.borrow().recording.as_ref().map(|r| r.since_ms.is_some()) {
+        let running = self.state.borrow().recording.as_ref().map(|r| r.since_ms.is_some());
+        match running {
             Some(true) => return self.record_stop(),
             Some(false) => return self.record_resume(),
             None => {}
@@ -1294,7 +1297,7 @@ impl Shared {
         if !self.state.borrow().recording.as_ref().is_some_and(|r| r.since_ms.is_none()) {
             return Err(err("mod-voice.error.not_recording"));
         }
-        let mut capture = self.d.machine.mic.open().map_err(|f| unavailable(f.reason))?;
+        let capture = self.d.machine.mic.open().map_err(|f| unavailable(f.reason))?;
         let now = self.now();
         self.state.send_modify(|s| {
             if let Some(r) = s.recording.as_mut() {
@@ -1310,6 +1313,8 @@ impl Shared {
         self.update_face();
         let me = self.me().ok_or_else(|| unavailable("mod-voice.error.busy"))?;
         let task = tokio::spawn(async move {
+            // The whole capture moves in (not only its channel): its guard holds the microphone's program.
+            let mut capture = capture;
             while let Some(block) = capture.blocks.recv().await {
                 let level = audio::level(&block);
                 {

@@ -818,3 +818,34 @@ async fn bad_arguments_are_refused() {
     assert!(r.act("ai.model", json!({"model": 1})).await.is_err());
     assert!(r.act("ai.delete", json!({"id": "nope"})).await.is_err());
 }
+
+#[tokio::test]
+async fn a_one_shot_answer_is_kept_nowhere() {
+    // W109: another mod's prompt (the voice mod's cleanup) with its own system text; no conversation, no history.
+    const TOKENS: &[&str] = &["<think>hm</think>", "Send it", " to Tom."];
+    let fake = Fake::new(ollama(TOKENS, Duration::ZERO));
+    let mut r = enable(fake.clone(), &[]);
+    r.until("ready", |d| d.get("provider").is_some()).await;
+    let v = r
+        .act(
+            "ai.complete",
+            json!({"prompt": "um send it to mia no to tom", "system": "Clean up dictated text."}),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(v, json!({"text": "Send it to Tom.", "model": "llama3.2:latest"}));
+    let body: Value = serde_json::from_str(fake.last().body.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        body["messages"][0],
+        json!({"role": "system", "content": "Clean up dictated text."})
+    );
+    assert_eq!(body["messages"][1]["content"], "um send it to mia no to tom");
+    let d = r.until("the document", |d| d.get("current").is_some()).await;
+    assert_eq!(d["current"], json!({"messages": []}), "nothing joined a conversation");
+    assert_eq!(d["conversations"], json!([]));
+    assert_eq!(
+        r.act("ai.complete", json!({"prompt": " "})).await,
+        Err(ActionError::Invalid("error.args.invalid".into()))
+    );
+}

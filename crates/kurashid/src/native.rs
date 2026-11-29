@@ -55,6 +55,7 @@ pub fn linked() -> Vec<Box<dyn NativeMod>> {
         Box::new(kurashi_mod_anki::AnkiMod::new()),
         Box::new(kurashi_mod_screentime::ScreentimeMod::new()),
         Box::new(kurashi_mod_automations::AutomationsMod::new()),
+        Box::new(kurashi_mod_voice::VoiceMod::new()),
     ];
     #[cfg(feature = "test-mods")]
     let mods = mods
