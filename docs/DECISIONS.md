@@ -2105,3 +2105,34 @@ per-routine undo.
 capability `automate`, `contract::{AUTOMATE, ReachClass, REACH_NEVER, REACH_ASK, reach_class}`, the manifest error
 `automate_host`. kurashid `native.rs`: `Link` implements the reach for a manifest with `automate`. No wire message
 changes (PROTOCOL §6 names the new documents and the refusal; MODS.md "Reach", "Automations").
+
+## K177 — The core stays light by Ma, lighter on demand by one mode; heavy features move into bundled mods by weight (session 37, W108, I608 I640)
+**Context.** The user: "everything that just bloats and adds weight … should be togglable as a mod, to be able to opt
+out/in." Measured first (docs/BENCH.md "W108", docs/ux/light-core.md): with each candidate off, what stays loaded is near
+nothing — Ma holds, except TextFx's object per titled Text (I485); the weight is in the *on* state: the default style's
+texture (+34 MiB PSS, popup latency ×2.3), the pen (+35 MiB, ×4.5), text effects (frames at rest), the colour flow
+(29 commits/s), the pointer trail (76 % of a core while it moves).
+**Decision.** (1) A **Lightweight mode**, a core mode like the a11y modes: `lightweight.on` and `lightweight.auto`
+(never · on battery); the keys it holds declare it in the schema (`overridden_by = "lightweight.on => …"`, rule 3) and
+are forced in `forced:lightweight` naming the mode; the battery hold is `forced:power` on the switch, following
+`svc.power` only while chosen; Settings lists what it turned off (Shōjiki). (2) The **pointer effects** are the first
+moved feature: `mods/pointer`, schema 9 migrates `cursor.decoration` into `mods.pointer.decoration` and switches the mod on.
+(3) Next, in the order of weight saved per effort: TextFx made lazy (core), texture and light (a crate mod with a
+`theme-tokens` feed; looks declare the mods they `want`), pen and font mix, living colour, apps that follow; then the
+recorder, season and sounds, the desktop cards and lock faces, for structure (I673). Rejected: moving everything first
+— the measurements show the off state already costs almost nothing, so the mode is what saves the weight now.
+
+## K178 — Voice: the audio runs as child programs, one turn at a time (session 37, W109, I655)
+**Context.** The user asked for a voice mod "similar to how Wispr Flow works": dictation everywhere, talking to the AI,
+commands, a recorder. Brief: `docs/ux/voice.md`.
+**Decision.** Capture is `pw-record` (raw PCM on its stdout), the recognizer `whisper-cli` on the turn's WAV, speech
+`piper` into `pw-cat`, typing `wtype` (or `wl-copy`), each started for one turn and ended with it. Why: (1) Ma — nothing
+is resident, the microphone's life is the child's, and ending it closes the mic for certain; (2) whisper.cpp linked
+into the daemon would bring a C++/CUDA/Vulkan build into every kurashid build for one mod, and a model held in the daemon
+is hundreds of MB while idle; (3) a K155 host program would speak the protocol for no gain — each program has one input
+and one output; (4) the user's Nix chooses the GPU build (`programs.kurashi.voice.acceleration`) without the shell
+knowing. Commands go through the action catalogue with the daemon's ask class (anything risky waits for a yes); the AI
+mod gained a one-shot `ai.complete` (kept nowhere) for cleanup and the command fallback. Models and voices are
+downloaded only after a yes, into private folders. Cost: a model loads per turn (~0.2 s for `base`, ~1 s for
+`large-v3-turbo` from the page cache); a resident `whisper-server` for the big models is a later row. Rejected: the mic
+through `svc.audio` (it carries devices, not streams).

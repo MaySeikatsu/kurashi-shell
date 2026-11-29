@@ -649,6 +649,19 @@ catalogue and the picks, only while the editor is open); their meaning is at the
 `fixtures/ipc/server/snap_mod_automations*.json`. Actions `automations.*` (run, toggle, save, preview, delete, preset,
 pause, resume, answer, clear_log, open).
 
+### Voice (K178, `docs/ux/voice.md`)
+A native mod: dictation, spoken commands, a voice turn with the AI and a recorder. Its programs run one turn at a time
+(`pw-record`, `whisper-cli`, `piper` → `pw-cat`, `wtype`/`wl-copy`), found on the daemon's PATH
+(`programs.kurashi.voice`). Commands are matched by its grammar (en, ja) to the action catalogue and run with the
+daemon's ask class; the AI mod's `ai.complete` cleans up and catches what the grammar does not. Document `mod.voice`
+(the phase, the mic, the turns, the library, setup and downloads; meaning at the top of `src/doc.rs`); actions `voice.*`
+(dictate, command, ask, listen, stop, cancel, confirm, say, speak, record, play, rename, trim, transcribe, share, fetch,
+model, forget, open). Recordings live in `$XDG_DATA_HOME/kurashi/voice` (0700, files 0600).
+
+### Pointer effects (K177)
+The trail, sparkles and ring round the pointer, moved out of the core: `mods/pointer` draws from `svc.pointer` while it
+is on and the Lightweight mode does not hold it; `mods.pointer.decoration` (schema 9 migrates `cursor.decoration`).
+
 ## Lifecycle
 - **Enable/disable is live.** Enabling: daemon validates manifest → registers services
   (refcounted, start on first subscriber), actions, island faces, background jobs (started when their

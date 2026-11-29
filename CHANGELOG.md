@@ -8,7 +8,21 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-11-29
+
+### Breaking
+- `cursor.decoration` is gone: the pointer decoration is the setting `mods.pointer.decoration` of the *Pointer effects*
+  mod. A config that drew one is migrated (schema 9): the mod is switched on with the same decoration. `svc.cursor` no
+  longer carries `decoration` and `decoration_reason`.
+
 ### Added
+- **Voice, a new mod (work in progress).** Dictate into any window with a key (filler words cleaned up, optionally
+  polished by your local AI), say a command ("set a timer for five minutes"; anything risky asks first), ask the AI and
+  hear its answer read out, and record voice memos — a library with waveforms, rename, trim, transcribe, share to the
+  AI. Speech is recognised on this machine with whisper.cpp; a model is downloaded only after you say yes. A mic dot
+  shows whenever the microphone is open. Island face, bar glance, panel (Talk · Recordings · Setup), quick tile.
+  Home-Manager's `programs.kurashi.voice` ships whisper.cpp (CPU, Vulkan, CUDA or ROCm), Piper and the typing tools and
+  sets the key binds.
 - **`programs.kurashi.firstPartyMods.enable`** (Home-Manager): every bundled mod loaded and on, and the terminal, Anki,
   the sessions and the web dock with their packages; `firstPartyMods.except` leaves some out. A new bundled mod is on with
   the next update.
@@ -33,15 +47,6 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   turns it on while the computer runs on its battery.
 - **Pointer effects, a mod now.** The trail, sparkles and ring round the pointer are the bundled *Pointer effects* mod
   (off by default): the shell loads nothing of them unless it is on.
-
-### Breaking
-- `cursor.decoration` is gone: the pointer decoration is the setting `mods.pointer.decoration` of the *Pointer effects*
-  mod. A config that drew one is migrated (schema 9): the mod is switched on with the same decoration. `svc.cursor` no
-  longer carries `decoration` and `decoration_reason`.
-
-## [0.7.0] — 2026-11-28
-
-### Added
 - **Anki, a new mod (work in progress).** Review your due cards from the bar, the sidebar, a card or the Island by
   keyboard (Space shows the answer, 1–4 grade, U undoes), drawn as Anki draws them — readings over kanji, cloze, colours,
   pictures, sounds. Decks with their counts, your streak and a year of review days, Browse with Anki's own search and
@@ -56,8 +61,14 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   island's card"), and cards link to their settings. The Sidebars page is one line per side (its button, Open, its key);
   Bars and layout picks the edge from the screen's strips. A mod's page shows its icon; mod panels in lists read by
   name. Old page names still open the right page.
+- **For mod authors: one kit.** Tabs, Pill and TextField are shared components; mods share one clock, one way to
+  launch the user's app, one action registration and one behaviour-test harness, and a real-shell starter for suites
+  (docs/MODS.md).
 
 ### Fixed
+- Settings docked in a sidebar takes the keyboard when a bind opens it.
+- The terminal in a card or sidebar no longer flashes before the daemon says it shows; the Island's morph springs follow
+  the curve of each travel.
 - **A card or sidebar opened by a key bind takes the keyboard.** Notes, tasks, the AI's prompt, the timer's minutes and
   the terminal in a card are typed into at once, instead of the window behind them.
 
