@@ -62,3 +62,5 @@ AmbientFill 1.0 AmbientFill.qml
 TextField 1.0 TextField.qml
 Tabs 1.0 Tabs.qml
 Pill 1.0 Pill.qml
+Note 1.0 Note.qml
+PanelColumn 1.0 PanelColumn.qml
