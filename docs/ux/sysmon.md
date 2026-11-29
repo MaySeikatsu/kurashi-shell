@@ -148,6 +148,19 @@ Nothing shown, watch off: no sampling at all (0 wakeups of the mod). Watch on: o
 Bar shown: one sample per interval (2 s): ~0.5 ms in release (the footer shows the measured share). Panel open: the process
 scan as well (grouping reads each process's cgroup once in its life). The GPU is never woken (`runtime_status` first).
 
+**Measured** (2026-11-29, W111; the debug kurashid alone in a headless sandbox under `strace -f -e openat`, 60 s windows, the
+reads of `/proc/stat` counted — one per sample; CPU from the daemon's ticks):
+| State | `/proc/stat` reads / 60 s | daemon CPU |
+|---|---|---|
+| sysmon off | 0 | 0.00 % |
+| on, nothing shown, watch off | **0** | 0.00 % |
+| watch on | 6 (every 10 s) | 0.07 % |
+| a subscriber to `mod.sysmon` (the bar) | 30 (every 2 s) | 0.28 % |
+| + a subscriber to `mod.sysmon.trouble` (the face, a tile, a rule) | +6 (every 10 s) | +0.09 % |
+The context-switch count of a multi-threaded tokio daemon summed per thread was not reliable across windows (threads come
+and go); the reads are the measure of "nothing polls". The panel's footer showed 1.7–3.1 % of a core for the debug build on
+a real machine with ~350 processes while the app list was open (the process scan and the grouping).
+
 ## Contract notes
 `mod.sysmon` gains `glance`, `light`, `cost {sample_ms, scan_ms?, share}`, `trouble.value`, and the culprit `{pid, start,
 name, cpu, mem, app, app_name, app_id, app_n, program, n, can_end, end_reason?}`; loses `menu` and `bar_spark`.
