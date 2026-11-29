@@ -174,21 +174,6 @@ day_key() { date -d "+$1 days" +%Y-%m-%d; }
 # The days from today to the first of next month (I203: November 2026 has six weeks from a Monday and five from a Sunday, so
 # the grid's sixth row comes and goes with the month).
 days_to_next_month() { echo $(( ( $(date -d "$(date +%Y-%m-01) +1 month" +%s) - $(date -d today +%s) + 3600 ) / 86400 )); }
-# burst <file prefix> <ms list> <crop> <command ...>: the command, and one grim per offset, each on its own clock (as test-toasts).
-burst() {
-  local pre=$1 at=$2 crop=$3 gp=() t t0 cp
-  shift 3
-  t0=$(date +%s%N)
-  "$@" >/dev/null &
-  cp=$!
-  for t in $at; do
-    ( now=$(date +%s%N); w=$(( t - (now - t0) / 1000000 )); [ "$w" -gt 0 ] && sleep "$(printf '%d.%03d' $((w / 1000)) $((w % 1000)))"
-      grim -g "$crop" "$pre-$t.png" ) &
-    gp+=("$!")
-  done
-  for p in "${gp[@]}"; do wait "$p" || fail "grim failed ($pre)"; done
-  wait "$cp" || fail "command failed ($pre: $*)"
-}
 panel() { ipc runtime.ui | jq -r .panel; }
 # row_index <yyyy-mm-dd> <title>: the event's place in that day's agenda (the document's order), -1 when it is not there.
 row_index() {

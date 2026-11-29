@@ -5,13 +5,8 @@ import qs.components
 // Bar widget of the tasks mod (docs/ux/tasks.md, Design): a checklist icon, and the open count next to it (under it on a
 // side bar) when `mods.tasks.bar_count` is on. A click (Return, Enter, Space) opens the panel. A file that cannot be read
 // shows "!" in place of the count, and the accessible name says why. Visible = subscribed (Ma).
-Item {
-    // Handed in by ModLoader (K26 loader contract).
-    required property var store
-    required property var theme
-    required property var i18n
+ModWidget {
     id: w
-    property bool vertical: false
 
     property bool live: visible
     Watch { doc: "mod.tasks"; active: w.live }
@@ -31,21 +26,16 @@ Item {
 
     // B48 (docs/ux/bar-fit.md, the widget's fit): compact — a crowded bar — the checklist alone; the count stays the
     // accessible name. The widths from metrics (a hidden text is not laid out).
-    property bool compact: false
     readonly property bool countOn: w.showCount && w.countText !== ""
     TextMetrics { id: countM; text: w.countText; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: ({"tnum": 1}) }
     readonly property real compactWidth: checkIcon.implicitWidth + Theme.gap * 2
     readonly property real fullWidth: compactWidth + (countOn ? Theme.xs + Math.ceil(countM.advanceWidth) : 0)
     implicitWidth: w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
     implicitHeight: w.vertical ? col.implicitHeight : Theme.controlH
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    onActivated: w.openPanel()
     Accessible.name: !loaded ? I18n.tr("mod-tasks.loading")
         : failed ? I18n.tr(d.reason || "mod-tasks.error.read")
         : fill(I18n.tr("mod-tasks.a11y.widget"), { n: open })
-    Keys.onReturnPressed: w.openPanel()
-    Keys.onEnterPressed: w.openPanel()
-    Keys.onSpacePressed: w.openPanel()
 
     Row {
         id: row
@@ -91,10 +81,4 @@ Item {
         }
     }
 
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: w.openPanel()
-    }
 }

@@ -223,3 +223,20 @@ real_verdict() {
   [ "$FAILS" -eq 0 ] || die "$FAILS failure(s); logs in $R"
   echo "ok"
 }
+
+# (session 38: test-toasts' and the calendar's, one place) — the caller's `fail` reports.
+# burst <file prefix> <ms list> <crop> <command ...>: the command, and one grim per offset, each on its own clock.
+burst() {
+  local pre=$1 at=$2 crop=$3 gp=() t t0 cp
+  shift 3
+  t0=$(date +%s%N)
+  "$@" >/dev/null &
+  cp=$!
+  for t in $at; do
+    ( now=$(date +%s%N); w=$(( t - (now - t0) / 1000000 )); [ "$w" -gt 0 ] && sleep "$(printf '%d.%03d' $((w / 1000)) $((w % 1000)))"
+      grim -g "$crop" "$pre-$t.png" ) &
+    gp+=("$!")
+  done
+  for p in "${gp[@]}"; do wait "$p" || fail "grim failed ($pre)"; done
+  wait "$cp" || fail "command failed ($pre: $*)"
+}

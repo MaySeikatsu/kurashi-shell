@@ -8,16 +8,10 @@ import "Auto.js" as A
 // of questions; paused: the pause mark, dimmed; nothing on: the bolt alone, dimmed. A click (Return, Enter, Space) opens
 // the panel, or puts it away; the module menu has Pause all and Clear the log. Compact: the mark alone. Vertical (a side
 // bar): the mark over the count. It watches only while it shows (Ma).
-Item {
+ModWidget {
     id: w
     Watch { doc: "mod.automations"; active: w.visible }
     readonly property var d: Store.docs["mod.automations"] || ({})
-    // Handed in by ModLoader (K26), and by the bar: the short form, a side bar's column.
-    required property var store
-    required property var theme
-    required property var i18n
-    property bool compact: false
-    property bool vertical: false
     readonly property bool ok: d.available === true
     readonly property bool paused: d.paused === true
     readonly property int on: ((d.counts || {}).on) || 0
@@ -35,17 +29,13 @@ Item {
 
     implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
     implicitWidth: w.vertical ? Theme.barH : Theme.gap * 2 + row.implicitWidth
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    onActivated: w.primary()
     Accessible.name: {
         if (!w.ok) return w.tr("mod-automations-ui.glance.name")
         var s = A.put(w.tr("mod-automations-ui.head.counts"), { rules: (w.d.counts || {}).rules || 0, on: w.on, today: (w.d.counts || {}).today || 0 })
         if (w.paused) s = w.tr("mod-automations-ui.head.paused")
         if (w.asking > 0) s += ", " + A.put(w.tr("mod-automations-ui.glance.asking"), { n: w.asking })
         return w.tr("mod-automations-ui.glance.name") + ", " + s
-    }
-    Keys.onPressed: function (e) {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { w.primary(); e.accepted = true }
     }
 
     Row {
@@ -90,11 +80,4 @@ Item {
         }
     }
 
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: w.primary()
-    }
 }
