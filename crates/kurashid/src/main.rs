@@ -307,6 +307,10 @@ async fn run() -> anyhow::Result<()> {
         kurashid::native::linked(),
         Some(island.clone()),
     );
+    // K179: each enabled mod's bar widget is an entry of its own, added once when the mod is switched on.
+    if let Some(store) = config.clone() {
+        kurashid::mod_widgets::follow(daemon.hub.clone(), store, kurashid::mod_widgets::record_path());
+    }
     daemon.caps = vec!["undo".into(), "profiles".into(), "island".into()];
     let daemon = Arc::new(daemon);
     if let Some(b) = &bindings {

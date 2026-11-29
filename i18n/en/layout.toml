@@ -12,6 +12,7 @@
 "layout.module.sidebar_right" = "Right sidebar button"
 "layout.module.launcher" = "Launcher (start button)"
 "layout.module.mods" = "Other mods' widgets"
+"layout.module.mods.retired" = "Replaced by each mod's own widget: pick the mods' widgets one by one"
 "layout.reserve.hidden" = "A hidden part never keeps space: it comes out over the windows."
 "layout.unplaced.not_listed" = "No edge shows it."
 "layout.module.unknown" = "There is no such module."

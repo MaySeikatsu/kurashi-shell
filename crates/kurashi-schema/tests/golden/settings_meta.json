@@ -5426,7 +5426,6 @@
               "couplings": [],
               "default": [
                 "volume",
-                "mods",
                 "recorder",
                 "keyboard",
                 "clock",

@@ -271,7 +271,7 @@ left = ["clock"]
     assert_eq!(v("edges.bottom.end"), json!(["clock", "tray"]));
     // Not written by the file: the defaults.
     assert_eq!(v("edges.bottom.center"), json!([]));
-    assert_eq!(v("edges.top.end").as_array().unwrap().len(), 8);
+    assert_eq!(v("edges.top.end").as_array().unwrap().len(), 7);
     assert_eq!(v("dock.visibility"), json!("hover"));
     assert_eq!(v("sidebar.right.sections"), json!(["header"]));
     assert_eq!(v("sidebar.right.width"), json!(480));

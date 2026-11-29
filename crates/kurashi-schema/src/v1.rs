@@ -629,13 +629,12 @@ pub enum PopupPlace {
 }
 
 /// The top bar's zones: the left sidebar's button, the workspaces and the window list; the island; then the volume,
-/// the mods' widgets, the recorder, the keyboard layout, the clock, quick settings, the tray and the right sidebar's
+/// (each enabled mod's widget is added after it once, K179) the recorder, the keyboard layout, the clock, quick settings, the tray and the right sidebar's
 /// button — Bar.qml's rows before K71, so the default bar stays as it was.
 pub const TOP_START: [&str; 3] = ["sidebar_left", "workspaces", "windows"];
 pub const TOP_CENTER: [&str; 1] = ["island"];
-pub const TOP_END: [&str; 8] = [
+pub const TOP_END: [&str; 7] = [
     "volume",
-    "mods",
     "recorder",
     "keyboard",
     "clock",
@@ -671,8 +670,8 @@ macro_rules! edge {
             #[kurashi(default = DrawChoice::Auto, per_output, advanced, since = 3)]
             pub draw: DrawChoice,
             /// Start
-            /// The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods'
-            /// widgets" stands for every mod widget no list names.
+            /// The modules at the start of the edge (the left, or the top of a side edge), in order. Each mod's widget
+            /// is an entry of its own: a mod switched on adds it to a bar once, and after that the lists are yours.
             #[kurashi(default = strings(&$start), choices_from = "modules", per_output, since = 3)]
             pub start: Vec<String>,
             /// Centre

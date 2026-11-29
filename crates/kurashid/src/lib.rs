@@ -25,6 +25,7 @@ pub mod launcher_mods;
 pub mod lightweight;
 pub mod location;
 pub mod lock;
+pub mod mod_widgets;
 pub mod native;
 pub mod os_scheme;
 pub mod osd;

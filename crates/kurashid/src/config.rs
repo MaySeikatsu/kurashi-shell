@@ -539,7 +539,19 @@ impl BarState {
     }
 
     fn of(enabled: bool, edge: Option<&str>, buttons: bool) -> Self {
-        use kurashi_schema::v1::{TOP_CENTER, TOP_END, TOP_START};
+        use kurashi_schema::v1::{TOP_CENTER, TOP_START};
+        // v3's top end as it was (frozen: K179 took the `mods` catch-all out of today's default; the daemon turns it into
+        // each mod's widget at its place, so a migrated bar keeps its mods).
+        const TOP_END: [&str; 8] = [
+            "volume",
+            "mods",
+            "recorder",
+            "keyboard",
+            "clock",
+            "quick",
+            "tray",
+            "sidebar_right",
+        ];
         let bar = enabled.then(|| {
             Self::EDGES
                 .into_iter()
@@ -962,10 +974,12 @@ fn offers_now(
             .iter()
             .map(|m| Offer::on(m, format!("layout.module.{m}")))
             .chain(mod_widgets.iter().cloned())
-            .chain(std::iter::once(Offer::on(
-                kurashi_layout::MODS,
-                "layout.module.mods".into(),
-            )))
+            // K179: the catch-all is retired (each mod's widget is its own entry); offered as unavailable so a list that
+            // still holds it (a Nix-managed one) reads by name and says why.
+            .chain(std::iter::once(
+                Offer::on(kurashi_layout::MODS, "layout.module.mods".into())
+                    .unavailable("layout.module.mods.retired"),
+            ))
             .collect(),
     );
     // W29: the sidebars' sections, core and the mods' panels.

@@ -1576,7 +1576,7 @@ Automatic follows the layout's draw mode.
 
 #### `edges.top.start` — Start
 
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+The modules at the start of the edge (the left, or the top of a side edge), in order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once, and after that the lists are yours.
 
 - type: `string_list` · default: `["sidebar_left", "workspaces", "windows"]`
 - choices: from `modules` (resolved at runtime)
@@ -1596,7 +1596,7 @@ The modules in the middle of the edge, in order.
 
 The modules at the end of the edge (the right, or the bottom of a side edge), in order.
 
-- type: `string_list` · default: `["volume", "mods", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]`
+- type: `string_list` · default: `["volume", "recorder", "keyboard", "clock", "quick", "tray", "sidebar_right"]`
 - choices: from `modules` (resolved at runtime)
 - per-output
 - since schema v3
@@ -1642,7 +1642,7 @@ Automatic follows the layout's draw mode.
 
 #### `edges.bottom.start` — Start
 
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+The modules at the start of the edge (the left, or the top of a side edge), in order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once, and after that the lists are yours.
 
 - type: `string_list` · default: `[]`
 - choices: from `modules` (resolved at runtime)
@@ -1708,7 +1708,7 @@ Automatic follows the layout's draw mode.
 
 #### `edges.left.start` — Start
 
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+The modules at the start of the edge (the left, or the top of a side edge), in order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once, and after that the lists are yours.
 
 - type: `string_list` · default: `[]`
 - choices: from `modules` (resolved at runtime)
@@ -1774,7 +1774,7 @@ Automatic follows the layout's draw mode.
 
 #### `edges.right.start` — Start
 
-The modules at the start of the edge (the left, or the top of a side edge), in order. "Other mods' widgets" stands for every mod widget no list names.
+The modules at the start of the edge (the left, or the top of a side edge), in order. Each mod's widget is an entry of its own: a mod switched on adds it to a bar once, and after that the lists are yours.
 
 - type: `string_list` · default: `[]`
 - choices: from `modules` (resolved at runtime)
