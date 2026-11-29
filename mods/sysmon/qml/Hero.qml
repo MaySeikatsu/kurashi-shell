@@ -110,7 +110,7 @@ Column {
                     dim: true
                     font.pixelSize: Theme.fsCaption
                     font.features: { "tnum": 1 }
-                    text: !h.culprit ? "" : F.fill(I18n.tr("sysmon.hero.culprit_line"), {
+                    text: !h.culprit ? "" : F.fill(I18n.tr((h.culprit.n || 1) > 1 ? "sysmon.hero.culprit_line" : "sysmon.hero.culprit_line_one"), {
                         app: h.culprit.app_name || h.culprit.name, n: h.culprit.n || 1,
                         cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) })
                 }

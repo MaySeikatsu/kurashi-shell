@@ -12,10 +12,6 @@ import "format.js" as F
 FaceBase {
     id: f
     current: true
-    // ModLoader hands these in (K26); the views read the core singletons instead.
-    required property var i18n
-    required property var theme
-    required property var store
 
     Watch { doc: "mod.sysmon.trouble"; active: f.live }
     readonly property var r: Store.docs["mod.sysmon.trouble"] || ({})

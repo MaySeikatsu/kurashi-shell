@@ -20,7 +20,11 @@ fn catalogue(locale: &str) -> toml::Table {
 
 /// Every `"…"` literal in `text` that starts with one of the copy prefixes.
 fn copy_keys(text: &str) -> BTreeSet<String> {
-    const PREFIXES: [&str; 14] = [
+    const PREFIXES: [&str; 18] = [
+        "sysmon.hero.",
+        "sysmon.apps.",
+        "sysmon.time.",
+        "sysmon.peek.",
         "sysmon.notice.",
         "sysmon.ambient.",
         "sysmon.desk.",

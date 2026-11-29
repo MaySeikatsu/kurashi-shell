@@ -102,8 +102,6 @@
    "mods/sessions/qml/Panel.qml": 4,
    "mods/sessions/qml/Widget.qml": 3,
    "mods/sessions/qml/surfaces/chooser.qml": 2,
-   "mods/sysmon/qml/Peek.qml": 9,
-   "mods/sysmon/qml/Widget.qml": 9,
    "mods/tasks/qml/Panel.qml": 10,
    "mods/tasks/qml/Widget.qml": 2,
    "mods/tasks/qml/desk/notes.qml": 3,
@@ -162,7 +160,7 @@
    "settings/pages/SettingsPages.qml": 2,
    "settings/shell.qml": 2
   },
-  "windows": 1104
+  "windows": 1086
  },
  "rs": {
   "files": {

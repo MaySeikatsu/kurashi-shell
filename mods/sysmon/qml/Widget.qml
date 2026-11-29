@@ -15,15 +15,10 @@ import "format.js" as F
 // and the peek say "Paused"). A click opens the panel; middle click shows one stat after another, then all again; the right
 // click is the shell's module menu (Pause, Trouble watch, By memory, Open in btop; W82). The peek is Peek.qml (K35).
 // Visible = subscribed (Ma): hidden, it holds nothing.
-Item {
+// The kit's ModWidget (I680) carries the loader's properties, the bar's `compact` and `vertical`, the focus stop, the ring
+// and the left click (`activated`).
+ModWidget {
     id: w
-    // (set by the bar: a side bar, a crowded bar)
-    property bool compact: false
-    property bool vertical: false
-    // ModLoader hands these in (K26); the views read the core singletons instead.
-    required property var i18n
-    required property var theme
-    required property var store
 
     Watch { doc: "mod.sysmon"; active: w.visible }
 
@@ -84,14 +79,10 @@ Item {
     implicitWidth: w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
     implicitHeight: w.vertical ? w.shown.length * w.cellH + Math.max(0, w.shown.length - 1) * Theme.xs + Theme.xs * 2 : Theme.controlH
     opacity: w.paused ? Theme.staleOpacity : 1
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    onActivated: w.open()
     Accessible.name: tr("sysmon.bar.open") + ": " + spoken()
         + (paused ? ", " + tr("sysmon.panel.paused") : "")
         + (trouble ? ", " + tr("sysmon.verdict.trouble") : "")
-    Keys.onReturnPressed: w.open()
-    Keys.onEnterPressed: w.open()
-    Keys.onSpacePressed: w.open()
 
     // A sustained trouble: the ground takes the error colour, faintly.
     Rectangle {
@@ -223,17 +214,10 @@ Item {
         }
     }
 
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-
-    // Left: the panel. Middle: the next view of the stats. The right button is left to the shell (the module menu).
+    // Middle: the next view of the stats (the left click is the kit's `activated`; the right is the shell's module menu).
     MouseArea {
         anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: function (mouse) {
-            if (mouse.button === Qt.MiddleButton) w.view = (w.view + 1) % (w.stats.length + 1)
-            else w.open()
-        }
+        acceptedButtons: Qt.MiddleButton
+        onClicked: w.view = (w.view + 1) % (w.stats.length + 1)
     }
 }

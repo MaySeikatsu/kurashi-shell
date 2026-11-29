@@ -166,6 +166,7 @@
 
 # The trouble's culprit (the panel's hero and the Island's expanded face)
 "sysmon.hero.culprit_line" = "{app} · {n} processes · CPU {cpu} · memory {mem}"
+"sysmon.hero.culprit_line_one" = "{app} · CPU {cpu} · memory {mem}"
 "sysmon.hero.culprit_a11y" = "The culprit: {name}, CPU {cpu}, memory {mem}"
 "sysmon.hero.end" = "End {name}"
 

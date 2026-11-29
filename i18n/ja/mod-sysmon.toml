@@ -166,6 +166,7 @@
 
 # 問題の原因（パネルの見出しと Island の展開表示）
 "sysmon.hero.culprit_line" = "{app} · {n} プロセス · CPU {cpu} · メモリ {mem}"
+"sysmon.hero.culprit_line_one" = "{app} · CPU {cpu} · メモリ {mem}"
 "sysmon.hero.culprit_a11y" = "原因: {name}、CPU {cpu}、メモリ {mem}"
 "sysmon.hero.end" = "{name} を終了"
 

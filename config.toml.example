@@ -2668,11 +2668,12 @@
 
 # [mods.sysmon]
 #
-# System monitor — CPU, memory, temperature and GPU at a glance. Quiet while fine; when a level
-# stays critical it names the culprit, and a process can be ended from the list.
+# System monitor — Is the machine OK, and if not, what is eating it? CPU, memory, temperature and
+# GPU as rings in the bar, the apps that use the most, and a sustained trouble told once — with
+# the culprit and End.
 #
-# Sampling interval — How often the bar and the panel update. Nothing is sampled while neither is
-# open.
+# Sampling interval — How often the bar, the panel and the desk card update. Nothing is sampled
+# while none of them shows. The Lightweight mode makes it at least 5 seconds.
 #   range: 1..=60 · unit: s
 # interval = 2
 #
@@ -2684,55 +2685,67 @@
 #   choices: "cpu" | "mem" | "temp" | "load"
 # show = ["cpu", "mem"]
 #
-# Sparkline in the bar — Draws the last 30 samples of the first stat beside its figure.
-# bar_spark = false
+# In the bar — Rings: a ring per stat, filled to its share, with the figure beside it. Sparks: the
+# last 30 samples beside the figure. Text: the figures alone.
+#   choices: "rings" | "sparks" | "text"
+# glance = "rings"
 #
 # Temperature sensor — auto takes the die (Tdie, or the hottest chiplet of a Ryzen), then the
 # package sensor. Or name a hardware monitor, such as k10temp. The panel shows the sensor in use. A
 # control value (Tctl) is judged by at least 75 and 95 °C, because it runs warm on some parts.
 # temp_sensor = "auto"
 #
-# Terminal for Open in btop — The terminal the panel's menu starts btop in.
+# Terminal for Open in btop — The terminal the module menu starts btop in.
 #   choices: "foot" | "alacritty" | "kitty" | "xterm"
 # terminal = "foot"
 #
-# Watch for sustained trouble — Samples every 10 seconds while this mod is on, even with no bar or
-# panel open. Raises the Island face when a level stays critical.
+# Watch for sustained trouble — Samples every 10 seconds (30 in the Lightweight mode) while this
+# mod is on, even with nothing open, and tells you when a level stays critical. The quick tile
+# switches it too.
 # watch = false
 #
-# Critical for — How long a level must stay critical before the face appears.
+# Critical for — How long a level must stay critical before the trouble is told.
 #   range: 5..=600 · unit: s
 # sustain = 30
 #
-# CPU: activity from — Above this the bar tints (activity); staying above the critical level shows
-# the face. 0 turns the level off.
+# CPU: activity from — Above this the stat takes the warning colour (activity); staying above the
+# critical level is a trouble. 0 turns the level off.
 #   range: 0..=100 · unit: %
 # cpu_activity = 50
 #
-# CPU: critical from — Above this the bar tints (activity); staying above the critical level shows
-# the face. 0 turns the level off.
+# CPU: critical from — Above this the stat takes the warning colour (activity); staying above the
+# critical level is a trouble. 0 turns the level off.
 #   range: 0..=100 · unit: %
 # cpu_critical = 90
 #
-# Memory: activity from — Above this the bar tints (activity); staying above the critical level
-# shows the face. 0 turns the level off.
+# Memory: activity from — Above this the stat takes the warning colour (activity); staying above
+# the critical level is a trouble. 0 turns the level off.
 #   range: 0..=100 · unit: %
 # mem_activity = 60
 #
-# Memory: critical from — Above this the bar tints (activity); staying above the critical level
-# shows the face. 0 turns the level off.
+# Memory: critical from — Above this the stat takes the warning colour (activity); staying above
+# the critical level is a trouble. 0 turns the level off.
 #   range: 0..=100 · unit: %
 # mem_critical = 90
 #
-# Temperature: activity from — Above this the bar tints (activity); staying above the critical
-# level shows the face. 0 turns the level off.
+# Temperature: activity from — Above this the stat takes the warning colour (activity); staying
+# above the critical level is a trouble. 0 turns the level off.
 #   range: 0..=120 · unit: °C
 # temp_activity = 60
 #
-# Temperature: critical from — Above this the bar tints (activity); staying above the critical
-# level shows the face. 0 turns the level off.
+# Temperature: critical from — Above this the stat takes the warning colour (activity); staying
+# above the critical level is a trouble. 0 turns the level off.
 #   range: 0..=120 · unit: °C
 # temp_critical = 85
+#
+# Mark the frame's edge in trouble — While a trouble lasts, the frame's edge (or the bar's line)
+# carries a faint error mark naming the culprit. A focus session or an alert of another mod comes
+# first.
+# ambient = true
+#
+# Notify once in trouble — One notification when a trouble starts, with End and Show; not again
+# for the same kind within 10 minutes.
+# notify = true
 #
 
 # [mods.tasks]
