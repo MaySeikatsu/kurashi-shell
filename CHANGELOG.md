@@ -9,16 +9,31 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 ## [Unreleased]
 
 ### Changed
+- **The weather card, redesigned.** The sky and the temperature large, today's range and how it feels beside them; an
+  alert line only when rain comes within the hour or a storm is ahead; the hours as one readable row (time, sky,
+  temperature, the chance of rain where it matters) that scrolls whole hours; the week's range bars on one scale with a
+  dot for now; wind, humidity, UV and the sun as quiet facts. Two columns where there is room, one where there is not.
+  The bar widget, the clock's weather, the desk card and the rain face speak the same icons.
+- **The clock card, redesigned.** The date never wraps into the weather beside it; the agenda says "Today"; nothing is
+  cut at the bottom.
+- **Day marks with a legend.** The month's days carry your calendar's events by default; the other mods' marks (weather,
+  Anki, health, screen time) are off until you switch them on in the card's tune menu, and a legend under the month says
+  what each mark means.
+- **The bar recolours when it matters**: an event's colour fills the calendar widget as it comes and while it runs; rain
+  near or a storm ahead tints the weather widget.
 - **Each mod's widget is its own bar entry.** "Other mods' widgets" is gone: switching a mod on puts its widget on the
   bar once (after the last mod widget, else after the volume), and from then on you move it, remove it or pin it again
   in Settings › Bars and layout like any module. A bar that had "Other mods' widgets" gets the widgets it showed, in its
   place.
+- The scroll edge in Settings fades the rows under the sticky header, not the header.
 - Screen time draws each app's time as a thick bar with the app's name inside it.
 - **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Calendar, Timer,
   Wallpaper and Weather 0.2.0; Lyrics, System monitor, Tasks, Terminal and Web dock 0.1.1.
 - A mod that is on but has nothing to do reads "On — resting until there is something to do" instead of "Not running".
 
 ### Added
+- **`calendar.open`**: the day's agenda from the launcher (`> agenda`), a key bind, `kurashi act` or your voice.
+- A Pomodoro break counts as the break the health mod asks you to take.
 - **Lightweight mode on low battery.** Settings › Power › Lightweight › Automatically has *On low battery*: the mode comes
   on when the charge falls to the level you set (20% by default) on battery, and lasts until the computer is plugged in.
 - **Automations lists what your settings automate.** Lightweight's battery rules, the night light's schedule and the
