@@ -2039,9 +2039,9 @@ echo "page link L4: settings.open {page} jumped to keys and to mod:records; 'nop
 
 # S1. section cards (K48 (5), I104): each section of a page is a card with its icon and title, in the schema's order.
 Q goto power
-# (W102: the recorder moved to Quick settings)
-for _ in $(seq 20); do [ "$(Q sections)" = "power.idle,power.night_light,power.location" ] && break; sleep 0.2; done
-[ "$(Q sections)" = "power.idle,power.night_light,power.location" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
+# (W102: the recorder moved to Quick settings; W108: the Lightweight mode leads the page)
+for _ in $(seq 20); do [ "$(Q sections)" = "power.lightweight,power.idle,power.night_light,power.location" ] && break; sleep 0.2; done
+[ "$(Q sections)" = "power.lightweight,power.idle,power.night_light,power.location" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
 shot 28-cards-power
 Q advanced true
 Q goto desktop
