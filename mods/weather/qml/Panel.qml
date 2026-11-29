@@ -680,18 +680,21 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 2
                         IconButton {
+                            icon: "arrow_upward"
                             glyph: "↑"
                             enabled: savedRow.index > 0
                             a11y: W.fill(I18n.tr("mod-weather.saved.up"), { name: savedRow.modelData.name })
                             onClicked: p.move(savedRow.modelData.id, "up")
                         }
                         IconButton {
+                            icon: "arrow_downward"
                             glyph: "↓"
                             enabled: savedRow.index < p.saved.length - 1
                             a11y: W.fill(I18n.tr("mod-weather.saved.down"), { name: savedRow.modelData.name })
                             onClicked: p.move(savedRow.modelData.id, "down")
                         }
                         IconButton {
+                            icon: "close"
                             glyph: "✕"
                             a11y: W.fill(I18n.tr("mod-weather.saved.remove"), { name: savedRow.modelData.name })
                             onClicked: p.remove(savedRow.modelData.id)
