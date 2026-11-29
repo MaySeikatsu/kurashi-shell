@@ -234,7 +234,8 @@ pub fn next_free(busy: &[(i64, i64)], now: i64, need_ms: i64, day_end: i64) -> O
 pub fn pomodoro_break(timer_doc: &serde_json::Value) -> bool {
     timer_doc["timers"].as_array().is_some_and(|l| {
         l.iter().any(|t| {
-            t["state"] == "running" && matches!(t["phase"].as_str(), Some("short_break" | "long_break"))
+            t["state"] == "running"
+                && matches!(t["phase"].as_str(), Some("short_break" | "long_break"))
         })
     })
 }
