@@ -1146,7 +1146,7 @@ ShellRoot {
                     }
                     // Session 32 (the user: the scroll edges' blur "should apply to all scroll views"): each page's cut
                     // edge blends out as the shell's lists do (K142; a page that fits draws as it is).
-                    ScrollEdge { view: settingsPages }
+                    ScrollEdge { view: settingsPages; startInset: settingsPages.stickyOn ? settingsPages.stickyH + Theme.gap : 0 }
                     ScrollEdge { view: changedPage }
                     ScrollEdge { view: modsPage }
                     ScrollEdge { view: modNewPage.item }
