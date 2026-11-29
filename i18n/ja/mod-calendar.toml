@@ -82,3 +82,4 @@
 "mod-calendar.moments.during" = "{title} · {time}まで"
 "mod-calendar.moments.quiet" = "{title}中"
 "mod-calendar.moments.untitled" = "予定"
+"mod-calendar.daymark.legend" = "予定"

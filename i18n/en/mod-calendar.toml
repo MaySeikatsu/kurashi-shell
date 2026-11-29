@@ -83,3 +83,4 @@
 "mod-calendar.moments.during" = "{title} · until {time}"
 "mod-calendar.moments.quiet" = "In {title}"
 "mod-calendar.moments.untitled" = "An event"
+"mod-calendar.daymark.legend" = "Events"

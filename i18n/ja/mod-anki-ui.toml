@@ -83,3 +83,4 @@
 "mod-anki.ui.add.paste" = "クリップボードから"
 "mod-anki.ui.add.done" = "{word} を追加しました"
 "mod-anki.ui.key.add" = "Ctrl+Return で追加して続ける"
+"mod-anki.ui.daymark.legend" = "Anki の復習"

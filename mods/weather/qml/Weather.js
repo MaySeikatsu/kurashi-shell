@@ -21,10 +21,42 @@ var GLYPH = {
     unknown: "?"
 };
 
-// Glyph of a condition key; the night variant only for the clear sky.
+// Glyph of a condition key; the night variant only for the clear sky. The text fallback of `icon` (W110: every view
+// draws the icon; the glyph stands in where the icon font is missing, and in a bar template's plain text).
 function glyph(code, isDay) {
     if (isDay === false && (code === "clear" || code === "mainly_clear")) return "☾";
     return GLYPH[code] !== undefined ? GLYPH[code] : GLYPH.unknown;
+}
+
+// The condition as a Material Symbols name (W110: one visual language — the bar, the card, the clock's aside, the desk
+// card, the day marks and the rain face draw the same icon for the same sky). Night variants for a clear or partly
+// cloudy sky.
+function icon(code, isDay) {
+    switch (code) {
+    case "clear": case "mainly_clear": return isDay === false ? "clear_night" : "sunny";
+    case "partly_cloudy": return isDay === false ? "partly_cloudy_night" : "partly_cloudy_day";
+    case "overcast": return "cloud";
+    case "fog": return "foggy";
+    case "drizzle": case "freezing_drizzle": case "rain": case "freezing_rain": case "showers": return "rainy";
+    case "snow": case "snow_grains": case "snow_showers": return "weather_snowy";
+    case "thunder": case "thunder_hail": return "thunderstorm";
+    default: return "cloud";
+    }
+}
+
+// W110: a chance of rain worth a word in the hourly strip and the days (iOS draws it from 10 %): below that the column
+// stays quiet, so the hours that may rain stand out without a legend row.
+function rainWorthShowing(pop) {
+    return has(pop) && pop >= 10;
+}
+
+// A thunderstorm in the next hours, as the card's alert names it (the daemon's sky claim says the same on the edge):
+// the first hour with thunder among the first `n`, or null.
+function stormAhead(hours, n) {
+    for (var i = 0; i < Math.min(n, hours.length); i++) {
+        if (hours[i].code === "thunder" || hours[i].code === "thunder_hail") return hours[i];
+    }
+    return null;
 }
 
 // A value the daemon did not send is a dash, never a zero (Shōjiki).

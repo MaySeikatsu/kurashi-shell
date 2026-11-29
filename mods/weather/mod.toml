@@ -65,6 +65,14 @@ default = true
 label = "mods.weather.ambient"
 help = "mods.weather.ambient.help"
 
+# W110 (docs/MODS.md "Day marks"): the forecast's icons in the clock's month — off by default, the month shows events.
+[[setting]]
+key = "daymarks"
+type = "bool"
+default = false
+label = "mods.weather.daymarks"
+help = "mods.weather.daymarks.help"
+
 [[setting]]
 key = "bar_template"
 type = "string"

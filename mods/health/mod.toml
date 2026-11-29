@@ -173,7 +173,8 @@ help = "mods.health.bedtime.help"
 [[setting]]
 key = "daymarks"
 type = "bool"
-default = true
+# W110 (docs/MODS.md "Day marks"): off by default, like every mod's marks but the calendar's events.
+default = false
 label = "mods.health.daymarks"
 help = "mods.health.daymarks.help"
 

@@ -83,3 +83,4 @@
 "mod-anki.ui.add.paste" = "From the clipboard"
 "mod-anki.ui.add.done" = "Added {word}"
 "mod-anki.ui.key.add" = "Ctrl+Return adds and stays"
+"mod-anki.ui.daymark.legend" = "Anki reviews"

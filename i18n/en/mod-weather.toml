@@ -147,3 +147,17 @@
 # The desk card (`desk:weather`): its name in the desk's edit mode and when it shows.
 "mod-weather.desk.weather" = "Weather"
 "mod-weather.desk.weather.note" = "Shows once a place is saved and its weather is there."
+# W110: the card's redesign — the quiet facts, the rain chance in words for a screen reader, the short polar notes, the
+# day marks' switch and legend.
+"mod-weather.fact.wind" = "Wind"
+"mod-weather.fact.humidity" = "Humidity"
+"mod-weather.fact.uv" = "UV index"
+"mod-weather.fact.sun" = "Sun"
+"mod-weather.fact.sun.word" = "Sunrise – sunset"
+"mod-weather.sun.polar_day_short" = "Up all day"
+"mod-weather.sun.polar_night_short" = "Down all day"
+"mod-weather.a11y.rain" = "{pop}% chance of rain"
+"mod-weather.daymark.legend" = "Forecast"
+"mods.weather.daymarks" = "Forecast in the clock's month"
+"mods.weather.daymarks.help" = "The sky's icon under each forecast day of the clock's month. Off by default: the month shows only your events."
+"mod-weather.high_low.short" = "↑{max} ↓{min}"

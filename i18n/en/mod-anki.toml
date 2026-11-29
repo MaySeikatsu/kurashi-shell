@@ -131,3 +131,6 @@
 
 "mod-anki.launcher.add" = "Add “{text}” to Anki"
 "mod-anki.launcher.add.sub" = "A new note, the word in its first field"
+# W110: the day marks' switch (off by default) and the clock legend's name for them.
+"mods.anki.daymarks" = "Reviews in the clock's month"
+"mods.anki.daymarks.help" = "A small square under each day of the clock's month that had Anki reviews, as deep as the count. Off by default: the month shows only your events."

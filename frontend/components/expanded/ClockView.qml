@@ -25,6 +25,9 @@ Column {
     readonly property string headerFmt: lang === "ja" ? "yyyy年M月d日（dddd）" : "dddd, d MMMM yyyy"
     readonly property string monthFmt: lang === "ja" ? "yyyy年M月" : "MMMM yyyy"
     readonly property string agendaFmt: lang === "ja" ? "M月d日（ddd）" : "ddd d MMM"
+    // W110: the header's two lines.
+    readonly property string weekdayFmt: "dddd"
+    readonly property string dateFmt: lang === "ja" ? "yyyy年M月d日" : "d MMMM yyyy"
 
     // A value the daemon serves in `config` (`values[key].value`, with its provenance beside it); undefined until it does.
     function configValue(key) {
@@ -54,6 +57,7 @@ Column {
     readonly property int month: sel.getMonth()             // 0..11
     // The selected day as yyyy-mm-dd: the `date` the agenda slot is given (CONTRACT-CHANGE row 200), empty when not valid.
     readonly property string selIso: valid ? isoDate(year, month, sel.getDate()) : ""
+    readonly property string todayIso: valid ? isoDate(ymd[0], ymd[1] - 1, ymd[2]) : ""
     readonly property date first: new Date(year, month, 1)
     readonly property int lead: (first.getDay() - firstDow + 7) % 7     // cells before day 1, counted from the week's first day
     readonly property int count: new Date(year, month + 1, 0).getDate()
@@ -106,46 +110,71 @@ Column {
         return Math.floor(days / 7) + 1
     }
 
-    Row {
+    // W110 (docs/ux/calendar.md "The clock card"): the header is two lines that never wrap — the weekday small in the
+    // accent, the date large under it — so the date never folds beside the aside; each line shrinks to fit (down to the
+    // title size), then elides. The aside (the weather's, ≤ 140 px) stands to its right, centred on the two lines.
+    Item {
+        id: header
         width: view.width
-        spacing: Theme.gap
+        height: Math.max(headCol.implicitHeight, aside.visible ? aside.height : 0)
         Column {
-            width: view.width - (aside.visible ? aside.width + Theme.gap : 0)
-            spacing: Theme.xs
+            id: headCol
+            width: view.width - (aside.visible ? aside.width + Theme.pad : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 0
             Label {
                 visible: view.valid
                 width: parent.width
-                wrapMode: Text.WordWrap
-                font.pixelSize: Theme.fsTitle
-                text: view.valid ? view.loc.toString(view.sel, view.headerFmt) : ""
+                elide: Text.ElideRight
+                color: Theme.accent
+                font.pixelSize: Theme.fsLabel
+                font.weight: Theme.wBold
+                text: view.valid ? view.loc.toString(view.sel, view.weekdayFmt) : ""
             }
-            StaleNote { face: "clock" }
-            // W103 (docs/ux/time-and-weather.md "Ambient time"): what the frame's edge shows and who asked — its text twin.
-            Row {
-                visible: Ambient.claimed
+            Label {
+                visible: view.valid
                 width: parent.width
-                spacing: Theme.xs
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 10
-                    height: 3
-                    radius: 1.5
-                    color: Ambient.color
-                    opacity: Ambient.on ? 1 : 0.4
-                }
-                Label {
-                    width: parent.width - 10 - Theme.xs
-                    wrapMode: Text.WordWrap
-                    dim: true
-                    font.pixelSize: Theme.fsCaption
-                    text: !Ambient.claimed ? ""
-                        : I18n.tr(Ambient.on ? "edge-modules.clock.ambient" : "edge-modules.clock.ambient.hidden")
-                            .replace("{label}", Ambient.label).replace("{by}", Ambient.modName(Ambient.by))
-                        + (Ambient.others.length > 0 ? " · " + I18n.tr("edge-modules.clock.ambient.then").replace("{label}", String(Ambient.others[0].label || "")) : "")
-                }
+                elide: Text.ElideRight
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: Theme.fsTitle
+                font.pixelSize: Theme.fsDisplay
+                font.weight: Theme.wMedium
+                font.features: { "lnum": 1 }
+                text: view.valid ? view.loc.toString(view.sel, view.dateFmt) : ""
             }
         }
-        SlotHost { id: aside; slot: "clock.expanded.aside"; width: 140 }
+        SlotHost {
+            id: aside
+            slot: "clock.expanded.aside"
+            width: 140
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+    StaleNote { face: "clock" }
+    // W103 (docs/ux/time-and-weather.md "Ambient time"): what the frame's edge shows and who asked — its text twin.
+    Row {
+        visible: Ambient.claimed
+        width: view.width
+        spacing: Theme.xs
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 10
+            height: 3
+            radius: 1.5
+            color: Ambient.color
+            opacity: Ambient.on ? 1 : 0.4
+        }
+        Label {
+            width: parent.width - 10 - Theme.xs
+            wrapMode: Text.WordWrap
+            dim: true
+            font.pixelSize: Theme.fsCaption
+            text: !Ambient.claimed ? ""
+                : I18n.tr(Ambient.on ? "edge-modules.clock.ambient" : "edge-modules.clock.ambient.hidden")
+                    .replace("{label}", Ambient.label).replace("{by}", Ambient.modName(Ambient.by))
+                + (Ambient.others.length > 0 ? " · " + I18n.tr("edge-modules.clock.ambient.then").replace("{label}", String(Ambient.others[0].label || "")) : "")
+        }
     }
 
     Row {
@@ -338,11 +367,11 @@ Column {
                             id: marksRow
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: dayCell.faceBot - height
-                            active: dayCell.inMonth && marks.entries.length > 0
+                            active: dayCell.inMonth && view.markOn.length > 0
                             sourceComponent: Row {
                                 spacing: 2
                                 Repeater {
-                                    model: marks.entries.slice(0, 3)
+                                    model: view.markOn.slice(0, 3)
                                     delegate: ModLoader {
                                         required property var modelData
                                         url: modelData.qml
@@ -409,6 +438,125 @@ Column {
         }
     }
 
+    // W110 (docs/MODS.md "Day marks"): the legend under the grid — what each mark means, in the words its contribution
+    // declares (`label`), with its own mark beside the words (the contribution drawn once with `legend: true`). Only the
+    // marks that are on (`marksOn`, the contribution's own setting; a contribution that declares none is on) are drawn in
+    // the days and named here. The tune key opens the marks' switches in the card: each contribution that names its
+    // setting (`setting`, a config key of its own mod) gets a switch; one without says it is always shown.
+    property var markOn: []
+    property bool marksOpen: false
+    property bool marksTunable: false
+    function recountMarks() {
+        var out = [], tunable = false
+        for (var i = 0; i < legendRep.count; i++) {
+            var l = legendRep.itemAt(i)
+            if (l && l.on) out.push(l.modelData)
+            if (l && l.setting !== "") tunable = true
+        }
+        var a = out.map(function (e) { return e.qml }).join("|"), b = markOn.map(function (e) { return e.qml }).join("|")
+        if (a !== b) markOn = out
+        marksTunable = tunable
+    }
+    function setMarks(key, on) {
+        Store.apply([{ set: key, value: on }], function (errors) {
+            if (errors) console.warn("ClockView: day marks " + key + ": " + JSON.stringify(errors))
+        })
+    }
+    Item {
+        id: legend
+        visible: view.valid && marks.entries.length > 0
+        width: view.width
+        height: Math.max(legendFlow.implicitHeight, tune.visible ? tune.height : 0)
+        Flow {
+            id: legendFlow
+            width: legend.width - (tune.visible ? tune.width + Theme.gap : 0)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.pad
+            Repeater {
+                id: legendRep
+                model: marks.entries
+                delegate: Item {
+                    id: lg
+                    required property var modelData
+                    readonly property var it: ld.item
+                    readonly property bool on: it ? (it.marksOn === undefined ? true : it.marksOn === true) : false
+                    readonly property string label: it && it.label ? String(it.label) : ""
+                    readonly property string setting: it && it.setting ? String(it.setting) : ""
+                    onOnChanged: Qt.callLater(view.recountMarks)
+                    onItChanged: Qt.callLater(view.recountMarks)
+                    Component.onCompleted: Qt.callLater(view.recountMarks)
+                    Component.onDestruction: Qt.callLater(view.recountMarks)
+                    readonly property bool shown: on && label !== ""
+                    width: shown ? lgRow.implicitWidth : 0
+                    height: shown ? lgRow.implicitHeight : 0
+                    opacity: shown ? 1 : 0
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: shown ? label : ""
+                    Row {
+                        id: lgRow
+                        spacing: Theme.xs
+                        Item {
+                            width: Math.max(10, ld.implicitWidth)
+                            height: lgLabel.implicitHeight
+                            ModLoader {
+                                id: ld
+                                anchors.centerIn: parent
+                                url: lg.modelData.qml
+                                extra: ({ legend: true, date: "" })
+                            }
+                        }
+                        Label {
+                            id: lgLabel
+                            dim: true
+                            font.pixelSize: Theme.fsCaption
+                            text: lg.label
+                        }
+                    }
+                }
+            }
+        }
+        IconButton {
+            id: tune
+            visible: view.marksTunable
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            icon: "tune"
+            glyph: "⋯"
+            lit: view.marksOpen
+            a11y: I18n.tr("edge-modules.clock.marks")
+            onClicked: view.marksOpen = !view.marksOpen
+        }
+    }
+    // The marks' switches (the tune key): one on/off pill per contribution that names its setting (the events' marks name
+    // none: always on, the note says so). A forced setting (K66) is inert and says so.
+    Column {
+        visible: view.marksOpen && legend.visible
+        width: view.width
+        spacing: Theme.gap
+        Note { text: I18n.tr("edge-modules.clock.marks.help") }
+        Flow {
+            width: parent.width
+            spacing: Theme.xs
+            Repeater {
+                model: view.marksOpen ? legendRep.count : 0
+                delegate: Pill {
+                    id: sw
+                    required property int index
+                    readonly property Item lg: legendRep.itemAt(index)
+                    readonly property string key: lg ? lg.setting : ""
+                    readonly property var prov: key !== "" && Store.docs["config"] && Store.docs["config"].values ? Store.docs["config"].values[key] : undefined
+                    readonly property bool forced: !!(prov && prov.forced_by)
+                    visible: lg !== null && lg.label !== "" && key !== ""
+                    toggle: true
+                    on: lg ? lg.on : false
+                    text: (lg ? lg.label : "") + (forced ? " · " + I18n.tr("edge-modules.clock.marks.forced") : "")
+                    opacity: forced ? 0.6 : 1
+                    onPicked: if (!sw.forced) view.setMarks(sw.key, !sw.on)
+                }
+            }
+        }
+    }
+
     // The agenda of the selected day. The slot's contributions (a calendar mod) fill it; with none, the reason says why.
     Column {
         width: view.width
@@ -418,7 +566,9 @@ Column {
             width: parent.width
             dim: true
             font.pixelSize: Theme.fsLabel
-            text: view.valid ? I18n.tr("island.clock.agenda") + " · " + view.loc.toString(view.sel, view.agendaFmt) : ""
+            font.weight: Theme.wMedium
+            text: view.valid ? I18n.tr(view.selIso === view.todayIso ? "island.clock.today" : "island.clock.agenda")
+                + " · " + view.loc.toString(view.sel, view.agendaFmt) : ""
         }
         SlotHost { id: agendaHost; slot: "clock.expanded.day"; width: parent.width; extra: ({ date: view.selIso }) }
         Label {

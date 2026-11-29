@@ -146,3 +146,16 @@
 # The desk card (`desk:weather`): its name in the desk's edit mode and when it shows.
 "mod-weather.desk.weather" = "天気"
 "mod-weather.desk.weather.note" = "場所が保存され、天気が取得されると表示されます。"
+# W110: カードの再設計 — 補足の値、読み上げ用の降水確率、極地の短い注記、日付の印の切り替えと凡例。
+"mod-weather.fact.wind" = "風"
+"mod-weather.fact.humidity" = "湿度"
+"mod-weather.fact.uv" = "紫外線"
+"mod-weather.fact.sun" = "太陽"
+"mod-weather.fact.sun.word" = "日の出 – 日の入り"
+"mod-weather.sun.polar_day_short" = "一日中沈まない"
+"mod-weather.sun.polar_night_short" = "一日中昇らない"
+"mod-weather.a11y.rain" = "降水確率 {pop}%"
+"mod-weather.daymark.legend" = "天気予報"
+"mods.weather.daymarks" = "時計の月表示に天気"
+"mods.weather.daymarks.help" = "時計の月表示で、予報のある日の下に空のアイコン。既定はオフ：月表示には予定だけが出ます。"
+"mod-weather.high_low.short" = "↑{max} ↓{min}"

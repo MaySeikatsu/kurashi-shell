@@ -88,3 +88,4 @@
 "mod-screentime.ui.weekdays" = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
 "mod-screentime.ui.months" = "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
 "mod-screentime.ui.date" = "{wd} {d} {mon}"
+"mod-screentime.ui.daymark.legend" = "Screen time"
