@@ -89,7 +89,7 @@ pub fn document(get: &dyn Fn(&str) -> Option<Provenanced>) -> Value {
     rules.push(json!({
         "id": "idle",
         "setting": "idle.enabled",
-        "icon": "bedtime",
+        "icon": "lock",
         "on": val("idle.enabled") == true && !steps.is_empty(),
         "when": {"key": "automatic.when.idle", "args": {}},
         "steps": steps,
