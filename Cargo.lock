@@ -1428,6 +1428,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kurashi-mod-voice"
+version = "0.7.0"
+dependencies = [
+ "chrono",
+ "kurashi-launcher",
+ "kurashi-mod-api",
+ "kurashi-mod-kit",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "ureq",
+]
+
+[[package]]
 name = "kurashi-mod-wallpaper"
 version = "0.7.0"
 dependencies = [
@@ -1641,6 +1657,7 @@ dependencies = [
  "kurashi-mod-tasks",
  "kurashi-mod-terminal",
  "kurashi-mod-timer",
+ "kurashi-mod-voice",
  "kurashi-mod-wallpaper",
  "kurashi-mod-weather",
  "kurashi-mod-webdock",

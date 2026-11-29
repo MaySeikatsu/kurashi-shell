@@ -402,6 +402,81 @@ impl Shared {
     }
 }
 
+impl Shared {
+    /// `ai.complete {prompt, system?}` → `{text, model}`: one answer to one prompt with the provider and model the chat
+    /// uses, kept nowhere — no conversation, no history, no document change. Another mod's one-shot (W109: the voice
+    /// mod's cleanup of dictated text and its reading of a command); the user's provider choice holds for it too.
+    pub async fn complete(&self, args: Value) -> Result<Option<Value>, ActionError> {
+        let prompt = args["prompt"]
+            .as_str()
+            .map(str::trim)
+            .filter(|t| !t.is_empty() && t.chars().count() <= MAX_QUESTION)
+            .ok_or_else(|| ActionError::Invalid(ARGS_INVALID.into()))?
+            .to_string();
+        let e = &self.engine;
+        let mut p = Provider::from_settings(&e.settings);
+        if let Some(system) = args["system"].as_str().filter(|s| !s.trim().is_empty()) {
+            p.system = system.to_string();
+        }
+        let unavailable =
+            |(reason, _): (&'static str, String)| ActionError::Unavailable(reason.into());
+        let key = key_of(e, &p).await.map_err(unavailable)?;
+        let model = model_of(e, &p).await.map_err(unavailable)?;
+        let req = p.chat_request(&model, &[("user".to_string(), prompt)], key.as_ref());
+        let mut lines =
+            e.deps.http.stream(req).await.map_err(|err| {
+                ActionError::Unavailable(provider::describe(p.format, &err).0.into())
+            })?;
+        let mut parser = Parser::new(p.format);
+        let mut grow = Grow::default();
+        'read: while let Some(line) = lines.recv().await {
+            let line = line.map_err(|err| {
+                ActionError::Unavailable(provider::describe(p.format, &err).0.into())
+            })?;
+            for ev in parser.line(&line) {
+                match &ev {
+                    Event::Done => break 'read,
+                    Event::Error(_) => {
+                        return Err(ActionError::Unavailable("mod-ai.error.provider".into()));
+                    }
+                    _ => grow.push(&ev),
+                }
+            }
+        }
+        grow.close();
+        Ok(Some(
+            json!({"text": blocks::without_think(&grow.text).trim(), "model": model}),
+        ))
+    }
+}
+
+/// The model a request goes to: the one the settings name, else (Ollama) the one the user used last or the first
+/// installed one.
+async fn model_of(e: &Engine, p: &Provider) -> Result<String, (&'static str, String)> {
+    if !p.model.is_empty() {
+        return Ok(p.model.clone());
+    }
+    if p.format != Format::Ollama {
+        return Err(("mod-ai.error.no_model", String::new()));
+    }
+    let known = e
+        .state
+        .borrow()
+        .auto_model
+        .as_ref()
+        .filter(|(o, _)| *o == of(p))
+        .map(|(_, m)| m.clone());
+    match known {
+        Some(m) => Ok(m),
+        None => fetch_models(e, p)
+            .await?
+            .into_iter()
+            .next()
+            .map(|m| m.id)
+            .ok_or(("mod-ai.error.no_models", String::new())),
+    }
+}
+
 /// The key of `p`, or the reason (and the source's name) why there is none.
 async fn key_of(e: &Engine, p: &Provider) -> Result<Option<ApiKey>, (&'static str, String)> {
     key::lookup(&p.key, e.deps.secrets.as_ref(), &e.deps.env)

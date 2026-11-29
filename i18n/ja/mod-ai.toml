@@ -42,6 +42,7 @@
 "mod-ai.action.models" = "AI モデルの一覧"
 "mod-ai.action.model" = "AI モデルを選ぶ"
 "mod-ai.action.copy" = "AI の回答をコピー"
+"mod-ai.action.complete" = "プロンプトに一度だけ答える（他の mod 向け）"
 
 # デーモン: エラー。
 "mod-ai.error.busy" = "回答の途中です。先に止めてください。"

@@ -42,6 +42,7 @@
 "mod-ai.action.models" = "List the AI models"
 "mod-ai.action.model" = "Choose the AI model"
 "mod-ai.action.copy" = "Copy an AI answer"
+"mod-ai.action.complete" = "Answer one prompt (for another mod)"
 
 # Daemon: errors.
 "mod-ai.error.busy" = "An answer is being written. Stop it first."

@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+# The suite's speakers: the stream is read at its rate (as a sound card would) and dropped; its length is logged.
+import os, sys, time
+
+args = sys.argv[1:]
+rate = int(args[args.index("--rate") + 1]) if "--rate" in args else 16000
+got = 0
+inp = sys.stdin.buffer
+while True:
+    b = inp.read(rate // 5)
+    if not b:
+        break
+    got += len(b)
+    time.sleep(len(b) / 2 / rate)
+with open(os.environ.get("VOICE_TEST_LOG", "/dev/null"), "a") as f:
+    f.write(f"pw-cat: {got} bytes at {rate}\n")

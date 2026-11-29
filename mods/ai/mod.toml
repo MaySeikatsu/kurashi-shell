@@ -136,6 +136,12 @@ command = "ask"
 id = "ai.copy"
 label = "mod-ai.action.copy"
 
+# W109: one answer to one prompt, kept nowhere (`{prompt, system?}` -> `{text, model}`): the voice mod's cleanup pass and
+# its reading of a command.
+[[action]]
+id = "ai.complete"
+label = "mod-ai.action.complete"
+
 [[action]]
 id = "ai.delete"
 label = "mod-ai.action.delete"

@@ -1,0 +1,607 @@
+id = "voice"
+name = "Voice"
+description = "mods.voice.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+# Voice (W109, docs/ux/voice.md): dictation into any window or field, spoken commands over the shell's actions, a voice
+# turn with the AI (its answer read aloud if wanted) and a recorder of voice memos. Local first: whisper.cpp
+# (`whisper-cli`) for the words, Piper for speech, `pw-record` for the microphone — child programs started for one turn
+# and ended with it. The crate (`kurashi-mod-voice`) registers the documents `mod.voice` and `mod.voice.recordings`, the
+# actions `voice.*`, the island face and the launcher provider; the QML is every view that earns its place. Off by
+# default; work in progress (`preview`) until it has run on a real desk for a while.
+provides = [
+    "service:voice",
+    "service:voice.recordings",
+    "action:voice.*",
+    "island-face:voice",
+    "launcher:voice",
+    "widget:voice",
+    "peek:voice",
+    "panel:voice",
+    "slot:quick.tiles",
+    # The privacy dot: on every output while the microphone is open (no window otherwise).
+    "surface:mic",
+]
+# What it reads and calls beyond its own, each optional but the launcher's: the microphone's state (svc.audio), the
+# focused app for its style (svc.workspaces), the AI's chat for a spoken answer (mod.ai), a voice turn and the cleanup
+# pass (ai.ask, ai.complete), the launcher's field and apps, the terminal's line, the shell's sounds.
+uses = [
+    "doc:svc.audio?",
+    "doc:svc.workspaces?",
+    "doc:mod.ai?",
+    "action:ai.ask?",
+    "action:ai.complete?",
+    "action:launcher.open",
+    "action:launcher.launch",
+    "action:terminal.run?",
+    "action:sound.cue?",
+]
+# K175: `automate` — a spoken command reaches the shell's actions (any outside the daemon's `never` class; the `ask`
+# class is confirmed every time), and Settings asks before the first enable. The microphone and the speakers (`audio`,
+# `exec:pw-record`, `exec:pw-cat`), the recognizer and speech (`exec:whisper-cli`, `exec:piper`), typing and the
+# clipboard (`exec:wtype`, `exec:wl-copy`), a model's download and the opt-in cloud recognizer (`network`, its key from
+# libsecret: `secrets`, `exec:secret-tool`), the models and recordings in its data folder (`fs:scoped`), the apps'
+# desktop entries for "open …" (`fs:read`).
+capabilities = [
+    "automate",
+    "audio",
+    "network",
+    "secrets",
+    "fs:scoped",
+    "fs:read",
+    "exec:pw-record",
+    "exec:pw-cat",
+    "exec:whisper-cli",
+    "exec:piper",
+    "exec:wtype",
+    "exec:wl-copy",
+    "exec:secret-tool",
+]
+cost = "low"
+icon = "mic"
+preview = true
+
+[skips]
+desk = "the desk shows state; a recorder on the wallpaper is a control hidden under windows, and the tile and the glance start it"
+
+[[setting]]
+key = "language"
+type = "enum"
+default = "auto"
+choices = ["auto", "en", "ja", "de", "fr", "es", "it", "pt", "nl", "pl", "zh", "ko", "ru"]
+label = "mods.voice.language"
+help = "mods.voice.language.help"
+
+[[setting]]
+key = "recognizer"
+type = "enum"
+default = "local"
+choices = ["local", "cloud"]
+label = "mods.voice.recognizer"
+help = "mods.voice.recognizer.help"
+
+[[setting]]
+key = "model"
+type = "enum"
+default = "base"
+choices = ["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "large-v3-turbo-q5_0", "large-v3-turbo"]
+label = "mods.voice.model"
+help = "mods.voice.model.help"
+
+[[setting]]
+key = "model_file"
+type = "string"
+default = ""
+label = "mods.voice.model_file"
+help = "mods.voice.model_file.help"
+advanced = true
+
+[[setting]]
+key = "deliver"
+type = "enum"
+default = "type"
+choices = ["type", "paste", "clipboard"]
+label = "mods.voice.deliver"
+help = "mods.voice.deliver.help"
+
+[[setting]]
+key = "cleanup"
+type = "enum"
+default = "local"
+choices = ["off", "local", "ai"]
+label = "mods.voice.cleanup"
+help = "mods.voice.cleanup.help"
+
+[[setting]]
+key = "style"
+type = "enum"
+default = "plain"
+choices = ["plain", "formal", "casual", "message", "code"]
+label = "mods.voice.style"
+help = "mods.voice.style.help"
+
+[[setting]]
+key = "auto_stop"
+type = "int"
+default = 2
+range = [0, 10]
+unit = "s"
+label = "mods.voice.auto_stop"
+help = "mods.voice.auto_stop.help"
+
+[[setting]]
+key = "vocabulary"
+type = "list"
+default = []
+label = "mods.voice.vocabulary"
+help = "mods.voice.vocabulary.help"
+
+[[setting]]
+key = "snippets"
+type = "records"
+default = []
+unique = "say"
+item_label = "say"
+label = "mods.voice.snippets"
+help = "mods.voice.snippets.help"
+  [[setting.field]]
+  key = "say"
+  type = "string"
+  required = true
+  label = "mods.voice.field.say"
+  [[setting.field]]
+  key = "text"
+  type = "string"
+  required = true
+  label = "mods.voice.field.text"
+
+[[setting]]
+key = "commands_ai"
+type = "bool"
+default = true
+label = "mods.voice.commands_ai"
+help = "mods.voice.commands_ai.help"
+
+[[setting]]
+key = "confirm_all"
+type = "bool"
+default = false
+label = "mods.voice.confirm_all"
+help = "mods.voice.confirm_all.help"
+
+[[setting]]
+key = "speak_replies"
+type = "bool"
+default = false
+label = "mods.voice.speak_replies"
+help = "mods.voice.speak_replies.help"
+
+[[setting]]
+key = "voice"
+type = "string"
+default = "en_US-lessac-medium"
+label = "mods.voice.voice"
+help = "mods.voice.voice.help"
+
+[[setting]]
+key = "keep_days"
+type = "int"
+default = 0
+range = [0, 3650]
+unit = "d"
+label = "mods.voice.keep_days"
+help = "mods.voice.keep_days.help"
+
+[[setting]]
+key = "auto_transcribe"
+type = "bool"
+default = false
+label = "mods.voice.auto_transcribe"
+help = "mods.voice.auto_transcribe.help"
+
+[[setting]]
+key = "cues"
+type = "bool"
+default = true
+label = "mods.voice.cues"
+help = "mods.voice.cues.help"
+
+[[setting]]
+key = "apps"
+type = "records"
+default = []
+unique = "app"
+item_label = "app"
+label = "mods.voice.apps"
+help = "mods.voice.apps.help"
+advanced = true
+  [[setting.field]]
+  key = "app"
+  type = "string"
+  required = true
+  label = "mods.voice.field.app"
+  [[setting.field]]
+  key = "style"
+  type = "enum"
+  choices = ["auto", "plain", "formal", "casual", "message", "code"]
+  default = "auto"
+  label = "mods.voice.field.style"
+  [[setting.field]]
+  key = "deliver"
+  type = "enum"
+  choices = ["default", "type", "paste", "clipboard"]
+  default = "default"
+  label = "mods.voice.field.deliver"
+
+[[setting]]
+key = "max_seconds"
+type = "int"
+default = 120
+range = [10, 900]
+unit = "s"
+label = "mods.voice.max_seconds"
+help = "mods.voice.max_seconds.help"
+advanced = true
+
+[[setting]]
+key = "history"
+type = "int"
+default = 20
+range = [0, 200]
+label = "mods.voice.history"
+help = "mods.voice.history.help"
+advanced = true
+
+[[setting]]
+key = "ai_timeout"
+type = "int"
+default = 8
+range = [2, 60]
+unit = "s"
+label = "mods.voice.ai_timeout"
+help = "mods.voice.ai_timeout.help"
+advanced = true
+
+[[setting]]
+key = "cloud_url"
+type = "string"
+default = "https://api.openai.com/v1"
+label = "mods.voice.cloud_url"
+help = "mods.voice.cloud_url.help"
+advanced = true
+
+[[setting]]
+key = "cloud_model"
+type = "string"
+default = "whisper-1"
+label = "mods.voice.cloud_model"
+help = "mods.voice.cloud_model.help"
+advanced = true
+
+[[setting]]
+key = "cloud_key_env"
+type = "string"
+default = "OPENAI_API_KEY"
+label = "mods.voice.cloud_key_env"
+help = "mods.voice.cloud_key_env.help"
+advanced = true
+
+[[setting]]
+key = "cloud_key_secret"
+type = "string"
+default = ""
+label = "mods.voice.cloud_key_secret"
+help = "mods.voice.cloud_key_secret.help"
+advanced = true
+
+# K162: the launcher says so when this prefix is typed while the mod is off.
+[[setting]]
+key = "launcher_prefix"
+type = "string"
+default = ""
+launcher = "voice"
+label = "mods.voice.launcher_prefix"
+help = "mods.voice.launcher_prefix.help"
+advanced = true
+
+# Where the panel opens (K102): under its glance, or a card of its own.
+[[setting]]
+key = "panel_place"
+type = "enum"
+default = "opened"
+choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
+label = "mods.voice.panel_place"
+help = "mods.voice.panel_place.help"
+advanced = true
+
+# ---- The integration contract (K154): every action declared; `command` makes it a `>` command.
+
+[[action]]
+id = "voice.dictate"
+label = "mod-voice.action.dictate"
+icon = "keyboard_voice"
+command = "dictate"
+  [[action.arg]]
+  name = "target"
+  type = "enum"
+  choices = ["window", "clipboard", "launcher", "terminal", "ai"]
+  optional = true
+
+[[action]]
+id = "voice.command"
+label = "mod-voice.action.command"
+icon = "record_voice_over"
+command = "voice command"
+no_args = true
+
+[[action]]
+id = "voice.ask"
+label = "mod-voice.action.ask"
+icon = "voice_chat"
+command = "ask by voice"
+no_args = true
+
+[[action]]
+id = "voice.listen"
+label = "mod-voice.action.listen"
+icon = "mic"
+  [[action.arg]]
+  name = "mode"
+  type = "enum"
+  choices = ["dictate", "command", "ask"]
+  optional = true
+  [[action.arg]]
+  name = "target"
+  type = "enum"
+  choices = ["window", "clipboard", "launcher", "terminal", "ai"]
+  optional = true
+
+[[action]]
+id = "voice.stop"
+label = "mod-voice.action.stop"
+icon = "stop_circle"
+no_args = true
+
+[[action]]
+id = "voice.cancel"
+label = "mod-voice.action.cancel"
+icon = "close"
+no_args = true
+
+[[action]]
+id = "voice.confirm"
+label = "mod-voice.action.confirm"
+  [[action.arg]]
+  name = "yes"
+  type = "bool"
+
+[[action]]
+id = "voice.say"
+label = "mod-voice.action.say"
+icon = "record_voice_over"
+command = "say"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+
+[[action]]
+id = "voice.speak"
+label = "mod-voice.action.speak"
+icon = "volume_up"
+command = "speak"
+  [[action.arg]]
+  name = "text"
+  type = "string"
+  rest = true
+
+[[action]]
+id = "voice.hush"
+label = "mod-voice.action.hush"
+icon = "volume_off"
+command = "stop speaking"
+no_args = true
+
+[[action]]
+id = "voice.repeat"
+label = "mod-voice.action.repeat"
+icon = "replay"
+command = "type again"
+  [[action.arg]]
+  name = "turn"
+  type = "int"
+  range = [1, 1000000000]
+  optional = true
+
+[[action]]
+id = "voice.copy"
+label = "mod-voice.action.copy"
+icon = "content_copy"
+  [[action.arg]]
+  name = "turn"
+  type = "int"
+  range = [1, 1000000000]
+  optional = true
+
+[[action]]
+id = "voice.record"
+label = "mod-voice.action.record"
+icon = "fiber_manual_record"
+command = "record"
+no_args = true
+
+[[action]]
+id = "voice.record.pause"
+label = "mod-voice.action.record.pause"
+icon = "pause"
+no_args = true
+
+[[action]]
+id = "voice.record.stop"
+label = "mod-voice.action.record.stop"
+icon = "stop"
+no_args = true
+
+[[action]]
+id = "voice.play"
+label = "mod-voice.action.play"
+icon = "play_arrow"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+  [[action.arg]]
+  name = "from_ms"
+  type = "int"
+  range = [0, 86400000]
+  optional = true
+
+[[action]]
+id = "voice.pause"
+label = "mod-voice.action.pause"
+icon = "pause"
+no_args = true
+
+[[action]]
+id = "voice.stop_playing"
+label = "mod-voice.action.stop_playing"
+icon = "stop"
+no_args = true
+
+[[action]]
+id = "voice.rename"
+label = "mod-voice.action.rename"
+icon = "edit"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+  [[action.arg]]
+  name = "title"
+  type = "string"
+
+[[action]]
+id = "voice.trim"
+label = "mod-voice.action.trim"
+icon = "content_cut"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+  [[action.arg]]
+  name = "start_ms"
+  type = "int"
+  range = [0, 86400000]
+  optional = true
+  [[action.arg]]
+  name = "end_ms"
+  type = "int"
+  range = [0, 86400000]
+
+[[action]]
+id = "voice.delete"
+label = "mod-voice.action.delete"
+icon = "delete"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+
+[[action]]
+id = "voice.transcribe"
+label = "mod-voice.action.transcribe"
+icon = "subtitles"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+
+[[action]]
+id = "voice.copy_text"
+label = "mod-voice.action.copy_text"
+icon = "content_copy"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+
+[[action]]
+id = "voice.share"
+label = "mod-voice.action.share"
+icon = "smart_toy"
+  [[action.arg]]
+  name = "id"
+  type = "string"
+
+[[action]]
+id = "voice.fetch"
+label = "mod-voice.action.fetch"
+icon = "download"
+  [[action.arg]]
+  name = "kind"
+  type = "enum"
+  choices = ["model", "voice"]
+  [[action.arg]]
+  name = "name"
+  type = "string"
+
+[[action]]
+id = "voice.fetch.cancel"
+label = "mod-voice.action.fetch.cancel"
+icon = "close"
+  [[action.arg]]
+  name = "kind"
+  type = "enum"
+  choices = ["model", "voice"]
+  [[action.arg]]
+  name = "name"
+  type = "string"
+
+[[action]]
+id = "voice.model"
+label = "mod-voice.action.model"
+icon = "model_training"
+  [[action.arg]]
+  name = "name"
+  type = "enum"
+  choices = ["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "large-v3-turbo-q5_0", "large-v3-turbo"]
+
+[[action]]
+id = "voice.forget"
+label = "mod-voice.action.forget"
+icon = "delete"
+  [[action.arg]]
+  name = "kind"
+  type = "enum"
+  choices = ["model"]
+  [[action.arg]]
+  name = "name"
+  type = "string"
+
+[[action]]
+id = "voice.open"
+label = "mod-voice.action.open"
+icon = "mic"
+command = "voice"
+  [[action.arg]]
+  name = "tab"
+  type = "enum"
+  choices = ["talk", "recordings", "setup"]
+  optional = true
+
+[[menu]]
+at = "module"
+action = "voice.dictate"
+
+[[menu]]
+at = "module"
+action = "voice.command"
+
+[[menu]]
+at = "module"
+action = "voice.record"
+
+[[menu]]
+at = "module"
+action = "voice.open"
+args = { tab = "recordings" }
+label = "mod-voice.menu.recordings"
+
+[[menu]]
+at = "module"
+action = "voice.hush"

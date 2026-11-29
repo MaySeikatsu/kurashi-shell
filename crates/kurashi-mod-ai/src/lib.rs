@@ -1,6 +1,6 @@
 //! AI chat native mod (card W28-ai; docs/ux/ai.md). Linked into kurashid by `native::linked()`; its manifest and QML
 //! live in `mods/ai/`. It registers what the manifest's `provides` lists for the daemon: the service `mod.ai` and the
-//! actions `ai.ask`, `ai.stop`, `ai.regenerate`, `ai.new`, `ai.open`, `ai.delete`, `ai.models`, `ai.model`, `ai.copy`.
+//! actions `ai.ask`, `ai.stop`, `ai.regenerate`, `ai.new`, `ai.open`, `ai.delete`, `ai.models`, `ai.model`, `ai.copy`, `ai.complete` (a one-shot, W109).
 //! The Stage panel `panel:ai` is QML; it draws the document and sends those actions.
 //!
 //! Providers: the user's Ollama server (default, `http://127.0.0.1:11434`), an OpenAI-compatible server, Anthropic.
@@ -139,10 +139,16 @@ impl NativeMod for AiMod {
             let s = s.clone();
             async move { s.set_model(args).await }
         })?;
-        let s = shared;
+        let s = shared.clone();
         ctx.action("ai.copy", "mod-ai.action.copy", move |args| {
             let s = s.clone();
             async move { s.copy(args).await }
+        })?;
+        // W109: a one-shot for another mod (the voice mod's cleanup and command reading), kept nowhere.
+        let s = shared;
+        ctx.action("ai.complete", "mod-ai.action.complete", move |args| {
+            let s = s.clone();
+            async move { s.complete(args).await }
         })?;
         Ok(())
     }
