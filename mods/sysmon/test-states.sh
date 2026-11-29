@@ -385,23 +385,24 @@ shot panel-720-cores
 stop_all
 
 echo "== trouble face: CPU 95 % past the sustain window, then its expanded view"
-start_all 460 95 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 5'
-sleep 20
+# (the watch on too: the trouble is measured whether or not the bar's widget is drawn yet)
+start_all 460 95 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 5' 'watch = true'
+sleep 30
 shot trouble-face
 # W111: the trouble is told everywhere at once — the frame's edge (a sky mark of the mod), the cheap document the face,
 # the tile and the rules read (the kind and the culprit), and one notification.
-if K --json sub svc.ambient --count 1 2>/dev/null | grep -q '"mod":"sysmon"'; then
+if timeout 10 "$W/kurashi" --json sub svc.ambient --count 0 2>/dev/null | grep -q '"mod":"sysmon"'; then
   echo "ok: the trouble marks the frame's edge (svc.ambient names sysmon)"
 else
-  finding "the trouble did not mark the frame's edge: $(K --json sub svc.ambient --count 1 2>/dev/null | head -c 300)"
+  finding "the trouble did not mark the frame's edge: $(timeout 10 "$W/kurashi" --json sub svc.ambient --count 0 2>/dev/null | head -c 300)"
 fi
-report=$(K --json sub mod.sysmon.trouble --count 1 2>/dev/null | head -1)
+report=$(timeout 15 "$W/kurashi" --json sub mod.sysmon.trouble --count 1 2>/dev/null | tr -d "\n")
 if echo "$report" | grep -q '"kind":"cpu"' && echo "$report" | grep -qi '"program":"firefox"'; then
   echo "ok: mod.sysmon.trouble names the kind and the culprit"
 else
   finding "mod.sysmon.trouble lacks the kind or the culprit: $(echo "$report" | head -c 300)"
 fi
-if K --json sub svc.notifications --count 1 2>/dev/null | grep -q 'CPU critical'; then
+if timeout 10 "$W/kurashi" --json sub svc.notifications --count 0 2>/dev/null | grep -q 'CPU critical'; then
   echo "ok: one notification for the trouble"
 else
   finding "no notification for the trouble"
@@ -417,7 +418,7 @@ K act sysmon.show '{}' >/dev/null
 sleep 2
 K act sysmon.show '{"sort": "mem"}' >/dev/null
 sleep 2
-if K --json sub runtime.ui --count 1 2>/dev/null | grep -q '"panel":"mod:sysmon:sysmon"'; then
+if timeout 10 "$W/kurashi" --json sub runtime.ui --count 0 2>/dev/null | grep -q '"panel":"mod:sysmon:sysmon"'; then
   echo "ok: > top opened the panel and a second > top left it open"
 else
   finding "> top did not leave the panel open"

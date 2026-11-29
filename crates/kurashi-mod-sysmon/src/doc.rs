@@ -225,7 +225,10 @@ fn cost((sample_ms, scan_ms): (f64, Option<f64>), interval: Duration) -> Value {
 /// `mod.sysmon.trouble` (W111): the watch's view, cheap enough for a face, a rule or a tile to hold — sampled every
 /// 10 s while subscribed, the trouble (or null) and the three readings it judges.
 pub fn report(s: &Sample, trouble: Option<&TroubleDoc>, paused: bool, watching: bool) -> Value {
-    let mem = s.mem.as_ref().map(|m| r1(100.0 * m.used as f64 / m.total as f64));
+    let mem = s
+        .mem
+        .as_ref()
+        .map(|m| r1(100.0 * m.used as f64 / m.total as f64));
     let value = trouble.and_then(|t| match t.kind {
         Kind::Cpu => s.cpu,
         Kind::Mem => mem,
@@ -312,7 +315,12 @@ fn group(g: &Group, own_uid: u32, me: Me) -> Value {
     }
     m.insert(
         "members".into(),
-        json!(g.members.iter().map(|r| row(r, own_uid, me)).collect::<Vec<_>>()),
+        json!(
+            g.members
+                .iter()
+                .map(|r| row(r, own_uid, me))
+                .collect::<Vec<_>>()
+        ),
     );
     Value::Object(m)
 }
@@ -436,7 +444,10 @@ pub fn summary(s: &Sample, hist: &History, v: &View) -> Value {
     if let Some(t) = &v.trouble {
         let value = match t.kind {
             Kind::Cpu => s.cpu,
-            Kind::Mem => s.mem.as_ref().map(|m| 100.0 * m.used as f64 / m.total as f64),
+            Kind::Mem => s
+                .mem
+                .as_ref()
+                .map(|m| 100.0 * m.used as f64 / m.total as f64),
             Kind::Temp => s.temp.as_ref().map(|t| t.c),
         };
         out.insert("trouble".into(), trouble(t, value));
@@ -479,10 +490,7 @@ pub fn procs(
         m.insert("cpu".into(), json!(r1(r.cpu.unwrap_or(0.0))));
         Value::Object(m)
     });
-    let list: Vec<Value> = rows
-        .iter()
-        .map(|r| row(r, own_uid, me))
-        .collect();
+    let list: Vec<Value> = rows.iter().map(|r| row(r, own_uid, me)).collect();
     json!({
         "available": true,
         "loading": false,
@@ -498,6 +506,11 @@ pub fn procs(
 /// The apps (W111) and the End the launcher asked about (`sysmon.app.ask`), added to a `mod.sysmon.procs` document. `ask`
 /// is `{query, id?, name?, n?}`: `id` absent when no app of that name runs.
 pub fn with_groups(doc: &mut Value, groups: &[Group], own_uid: u32, me: Me, ask: Option<Value>) {
-    doc["apps"] = json!(groups.iter().map(|g| group(g, own_uid, me)).collect::<Vec<_>>());
+    doc["apps"] = json!(
+        groups
+            .iter()
+            .map(|g| group(g, own_uid, me))
+            .collect::<Vec<_>>()
+    );
     doc["ask"] = ask.unwrap_or(Value::Null);
 }

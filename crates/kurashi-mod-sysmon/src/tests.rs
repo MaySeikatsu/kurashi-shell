@@ -63,12 +63,7 @@ impl Hooks for Rec {
 
     fn ambient(&self, name: &str, claim: Option<kurashi_mod_api::Ambient>) {
         let what = match claim {
-            Some(c) => format!(
-                "{name} {} {} {}",
-                c.level.key(),
-                c.role.key(),
-                c.label
-            ),
+            Some(c) => format!("{name} {} {} {}", c.level.key(), c.role.key(), c.label),
             None => format!("{name} clear"),
         };
         self.ambient.lock().unwrap().push(what);
@@ -101,8 +96,7 @@ fn enable(sys: &Sysmon, values: Values) -> Enabled {
         "doc:runtime.ui".to_string(),
         "action:mod.panel.open".to_string(),
     ];
-    let mut ctx =
-        ModCtx::new(&provides, Settings::new(rx.clone()), rec.clone()).with_uses(&uses);
+    let mut ctx = ModCtx::new(&provides, Settings::new(rx.clone()), rec.clone()).with_uses(&uses);
     sys.enable(&mut ctx).unwrap();
     // The daemon starts the watch job while its setting wants it. The harness starts it on every
     // enable instead: the watch idles while `watch` is off, and the watch tests check that it does.
@@ -366,7 +360,12 @@ async fn a_trouble_marks_the_edge_while_it_lasts_and_notifies_once() {
     assert_eq!(e.rec.ambient_calls().len(), 4);
     assert_eq!(notices.shown().len(), 1, "one notification, not a storm");
     let doc = e.rec.calls();
-    assert_eq!(doc.iter().filter(|c| c.as_str() == "sysmon raise 70").count(), 2);
+    assert_eq!(
+        doc.iter()
+            .filter(|c| c.as_str() == "sysmon raise 70")
+            .count(),
+        2
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -633,7 +632,6 @@ async fn the_setting_pauses_and_only_the_setting_resumes() {
     );
     task.abort();
 }
-
 
 #[tokio::test(start_paused = true)]
 async fn open_btop_starts_the_setting_terminal_and_refuses_what_it_cannot_run() {
@@ -1028,7 +1026,8 @@ async fn the_list_names_each_program_and_offers_no_end_for_the_shell() {
 async fn apps_group_their_processes_and_end_as_one() {
     let m = machine();
     let me_pid = shell_and_others(&m.roots);
-    let scope = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-firefox-4242.scope\n";
+    let scope =
+        "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-firefox-4242.scope\n";
     write(&m.roots.proc.join("7001/cgroup"), scope);
     write(&m.roots.proc.join("7002/cgroup"), scope);
     // The shell's frontend and this daemon share one service: ending it would end the shell.
@@ -1055,7 +1054,11 @@ async fn apps_group_their_processes_and_end_as_one() {
     assert_eq!(firefox["icon"], json!("firefox"));
     assert_eq!(firefox["members"].as_array().unwrap().len(), 2);
     let shell = app("svc:kurashid");
-    assert_eq!(shell["can_end"], json!(false), "a group with the shell in it");
+    assert_eq!(
+        shell["can_end"],
+        json!(false),
+        "a group with the shell in it"
+    );
 
     // `> kill fire`: the panel's question names the app.
     act(&e, "sysmon.app.ask", json!({"app": "fire"}))
@@ -1070,7 +1073,11 @@ async fn apps_group_their_processes_and_end_as_one() {
         .unwrap();
     tokio::time::sleep(Duration::from_millis(10)).await;
     let ask = e.procs_docs.lock().unwrap().last().unwrap()["ask"].clone();
-    assert_eq!(ask, json!({"query": "nothing-like-it"}), "no app: the query alone");
+    assert_eq!(
+        ask,
+        json!({"query": "nothing-like-it"}),
+        "no app: the query alone"
+    );
 
     let refused = act(&e, "sysmon.app.end", json!({"app": "svc:kurashid"})).await;
     assert!(refused.is_err(), "the shell's group is never ended");

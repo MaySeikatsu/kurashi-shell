@@ -226,12 +226,12 @@ instances only for the contributions that are on, three at most per cell in cont
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
    Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
-   Tabs, Pill, Note, PanelColumn); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
+   Tabs, Pill, Note, PanelColumn, Ring, Fact); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
    import `qs.components` (the check notes it, BACKLOG I557). W106 (I629, I631): **TextField** is the one-line field (the
    look's `field.form` — box, filled or FieldLine's underline — and caret; `label`, `placeholder`, `secret`, `bad`;
    Return `accepted`, Ctrl+Return `acceptedHard`, `downKey` for a list under it); **Tabs** `{model; current; label(id);
    count(id); form: pill | line}` is a view's tab row (Tab reaches it, Left/Right move and open, Return/Space open,
-   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few; **Note** is the caption line under a view (`error: true` for what went wrong); **PanelColumn** `{ready; loadingWords}` is a panel's body with the loading line until the document is served.
+   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few; **Note** is the caption line under a view (`error: true` for what went wrong); **PanelColumn** `{ready; loadingWords}` is a panel's body with the loading line until the document is served. W111 (K153): **Ring** `{share; stroke; track; lineWidth; cap}` is a share of a circle from 12 o'clock (the timer's ring, the system monitor's gauges); **Fact** `{icon; name; value; word; share; ink}` is a quiet figure with a hairline meter (the weather card's, the monitor's).
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,
@@ -723,6 +723,7 @@ full table; the other modules' gaps are BACKLOG rows, one per module.
 |---|---|---|---|---|---|---|---|
 | `clock` (core; I223, W45) | `components/modules/Clock.qml`: hh:mm (two lines on a side edge); a click or Enter opens the expanded view | `components/modules/ClockPeek.qml`: the day, the ISO week, the next timed agenda item (calendar mod) and the nearest timer's end (timer mod); a second time zone once `svc.clock` carries it (row 551); asked as the core source `clock:main` (row 550) | the island's clock card (`island.expand {face: "clock"}`; ClockView, with the calendar's agenda slots) | the desk's clock card (core desk card) | the calendar section (`sidebar.<side>.sections`, the clock view's month and agenda) | the island's `clock` face | none — a clock has no state to switch, and quick settings holds toggles and levels (COMPOSITION §5) |
 | `mod:timer:timer` (K73) | `widget:timer` | `peek:timer` | `panel:timer` | `desk:timer` | `panel:timer` | `island-face:timer` (+ `:expanded`) | `slot:quick.tiles` |
+| `mod:sysmon:sysmon` (W111, I228) | `widget:sysmon`: rings (sparks, text), compact, vertical | `peek:sysmon` | `panel:sysmon` | `desk:sysmon` | `panel:sysmon` | `island-face:sysmon` (the sustained trouble; + `:expanded` with End) | `slot:quick.tiles` (the trouble watch) |
 
 **Icon names.** A mod names icons by Material Symbols ligature. The shell draws them from its subset
 (`nix/icon-names.txt`, the names the bundled code uses; `tools/check-icon-names.sh` in `just check` keeps it current);

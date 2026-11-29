@@ -20,8 +20,8 @@ pub const MEMBERS: usize = 6;
 
 /// The launchers that prefix an app's scope (`app-<launcher>-<id>-<n>.scope`).
 const LAUNCHERS: &[&str] = &[
-    "niri", "kurashi", "gnome", "kde", "plasma", "flatpak", "snap", "hyprland", "sway", "cosmic", "xfce", "mate",
-    "budgie", "uwsm", "wayfire", "river", "labwc", "mango", "systemd",
+    "niri", "kurashi", "gnome", "kde", "plasma", "flatpak", "snap", "hyprland", "sway", "cosmic",
+    "xfce", "mate", "budgie", "uwsm", "wayfire", "river", "labwc", "mango", "systemd",
 ];
 
 /// The group keys of the processes seen, by identity (pid, start time).
@@ -95,13 +95,18 @@ pub fn from_cgroup(text: &str) -> Option<String> {
         let id = if let Some(s) = rest.strip_suffix(".scope") {
             // `-<n>` at the end is the scope's random part.
             match s.rsplit_once('-') {
-                Some((head, tail)) if !tail.is_empty() && tail.bytes().all(|b| b.is_ascii_alphanumeric()) && tail.bytes().any(|b| b.is_ascii_digit()) => head,
+                Some((head, tail))
+                    if !tail.is_empty()
+                        && tail.bytes().all(|b| b.is_ascii_alphanumeric())
+                        && tail.bytes().any(|b| b.is_ascii_digit()) =>
+                {
+                    head
+                }
                 _ => s,
             }
-        } else if let Some(s) = rest.strip_suffix(".service") {
-            s.split_once('@').map_or(s, |(head, _)| head)
         } else {
-            return None;
+            let s = rest.strip_suffix(".service")?;
+            s.split_once('@').map_or(s, |(head, _)| head)
         };
         // `<launcher>-<id>`: the launcher is one word (an id's own dashes are escaped as \x2d). Not every app keeps
         // to it (ghostty names a tab's scope `app-ghostty-surface-transient-<n>`): a first word that is no launcher
@@ -159,15 +164,21 @@ mod tests {
     #[test]
     fn an_app_scope_names_its_app() {
         assert_eq!(
-            from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-firefox-12345.scope\n"),
+            from_cgroup(
+                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-firefox-12345.scope\n"
+            ),
             Some("app:firefox".into())
         );
         assert_eq!(
-            from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.mozilla.firefox-4242.scope"),
+            from_cgroup(
+                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-flatpak-org.mozilla.firefox-4242.scope"
+            ),
             Some("app:org.mozilla.firefox".into())
         );
         assert_eq!(
-            from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-org.gnome.Nautilus@a1b2.service"),
+            from_cgroup(
+                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-org.gnome.Nautilus@a1b2.service"
+            ),
             Some("app:org.gnome.Nautilus".into())
         );
         assert_eq!(
@@ -182,8 +193,14 @@ mod tests {
             from_cgroup("0::/u/app.slice/app-ghostty-surface-transient-2245277.scope"),
             Some("app:ghostty".into())
         );
-        assert_eq!(from_cgroup("0::/u/app.slice/app-vesktop-12.scope"), Some("app:vesktop".into()));
-        assert_eq!(from_cgroup("0::/u/app.slice/app-blueman@autostart.service"), Some("app:blueman".into()));
+        assert_eq!(
+            from_cgroup("0::/u/app.slice/app-vesktop-12.scope"),
+            Some("app:vesktop".into())
+        );
+        assert_eq!(
+            from_cgroup("0::/u/app.slice/app-blueman@autostart.service"),
+            Some("app:blueman".into())
+        );
         assert_eq!(from_cgroup("0::/u/app.slice/run-p77-i78.scope"), None);
         assert_eq!(
             from_cgroup("0::/u/session.slice/dbus-:1.2-org.kde.kded6@0.service"),
@@ -194,12 +211,20 @@ mod tests {
     #[test]
     fn a_user_service_is_its_own_group_and_the_session_scope_is_none() {
         assert_eq!(
-            from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/session.slice/pipewire.service"),
+            from_cgroup(
+                "0::/user.slice/user-1000.slice/user@1000.service/session.slice/pipewire.service"
+            ),
             Some("svc:pipewire".into())
         );
-        assert_eq!(from_cgroup("0::/user.slice/user-1000.slice/session-2.scope"), None);
+        assert_eq!(
+            from_cgroup("0::/user.slice/user-1000.slice/session-2.scope"),
+            None
+        );
         assert_eq!(from_cgroup("0::/init.scope"), None);
-        assert_eq!(from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/init.scope"), None);
+        assert_eq!(
+            from_cgroup("0::/user.slice/user-1000.slice/user@1000.service/init.scope"),
+            None
+        );
     }
 
     #[test]

@@ -432,7 +432,10 @@ impl Shared {
         let trouble = self.active(now).map(|(kind, since)| TroubleDoc {
             kind,
             since,
-            culprit: s.procs.as_deref().and_then(|rows| culprit(self, kind, rows)),
+            culprit: s
+                .procs
+                .as_deref()
+                .and_then(|rows| culprit(self, kind, rows)),
         });
         let watching = self.watching.load(Ordering::SeqCst);
         // A sampler's first read has no CPU share yet: the report keeps the last one rather than going blank (several
@@ -441,7 +444,11 @@ impl Shared {
             self.report
                 .send_replace(doc::report(s, trouble.as_ref(), false, watching));
         }
-        self.tell(trouble.as_ref(), transition == Transition::Raised, Some(cfg));
+        self.tell(
+            trouble.as_ref(),
+            transition == Transition::Raised,
+            Some(cfg),
+        );
         trouble
     }
 
@@ -537,7 +544,11 @@ impl Shared {
         let secs = t.since.as_secs().to_string();
         let text = self.texts.t(
             key,
-            &[("kind", kind.as_str()), ("name", name.as_str()), ("secs", secs.as_str())],
+            &[
+                ("kind", kind.as_str()),
+                ("name", name.as_str()),
+                ("secs", secs.as_str()),
+            ],
         );
         if name.is_empty() {
             // "CPU · " without a name reads as a cut line: the label ends at the kind.
@@ -958,7 +969,8 @@ fn groups_of(shared: &Shared, scan: &[Row], by_mem: bool, limit: usize) -> Vec<G
 fn asked(query: &str, groups: &[Group]) -> Value {
     let q = query.trim().to_lowercase();
     let hit = groups.iter().find(|g| {
-        g.name.to_lowercase().starts_with(&q) || apps::icon_id(&g.key).to_lowercase().starts_with(&q)
+        g.name.to_lowercase().starts_with(&q)
+            || apps::icon_id(&g.key).to_lowercase().starts_with(&q)
     });
     match hit {
         Some(g) => json!({"query": query, "id": g.key, "name": g.name, "n": g.n,
@@ -1363,7 +1375,9 @@ fn end_app(shared: &Shared, args: &Value) -> Result<Option<Value>, ActionError> 
             .into(),
         ));
     }
-    Ok(Some(json!({"app": key, "ended": sent, "signal": sig.name()})))
+    Ok(Some(
+        json!({"app": key, "ended": sent, "signal": sig.name()}),
+    ))
 }
 
 impl NativeMod for Sysmon {
@@ -1378,35 +1392,30 @@ impl NativeMod for Sysmon {
         let config = ctx.follow("config")?;
         let ui = ctx.follow("runtime.ui")?;
         let writer = ctx.settings_writer();
-        let shared = Arc::new_cyclic(|weak: &Weak<Shared>| {
-            Shared {
-                this: weak.clone(),
-                roots: self.roots.clone(),
-                host: host::detect(&self.roots),
-                face,
-                pause: watch::channel(false).0,
-                sort: watch::channel(false).0,
-                ask: watch::channel(None).0,
-                watching: AtomicBool::new(false),
-                trouble: Mutex::default(),
-                me: self.me,
-                apps: Apps::new(&self.roots.lang),
-                grouper: Mutex::default(),
-                report: watch::channel(doc::loading_report()).0,
-                ambient,
-                told: Mutex::default(),
-                notifier: self.notifier.clone(),
-                texts: self
-                    .texts
-                    .clone()
-                    .unwrap_or_else(|| Texts::from_env(TEXTS)),
-                signaller: self.signaller.clone(),
-                panel,
-                config,
-                ui,
-                ui_rx: Mutex::new(None),
-                scan_ms: Mutex::new(None),
-            }
+        let shared = Arc::new_cyclic(|weak: &Weak<Shared>| Shared {
+            this: weak.clone(),
+            roots: self.roots.clone(),
+            host: host::detect(&self.roots),
+            face,
+            pause: watch::channel(false).0,
+            sort: watch::channel(false).0,
+            ask: watch::channel(None).0,
+            watching: AtomicBool::new(false),
+            trouble: Mutex::default(),
+            me: self.me,
+            apps: Apps::new(&self.roots.lang),
+            grouper: Mutex::default(),
+            report: watch::channel(doc::loading_report()).0,
+            ambient,
+            told: Mutex::default(),
+            notifier: self.notifier.clone(),
+            texts: self.texts.clone().unwrap_or_else(|| Texts::from_env(TEXTS)),
+            signaller: self.signaller.clone(),
+            panel,
+            config,
+            ui,
+            ui_rx: Mutex::new(None),
+            scan_ms: Mutex::new(None),
         });
         let s = shared.clone();
         ctx.service("sysmon", doc::loading(), move |publish, settings| {
@@ -1532,10 +1541,15 @@ impl NativeMod for Sysmon {
             async move { watch(s, job).await }
         })?;
         let s = shared.clone();
-        ctx.background("alerts", "mods.sysmon.running.alerts", "notify", move |job| {
-            let s = s.clone();
-            async move { alerts(s, job).await }
-        })?;
+        ctx.background(
+            "alerts",
+            "mods.sysmon.running.alerts",
+            "notify",
+            move |job| {
+                let s = s.clone();
+                async move { alerts(s, job).await }
+            },
+        )?;
         Ok(())
     }
 }
@@ -1620,4 +1634,3 @@ pub(crate) fn end_process(
         }),
     }
 }
-

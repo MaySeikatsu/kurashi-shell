@@ -165,6 +165,23 @@ Column {
             width: list.width
             spacing: Theme.xs
 
+            // The app's processes, updated in place like the rows: a refresh every 2 s must not rebuild the End button
+            // that holds the keyboard.
+            ListModel { id: mrows }
+            function syncMembers() {
+                var ms = row.members
+                for (var i = 0; i < ms.length; i++) {
+                    var m = ms[i]
+                    var r = { pid: m.pid, start: m.start, name: m.name, cmd: m.cmd || "", cpu: F.has(m.cpu) ? m.cpu : -1,
+                              mem_bytes: m.mem_bytes, can_end: m.can_end === true, end_reason: m.end_reason || "" }
+                    if (i < mrows.count) mrows.set(i, r)
+                    else mrows.append(r)
+                }
+                while (mrows.count > ms.length) mrows.remove(mrows.count - 1)
+            }
+            onMembersChanged: syncMembers()
+            Component.onCompleted: syncMembers()
+
             Item {
                 id: line
                 width: row.width
@@ -285,11 +302,11 @@ Column {
                 width: row.width - x
                 spacing: Theme.xs
                 Repeater {
-                    model: row.opened ? row.members : []
+                    model: row.opened ? mrows : null
                     delegate: Item {
                         id: mem
-                        required property var modelData
-                        width: parent.width
+                        required property var model
+                        width: row.width - Theme.gap - 22
                         height: Math.max(memName.implicitHeight, endBtn.implicitHeight)
                         Label {
                             id: memName
@@ -299,9 +316,9 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
                             font.pixelSize: Theme.fsLabel
-                            text: mem.modelData.name + "  " + mem.modelData.pid
-                            Accessible.name: mem.modelData.name + ", pid " + mem.modelData.pid
-                            Accessible.description: mem.modelData.cmd ? F.fill(list.tr("sysmon.panel.command"), { cmd: mem.modelData.cmd }) : ""
+                            text: mem.model.name + "  " + mem.model.pid
+                            Accessible.name: mem.model.name + ", pid " + mem.model.pid
+                            Accessible.description: mem.model.cmd ? F.fill(list.tr("sysmon.panel.command"), { cmd: mem.model.cmd }) : ""
                         }
                         Label {
                             id: memFigs
@@ -311,7 +328,7 @@ Column {
                             dim: true
                             font.pixelSize: Theme.fsCaption
                             font.features: { "tnum": 1 }
-                            text: (F.has(mem.modelData.cpu) ? F.pct(mem.modelData.cpu) : "…") + " · " + F.bytes(mem.modelData.mem_bytes)
+                            text: (mem.model.cpu >= 0 ? F.pct(mem.model.cpu) : "…") + " · " + F.bytes(mem.model.mem_bytes)
                         }
                         IconButton {
                             id: endBtn
@@ -319,12 +336,12 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                             icon: "close"
                             glyph: "×"
-                            enabled: mem.modelData.can_end === true
-                            a11y: mem.modelData.can_end === true
-                                ? F.fill(list.tr("sysmon.apps.end_process"), { name: mem.modelData.name })
-                                : list.tr(mem.modelData.end_reason || "sysmon.error.protected")
-                            onClicked: list.pending = { kind: "proc", pid: mem.modelData.pid, start: mem.modelData.start,
-                                sig: "term", name: mem.modelData.name, id: row.model.id }
+                            enabled: mem.model.can_end === true
+                            a11y: mem.model.can_end === true
+                                ? F.fill(list.tr("sysmon.apps.end_process"), { name: mem.model.name })
+                                : list.tr(mem.model.end_reason || "sysmon.error.protected")
+                            onClicked: list.pending = { kind: "proc", pid: mem.model.pid, start: mem.model.start,
+                                sig: "term", name: mem.model.name, id: row.model.id }
                         }
                     }
                 }
