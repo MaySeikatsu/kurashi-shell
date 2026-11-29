@@ -23,9 +23,10 @@ BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/mods/sysmon/shots
 # Machine B's iGPU when it exists; elsewhere sandbox.sh picks the display GPU (boot_vga).
 [ -e /dev/dri/renderD129 ] && export KURASHI_RENDER_NODE=${KURASHI_RENDER_NODE:-/dev/dri/renderD129}
-# Where the pointer clicks to give the card the keyboard: the panel's title, left of its Pause control (layout px).
-FOCUS_X=${FOCUS_X:-1090}
-FOCUS_Y=${FOCUS_Y:-88}
+# Where the pointer clicks to give the card the keyboard: the panel's title, left of its Pause control (layout px), found
+# where the card stands once it is open (open_panel); these only when it cannot be found.
+FOCUS_X=1090
+FOCUS_Y=88
 # The fixture's CPU count (the writer and the /proc/stat lines follow it); set for one state, then back to 4.
 CORES=4
 mkdir -p "$OUT"
@@ -258,9 +259,35 @@ focus_card() {
   sleep 0.5
 }
 
+# Since K102 a panel stands at its bar module, not in the middle (W107: the fixed click landed beside the card, which
+# closed it, and every key walk after it went nowhere). The card is what changed on the screen when it opened: its left
+# edge below the bar (its shadow may be in it), its top in that column below the bar (the bar's figures change); the
+# title's text is 50 px in and 33 px down.
+card_title_at() {
+  local x y
+  x=$(magick "$R/bare.png" "$R/open.png" -compose difference -composite -crop 2560x1400+0+40 +repage -threshold 3% -trim \
+    -format '%X' info: 2>/dev/null | tr -d '+')
+  [ -n "$x" ] && [ "$x" -gt 0 ] || return 1
+  y=$(magick "$R/bare.png" "$R/open.png" -compose difference -composite -crop "1x300+$((x + 50))+28" +repage -threshold 3% -trim \
+    -format '%Y' info: 2>/dev/null | tr -d '+')
+  [ -n "$y" ] || return 1
+  echo "$((x + 50)) $((y + 28 + 33))"
+}
+
 open_panel() {
+  local at="" was="" i
+  grim -o HEADLESS-1 "$R/bare.png"
   K act mod.panel.open '{"id": "sysmon", "panel": "sysmon"}' >/dev/null
-  sleep 3
+  # (until the card stands: found at the same place twice, half a second apart)
+  for i in $(seq 20); do
+    sleep 0.5
+    grim -o HEADLESS-1 "$R/open.png"
+    was=$at
+    at=$(card_title_at || true)
+    [ -n "$at" ] && [ "$at" = "$was" ] && break
+  done
+  if [ -n "$at" ] && [ "$at" = "$was" ]; then read -r FOCUS_X FOCUS_Y <<< "$at"; echo "the card's title at $FOCUS_X,$FOCUS_Y"
+  else finding "the open panel was not found on the screen"; fi
   focus_card
 }
 
