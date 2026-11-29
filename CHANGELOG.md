@@ -8,6 +8,8 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-11-30
+
 ### Changed
 - **The weather card, redesigned.** The sky and the temperature large, today's range and how it feels beside them; an
   alert line only when rain comes within the hour or a storm is ahead; the hours as one readable row (time, sky,
@@ -27,8 +29,18 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   place.
 - The scroll edge in Settings fades the rows under the sticky header, not the header.
 - Screen time draws each app's time as a thick bar with the app's name inside it.
-- **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Calendar, Timer,
-  Wallpaper and Weather 0.2.0; Lyrics, System monitor, Tasks, Terminal and Web dock 0.1.1.
+- **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Anki, Automations,
+  Calendar, Health, Screen time, System monitor, Timer, Wallpaper and Weather 0.2.0; Lyrics, Tasks, Terminal and Web
+  dock 0.1.1.
+- **The system monitor, redone.** On the bar a ring per figure (CPU, memory, temperature; sparklines or plain text if
+  you prefer), coloured only when a level is passed. The panel says first whether all is calm, then gauges for CPU,
+  memory, temperature and the GPU (a sleeping GPU is never woken), the apps grouped as the system groups them — each
+  opens to its processes, with End and Force quit naming the signal —, the history with its levels and a bar per core,
+  and what the monitor itself costs. A sustained load gets one face on the Island naming the program behind it with End
+  in place, a warning mark on the frame's edge and one notification (each can be switched off). New: a desk card, a
+  Quick settings tile (the trouble watch, saying what is busy), `> top` and `> kill <app>` in the launcher, and the
+  right-click menu is the shell's. Nothing is read while nothing shows; the trouble watch, when you switch it on, looks
+  every 10 s, and Lightweight mode slows it further.
 - A mod that is on but has nothing to do reads "On — resting until there is something to do" instead of "Not running".
 
 ### Added

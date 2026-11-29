@@ -1,7 +1,7 @@
 id = "screentime"
 name = "Screen time"
 description = "mods.screentime.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Screen time (W104, docs/ux/screen-time.md): how long the screen was in use today and on which apps, pickups, first and

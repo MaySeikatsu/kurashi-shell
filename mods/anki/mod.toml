@@ -1,7 +1,7 @@
 id = "anki"
 name = "Anki"
 description = "mods.anki.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Anki (W101, docs/ux/anki.md): the day's cards reviewed from the bar, the sidebar, a card of its own or the Island, into

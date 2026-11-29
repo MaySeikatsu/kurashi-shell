@@ -1,7 +1,7 @@
 id = "health"
 name = "Health"
 description = "mods.health.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Health (K168, docs/ux/health.md): a watch's figures where the user works. The crate (`kurashi-mod-health`) registers

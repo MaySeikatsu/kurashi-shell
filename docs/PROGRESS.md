@@ -462,3 +462,4 @@ tests, *UX ✅* only after their brief in `docs/ux/` is met (lead review against
 | S38.3 | Automations: Settings' Add/Edit open the panel's editor (records `editor`), a bar glance, "resting" for idle mods | ✅ functional (nested niri: Add opened the editor; the glance on the bar) · 🟡 UX | feat/s38 |
 | S38.4 | Lightweight on low battery (`lightweight.low_at`, held until plugged in) | ✅ functional (unit tests; the Settings rows on niri) · 🟡 UX (a real battery) | feat/s38 |
 | S38.5 | `runtime.automatic` and "Made by your settings" in the automations panel (K180) | ✅ functional (fixture, niri) · 🟡 UX (I684) | feat/s38 |
+| S38.6 | System monitor redone (W111): rings glance, grouped apps with End/Force quit, trouble face, desk card, tile, frame edge, one notification, `> top` / `> kill`, Ring and Fact in the kit | ✅ functional (108 unit tests, test-states 0 findings, real busy loops in a sandbox) · ✅ UX (nested niri: sekai/material, light/dark, en/ja) | feat/s38 |
