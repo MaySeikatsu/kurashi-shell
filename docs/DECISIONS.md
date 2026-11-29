@@ -2166,3 +2166,15 @@ capability) lists the rules whose setting is on under "Made by your settings", e
 Rejected: the automations engine running them (Lightweight on low battery would stop when the mod is off); copying them
 into the user's rules (two places to change one thing). Fixture: `fixtures/ipc/server/snap_automatic.json`.
 
+## K181 — Each bundled mod carries its own version, bumped when it changes (session 38)
+**Context.** The user, on Settings › Mods where every mod read v0.1.0 after weeks of changes: "currently I think the kurashi
+version changes instead of the mod version if a mod gets edited, please make sure to adjust the workflow in that regard in
+the future to actually bump the version of what's been touched." K151 versioned the shell only.
+**Decision.** A PR to `main` bumps the `version` of every bundled mod whose shipped files changed since `main` (its
+folder, its crate, its i18n files; tests, suites and review shots excluded), SemVer 0.x like the shell (features → MINOR,
+fixes → PATCH); a mod `main` does not have yet keeps the version it was made with. `tools/mod-versions.py --check` is part
+of `just check` (so of the gate) and fails on a touched mod whose version did not move; `--bump` does the edit, `--list`
+shows the table. Shared crates (`kurashi-mod-api`, `-kit`, `-hello`) are not mods: a change there moves the shell's
+version, not every mod's. Applied first on `feat/s38`: ai, calendar, timer, wallpaper, weather 0.2.0; lyrics, sysmon,
+tasks, terminal, webdock 0.1.1 (the changes of #65 and #66 included, which reached `main` without their bumps).
+

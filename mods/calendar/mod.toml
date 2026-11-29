@@ -1,7 +1,7 @@
 id = "calendar"
 name = "Calendar"
 description = "mods.calendar.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Events from .ics files and folders (vdirsyncer/khal storage), feed addresses and khal (W27, docs/ux/calendar.md): the

@@ -1,7 +1,7 @@
 id = "weather"
 name = "Weather"
 description = "mods.weather.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Bar widget, panel, rain-soon face (Island), clock aside and clock day marks (K28 slots), saved-place choices,

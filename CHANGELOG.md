@@ -14,6 +14,8 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   in Settings › Bars and layout like any module. A bar that had "Other mods' widgets" gets the widgets it showed, in its
   place.
 - Screen time draws each app's time as a thick bar with the app's name inside it.
+- **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Calendar, Timer,
+  Wallpaper and Weather 0.2.0; Lyrics, System monitor, Tasks, Terminal and Web dock 0.1.1.
 - A mod that is on but has nothing to do reads "On — resting until there is something to do" instead of "Not running".
 
 ### Added

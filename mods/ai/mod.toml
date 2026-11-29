@@ -1,7 +1,7 @@
 id = "ai"
 name = "AI"
 description = "mods.ai.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # A chat with a language model, local first (card W28-ai, docs/ux/ai.md): the service and its actions (the Rust crate

@@ -1,7 +1,7 @@
 id = "timer"
 name = "Timer"
 description = "mods.timer.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Countdown timers and a pomodoro cycle (K73, docs/ux/timer.md). The crate registers the document `mod.timer`, the actions

@@ -1,7 +1,7 @@
 id = "lyrics"
 name = "Lyrics"
 description = "mods.lyrics.description"
-version = "0.1.0"
+version = "0.1.1"
 tier = "native"
 kurashi = ">=0.0.1"
 # Synced lyrics for the track the media card shows (K47, docs/ux/lyrics.md): the service and its actions (the Rust crate
