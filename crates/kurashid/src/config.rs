@@ -71,6 +71,10 @@ pub const LIGHTWEIGHT_KEY: &str = "lightweight.on";
 pub const LIGHTWEIGHT_AUTO_KEY: &str = "lightweight.auto";
 /// The reason `lightweight.on` reads while the battery holds it on.
 pub const REASON_ON_BATTERY: &str = "settings.inert.on_battery";
+/// The reason it reads while a low battery holds it on (until plugged in).
+pub const REASON_LOW_BATTERY: &str = "settings.inert.low_battery";
+/// The charge at which `lightweight.auto = low` holds the mode on.
+pub const LIGHTWEIGHT_LOW_AT_KEY: &str = "lightweight.low_at";
 
 /// The forced layer an `overridden_by` mode key writes: `lightweight.*` → `lightweight`, every other (the a11y modes) →
 /// `accessibility`.

@@ -492,6 +492,10 @@ pub fn i18n_en(reg: &Registry) -> String {
         "settings.inert.on_battery",
         "On while the computer runs on its battery ({key}).",
     );
+    push(
+        "settings.inert.low_battery",
+        "On since the battery ran low, until the computer is plugged in ({key}).",
+    );
     for (k, v) in crate::error::ValidationError::CATALOG {
         push(k, v);
     }

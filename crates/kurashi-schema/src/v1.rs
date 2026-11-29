@@ -3050,6 +3050,8 @@ pub enum LightweightAuto {
     Off,
     /// On battery
     Battery,
+    /// On low battery
+    Low,
 }
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
@@ -3062,9 +3064,14 @@ pub struct Lightweight {
     #[kurashi(default = false, module = "lightweight")]
     pub on: bool,
     /// Automatically
-    /// On battery: the mode is on while the computer runs on its battery, and ends when it is plugged in.
+    /// On battery: the mode is on while the computer runs on its battery. On low battery: it comes on once the charge
+    /// falls to the level below while on battery. Either way it ends when the computer is plugged in.
     #[kurashi(default = LightweightAuto::Off, module = "lightweight")]
     pub auto: LightweightAuto,
+    /// Low battery at
+    /// The charge at which "On low battery" turns the mode on.
+    #[kurashi(default = 20, range = 5..=80, step = 5, unit = "%", requires = "lightweight.auto == low", since = 9, module = "lightweight")]
+    pub low_at: u32,
 }
 
 // --- media (I133) -----------------------------------------------------------------------------

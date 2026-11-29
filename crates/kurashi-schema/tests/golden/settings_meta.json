@@ -9429,6 +9429,10 @@
                 {
                   "label": "config.choice.lightweight_auto.battery",
                   "value": "battery"
+                },
+                {
+                  "label": "config.choice.lightweight_auto.low",
+                  "value": "low"
                 }
               ],
               "control": "select",
@@ -9444,6 +9448,34 @@
               "restart": false,
               "since": 1,
               "type": "choice"
+            },
+            {
+              "advanced": false,
+              "control": "slider",
+              "couplings": [
+                {
+                  "key": "lightweight.auto",
+                  "kind": "requires",
+                  "op": "eq",
+                  "reason": "settings.inert.requires",
+                  "value": "low"
+                }
+              ],
+              "default": 20,
+              "help": "config.lightweight.low_at.help",
+              "key": "lightweight.low_at",
+              "label": "config.lightweight.low_at.label",
+              "max": 80,
+              "min": 5,
+              "modules": [
+                "lightweight"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "step": 5,
+              "type": "int",
+              "unit": "%"
             }
           ]
         },

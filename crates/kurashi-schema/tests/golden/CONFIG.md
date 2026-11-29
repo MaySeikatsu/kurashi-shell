@@ -3010,10 +3010,19 @@ The shell uses as little as it can: no texture or light, no hand-drawn lines, te
 
 #### `lightweight.auto` — Automatically
 
-On battery: the mode is on while the computer runs on its battery, and ends when it is plugged in.
+On battery: the mode is on while the computer runs on its battery. On low battery: it comes on once the charge falls to the level below while on battery. Either way it ends when the computer is plugged in.
 
 - type: `choice` · default: `"off"`
-- choices: `"off"` | `"battery"`
+- choices: `"off"` | `"battery"` | `"low"`
+
+#### `lightweight.low_at` — Low battery at
+
+The charge at which "On low battery" turns the mode on.
+
+- type: `int` · default: `20`
+- range: `5..=80`, step `5` (%)
+- only while `lightweight.auto == "low"`
+- since schema v9
 
 ### Idle
 

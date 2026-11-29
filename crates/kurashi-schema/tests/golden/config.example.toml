@@ -1727,10 +1727,15 @@
 # the mode ends.
 # on = false
 #
-# Automatically — On battery: the mode is on while the computer runs on its battery, and
-# ends when it is plugged in.
-#   choices: "off" | "battery"
+# Automatically — On battery: the mode is on while the computer runs on its battery. On
+# low battery: it comes on once the charge falls to the level below while on battery. Either
+# way it ends when the computer is plugged in.
+#   choices: "off" | "battery" | "low"
 # auto = "off"
+#
+# Low battery at — The charge at which "On low battery" turns the mode on.
+#   range: 5..=80, step 5 (%) · only while lightweight.auto == "low" · since schema v9
+# low_at = 20
 
 # [media]
 #
