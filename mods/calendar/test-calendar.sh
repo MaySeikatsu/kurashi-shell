@@ -80,8 +80,11 @@ CALS=$R/calendars
 FEEDDIR=$R/feed
 K() { timeout 10 "$W/kurashi" "$@"; }
 
-# Floating local times (no TZID: the session's zone), around now.
-ts() { date -d "$1" +%Y%m%dT%H%M00; }
+# Floating local times (no TZID: the session's zone), around now — or around today's noon in a run whose timed events
+# would cross midnight (after 22:30 the "+25 min" event was tomorrow's and the checks of today failed; W107).
+BASE_S=$(date +%s)
+[ "$(date -d '+90 min' +%F)" = "$(date +%F)" ] || BASE_S=$(date -d "$(date +%F) 12:00" +%s)
+ts() { date -d "@$(( BASE_S + $(date -d "now $1" +%s) - $(date +%s) ))" +%Y%m%dT%H%M00; }
 d8() { date -d "$1" +%Y%m%d; }
 write_fixtures() {
   rm -rf "$CALS" "$FEEDDIR"

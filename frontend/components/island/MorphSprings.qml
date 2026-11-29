@@ -51,11 +51,13 @@ QtObject {
     readonly property real accentCap: Theme.motionAccent("overshoot_cap")
     readonly property real cap: accentCap > 0 ? Math.min(accentCap, k42Cap) : k42Cap
     readonly property real squash: Theme.motionAccent("squash")
-    // The kind of the profile's open curve picks the runner: "cubic"/"steps"/"linear" timed, "spring" closed form,
-    // "spring_q" K42's integrator (`advance`), "none" (with `on` false) a cut.
-    readonly property string kind: C.prepare(Theme.motionCurve("open")).kind
-    readonly property bool timed: C.timedKind(kind)
-    readonly property bool sprung: kind === "spring"
+    // The kind of the curve a travel runs picks its runner: "cubic"/"steps"/"linear" timed, "spring" closed form,
+    // "spring_q" K42's integrator (`advance`), "none" (with `on` false) a cut. Taken per travel from the curve it runs —
+    // the open curve out, the close curve back — since a look may open on a spring and fold on a cubic (sekai): a cubic
+    // run as a closed-form spring made every axis NaN, so the folding shape vanished and a card reopened mid-fold was
+    // never drawn again (W107, B145).
+    property string runner: "q"
+    function runnerOf(kind) { return C.timedKind(kind) ? "timed" : kind === "spring" ? "spring" : "q" }
     function curveNow() { return C.prepare(Theme.motionCurve(expanding ? "open" : "close")) }
     // Timed: each axis's start, the time it has run (ms) and its length, and the curve it runs (closed-form springs:
     // the displacement and velocity each axis started from).
@@ -67,7 +69,7 @@ QtObject {
     property var sp: ({ d: 0, v: 0 })
     readonly property real scrub: C.scrub(Quickshell.env("KURASHI_MOTION_SCRUB"))
     function soft(v, to, span) {
-        if (timed || sprung) return v
+        if (runner !== "q") return v
         var over = (v - to) * (span >= 0 ? 1 : -1)
         var lim = cap * Math.abs(span)
         if (over <= 0 || lim < 0.5) return over > 0 ? to : v
@@ -115,13 +117,19 @@ QtObject {
         if (axis === 0) scx = span(cxTo, cx, scx, lcx)
         else if (axis === 1) sw = span(wTo, w, sw, lw)
         else sh = span(hTo, h, sh, lh)
-        if (timed || sprung) {
+        var cv = curveNow(), r = runnerOf(cv.kind)
+        // A new runner takes over every axis from where it stands (an axis still on the old travel would otherwise be
+        // read with the other runner's state).
+        if (r !== runner) {
+            t0 = [cx, w, h]; tEl = [0, 0, 0]; tV0 = [vcx, vw, vh]
+            runner = r
+        }
+        if (r !== "q") {
             t0[axis] = [cx, w, h][axis]
             tEl[axis] = 0
             tV0[axis] = [vcx, vw, vh][axis]
-            var cv = curveNow()
             // (a peek's stiffer spring keeps its damping ratio: the response shortens by √stiffness)
-            if (sprung && stiffness !== 1)
+            if (r === "spring" && stiffness !== 1)
                 cv = C.prepare({ kind: "spring", ms: cv.ms, response: cv.response / Math.sqrt(stiffness), bounce: cv.bounce })
             tCurve = cv
             tDur = Math.max(1, cv.ms)
@@ -156,7 +164,7 @@ QtObject {
             sHeld[axis] = true
         }
         var a = sFrom[axis], cv = curveNow()
-        var f = scrub >= 1 ? 1 : cv.kind === "spring_q" || !(timed || sprung)
+        var f = scrub >= 1 ? 1 : runnerOf(cv.kind) === "q"
             ? C.springAtFraction(cv, scrub, kOf(axis), cOf(axis)) : C.at(cv, scrub)
         var v = scrub >= 1 ? to : a + (to - a) * f
         driver.running = false
@@ -197,8 +205,8 @@ QtObject {
     property real acc: 0
     property bool fresh: false
     function advance(dt) {
-        if (timed) { advanceTimed(dt); return }
-        if (sprung) { advanceSpring(dt); return }
+        if (runner === "timed") { advanceTimed(dt); return }
+        if (runner === "spring") { advanceSpring(dt); return }
         var t0 = debugLog ? Date.now() : 0
         // The first frame of a run counts one step: the driver's time since it last ran is not motion.
         acc += (fresh ? 0.016 : Math.min(dt, 0.05)) * 1000
