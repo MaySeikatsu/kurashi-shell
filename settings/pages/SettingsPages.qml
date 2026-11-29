@@ -145,7 +145,7 @@ Flickable {
     // A document a row shows beside it (the one place Settings does): row key -> component. The theme export says where
     // each app's file went and what the app still needs (K49).
     readonly property var extras: ({ "theme.export": cThemeExport, "theme.colors.scheme": cSchemeStatus,
-                                       "theme.colors.season": cSeasonStatus, "location.manual": cLocationStatus,
+                                       "theme.colors.season": cSeasonStatus, "location.manual": cLocationStatus, "lightweight.on": cLightweightStatus,
                                        "sidebar.right.visibility": cSidebarOpenRight, "sidebar.left.visibility": cSidebarOpenLeft, "theme.texture.kind": cTextureCards,
                                        "theme.light.mode": cLightDial, "theme.colors.ink": cInkSwatches,
                                        "theme.light.color": cLightSwatches, "theme.material.shadow": cShadowPreview,
@@ -194,6 +194,7 @@ Flickable {
     Component { id: cSchemeStatus; SchemeStatus {} }
     Component { id: cSeasonStatus; SeasonStatus {} }
     Component { id: cLocationStatus; LocationStatus {} }
+    Component { id: cLightweightStatus; LightweightStatus {} }
     Component { id: cSidebarOpenRight; SidebarOpen { side: "right" } }
     Component { id: cSidebarOpenLeft; SidebarOpen { side: "left" } }
     Component { id: cTextureCards; TextureCards {} }

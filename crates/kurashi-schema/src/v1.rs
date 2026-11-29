@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use crate::catalogue::{Catalogue, Group, Open, Page, Section};
 use crate::{Color, FontFamilies, KurashiSchema, ModuleGroups, MotionCurve, Registry, strings};
 
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 /// The v1 registry, built once. Building is checked by tests, so this never panics in practice.
 pub fn registry() -> &'static Registry {
@@ -231,7 +231,6 @@ pub const CATALOGUE: Catalogue = Catalogue {
             "Wallpaper colour grade",
             "wallpaper",
         ),
-        section("pointer_fx", "effects", "Pointer effects", "mouse"),
         section("typography", "fonts", "Typography", "text_fields"),
         section("font_mix", "fonts", "Font mix", "draw"),
         section("text_effects", "fonts", "Text effects", "auto_awesome"),
@@ -283,6 +282,7 @@ pub const CATALOGUE: Catalogue = Catalogue {
         section("apps_follow", "windows", "Apps that follow", "brush"),
         section("cursor", "windows", "Pointer", "mouse"),
         section("settings_app", "windows", "Settings app", "settings"),
+        section("lightweight", "power", "Lightweight", "eco"),
         section("idle", "power", "Idle", "bedtime"),
         section("night_light", "power", "Night light", "nightlight"),
         section("location", "power", "Location", "location_on"),
@@ -321,6 +321,8 @@ pub struct Config {
     pub night_light: NightLight,
     #[kurashi(nested)]
     pub location: Location,
+    #[kurashi(nested)]
+    pub lightweight: Lightweight,
     #[kurashi(nested)]
     pub media: Media,
     #[kurashi(nested)]
@@ -1136,7 +1138,11 @@ pub struct MediaColors {
     /// Dynamic Media Color
     /// The shell and the apps that follow its theme take the colours of the track playing now. Your palette and light or
     /// dark stay as they are: turn this off and they are back.
-    #[kurashi(appearance = "effects", default = false)]
+    #[kurashi(
+        appearance = "effects",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub follow: bool,
     /// Apps follow too
     /// Apps cannot blend, so each track changes their colours at once and some of them reload. Off, only the shell takes
@@ -1207,7 +1213,11 @@ pub struct WallpaperGrade {
     /// Wallpaper Color Grade
     /// Recolours the wallpaper to the theme's colours whenever they change, by Dynamic Media Color too. The picture's detail
     /// stays and the file itself is never changed: turn this off and it is back. Needs the Wallpaper mod.
-    #[kurashi(appearance = "wallpaper", default = false)]
+    #[kurashi(
+        appearance = "wallpaper",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub enabled: bool,
     /// How it recolours
     /// Automatic matches a colourful picture's colours to the theme's, and runs a nearly colourless one through them from
@@ -1352,6 +1362,7 @@ pub struct ColourFlow {
         default = false,
         requires = "theme.motion.profile != none",
         overridden_by = "a11y.reduce_motion => false",
+        overridden_by = "lightweight.on => false",
         since = 7
     )]
     pub on: bool,
@@ -1445,7 +1456,11 @@ pub struct ChromeGradient {
     /// Gradient
     /// The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or
     /// every screen), in the pattern below; text stays legible over all of it.
-    #[kurashi(appearance = "effects", default = false)]
+    #[kurashi(
+        appearance = "effects",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub on: bool,
     /// Gradient colours
     /// Tones: the strong colour from darker to lighter. Colours: the palette's accent, secondary and tertiary run into
@@ -1659,7 +1674,7 @@ pub struct Texture {
     /// A relief the shell is made of — paper, fabric, stone, metal, leather, wood, brushed oil paint. It adds light and
     /// shade from the light below, never colours of its own.
     #[kurashi(appearance = "material", default = TextureKind::None, overridden_by = "a11y.high_contrast => none",
-              overridden_by = "a11y.reduce_transparency => none")]
+              overridden_by = "a11y.reduce_transparency => none", overridden_by = "lightweight.on => none")]
     pub kind: TextureKind,
     /// Where
     /// The shell's surfaces, the wallpaper (baked into the picture), both, or an overlay over everything, apps
@@ -1870,39 +1885,39 @@ pub struct Pen {
     /// Outline
     /// How outlines round blocks and surfaces are drawn: solid, dotted, dashed, broken — long strokes with gaps where
     /// the pen left the paper — or rough, a very uneven hand line.
-    #[kurashi(default = PenLine::Solid, overridden_by = "a11y.high_contrast => solid")]
+    #[kurashi(default = PenLine::Solid, overridden_by = "a11y.high_contrast => solid", overridden_by = "lightweight.on => solid")]
     pub line: PenLine,
     /// Pen pressure
     /// Outlines swell and thin along their length, as with a fountain pen.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", overridden_by = "lightweight.on => 0.0")]
     pub pressure: f64,
     /// Skips
     /// The pen skips now and then: small gaps in the outlines.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", overridden_by = "lightweight.on => 0.0")]
     pub breaks: f64,
     /// Ink flow
     /// The ink runs thinner in places: the outlines' opacity varies along them.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", overridden_by = "lightweight.on => 0.0")]
     pub fade: f64,
     /// Hand
     /// Straight lines and curves wander a little, as if drawn by hand.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0")]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", overridden_by = "lightweight.on => 0.0")]
     pub wobble: f64,
     /// Text: pen pressure
     /// Letters and icons swell and thin, as written with a fountain pen.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced, overridden_by = "lightweight.on => 0.0")]
     pub text_pressure: f64,
     /// Text: skips
     /// Small breaks in letters and icons where the pen skipped.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced, overridden_by = "lightweight.on => 0.0")]
     pub text_breaks: f64,
     /// Text: ink flow
     /// Letters and icons vary a little in opacity, as ink does.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced, overridden_by = "lightweight.on => 0.0")]
     pub text_fade: f64,
     /// Text: hand
     /// Letters and icons wander a little off the straight line, as if written by hand.
-    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced)]
+    #[kurashi(default = 0.0, range = 0.0..=1.0, step = 0.05, overridden_by = "a11y.high_contrast => 0.0", advanced, overridden_by = "lightweight.on => 0.0")]
     pub text_wobble: f64,
 }
 
@@ -1995,7 +2010,8 @@ pub struct Material {
         default = false,
         capability = "blur",
         requires = "theme.material.kind == translucent",
-        overridden_by = "a11y.reduce_transparency => false"
+        overridden_by = "a11y.reduce_transparency => false",
+        overridden_by = "lightweight.on => false"
     )]
     pub blur: bool,
     /// Shadows
@@ -2044,6 +2060,7 @@ pub struct Material {
         since = 7,
         requires = "theme.material.elevation == follow",
         overridden_by = "a11y.reduce_motion => false",
+        overridden_by = "lightweight.on => false",
         advanced
     )]
     pub elevation_pointer: bool,
@@ -2105,7 +2122,7 @@ pub struct Motion {
     /// A style recommends one; pick another, or change any part below on top of it.
     // The ids are motion packs (`motion/*.toml` and the user's); today's expressive, calm, lively and none stay ids.
     #[kurashi(appearance = "motion", default = "expressive".to_owned(), choices_from = "motion.profiles", section = "profiles",
-              overridden_by = "a11y.reduce_motion => reduced")]
+              overridden_by = "a11y.reduce_motion => reduced", overridden_by = "lightweight.on => reduced")]
     pub profile: String,
     /// Animation speed
     /// Multiplies every motion duration's speed (2.0 = twice as fast).
@@ -2378,13 +2395,13 @@ pub struct TextFx {
     /// How headings and labels are lit. Glow: a soft light in the text's own colour. CRT: a phosphor glow with a
     /// colour fringe. Candle: a warm light that flickers while something is open. Rainbow: every letter its own
     /// colour. Shimmer: a light passes over the text now and then.
-    #[kurashi(appearance = "effects", default = TextEffect::None, since = 7)]
+    #[kurashi(appearance = "effects", default = TextEffect::None, since = 7, overridden_by = "lightweight.on => none")]
     pub effect: TextEffect,
     /// Fresh text
     /// How text appears when its surface opens or its words change. Typed: letter by letter, as in old games.
     /// Deciphered: signs settle into the letters. From kana: Japanese letters turn into the ones that belong there.
     /// Brushed: painted in from the left. Rise: each letter rises into place. Ink: it soaks into the paper.
-    #[kurashi(appearance = "effects", default = TextSpawn::None, requires = "theme.motion.profile != none", since = 7)]
+    #[kurashi(appearance = "effects", default = TextSpawn::None, requires = "theme.motion.profile != none", since = 7, overridden_by = "lightweight.on => none")]
     pub spawn: TextSpawn,
     /// Applies to
     /// Headings alone (card and page titles, the bar's clock, notifications, desktop widgets), or all text a surface
@@ -2448,7 +2465,7 @@ pub struct FontMix {
     /// Font mix
     /// Mixes several fonts letter by letter, so text looks less regular, as handwriting does. Handwriting takes shipped fonts;
     /// Custom takes yours. It works with any fonts; the first gives the sizes. Digits and other scripts stay as they are.
-    #[kurashi(appearance = "fonts", default = FontMixPreset::Off, since = 7)]
+    #[kurashi(appearance = "fonts", default = FontMixPreset::Off, since = 7, overridden_by = "lightweight.on => off")]
     pub preset: FontMixPreset,
     /// How many fonts
     /// How many of the fonts to mix, from the first. Two is the quietest.
@@ -3023,6 +3040,34 @@ pub struct Location {
     pub name: String,
 }
 
+// --- lightweight mode (W108, I608, docs/ux/light-core.md) ----------------------------------------
+// One switch over the heavy effects: every key it holds says so with `overridden_by = "lightweight.on => …"` (the a11y
+// modes' coupling, rule 3), so each control it turns off is inert and names the mode, and comes back when it ends.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
+#[kurashi(i18n = "lightweight_auto")]
+pub enum LightweightAuto {
+    /// Never
+    Off,
+    /// On battery
+    Battery,
+}
+
+#[derive(Debug, Clone, PartialEq, KurashiSchema)]
+#[kurashi(page = "power", section = "lightweight")]
+pub struct Lightweight {
+    /// Lightweight mode
+    /// The shell uses as little as it can: no texture or light, no hand-drawn lines, text effects or font mix, no
+    /// colour flow, gradient or colours from what plays, no blur, short fades for motion. Each setting it holds says so
+    /// and comes back when the mode ends.
+    #[kurashi(default = false, module = "lightweight")]
+    pub on: bool,
+    /// Automatically
+    /// On battery: the mode is on while the computer runs on its battery, and ends when it is plugged in.
+    #[kurashi(default = LightweightAuto::Off, module = "lightweight")]
+    pub auto: LightweightAuto,
+}
+
 // --- media (I133) -----------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
@@ -3448,22 +3493,6 @@ pub struct TitleBar {
     pub minimize: TitleAction,
 }
 
-/// The decoration drawn round the pointer (K80, I317).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
-#[kurashi(i18n = "cursor_decoration")]
-pub enum CursorDecoration {
-    /// Off
-    Off,
-    /// The style's own
-    Style,
-    /// Trail
-    Trail,
-    /// Sparkles
-    Sparkles,
-    /// Ring
-    Ring,
-}
-
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 #[kurashi(page = "windows", section = "cursor")]
 pub struct Cursor {
@@ -3475,9 +3504,5 @@ pub struct Cursor {
     /// Pointer size
     #[kurashi(default = 24, range = 16..=64, step = 4, unit = "px", requires = "cursor.theme == true", since = 7)]
     pub size: u32,
-    /// Pointer decoration
-    /// A trail behind the pointer, sparkles or a ring round it, drawn over everything while the pointer moves and gone
-    /// when it rests. Where the compositor does not say where the pointer is, none is drawn.
-    #[kurashi(appearance = "effects", default = CursorDecoration::Off, since = 7, section = "pointer_fx", page = "effects")]
-    pub decoration: CursorDecoration,
+    // W108: the pointer decoration (`cursor.decoration`) is the pointer effects mod's (`mods/pointer`, `mods.pointer.*`).
 }

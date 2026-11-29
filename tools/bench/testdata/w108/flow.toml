@@ -1,0 +1,9 @@
+# w108 "flow": no texture; the living colour flowing always.
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[theme.colors.flow]
+on = true
+when = "always"

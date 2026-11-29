@@ -91,6 +91,51 @@ back from both processes (the dips below) — so the figures after minute 35 are
 
 ## Results
 
+### 2026-11-29 — W108: what each heavy candidate costs on, over the default style (machine A, headless sway, loaded)
+`KURASHI_BIN_DIR=<release of a380b2f4> W33_SET=w108 W33_RUNS=2 W33_MAX_LOAD=60 sh tools/bench/w33.sh` — the W33 runner
+over the scenario set `tools/bench/testdata/w108/` (one config per candidate, a motion script beside light, pen, textfx
+and pointer), two interleaved runs, medians; gles2, one output (two more hotplugged for the per-output rows). `ref` =
+the default style (washi) with its paper off, every candidate at its default (off); each other scenario turns one on
+(`default` = washi as shipped). **Loaded**: four other agents built and ran suites beside it (load 4–28; every run went
+ahead over the gate), so idle CPU and wakeups are noise (the reference read 1–6 % CPU), PSS moves ±20 MiB between runs
+of one config, and the budget rows fail even for `ref` (PSS, mapped surfaces: 8 against 4 — this tree's, not the
+candidates'). Readable: tens of MiB, popup latency several times the reference's, frames at rest where `ref` has none,
+CPU in motion several times another scenario's. docs/ux/light-core.md reads it.
+
+| metric | ref | default | light | pen | fontmix | textfx | flow | gradient | pointer | desktop | season | export |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| idle frames, 10 s (commits/s, all surfaces) | 1.3 | 0 | 1.35 | 3.8 | 0 | 4.8 | 29.3 | 0 | 0 | 0 | 0 | 0 |
+| idle CPU, frontend (%) | 3.696 | 0.148 | 0.000 | 3.644 | 0.966 | 0.395 | 4.143 | 0.938 | 0.000 | 0.000 | 4.373 | 0.000 |
+| idle CPU, daemon (%) | 0.591 | 0.000 | 0.050 | 0.591 | 0.000 | 0.000 | 0.000 | 0.099 | 0.000 | 0.000 | 0.686 | 0.000 |
+| idle CPU, daemon + frontend (%) | 4.287 | 0.148 | 0.050 | 4.235 | 0.966 | 0.395 | 4.143 | 1.036 | 0.000 | 0.000 | 5.059 | 0.000 |
+| wakeups/s, frontend | 154.75 | 23.25 | 0.1 | 69.15 | 49.8 | 12.9 | 357 | 84.4 | 0.1 | 0.1 | 240.55 | 0.1 |
+| wakeups/s, daemon | 6.15 | 0 | 0 | 1.05 | 0 | 0 | 0 | 0 | 0 | 0 | 5.2 | 0 |
+| PSS frontend @1 output (MiB; GPU device mappings left out, I93) | 164.6 | 198.2 | 175.7 | 199.6 | 142.3 | 158.5 | 162.2 | 134.6 | 138.8 | 157.1 | 126.5 | 142.8 |
+| USS frontend @1 output (MiB) | 144.9 | 179.9 | 158.4 | 179.1 | 125.3 | 142.7 | 148.5 | 123.2 | 126.8 | 143.6 | 114.7 | 128.2 |
+| PSS frontend after the popup was open once (MiB) | 185.7 | 222.6 | 189.8 | 227.2 | 156.8 | 211.1 | 189.9 | 161.3 | 156.8 | 176.2 | 152.3 | 167.2 |
+| PSS per extra output (MiB, vs popup closed) | +39.70 | +45.02 | +31.57 | +37.45 | +29.52 | +37.05 | +25.65 | +32.70 | +18.60 | +52.20 | +35.90 | +40.05 |
+| USS per extra output (MiB, vs popup closed) | +40.65 | +44.70 | +31.32 | +38.45 | +31.25 | +36.67 | +26.73 | +32.38 | +17.93 | +51.67 | +35.33 | +39.50 |
+| PSS daemon (MiB) | 48.3 | 51.7 | 47.4 | 44.4 | 43.7 | 42.6 | 47.5 | 39.5 | 40.5 | 45.5 | 42.0 | 42.5 |
+| popup input to first commit (ms; from rest, the Stage's own commit, W35) | 14.2 | 32.9 | 65.1 | 63.6 | 26.1 | 38.4 | 20.6 | 23.2 | 31.4 | 23.4 | 21.9 | 14.2 |
+| mapped layer surfaces, idle, 1 output | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 9 | 8 | 8 |
+| motion window (s) | – | – | 7.3 | 8.1 | – | 8.1 | – | – | 7.1 | – | – | – |
+| motion frames (commits/s, all surfaces) | – | – | 45.0 | 8.2 | – | 24.0 | – | – | 45.0 | – | – | – |
+| motion CPU, frontend (%) | – | – | 10.47 | 9.93 | – | 7.50 | – | – | 75.70 | – | – | – |
+| motion CPU, daemon (%) | – | – | 2.28 | 0.06 | – | 0.06 | – | – | 0.91 | – | – | – |
+| motion wakeups/s, frontend | – | – | 975.1 | 307.25 | – | 558.8 | – | – | 1853.7 | – | – | – |
+| PSS frontend after motion (MiB) | – | – | 178.9 | 202.1 | – | 175.1 | – | – | 149.4 | – | – | – |
+
+- **The default style's texture** (washi's paper): +34 MiB PSS at one output, popup 33 against 14 ms (run 1: +60 MiB,
+  45 ms). **Pen** (sketch, every modifier 0.5): +35 MiB, popup 64 ms, frames at rest 3.8/s (run 1: +80 MiB, 77 ms).
+  **Paint under the spotlight**: popup 65 ms; the sweep 10.5 % CPU, ~1 000 wakeups/s. **Text effects** (shimmer + typed
+  spawn): 4.8 commits/s at rest, popup 38 ms, +25 MiB once a popup was open. **Colour flow** (`always`): 29 commits/s at
+  rest. **Pointer trail**: the sweep 76 % CPU of a core, ~1 850 wakeups/s (the light's sweep under the same script: 10 %),
+  0 at rest. Font mix, gradient, seasonal tint + sounds, the app writers and the desktop (one more mapped surface) are
+  within the noise.
+- Off, each costs next to nothing (Ma holds; light-core.md lists the guards), except TextFx's object per titled Text
+  (I485): the saving is in turning them off, which the Lightweight mode does at once. With and without the mode, and on
+  niri, is not measured yet (light-core.md "Definition of done").
+
 ### 2026-11-13 — W81: what wakes every window, and what a pinned sidebar frame costs (B119, B120; machine A, nested niri)
 `frontend/test-media-idle.sh` (W75's suite: the user's profile, washi, both sidebars pinned, the frame, the dock, the desk,
 fake music with cover, cava and lyrics) on nested niri, base `4aa819b3`, debug `kurashid`. Commits = Wayland commits per

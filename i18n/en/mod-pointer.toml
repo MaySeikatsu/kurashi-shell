@@ -1,0 +1,9 @@
+# The pointer effects mod (W108, docs/ux/light-core.md; was the core's `cursor.decoration`).
+"mods.pointer.name" = "Pointer effects"
+"mods.pointer.description" = "A trail behind the pointer, sparkles or a ring round it, drawn over everything while the pointer moves and gone when it rests. Where the compositor does not say where the pointer is, none is drawn."
+"mods.pointer.decoration" = "Decoration"
+"mods.pointer.decoration.help" = "The style's own is the one its look brings (none when it brings none). None is drawn while motion is off or the Lightweight mode is on."
+"mods.pointer.decoration.style" = "The style's own"
+"mods.pointer.decoration.trail" = "Trail"
+"mods.pointer.decoration.sparkles" = "Sparkles"
+"mods.pointer.decoration.ring" = "Ring"

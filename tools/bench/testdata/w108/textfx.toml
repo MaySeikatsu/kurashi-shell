@@ -1,0 +1,9 @@
+# w108 "textfx": no texture; a shimmering title effect and the typed spawn.
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[theme.typography.fx]
+effect = "shimmer"
+spawn = "type"

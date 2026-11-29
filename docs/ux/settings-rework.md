@@ -143,13 +143,13 @@ Keys 20/10. 183 keys changed place or flag: the appendix has one line each.
   (Stage) — a CONTRACT-CHANGE row asks for it, the page ids are fixed here.
 - **Related** at a page's foot: from the catalogue (`related`), no longer a QML map.
 
-## 5. Mod candidates (proposal for the lead and the user; not work for this card)
+## 5. Mod candidates (proposal for the lead and the user; not work for this card — measured and ordered in docs/ux/light-core.md, W108)
 | # | feature (keys, code) | why a mod | the core keeps (K154 point) | effort | risk |
 |---|---|---|---|---|---|
 | 1 | **Apps that follow** — `theme.export*`, browsers, icon theme, terminals' palette (`kurashi-theme` exporters, ThemeExportStatus) | one writer per app is exactly what a community extends; most users need two apps | a `theme.export` point: the palette + fonts handed to writers, the status document | M | low: files only, K49 |
 | 2 | **Texture and light** — `theme.texture.*`, `theme.light.*` (`kurashi-texture`, Relief, LightSense, tiles, shaders) | the heaviest, most unusual feature; off by default; a GPU cost | tokens `texture.*`/`light.*` as a point the renderers read; a shader slot | L | medium: every surface reads the tokens |
 | 3 | **Hand-drawn lines and font mix** — `theme.pen.*`, `theme.typography.mix.*`, `.fx.*` (PenInk, PenOutline, TextFx, FontMixPreview) | an aesthetic, not a function; pairs with the handwriting mod (K102) | an outline-painter and a text-painter point | M | medium: text paths everywhere |
-| 4 | **Pointer** — `cursor.*` (trail, sparkles, ring; the style's pointer) | an overlay layer and a compositor call; users either love or never touch it | a pointer-overlay point; the cursor theme stays a theme output | S | low |
+| 4 | **Pointer** — `cursor.*` (trail, sparkles, ring; the style's pointer) — **moved (W108): `mods/pointer`, docs/ux/light-core.md** | an overlay layer and a compositor call; users either love or never touch it | a pointer-overlay point; the cursor theme stays a theme output | S | low |
 | 5 | **Living colour** — `theme.colors.gradient.*`, `.flow.*`, `.media.*`, `.wallpaper_grade.*` (grade → the wallpaper mod) | colour sources and animations over the palette pipeline | a palette-source and a chrome-fill point | M | medium: the theme pipeline |
 | 6 | Screen recorder — `recorder.*` (svc.recorder) | a tool, not the shell; backends vary | the quick tile slot | S | low |
 | 7 | Desktop widgets — `desktop.*` | already card-based; mods add cards | the desktop layer | M | low |

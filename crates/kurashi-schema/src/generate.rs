@@ -487,6 +487,11 @@ pub fn i18n_en(reg: &Registry) -> String {
         "Your compositor does not support {name}.",
     );
     push("settings.inert.overridden_by", "Controlled by {key}.");
+    // W108: the Lightweight mode held on by its automatic rule (kurashid `lightweight`, `forced:power`).
+    push(
+        "settings.inert.on_battery",
+        "On while the computer runs on its battery ({key}).",
+    );
     for (k, v) in crate::error::ValidationError::CATALOG {
         push(k, v);
     }

@@ -26,6 +26,18 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   pickups, first and last use, the longest stretch and the uptime; idle and locked time and suspend are not counted.
   Daily and per-app limits with a gentle reminder (opt-in), names hidden for private apps, export and forget. Bar,
   peek, panel (day and week), desk card, launcher (`> screen time`, `uptime`).
+- **Lightweight mode.** One switch (Settings › Power › Lightweight) that makes the shell use as little as it can: no
+  texture or light, no hand-drawn lines, text effects or font mix, no colour flow, gradient or colours from what plays,
+  no wallpaper grade, no blur, short fades for motion, no pointer effects. It lists what it turned off, every held
+  setting says "Controlled by Lightweight mode", and everything comes back when it ends. *Automatically: On battery*
+  turns it on while the computer runs on its battery.
+- **Pointer effects, a mod now.** The trail, sparkles and ring round the pointer are the bundled *Pointer effects* mod
+  (off by default): the shell loads nothing of them unless it is on.
+
+### Breaking
+- `cursor.decoration` is gone: the pointer decoration is the setting `mods.pointer.decoration` of the *Pointer effects*
+  mod. A config that drew one is migrated (schema 9): the mod is switched on with the same decoration. `svc.cursor` no
+  longer carries `decoration` and `decoration_reason`.
 
 ## [0.7.0] — 2026-11-28
 

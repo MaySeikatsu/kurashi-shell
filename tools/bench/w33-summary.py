@@ -6,13 +6,15 @@ shape of a measure.py result, so budget.py reads it), and a markdown table (metr
 """
 from __future__ import annotations
 
-import json, statistics, subprocess, sys
+import json, os, statistics, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
 SCENARIOS = ["none", "kami", "paint-shadows", "spotlight", "pen-text", "controls", "carried", "fixed", "everything"]
-RUNS = (1, 2, 3)
+# W108: another scenario set (tools/bench/w33.sh, `W33_SET`, `W33_RUNS`): results named <set>-<scenario>-r<run>.json.
+SET = os.environ.get("W33_SET", "w33")
+RUNS = tuple(range(1, int(os.environ.get("W33_RUNS", "3")) + 1))
 
 # (row label, dotted path into a median result, format)
 ROWS = [
@@ -79,7 +81,7 @@ def main(argv: list[str]) -> int:
     for s in scenarios:
         runs = []
         for k in RUNS:
-            f = RESULTS / f"w33-{s}-r{k}.json"
+            f = RESULTS / f"{SET}-{s}-r{k}.json"
             if not f.is_file():
                 notes.append(f"{s} run {k}: no result")
                 continue
@@ -91,9 +93,9 @@ def main(argv: list[str]) -> int:
         if not runs:
             continue
         m = median_tree(runs)
-        m.update(name=f"w33-{s}", runs=len(runs), runs_quiet=sum(1 for r in runs if r.get("quiet", {}).get("quiet", True)),
+        m.update(name=f"{SET}-{s}", runs=len(runs), runs_quiet=sum(1 for r in runs if r.get("quiet", {}).get("quiet", True)),
                  load1_go=[r.get("quiet", {}).get("load1_go") for r in runs])
-        (RESULTS / f"w33-{s}.json").write_text(json.dumps(m, indent=2, ensure_ascii=False))
+        (RESULTS / f"{SET}-{s}.json").write_text(json.dumps(m, indent=2, ensure_ascii=False))
         medians[s] = m
         if m["runs_quiet"] < len(runs):
             notes.append(f"{s}: {len(runs) - m['runs_quiet']} of {len(runs)} runs went ahead over the load limit")
@@ -117,7 +119,7 @@ def main(argv: list[str]) -> int:
 
     print()
     for s in cols:
-        out = subprocess.run([sys.executable, str(HERE / "budget.py"), str(RESULTS / f"w33-{s}.json")],
+        out = subprocess.run([sys.executable, str(HERE / "budget.py"), str(RESULTS / f"{SET}-{s}.json")],
                              capture_output=True, text=True)
         lines = out.stdout.strip().splitlines()
         verdict = lines[-1] if lines else f"budget.py exit {out.returncode}"

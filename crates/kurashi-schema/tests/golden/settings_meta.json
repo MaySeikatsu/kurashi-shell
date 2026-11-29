@@ -966,6 +966,12 @@
                   "key": "a11y.reduce_transparency",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": false,
@@ -1192,6 +1198,12 @@
                 {
                   "forces": false,
                   "key": "a11y.reduce_motion",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -1676,6 +1688,12 @@
                 {
                   "forces": "none",
                   "key": "a11y.reduce_transparency",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": "none",
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -2601,6 +2619,12 @@
                   "key": "a11y.high_contrast",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": "solid",
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": "solid",
@@ -2619,6 +2643,12 @@
                 {
                   "forces": 0.0,
                   "key": "a11y.high_contrast",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -2644,6 +2674,12 @@
                   "key": "a11y.high_contrast",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": 0.0,
@@ -2665,6 +2701,12 @@
                 {
                   "forces": 0.0,
                   "key": "a11y.high_contrast",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -2690,6 +2732,12 @@
                   "key": "a11y.high_contrast",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": 0.0,
@@ -2711,6 +2759,12 @@
                 {
                   "forces": 0.0,
                   "key": "a11y.high_contrast",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -2736,6 +2790,12 @@
                   "key": "a11y.high_contrast",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": 0.0,
@@ -2759,6 +2819,12 @@
                   "key": "a11y.high_contrast",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": 0.0,
@@ -2780,6 +2846,12 @@
                 {
                   "forces": 0.0,
                   "key": "a11y.high_contrast",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": 0.0,
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -2809,7 +2881,14 @@
                 "effects"
               ],
               "control": "toggle",
-              "couplings": [],
+              "couplings": [
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                }
+              ],
               "default": false,
               "help": "config.theme.colors.gradient.on.help",
               "key": "theme.colors.gradient.on",
@@ -3092,6 +3171,12 @@
                   "key": "a11y.reduce_motion",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": false,
@@ -3319,7 +3404,14 @@
                 "effects"
               ],
               "control": "toggle",
-              "couplings": [],
+              "couplings": [
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                }
+              ],
               "default": false,
               "help": "config.theme.colors.media.follow.help",
               "key": "theme.colors.media.follow",
@@ -3500,7 +3592,14 @@
                 "wallpaper"
               ],
               "control": "toggle",
-              "couplings": [],
+              "couplings": [
+                {
+                  "forces": false,
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                }
+              ],
               "default": false,
               "help": "config.theme.colors.wallpaper_grade.enabled.help",
               "key": "theme.colors.wallpaper_grade.enabled",
@@ -3600,51 +3699,6 @@
               "since": 1,
               "step": 0.05,
               "type": "float"
-            }
-          ]
-        },
-        {
-          "icon": "mouse",
-          "id": "pointer_fx",
-          "label": "settings.section.pointer_fx",
-          "rows": [
-            {
-              "advanced": false,
-              "appearance": [
-                "effects"
-              ],
-              "choices": [
-                {
-                  "label": "config.choice.cursor_decoration.off",
-                  "value": "off"
-                },
-                {
-                  "label": "config.choice.cursor_decoration.style",
-                  "value": "style"
-                },
-                {
-                  "label": "config.choice.cursor_decoration.trail",
-                  "value": "trail"
-                },
-                {
-                  "label": "config.choice.cursor_decoration.sparkles",
-                  "value": "sparkles"
-                },
-                {
-                  "label": "config.choice.cursor_decoration.ring",
-                  "value": "ring"
-                }
-              ],
-              "control": "select",
-              "couplings": [],
-              "default": "off",
-              "help": "config.cursor.decoration.help",
-              "key": "cursor.decoration",
-              "label": "config.cursor.decoration.label",
-              "per_output": false,
-              "restart": false,
-              "since": 7,
-              "type": "choice"
             }
           ]
         }
@@ -3774,7 +3828,14 @@
                 }
               ],
               "control": "select",
-              "couplings": [],
+              "couplings": [
+                {
+                  "forces": "off",
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                }
+              ],
               "default": "off",
               "help": "config.theme.typography.mix.preset.help",
               "key": "theme.typography.mix.preset",
@@ -3874,7 +3935,14 @@
                 }
               ],
               "control": "select",
-              "couplings": [],
+              "couplings": [
+                {
+                  "forces": "none",
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                }
+              ],
               "default": "none",
               "help": "config.theme.typography.fx.effect.help",
               "key": "theme.typography.fx.effect",
@@ -3927,6 +3995,12 @@
                   "op": "ne",
                   "reason": "settings.inert.requires",
                   "value": "none"
+                },
+                {
+                  "forces": "none",
+                  "key": "lightweight.on",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
                 }
               ],
               "default": "none",
@@ -4016,6 +4090,12 @@
                 {
                   "forces": "reduced",
                   "key": "a11y.reduce_motion",
+                  "kind": "overridden_by",
+                  "reason": "settings.inert.overridden_by"
+                },
+                {
+                  "forces": "reduced",
+                  "key": "lightweight.on",
                   "kind": "overridden_by",
                   "reason": "settings.inert.overridden_by"
                 }
@@ -9320,6 +9400,55 @@
       ],
       "sections": [
         {
+          "icon": "eco",
+          "id": "lightweight",
+          "label": "settings.section.lightweight",
+          "rows": [
+            {
+              "advanced": false,
+              "control": "toggle",
+              "couplings": [],
+              "default": false,
+              "help": "config.lightweight.on.help",
+              "key": "lightweight.on",
+              "label": "config.lightweight.on.label",
+              "modules": [
+                "lightweight"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 1,
+              "type": "bool"
+            },
+            {
+              "advanced": false,
+              "choices": [
+                {
+                  "label": "config.choice.lightweight_auto.off",
+                  "value": "off"
+                },
+                {
+                  "label": "config.choice.lightweight_auto.battery",
+                  "value": "battery"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "off",
+              "help": "config.lightweight.auto.help",
+              "key": "lightweight.auto",
+              "label": "config.lightweight.auto.label",
+              "modules": [
+                "lightweight"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 1,
+              "type": "choice"
+            }
+          ]
+        },
+        {
           "icon": "bedtime",
           "id": "idle",
           "label": "settings.section.idle",
@@ -10174,5 +10303,5 @@
       ]
     }
   ],
-  "schema_version": 8
+  "schema_version": 9
 }

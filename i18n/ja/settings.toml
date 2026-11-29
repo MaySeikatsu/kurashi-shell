@@ -303,3 +303,9 @@
 "settings.sidebar.open" = "開く"
 "settings.sidebar.key" = "キー：{combo}"
 "settings.sidebar.no_key" = "キーなし：「キー」で設定できます"
+# W108（docs/ux/light-core.md）：「軽量モード」の下に、オフにするもの（LightweightStatus）。
+"settings.lightweight.off_list" = "{n} 件をオフにします：{names}。"
+"settings.lightweight.off_nothing" = "いま重い効果はオンになっていません。モードの間はオフのままにします。"
+"settings.lightweight.on_list" = "{n} 件をオフにしました：{names}。モードが終わると元に戻ります。"
+"settings.lightweight.on_nothing" = "重い効果はオンになっていませんでした。モードの間はオフのままにします。"
+"settings.lightweight.separator" = "、"

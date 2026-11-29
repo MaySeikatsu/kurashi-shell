@@ -1,0 +1,8 @@
+# w108 "light": oil paint under the spotlight (the lamp pinned, its beam following the pointer).
+schema_version = 8
+
+[theme.texture]
+kind = "paint"
+
+[theme.light]
+mode = "spotlight"

@@ -1,0 +1,16 @@
+# w108 "pen": no texture; hand-drawn lines and text (sketch line, every pen modifier at 0.5).
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[theme.pen]
+line = "sketch"
+pressure = 0.5
+breaks = 0.5
+fade = 0.5
+wobble = 0.5
+text_pressure = 0.5
+text_breaks = 0.5
+text_fade = 0.5
+text_wobble = 0.5
