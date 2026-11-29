@@ -195,9 +195,10 @@ watching, trouble|null, cpu, mem, temp}`. All are the mod's own documents (no co
 - **The vertical glance** is icon, figure and a 3 px meter per stat (a ring did not draw in the bar's column cell).
 - **The Alert box** (`qml/Alert.qml`) is the one box the monitor draws: the culprit, the launcher's question.
 - An app's open process list updates in place (a refresh every 2 s must not rebuild the End that holds the keys).
-- **Seen, not solved (BACKLOG):** twice in about fifteen starts the bar showed no sysmon widget at all (no overflow button
-  either) — once when the trouble face came up, once at a cold start under heavy host load; a restart drew it. The fit's
-  park (B48) or the ModLoader is the suspect; the states suite now turns the watch on for its trouble state so the trouble
-  is measured whatever the bar draws.
+- **A widget missing from the bar, explained:** twice the bar showed no sysmon widget — both times after a test replaced
+  `config.toml` while the session state kept K179's placement record (`$XDG_STATE_HOME/kurashi/mod-widgets.json`): the
+  daemon had placed the widget once, the new file dropped it, and the record said it was placed. Not the monitor's nor the
+  bar's fault; the states suite starts each state with a fresh state dir (and the lead's `write_config` clears the record),
+  and its trouble state also runs the watch, so the trouble is measured whatever the bar draws.
 - **Not built (BACKLOG):** sugar facts in the automations catalogue; an `ask` class a manifest can declare; per-app GPU;
   disk usage per mount; network per interface; history export; an "efficiency" (renice) action.
