@@ -61,9 +61,10 @@ Item {
             anchors.fill: parent
             doc: panel.d
             place: panel.where
-            // (arriving — before its first rest, which makes it the place that shows the terminal — it holds too)
+            // (arriving — before its first rest, which makes it the place that shows the terminal, and until the daemon
+            // says it does — it holds too: W107, a frame with neither the still nor the text between the two)
             keep: panel.where !== "" && panel.d.shown_in === panel.where
-            hold: panel.where !== "" && (panel.d.shown_in === panel.where || panel.sent === "")
+            hold: panel.where !== "" && (panel.d.shown_in === panel.where || panel.sent === "" || panel.claiming)
                 && !(panel.wellPlace !== null && panel.d.host && panel.d.host.shows === panel.where)
         }
         // Outside a card and a sidebar (a place that hands no placement): the terminal cannot be laid here; say so and
@@ -115,13 +116,18 @@ Item {
         var key = JSON.stringify(args)
         if (key === sent) return
         // The first rest since this place opened makes it the one that shows the terminal ("last opened wins").
-        if (sent === "") args = Object.assign({ fresh: true }, args)
+        if (sent === "") { args = Object.assign({ fresh: true }, args); claiming = d.shown_in !== args.where }
         sent = key
         sentWhere = args.where
-        Store.act("terminal.place", args)
+        Store.act("terminal.place", args, function (done, err) { if (err) panel.claiming = false })
     }
     onWellPlaceChanged: report()
+    // A fresh rest is sent and the daemon has not yet said this place shows the terminal: the still stays meanwhile.
+    property bool claiming: false
+    readonly property bool claimed: where !== "" && d.shown_in === where
+    onClaimedChanged: if (claimed) claiming = false
     function close() {
+        claiming = false
         if (sent === "") return
         Store.act("terminal.place", { where: sentWhere, closed: true })
         sent = ""

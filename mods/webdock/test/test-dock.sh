@@ -692,13 +692,21 @@ phase_ja() {
 }
 
 # ---- measure: idle cost of the dock with the mod on and off, one and two outputs ----
-uss_mib() { awk '/^Private_(Clean|Dirty):/{s+=$2} END{printf "%.2f", s/1024}' "/proc/$1/smaps_rollup"; }
+# USS with the process's swapped-out pages counted (W107): on a machine that swaps, USS alone fell by 100 MiB over a
+# hundred reveal cycles while USS + swap stood still — the kernel moving pages out, not the shell letting them go.
+uss_mib() { awk '/^(Private_(Clean|Dirty)|Swap):/{s+=$2} END{printf "%.2f", s/1024}' "/proc/$1/smaps_rollup"; }
+# The growth per 20 cycles: the least-squares slope through "<cycle> <MiB>" pairs, × 20.
+slope20() { python3 -I -c '
+import sys
+v = [float(a) for a in sys.argv[1:]]; xs, ys = v[0::2], v[1::2]
+mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+print(round(20 * sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs), 2))' "$@"; }
 median() { python3 -I -c 'import statistics,sys; print(round(statistics.median([float(x) for x in sys.argv[1:]]), 2))' "$@"; }
 
 phase_measure() {
-  echo "== phase measure: the dock's cost with the mod on and off (medians of three runs), the first reveal, 20 reveal cycles"
+  echo "== phase measure: the dock's cost with the mod on and off (medians of three runs), the first reveal, 90 reveal cycles"
   echo "renderer: ${KURASHI_SB_RENDERER:-gles2} (render node ${KURASHI_RENDER_NODE:-default}); render nodes here: $(ls /dev/dri 2>/dev/null | tr '\n' ' ')"
-  local pss_on1 pss_off1 pss_widget1 c0 commits pss_before pss_rev1 pss_rev20 uss_rev1 rep run p u
+  local pss_on1 pss_off1 pss_widget1 c0 commits pss_before pss_rev1 uss_before uss_rev1 uss_rev30 uss_rev90 rep run p u
   local on_p="" on_u="" off_p="" off_u=""
   # One output, the dock never revealed: idle commits (10 s), and PSS with the mod on, off, and the bar widget alone.
   for run in on off widget; do
@@ -737,40 +745,46 @@ phase_measure() {
       if [ "$run" = on ]; then on_p="$on_p $p"; on_u="$on_u $u"; else off_p="$off_p $p"; off_u="$off_u $u"; fi
     done
   done
-  # The first reveal, then 20 reveal/hide cycles (mod on, two outputs): one run; the window is made once and kept.
+  # The first reveal, then reveal/hide cycles (mod on, two outputs): one run; the window is made once and kept.
+  # W107 (B123): what the cycles keep, not when the collector last ran — the frontend collects at every allocation
+  # (QV4_MM_AGGRESSIVE_GC, as B156 told garbage from kept memory) — and after the caches have warmed (30 cycles: about
+  # 45 MiB the first time, then flat). The growth is the trend of the next 60, sampled every 5 (one difference of two
+  # samples swung from −3.4 to +8.5 MiB between runs: the collector's timing, the warm-up and the swap).
   start_mock HEADLESS-1
   mods_json "$W/mods-on.json" on
   start_relay "$W/mods-on.json"
-  start_frontend
+  start_frontend QV4_MM_AGGRESSIVE_GC=1
   setdoc "$(python3 -I -c "import json,sys; d=json.loads(sys.argv[1]); d['pins']=json.loads(sys.argv[2]); d['indicator']=True; print(json.dumps(d))" "$BASE" "$PINS2")"
   sleep 8
   pss_before=$(pss_mib "$QS_PID"); uss_before=$(uss_mib "$QS_PID")
   setdoc '{"mode":"compact","shown":null}'; sleep 2
   setdoc '{"mode":"hidden"}'; sleep 2
   pss_rev1=$(pss_mib "$QS_PID"); uss_rev1=$(uss_mib "$QS_PID")
-  for _ in $(seq 20); do
+  local cyc samples=""
+  for cyc in $(seq 90); do
     setdoc '{"mode":"compact","shown":null}'; sleep 0.8
     setdoc '{"mode":"hidden"}'; sleep 0.8
+    [ "$cyc" -ge 30 ] && [ $((cyc % 5)) -eq 0 ] && samples="$samples $cyc $(uss_mib "$QS_PID")"
   done
-  pss_rev20=$(pss_mib "$QS_PID"); uss_rev20=$(uss_mib "$QS_PID")
+  uss_rev30=$(echo "$samples" | awk '{print $2}'); uss_rev90=$(echo "$samples" | awk '{print $NF}')
   stop_phase
-  local med_on_p med_off_p med_on_u med_off_u per_p per_u one_time growth uss_one_time growth_u
+  local med_on_p med_off_p med_on_u med_off_u per_p per_u one_time uss_one_time growth_u
   med_on_p=$(median $on_p); med_off_p=$(median $off_p); med_on_u=$(median $on_u); med_off_u=$(median $off_u)
   per_p=$(python3 -I -c "print(round((${med_on_p} - ${med_off_p}) / 2, 2))")
   per_u=$(python3 -I -c "print(round((${med_on_u} - ${med_off_u}) / 2, 2))")
   one_time=$(python3 -c "print(round(${pss_rev1} - ${pss_before}, 2))")
-  growth=$(python3 -c "print(round(${pss_rev20} - ${pss_rev1}, 2))")
   uss_one_time=$(python3 -c "print(round(${uss_rev1} - ${uss_before}, 2))")
-  growth_u=$(python3 -c "print(round(${uss_rev20} - ${uss_rev1}, 2))")
+  # shellcheck disable=SC2086
+  growth_u=$(slope20 $samples)
   echo "measure: never revealed, one output (one run each): mod on ${pss_on1} MiB, off ${pss_off1} MiB (delta $(python3 -c "print(round(${pss_on1} - ${pss_off1}, 2))") MiB); the bar widget alone delta $(python3 -c "print(round(${pss_widget1} - ${pss_off1}, 2))") MiB"
   echo "measure: never revealed, two outputs, medians of three: USS mod on ${med_on_u} MiB, off ${med_off_u} MiB; per output ${per_u} MiB USS (USS runs on:${on_u} off:${off_u})"
   echo "measure: PSS of the two-output runs is not usable (runs on:${on_p} off:${off_p}: a ~1.9 TiB mapping under gles2); per output PSS as computed: ${per_p} MiB"
   echo "measure: the first reveal, once for the shell (its window is made, then kept): +${uss_one_time} MiB USS (${uss_before} -> ${uss_rev1}), +${one_time} MiB PSS (${pss_before} -> ${pss_rev1})"
-  echo "measure: 20 reveal/hide cycles after the first: growth ${growth_u} MiB USS (${uss_rev1} -> ${uss_rev20}), ${growth} MiB PSS (${pss_rev1} -> ${pss_rev20})"
+  echo "measure: reveal/hide cycles 30 to 90 (collected at every allocation): ${growth_u} MiB USS per 20 cycles (${uss_rev30} -> ${uss_rev90}; cycle MiB:${samples})"
   # K41: an opt-in mod carries its own recorded cost (BENCH "Mods": 6.2 MiB USS per output, runs swing widely), so
   # this guards against a regression rather than holding the core budget.
   check "$(python3 -c "print(1 if ${per_u} <= 10.0 else 0)")" "cost: the dock's USS per output, never revealed, stays at most 10 MiB (K41; recorded 6.2)"
-  check "$(python3 -c "print(1 if ${growth_u} <= 1.0 else 0)")" "growth: 20 reveal/hide cycles add at most 1 MiB of USS"
+  check "$(python3 -c "print(1 if ${growth_u} <= 1.0 else 0)")" "growth: reveal/hide cycles keep at most 1 MiB of USS per 20 (the trend of cycles 30 to 90)"
 }
 
 want states && phase_states
