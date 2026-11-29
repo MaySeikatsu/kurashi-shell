@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 import "Timer.js" as T
 
 // The island's compact face of the timer (K73, docs/ux/timer.md "Island face"): a ring and the time left of the first running

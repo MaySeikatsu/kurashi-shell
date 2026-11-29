@@ -63,4 +63,6 @@ TextField 1.0 TextField.qml
 Tabs 1.0 Tabs.qml
 Pill 1.0 Pill.qml
 Note 1.0 Note.qml
+Ring 1.0 Ring.qml
+Fact 1.0 Fact.qml
 PanelColumn 1.0 PanelColumn.qml

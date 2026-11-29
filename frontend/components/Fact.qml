@@ -1,6 +1,5 @@
 import QtQuick
-import qs.core
-import qs.components
+import "../core"
 
 // One of the card's quiet facts (W110; the health mod's figure tiles are the family's model): its name under a small
 // icon, the value, a word, and a hairline meter where the fact has a scale (UV against 11, humidity against 100 %). No

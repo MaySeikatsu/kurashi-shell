@@ -18,3 +18,5 @@ Tabs 1.0 ../components/Tabs.qml
 Pill 1.0 ../components/Pill.qml
 Note 1.0 ../components/Note.qml
 PanelColumn 1.0 ../components/PanelColumn.qml
+Ring 1.0 ../components/Ring.qml
+Fact 1.0 ../components/Fact.qml

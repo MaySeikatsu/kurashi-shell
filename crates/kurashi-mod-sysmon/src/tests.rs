@@ -21,9 +21,12 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 /// What the manifest of `mods/sysmon` provides.
-const PROVIDES: [&str; 7] = [
+const PROVIDES: [&str; 10] = [
     "service:sysmon",
     "service:sysmon.procs",
+    "service:sysmon.trouble",
+    "ambient:trouble",
+    "job:alerts",
     "widget:sysmon",
     "panel:sysmon",
     "island-face:sysmon",
@@ -34,11 +37,16 @@ const PROVIDES: [&str; 7] = [
 #[derive(Default)]
 struct Rec {
     calls: Mutex<Vec<String>>,
+    ambient: Mutex<Vec<String>>,
 }
 
 impl Rec {
     fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    fn ambient_calls(&self) -> Vec<String> {
+        self.ambient.lock().unwrap().clone()
     }
 }
 
@@ -52,6 +60,19 @@ impl Hooks for Rec {
     }
 
     fn choices_changed(&self, _source: &str) {}
+
+    fn ambient(&self, name: &str, claim: Option<kurashi_mod_api::Ambient>) {
+        let what = match claim {
+            Some(c) => format!(
+                "{name} {} {} {}",
+                c.level.key(),
+                c.role.key(),
+                c.label
+            ),
+            None => format!("{name} clear"),
+        };
+        self.ambient.lock().unwrap().push(what);
+    }
 }
 
 /// One enable of the mod: its registrations, the settings feed and what its documents published.
@@ -75,7 +96,9 @@ fn enable(sys: &Sysmon, values: Values) -> Enabled {
     let (settings, rx) = watch::channel(values);
     let rec = Arc::new(Rec::default());
     let provides: Vec<String> = PROVIDES.iter().map(|p| p.to_string()).collect();
-    let mut ctx = ModCtx::new(&provides, Settings::new(rx.clone()), rec.clone());
+    let uses = ["doc:config".to_string(), "action:mod.panel.open".to_string()];
+    let mut ctx =
+        ModCtx::new(&provides, Settings::new(rx.clone()), rec.clone()).with_uses(&uses);
     sys.enable(&mut ctx).unwrap();
     // The daemon starts the watch job while its setting wants it. The harness starts it on every
     // enable instead: the watch idles while `watch` is off, and the watch tests check that it does.
@@ -313,6 +336,55 @@ async fn the_watch_raises_the_face_after_sustained_load_and_clears_it_after_reco
         e.summary_docs.lock().unwrap().is_empty(),
         "the watch publishes nothing"
     );
+}
+
+/// W111: a sustained trouble marks the frame's edge while it lasts and posts one notification, not one per trouble
+/// within ten minutes (never a storm); `ambient` and `notify` off say nothing.
+#[tokio::test(start_paused = true)]
+async fn a_trouble_marks_the_edge_while_it_lasts_and_notifies_once() {
+    let m = machine();
+    let notices = Arc::new(kurashi_mod_kit::notify::Recorder::default());
+    let sys = Sysmon::with(m.roots.clone(), Arc::new(Sent::default()))
+        .with_notifier(notices.clone(), kurashi_mod_kit::texts::Texts::default());
+    let e = enable(&sys, values(&[("watch", json!(true))]));
+    let writer = load_writer(m.roots.clone(), Instant::now(), 60);
+    tokio::time::sleep(Duration::from_secs(90)).await;
+    writer.abort();
+    let edge = e.rec.ambient_calls();
+    assert_eq!(edge.len(), 2, "{edge:?}");
+    assert!(edge[0].starts_with("trouble sky error "), "{edge:?}");
+    assert_eq!(edge[1], "trouble clear");
+    assert_eq!(notices.shown().len(), 1);
+    // A second trouble two minutes later: the edge again, no second notification.
+    let writer = load_writer(m.roots.clone(), Instant::now(), 60);
+    tokio::time::sleep(Duration::from_secs(90)).await;
+    writer.abort();
+    assert_eq!(e.rec.ambient_calls().len(), 4);
+    assert_eq!(notices.shown().len(), 1, "one notification, not a storm");
+    let doc = e.rec.calls();
+    assert_eq!(doc.iter().filter(|c| c.as_str() == "sysmon raise 70").count(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn with_ambient_and_notify_off_a_trouble_is_the_face_alone() {
+    let m = machine();
+    let notices = Arc::new(kurashi_mod_kit::notify::Recorder::default());
+    let sys = Sysmon::with(m.roots.clone(), Arc::new(Sent::default()))
+        .with_notifier(notices.clone(), kurashi_mod_kit::texts::Texts::default());
+    let e = enable(
+        &sys,
+        values(&[
+            ("watch", json!(true)),
+            ("ambient", json!(false)),
+            ("notify", json!(false)),
+        ]),
+    );
+    let writer = load_writer(m.roots.clone(), Instant::now(), 60);
+    tokio::time::sleep(Duration::from_secs(90)).await;
+    writer.abort();
+    assert!(e.rec.ambient_calls().is_empty());
+    assert!(notices.shown().is_empty());
+    assert_eq!(e.rec.calls(), vec!["sysmon raise 70", "sysmon clear"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -558,42 +630,6 @@ async fn the_setting_pauses_and_only_the_setting_resumes() {
     task.abort();
 }
 
-#[tokio::test(start_paused = true)]
-async fn the_menu_flag_reaches_the_panel_at_once_not_at_the_next_sample() {
-    let m = machine();
-    let sys = Sysmon::with(m.roots.clone(), Arc::new(Sent::default()));
-    let e = enable(&sys, Values::new());
-    let task = subscribe(&e.summary, &e.summary_docs, &e.settings);
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let reads = stat_reads(&m.roots);
-    assert_eq!(
-        e.summary_docs.lock().unwrap().last().unwrap()["menu"],
-        json!(false)
-    );
-    // A right click, half a second into a 2 s interval: the panel shows its menu before the next sample.
-    act(&e, "sysmon.menu", json!({"on": true})).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(
-        e.summary_docs.lock().unwrap().last().unwrap()["menu"],
-        json!(true)
-    );
-    assert_eq!(
-        stat_reads(&m.roots),
-        reads,
-        "the flag is published from the last values, not sampled"
-    );
-    act(&e, "sysmon.menu", json!({"on": false})).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(
-        e.summary_docs.lock().unwrap().last().unwrap()["menu"],
-        json!(false)
-    );
-    assert!(
-        act(&e, "sysmon.menu", json!({})).await.is_err(),
-        "a click names on or off"
-    );
-    task.abort();
-}
 
 #[tokio::test(start_paused = true)]
 async fn open_btop_starts_the_setting_terminal_and_refuses_what_it_cannot_run() {
@@ -711,7 +747,12 @@ async fn the_summary_names_the_battery_the_host_and_the_paths_searched() {
         Value::Null,
         "a bare machine has no host label"
     );
-    assert_eq!(last["menu"], json!(false));
+    assert_eq!(last["glance"], json!("rings"), "W111: rings by default");
+    assert_eq!(last["light"], json!(false));
+    assert!(
+        last["cost"]["sample_ms"].as_f64().is_some(),
+        "the sample's own cost is published"
+    );
 }
 
 #[test]
@@ -760,7 +801,7 @@ fn the_process_document_carries_the_hottest_process_by_cpu_of_the_whole_scan() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_menu_opens_while_paused_and_reads_nothing() {
+async fn paused_reads_nothing_at_all() {
     let m = machine();
     let sys = Sysmon::with(m.roots.clone(), Arc::new(Sent::default()));
     let e = enable(&sys, Values::new());
@@ -771,18 +812,11 @@ async fn the_menu_opens_while_paused_and_reads_nothing() {
         .unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let reads = stat_reads(&m.roots);
-    // A right click while paused: the menu (with Resume in it) opens from the stale values, unsampled.
-    act(&e, "sysmon.menu", json!({"on": true})).await.unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    tokio::time::sleep(Duration::from_secs(10)).await;
     let last = e.summary_docs.lock().unwrap().last().cloned().unwrap();
-    assert_eq!(last["menu"], json!(true));
     assert_eq!(last["paused"], json!(true));
     assert_eq!(last["paused_by"], json!("panel"));
-    assert_eq!(
-        stat_reads(&m.roots),
-        reads,
-        "paused: the menu reads nothing"
-    );
+    assert_eq!(stat_reads(&m.roots), reads, "paused: nothing is read");
     task.abort();
 }
 
@@ -982,6 +1016,75 @@ async fn the_list_names_each_program_and_offers_no_end_for_the_shell() {
     assert_eq!(content["can_end"], json!(true));
     assert!(content.get("end_reason").is_none());
     assert_eq!(row(7002)["can_end"], json!(true));
+}
+
+/// W111: the processes grouped by their app's scope; the launcher's words find the app; End ends the whole app, and
+/// never an app that holds a part of the shell.
+#[tokio::test(start_paused = true)]
+async fn apps_group_their_processes_and_end_as_one() {
+    let m = machine();
+    let me_pid = shell_and_others(&m.roots);
+    let scope = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-niri-firefox-4242.scope\n";
+    write(&m.roots.proc.join("7001/cgroup"), scope);
+    write(&m.roots.proc.join("7002/cgroup"), scope);
+    // The shell's frontend and this daemon share one service: ending it would end the shell.
+    let svc = "0::/user.slice/user-1000.slice/user@1000.service/kurashid.service\n";
+    write(&m.roots.proc.join(format!("{me_pid}/cgroup")), svc);
+    write(&m.roots.proc.join("6001/cgroup"), svc);
+    let sent = Arc::new(Sent::default());
+    let sys = Sysmon::with(m.roots.clone(), sent.clone());
+    let e = enable(&sys, Values::new());
+    let task = subscribe(&e.procs, &e.procs_docs, &e.settings);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let apps = e.procs_docs.lock().unwrap().last().unwrap()["apps"].clone();
+    let app = |id: &str| {
+        apps.as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == json!(id))
+            .cloned()
+            .unwrap_or_else(|| panic!("no {id} in {apps}"))
+    };
+    let firefox = app("app:firefox");
+    assert_eq!(firefox["n"], json!(2));
+    assert_eq!(firefox["can_end"], json!(true));
+    assert_eq!(firefox["icon"], json!("firefox"));
+    assert_eq!(firefox["members"].as_array().unwrap().len(), 2);
+    let shell = app("svc:kurashid");
+    assert_eq!(shell["can_end"], json!(false), "a group with the shell in it");
+
+    // `> kill fire`: the panel's question names the app.
+    act(&e, "sysmon.app.ask", json!({"app": "fire"}))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let ask = e.procs_docs.lock().unwrap().last().unwrap()["ask"].clone();
+    assert_eq!(ask["id"], json!("app:firefox"));
+    assert_eq!(ask["n"], json!(2));
+    act(&e, "sysmon.app.ask", json!({"app": "nothing-like-it"}))
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let ask = e.procs_docs.lock().unwrap().last().unwrap()["ask"].clone();
+    assert_eq!(ask, json!({"query": "nothing-like-it"}), "no app: the query alone");
+
+    let refused = act(&e, "sysmon.app.end", json!({"app": "svc:kurashid"})).await;
+    assert!(refused.is_err(), "the shell's group is never ended");
+    let done = act(&e, "sysmon.app.end", json!({"app": "app:firefox"}))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(done["ended"], json!(2));
+    let mut got = sent.0.lock().unwrap().clone();
+    got.sort_by_key(|(pid, _)| *pid);
+    assert_eq!(got, vec![(7001, Sig::Term), (7002, Sig::Term)]);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert_eq!(
+        e.procs_docs.lock().unwrap().last().unwrap()["ask"],
+        Value::Null,
+        "the question goes with the answer"
+    );
+    task.abort();
 }
 
 #[tokio::test(start_paused = true)]

@@ -20,7 +20,13 @@ fn catalogue(locale: &str) -> toml::Table {
 
 /// Every `"…"` literal in `text` that starts with one of the copy prefixes.
 fn copy_keys(text: &str) -> BTreeSet<String> {
-    const PREFIXES: [&str; 8] = [
+    const PREFIXES: [&str; 14] = [
+        "sysmon.notice.",
+        "sysmon.ambient.",
+        "sysmon.desk.",
+        "sysmon.tile.",
+        "sysmon.verdict.",
+        "sysmon.menu.",
         "action.sysmon.",
         "mods.sysmon.",
         "sysmon.error.",
@@ -73,11 +79,15 @@ fn the_shipped_manifest_passes_the_validator_and_declares_what_the_crate_registe
         Provide::IslandFace("sysmon".into()),
         Provide::Action("sysmon.*".into()),
         Provide::Job("watch".into()),
+        Provide::Job("alerts".into()),
+        Provide::Service("sysmon.trouble".into()),
+        Provide::Desk("sysmon".into()),
+        Provide::Peek("sysmon".into()),
     ] {
         assert!(m.provides.contains(&want), "{want:?}");
     }
     let keys: Vec<&str> = m.settings.iter().map(|s| s.key.as_str()).collect();
-    assert_eq!(keys.len(), 14, "{keys:?}");
+    assert_eq!(keys.len(), 16, "{keys:?}");
     let interval = m.settings.iter().find(|s| s.key == "interval").unwrap();
     assert_eq!(interval.ty, SettingType::Int);
     assert_eq!(interval.range, Some((1.0, 60.0)));
@@ -89,6 +99,7 @@ fn the_shipped_manifest_passes_the_validator_and_declares_what_the_crate_registe
         [
             "fs:read",
             "proc:signal",
+            "dbus:session",
             "exec:btop",
             "exec:foot",
             "exec:alacritty",
