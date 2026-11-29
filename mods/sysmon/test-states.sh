@@ -189,6 +189,9 @@ write_config() {  # the [mods.sysmon] settings, one line each
     echo "[mods.sysmon]"
     for line in "$@"; do echo "$line"; done
   } > "$XDG_CONFIG_HOME/kurashi/config.toml"
+  # A fresh config goes with a fresh record of the widgets placed (K179): the record kept from the step before would
+  # say the widget was offered its place already, and the bar of this config would stay without it.
+  rm -f "$XDG_STATE_HOME/kurashi/mod-widgets.json"
 }
 
 start_daemon() {
