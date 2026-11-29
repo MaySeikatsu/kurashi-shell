@@ -19,7 +19,7 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ## 2026-11-29 — session 38 (machine A): session 37's agents finished and merged — gate fixes, kit, red suites, light core, voice
 **State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0) still open. **`feat/s37c`** (0.7.0) carries everything since,
-PR **#PRNUM** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
+PR **#66** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
 ratchet at its baseline (rs 745 / qml 1110 / sh 1566). The agents' worktrees, branches and build dirs are gone; only the
 main checkout is left; 89G free. The user's live shell: their `kurashi.nix` got `firstPartyMods.enable = true;` (every
 bundled mod loaded and on, whisper on CPU); they switch with the `--override-input … feat/s37c` rebuild themselves.
@@ -37,7 +37,7 @@ its folder kept.
   `launcher.open` was refused at start); Settings' sticky header showed a raw section key until the strings loaded.
 **Next steps (in order).**
 1. The user's test of the live switch (voice, Anki, the light core): their findings into `docs/INBOX.md` / BACKLOG.
-2. After #65 merges: retarget #PRNUM to `main`; after the user merges it, tag `v0.7.0` on `main` and push the tag.
+2. After #65 merges: retarget #66 to `main`; after the user merges it, tag `v0.7.0` on `main` and push the tag.
 3. Small links: Anki's due count in health's morning brief (I634), a Pomodoro break counting as health's break (I654);
    voice's follow-ups I676–I679, the `ModWidget` base (I680).
 4. B145's two suites (terminal: wait on conditions; the dock's growth judged as a trend or fixed with B156).
