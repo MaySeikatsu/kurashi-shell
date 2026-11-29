@@ -457,3 +457,8 @@ tests, *UX ✅* only after their brief in `docs/ux/` is met (lead review against
 | S37.13 | The suites red on main (W107, B145): calendar and sysmon fixed and in the merge set; terminal and the web dock's `test-dock` still flaky (B145), outside it | 🟡 functional (two of four) | feat/s37c |
 | S37.14 | Lightweight mode and the pointer effects as a mod (W108, K177); the heavy features measured | ✅ functional (`mods/pointer/test/test-pointer.sh`, the honesty suite) · 🟡 UX (niri shots: S38) · open: I673–I675 | feat/s37c |
 | S37.15 | Voice mod (W109, K178): dictation, commands with ask-first, a voice turn, the recorder; `programs.kurashi.voice` | ✅ functional (`mods/voice/test/test-voice.sh` 29 checks over fake programs, 44 crate tests, `voice-eval.nix`) · 🟡 UX (niri shots: S38) · open: I676–I678 | feat/s37c |
+| S38.1 | Each mod's widget its own bar entry, added once; the catch-all retired (K179) | ✅ functional (unit tests, nested niri: a list with the catch-all became its widgets) · 🟡 UX (the user's live check) | feat/s38 |
+| S38.2 | Screen time: thick bars with the name inside | ✅ functional · ✅ UX (nested niri, dark and light) | feat/s38 |
+| S38.3 | Automations: Settings' Add/Edit open the panel's editor (records `editor`), a bar glance, "resting" for idle mods | ✅ functional (nested niri: Add opened the editor; the glance on the bar) · 🟡 UX | feat/s38 |
+| S38.4 | Lightweight on low battery (`lightweight.low_at`, held until plugged in) | ✅ functional (unit tests; the Settings rows on niri) · 🟡 UX (a real battery) | feat/s38 |
+| S38.5 | `runtime.automatic` and "Made by your settings" in the automations panel (K180) | ✅ functional (fixture, niri) · 🟡 UX (I684) | feat/s38 |

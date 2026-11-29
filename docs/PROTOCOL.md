@@ -88,6 +88,13 @@ State is exposed as named **documents** (`config`, `theme`, `runtime.island.main
 - Several changes to one document within a tick may be coalesced into one `patch` (clients must
   not assume one patch per change).
 
+### 3.0 `runtime.automatic` (K180)
+The rules the settings make, recomputed on every config change. `rules`: `[{id, setting, icon, on, holding?, when,
+then? | steps?, until?, unless?}]` — `setting` is the key that makes it (Settings opens its row), `holding` is present
+where the daemon knows whether the rule holds now, and each of `when`, `then`, `until`, `unless` and every `steps` entry
+is `{key, args}` (an i18n key of `i18n/<locale>/automatic.toml` and its values). Absent keys, never null (B25). Fixture:
+`fixtures/ipc/server/snap_automatic.json`.
+
 ### 3.1 `runtime.layout` (K71, K72)
 Where every edge surface stands, per output, computed by the daemon's layout step from config, theme tokens and the
 outputs (rebuilt on any of them; nothing polls). Renderers draw it and never re-derive it: no `barH + 4` deciding where a

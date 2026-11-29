@@ -8,6 +8,24 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+### Changed
+- **Each mod's widget is its own bar entry.** "Other mods' widgets" is gone: switching a mod on puts its widget on the
+  bar once (after the last mod widget, else after the volume), and from then on you move it, remove it or pin it again
+  in Settings › Bars and layout like any module. A bar that had "Other mods' widgets" gets the widgets it showed, in its
+  place.
+- Screen time draws each app's time as a thick bar with the app's name inside it.
+- A mod that is on but has nothing to do reads "On — resting until there is something to do" instead of "Not running".
+
+### Added
+- **Lightweight mode on low battery.** Settings › Power › Lightweight › Automatically has *On low battery*: the mode comes
+  on when the charge falls to the level you set (20% by default) on battery, and lasts until the computer is plugged in.
+- **Automations lists what your settings automate.** Lightweight's battery rules, the night light's schedule and the
+  idle steps show under "Made by your settings", each saying which setting made it, whether it holds now, and with a
+  button to that setting.
+- **Automations on the bar**: a bolt with the number of rules on; a question waiting turns it into a warning mark.
+- **Automations in Settings use the panel's editor**: Add and Edit on the Rules row open the rule editor with its
+  pickers; "Edit as text" keeps the plain fields.
+
 ## [0.7.0] — 2026-11-29
 
 ### Breaking
