@@ -23,6 +23,8 @@ Column {
 
     readonly property bool byMem: doc !== undefined && doc.sort === "mem"
     readonly property var ask: doc !== undefined && doc.ask ? doc.ask : null
+    // The launcher's question takes the keys when the panel opens on it (the panel's `focusTarget`, K171): Return answers.
+    readonly property Item askTarget: askConfirm.visible ? askConfirm.answer : null
 
     function tr(k) { return I18n.tr(k) }
 
@@ -117,6 +119,7 @@ Column {
             text: list.ask && list.ask.end_reason ? list.tr(list.ask.end_reason) : ""
         }
         Confirm {
+            id: askConfirm
             visible: !!list.ask && !!list.ask.id && list.ask.can_end !== false
             width: parent.width
             readonly property string who: !list.ask || !list.ask.id ? "" : list.ask.program && list.ask.app_name && list.ask.app_name !== list.ask.name ? list.ask.name + " (" + list.ask.app_name + ")" : list.ask.name

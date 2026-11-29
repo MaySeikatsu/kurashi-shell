@@ -10,6 +10,8 @@ Column {
     id: c
     property string question: ""
     property string yes: ""
+    // The answer, for a view that hands it the keyboard (the panel's `focusTarget` while the launcher's question waits).
+    property alias answer: yesButton
     signal answered()
     signal cancelled()
     spacing: Theme.xs
@@ -35,6 +37,6 @@ Column {
             onClicked: c.cancelled()
         }
     }
-    onVisibleChanged: if (visible) yesButton.forceActiveFocus()
-    Component.onCompleted: if (visible) yesButton.forceActiveFocus()
+    // (asked from a row's End in the panel: the keys move to the answer)
+    onVisibleChanged: if (visible && yesButton.Window.window && yesButton.Window.active) yesButton.forceActiveFocus()
 }

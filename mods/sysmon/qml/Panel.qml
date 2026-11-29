@@ -27,6 +27,8 @@ Item {
     Watch { doc: "mod.sysmon.procs"; active: p.visible }
 
     property real fillHeight: 0
+    // K171: the launcher's `> kill` question holds the keys while it waits (Return answers it); otherwise none.
+    readonly property Item focusTarget: appList.askTarget
     // The card's outer width this panel asks for (contract row 66; the Stage clamps it to 360..720 px).
     property int cardWidth: 460
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
@@ -220,6 +222,7 @@ Item {
 
         // ---- 3. the apps (what is eating it: before the history, so it stands in the first view of a card at half the screen)
         AppList {
+            id: appList
             visible: p.live
             width: parent.width
             doc: p.procs

@@ -364,13 +364,9 @@ shot panel-460-force-confirm
 # End on one program of an app (`> kill isolated`: Firefox's content process, not Firefox), answered with Return — the
 # question holds the keyboard on its answer: SIGTERM to 4102 only. (The row's own End is the refused state's walk below.)
 close_panel
-grim -o HEADLESS-1 "$R/bare.png"
+# (no click: the panel hands the question's answer the keyboard when it opens on it — its focusTarget, K171)
 K act sysmon.app.ask '{"app": "isolated"}' >/dev/null
 sleep 3
-grim -o HEADLESS-1 "$R/open.png"
-at=$(card_title_at || true)
-[ -n "$at" ] && read -r FOCUS_X FOCUS_Y <<< "$at"
-focus_card
 shot panel-460-kill-program
 press return
 sleep 2
@@ -437,13 +433,8 @@ else
   finding "> top did not leave the panel open"
 fi
 close_panel
-grim -o HEADLESS-1 "$R/bare.png"
 K act sysmon.app.ask '{"app": "fire"}' >/dev/null
 sleep 3
-grim -o HEADLESS-1 "$R/open.png"
-at=$(card_title_at || true)
-[ -n "$at" ] && read -r FOCUS_X FOCUS_Y <<< "$at"
-focus_card
 shot panel-460-kill-ask
 # The question holds the keyboard on its answer: Return ends the app.
 press return
