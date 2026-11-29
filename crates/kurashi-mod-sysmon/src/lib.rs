@@ -5,6 +5,7 @@
 //! `procs`, all parsing fixture-testable text), `sampler` (deltas between two reads), `trouble` (hysteresis
 //! on sustained readings), `doc` (the documents), `sysmon` (the native mod: services, watch, actions).
 
+pub mod apps;
 pub mod battery;
 pub mod cpu;
 pub mod doc;

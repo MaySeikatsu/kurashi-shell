@@ -1,42 +1,84 @@
 import QtQuick
+import qs.core
+import qs.kit
+import qs.components.faces
 import "format.js" as F
 
-// The Island's compact face for a sustained trouble (docs/ux/sysmon.md "Island face"): "CPU 95 % for 30 s · firefox".
-// The daemon raises it only after the level stayed critical for the sustain window, and names the culprit. The name
-// is shortened on the face (the full name is in the accessible name and in the expanded view).
-Text {
-    id: face
-    required property var store
-    required property var theme
-    required property var i18n
+// The Island's face for a sustained trouble (W111, docs/ux/sysmon.md "The Island"): the kind's gauge at the error colour,
+// the reading ("CPU 97%"), the culprit ("stress") and how long it has lasted ("2 min"). The daemon raises it only after the
+// level stayed critical for the sustain window, and takes it back when it recovers (hysteresis: no flapping). A side bar's
+// pill is a column: the `!` mark over the reading. It reads `mod.sysmon.trouble` (10 s cadence, plus every change the
+// summary sees), so the face itself starts no 2 s sampling (Ma).
+FaceBase {
+    id: f
+    current: true
 
-    readonly property var s: store.docs["mod.sysmon"]
-    readonly property var trouble: s !== undefined ? s.trouble : undefined
+    Watch { doc: "mod.sysmon.trouble"; active: f.live }
+    readonly property var r: Store.docs["mod.sysmon.trouble"] || ({})
+    readonly property var t: r.trouble || null
+    readonly property string reading: t ? (t.kind === "temp" ? F.temp(t.value) : F.pct(t.value)) : ""
+    readonly property string who: t && t.culprit ? F.name(t.culprit.name, 18) : ""
 
-    text: trouble !== undefined ? face.line(trouble, 18) : ""
-    color: face.theme.fg
-    elide: Text.ElideRight
-    font.pixelSize: face.theme.fsLabel
-    font.family: face.theme.fam(text, face.theme.families)
-    font.features: ({"tnum": 1})
+    wantW: row.implicitWidth
+    wantH: col.implicitHeight
     Accessible.role: Accessible.StaticText
-    Accessible.name: trouble !== undefined ? face.line(trouble, 200) : ""
+    Accessible.name: t ? F.fill(I18n.tr("sysmon.face.a11y"), {
+        kind: I18n.tr("sysmon.face.kind." + t.kind), value: f.reading, time: F.since(t.since, I18n.tr),
+        name: t.culprit ? F.culpritName(t.culprit) : I18n.tr("sysmon.face.no_culprit") }) : ""
 
-    Component.onCompleted: store.watch("mod.sysmon")
-    Component.onDestruction: store.unwatch("mod.sysmon")
-
-    function value(t) {
-        if (t.kind === "cpu" && s.cpu !== undefined) return F.pct(s.cpu.pct)
-        if (t.kind === "mem" && s.mem !== undefined) return F.pct(s.mem.pct)
-        if (t.kind === "temp" && s.temp !== undefined) return F.temp(s.temp.c)
-        return "–"
+    Row {
+        id: row
+        visible: !f.vertical
+        anchors.centerIn: parent
+        spacing: Theme.gap
+        Gauge {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.iconSize + 2
+            height: width
+            stat: f.t ? f.t.kind : "cpu"
+            share: f.t && F.has(f.t.value) ? Math.min(1, f.t.value / 100) : -1
+            level: "critical"
+            line: 2.5
+        }
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            text: f.t ? I18n.tr("sysmon.bar." + f.t.kind) + " " + f.reading : ""
+            font.weight: Theme.wBold
+            font.features: { "tnum": 1 }
+            color: Theme.error
+        }
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: f.who !== ""
+            text: f.who
+        }
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!f.t
+            dim: true
+            font.features: { "tnum": 1 }
+            text: f.t ? F.since(f.t.since, I18n.tr) : ""
+        }
     }
-
-    // "{kind} {value} for {secs} s", and "· {name}" when the daemon named a process (shortened to `max` characters).
-    function line(t, max) {
-        var kind = i18n.tr("sysmon.face.kind." + t.kind)
-        var out = F.fill(i18n.tr("sysmon.face.line"), {kind: kind, value: value(t), secs: t.since})
-        if (t.culprit !== undefined) out += " " + F.fill(i18n.tr("sysmon.face.culprit"), {name: F.name(t.culprit.name, max)})
-        return out
+    Column {
+        id: col
+        visible: f.vertical
+        anchors.centerIn: parent
+        spacing: 2
+        Icon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            name: "priority_high"
+            glyph: "!"
+            filled: true
+            color: Theme.error
+        }
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: f.reading
+            font.pixelSize: Theme.fsCaption
+            font.weight: Theme.wBold
+            font.features: { "tnum": 1 }
+            color: Theme.error
+        }
     }
 }

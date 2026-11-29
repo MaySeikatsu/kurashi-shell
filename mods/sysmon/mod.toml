@@ -1,5 +1,7 @@
-# System monitor (M6; docs/ux/sysmon.md): CPU, memory, temperature and GPU, with a sustained-trouble
-# Island face naming the culprit and End / Force quit. Native: linked as crates/kurashi-mod-sysmon.
+# System monitor (M6, W111; docs/ux/sysmon.md): is the machine OK, and if not, what is eating it? CPU, memory, temperature
+# and GPU as rings in the bar, the panel (Stage card and sidebar section) with history and the apps that matter, a desk
+# card, a quick tile for the trouble watch, and a sustained trouble told once — the Island's face with the culprit and
+# End, a mark on the frame's edge, one notification. Native: linked as crates/kurashi-mod-sysmon.
 id = "sysmon"
 name = "System monitor"
 description = "mods.sysmon.description"
@@ -9,16 +11,24 @@ kurashi = ">=0.0.1"
 provides = [
     "service:sysmon",
     "service:sysmon.procs",
+    # W111: the trouble at the watch's cadence (10 s) for the face, the tile and the automations mod's rules.
+    "service:sysmon.trouble",
     "widget:sysmon",
     "peek:sysmon",
     "panel:sysmon",
+    "desk:sysmon",
+    "slot:quick.tiles",
     "island-face:sysmon",
     "action:sysmon.*",
     "job:watch",
+    "job:alerts",
+    # W111: a sustained trouble marks the frame's edge (docs/ux/time-and-weather.md "Ambient time": a `sky` claim).
+    "ambient:trouble",
 ]
 # Reads /proc and /sys for the figures; signals a process of the user after confirmation (I28); starts btop in
-# the terminal the setting names (one exec capability per terminal offered, and btop itself).
-capabilities = ["fs:read", "proc:signal", "exec:btop", "exec:foot", "exec:alacritty", "exec:kitty", "exec:xterm", "exec:systemd-run"]
+# the terminal the setting names (one exec capability per terminal offered, and btop itself); posts the trouble's one
+# notification on the session bus and hears its buttons.
+capabilities = ["fs:read", "proc:signal", "dbus:session", "exec:btop", "exec:foot", "exec:alacritty", "exec:kitty", "exec:xterm", "exec:systemd-run"]
 cost = "low"
 icon = "monitoring"
 
@@ -46,11 +56,12 @@ choices = ["cpu", "mem", "temp", "load"]
 label = "mods.sysmon.show"
 
 [[setting]]
-key = "bar_spark"
-type = "bool"
-default = false
-label = "mods.sysmon.bar_spark"
-help = "mods.sysmon.bar_spark.help"
+key = "glance"
+type = "enum"
+default = "rings"
+choices = ["rings", "sparks", "text"]
+label = "mods.sysmon.glance"
+help = "mods.sysmon.glance.help"
 
 [[setting]]
 key = "temp_sensor"
@@ -137,11 +148,109 @@ unit = "°C"
 label = "mods.sysmon.temp_critical"
 help = "mods.sysmon.level.help"
 
+# W111: where a sustained trouble is told besides the Island's face.
+[[setting]]
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.sysmon.ambient"
+help = "mods.sysmon.ambient.help"
+
+[[setting]]
+key = "notify"
+type = "bool"
+default = true
+label = "mods.sysmon.notify"
+help = "mods.sysmon.notify.help"
+
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
 
 [[action]]
-id = "sysmon.menu"
-label = "action.sysmon.menu"
+id = "sysmon.show"
+label = "action.sysmon.show"
+icon = "monitoring"
+command = "top"
+  [[action.arg]]
+  name = "sort"
+  type = "enum"
+  choices = ["cpu", "mem"]
+  optional = true
+
+# `> kill firefox`: the panel opens on the question (the app, its processes, the signal); nothing is signalled from the
+# launcher's line. The signal itself is `sysmon.app.end`, which a mod with `automate` must ask the user for
+# (CONTRACT-CHANGE: an `ask` class a manifest can declare).
+[[action]]
+id = "sysmon.app.ask"
+label = "action.sysmon.app.ask"
+icon = "dangerous"
+command = "kill"
+  [[action.arg]]
+  name = "app"
+  type = "string"
+  rest = true
+
+[[action]]
+id = "sysmon.app.end"
+label = "action.sysmon.app.end"
+  [[action.arg]]
+  name = "app"
+  type = "string"
+  [[action.arg]]
+  name = "signal"
+  type = "enum"
+  choices = ["term", "kill"]
+  optional = true
+  # Only the app's processes that run this program (the trouble's culprit).
+  [[action.arg]]
+  name = "program"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "sysmon.process.term"
+label = "action.sysmon.process.term"
+  [[action.arg]]
+  name = "pid"
+  type = "int"
+  [[action.arg]]
+  name = "start"
+  type = "int"
+
+[[action]]
+id = "sysmon.process.kill"
+label = "action.sysmon.process.kill"
+  [[action.arg]]
+  name = "pid"
+  type = "int"
+  [[action.arg]]
+  name = "start"
+  type = "int"
+
+[[action]]
+id = "sysmon.pause"
+label = "action.sysmon.pause"
+icon = "pause"
+  [[action.arg]]
+  name = "paused"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "sysmon.watch"
+label = "action.sysmon.watch"
+icon = "troubleshoot"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "sysmon.sort"
+label = "action.sysmon.sort"
+  [[action.arg]]
+  name = "by"
+  type = "enum"
+  choices = ["cpu", "mem"]
 
 [[action]]
 id = "sysmon.open_btop"
@@ -150,27 +259,22 @@ icon = "terminal"
 command = "btop"
 no_args = true
 
-[[action]]
-id = "sysmon.pause"
-label = "action.sysmon.pause"
+# The module's menu (W82: the shell draws it; right click on the glance, the desk card, the panel's header).
+[[menu]]
+at = "module"
+action = "sysmon.pause"
 
-[[action]]
-id = "sysmon.process.kill"
-label = "action.sysmon.process.kill"
+[[menu]]
+at = "module"
+action = "sysmon.watch"
 
-[[action]]
-id = "sysmon.process.term"
-label = "action.sysmon.process.term"
-
-[[action]]
-id = "sysmon.sort"
-label = "action.sysmon.sort"
+[[menu]]
+at = "module"
+action = "sysmon.show"
+args = { sort = "mem" }
+label = "sysmon.menu.by_mem"
 
 [[menu]]
 at = "module"
 action = "sysmon.open_btop"
 
-# K72: the variants it does not ship, and why.
-[skips]
-desk = "figures at rest on the desk would wake it every interval (Ma)"
-quick-tile = "nothing to switch"
