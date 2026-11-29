@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../../core"
 import ".."
 import "../island"
@@ -446,6 +447,15 @@ Column {
     property var markOn: []
     property bool marksOpen: false
     property bool marksTunable: false
+    readonly property bool marksLog: Quickshell.env("KURASHI_CLOCK_DEBUG") === "1"
+    function legendLabels() {
+        var out = []
+        for (var i = 0; i < legendRep.count; i++) {
+            var l = legendRep.itemAt(i)
+            if (l && l.shown) out.push(l.label)
+        }
+        return out
+    }
     function recountMarks() {
         var out = [], tunable = false
         for (var i = 0; i < legendRep.count; i++) {
@@ -455,6 +465,9 @@ Column {
         }
         var a = out.map(function (e) { return e.qml }).join("|"), b = markOn.map(function (e) { return e.qml }).join("|")
         if (a !== b) markOn = out
+        // Test only (KURASHI_CLOCK_DEBUG=1, mods/calendar/test-calendar.sh): which mods mark the days and what the legend says.
+        if (marksLog) console.log("clock-marks on=" + out.map(function (e) { return e.mod }).join(",")
+            + " labels=" + legendLabels().join("|"))
         marksTunable = tunable
     }
     function setMarks(key, on) {

@@ -200,13 +200,13 @@ print(t.index(sys.argv[2]) if sys.argv[2] in t else -1)" "$1" "$2"
 }
 # A point of the clock card in layout px: x from the crop's origin (CLOCK_GEOM), y as the crop shows it.
 card_xy() { echo "$(( ${CLOCK_GEOM%%,*} + $1 )) $2"; }
-# The centre of today's cell in the month grid: 36 px cells, the first column centred at x 212 and the first row at y 155 of
+# The centre of today's cell in the month grid: 36 px cells, the first column centred at x 212 and the first row at y 183 (W110: the two-line header) of
 # the crop; FIRST_DOW is the first column (1 Monday, 0 Sunday). The grid must show today's month first (agenda_open).
 today_cell() {
   local w1 i
   w1=$(date -d "$(date +%Y-%m-01)" +%w)
   i=$(( (w1 - ${FIRST_DOW:-1} + 7) % 7 + $(date +%-d) - 1 ))
-  card_xy $(( 212 + 36 * (i % 7) )) $(( 155 + 36 * (i / 7) ))
+  card_xy $(( 212 + 36 * (i % 7) )) $(( 183 + 36 * (i / 7) ))
 }
 # The card opens through the bar widget's own argument (`face: clock`) unless it is open already. The view outlives the card,
 # so the grid may show an earlier month: the Today button comes first, then a click on today's cell selects today and gives
@@ -217,7 +217,7 @@ agenda_open() {
     K act island.expand '{"face": "clock"}' >/dev/null || fail "island.expand {face: clock} failed"
   fi
   sleep 1.5
-  timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" click $(card_xy 475 96) left >/dev/null 2>&1 || true
+  timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" click $(card_xy 437 124) left >/dev/null 2>&1 || true
   sleep 0.3
   timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" click $(today_cell) left >/dev/null 2>&1 || true
   sleep 0.5
@@ -378,6 +378,33 @@ shown=$(ipc runtime.island.main | jq -r .face)
 card=$(ipc runtime.ui | jq -r .face)
 check "$([ "$(panel)" = island ] && echo 1 || echo 0)" "the widget's click opens the island card without the clock (panel $(panel))"
 check "$([ "$shown" != clock ] && [ "$card" = "$shown" ] && echo 1 || echo 0)" "the card opens on the shown face (shown $shown, card $card)"
+
+# W110 (docs/MODS.md "Day marks"): with the other mods that mark days on — screen time, health (its demo data), Anki and
+# weather — a fresh config marks only the calendar's events and the legend names only them; switching a mod's marks on
+# (its own setting) draws them and the legend names them. ClockView logs what it marks (KURASHI_CLOCK_DEBUG, test only).
+echo "== day marks: only the calendar's by default, the others when switched on"
+marks_line() { grep -a 'clock-marks on=' "$R/qs.log" | tail -1 | sed 's/.*clock-marks //'; }
+wait_marks() { local i; for i in $(seq 40); do marks_line | grep -q "$1" && return 0; sleep 0.25; done; return 0; }
+export KURASHI_CLOCK_DEBUG=1
+start_all sekai 1
+unset KURASHI_CLOCK_DEBUG
+for m in screentime health anki weather; do K act mod.enable "{\"id\": \"$m\"}" >/dev/null 2>&1 || true; done
+wait_doc 'd.get("state") == "ready"' 30
+sleep 2
+K act island.expand '{"face": "clock"}' >/dev/null || fail "island.expand {face: clock} failed"
+wait_marks 'on=calendar '
+check "$(marks_line | grep -q '^on=calendar labels=Events$' && echo 1 || echo 0)" "day marks: a fresh config marks only the calendar's events, the legend says Events (got: $(marks_line))"
+shot "clock-marks-default" "$CLOCK_GEOM"
+K set mods.screentime.daymarks true >/dev/null || fail "setting screen time's marks failed"
+K set mods.health.daymarks true >/dev/null || fail "setting health's marks failed"
+wait_marks 'health,screentime'
+check "$(marks_line | grep -q '^on=calendar,health,screentime ' && echo 1 || echo 0)" "day marks: switched on, health's and screen time's marks are drawn (got: $(marks_line))"
+check "$(marks_line | grep -q 'Sleep score' && marks_line | grep -q 'Screen time' && echo 1 || echo 0)" "day marks: the legend names the marks switched on"
+shot "clock-marks-on" "$CLOCK_GEOM"
+K set mods.health.daymarks false >/dev/null || true
+wait_marks 'on=calendar,screentime '
+check "$(marks_line | grep -q '^on=calendar,screentime ' && echo 1 || echo 0)" "day marks: switched off again, health's marks go (got: $(marks_line))"
+K act ui.close '{}' >/dev/null 2>&1 || true
 stop_shell
 stop_daemon
 
