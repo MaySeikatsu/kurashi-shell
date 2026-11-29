@@ -3,182 +3,36 @@
 //! lock, do not disturb, night light, calendar, weather, the AI mod) fed by the test, the notification server and the
 //! other mods' actions recorded. The demo source gives the data.
 
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use kurashi_mod_api::{
-    ActionError, BoxFuture, FaceUpdate, Hooks, Job, JobCtx, ModCtx, NativeMod, Registration,
-    Settings, SettingsError, Values,
-};
+use kurashi_mod_api::{ActionError, BoxFuture, Values};
 use kurashi_mod_health::{Clock, HealthMod};
 use kurashi_mod_kit::http::{Http, HttpError, Lines, Request};
 use kurashi_mod_kit::notify::Recorder as Server;
 use kurashi_mod_kit::secret::{MemoryKeyring, Secrets};
 use kurashi_mod_kit::texts::{Texts, i18n_root};
+use kurashi_testkit::mods::{Enable, Enabled, Shell, settle, values};
 use serde_json::{Value, json};
-use tokio::sync::watch;
 
-/// The shell around the mod: its documents (a sender each) and the actions the mod calls.
-struct Shell {
-    docs: Mutex<BTreeMap<String, watch::Sender<Value>>>,
-    calls: Mutex<Vec<(String, Value)>>,
-    faces: Mutex<Vec<FaceUpdate>>,
-}
-
-impl Shell {
-    fn new() -> Arc<Self> {
-        let s = Arc::new(Shell {
-            docs: Mutex::default(),
-            calls: Mutex::default(),
-            faces: Mutex::default(),
-        });
-        s.set(
-            "svc.idle",
-            json!({"enabled": true, "stage": "active", "inhibitors": []}),
-        );
-        s.set("runtime.lock", json!({"locked": false}));
-        s.set("svc.notifications", json!({"dnd": false}));
-        s.set(
-            "svc.nightlight",
-            json!({"available": true, "enabled": false}),
-        );
-        s.set("svc.workspaces", json!({"outputs": {}, "sharing": false}));
-        s.set("mod.calendar", json!({"available": false}));
-        s.set("mod.weather", json!({"available": false}));
-        s.set("mod.ai", json!({"available": false}));
-        s
-    }
-    fn sender(&self, doc: &str) -> watch::Sender<Value> {
-        self.docs
-            .lock()
-            .unwrap()
-            .entry(doc.into())
-            .or_insert_with(|| watch::channel(json!({"available": false})).0)
-            .clone()
-    }
-    fn set(&self, doc: &str, v: Value) {
-        self.sender(doc).send_replace(v);
-    }
-    fn calls(&self, action: &str) -> Vec<Value> {
-        self.calls
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(a, _)| a == action)
-            .map(|(_, v)| v.clone())
-            .collect()
-    }
-    fn face_up(&self) -> bool {
-        matches!(
-            self.faces.lock().unwrap().last(),
-            Some(FaceUpdate::Raise { .. })
-        )
-    }
-}
-
-impl Hooks for Shell {
-    fn face(&self, _face: &str, update: FaceUpdate) {
-        self.faces.lock().unwrap().push(update);
-    }
-    fn choices_changed(&self, _source: &str) {}
-    fn follow(&self, doc: &str) -> watch::Receiver<Value> {
-        self.sender(doc).subscribe()
-    }
-    fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
-        self.calls.lock().unwrap().push((action.into(), args));
-        Box::pin(async { Ok(None) })
-    }
-    fn set_setting(&self, key: &str, value: Value) -> Result<(), SettingsError> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((format!("set {key}"), value));
-        Ok(())
-    }
-}
-
-struct Enabled {
-    regs: Vec<Registration>,
-    jobs: Vec<Job>,
-    settings: Settings,
-    feed: watch::Sender<Values>,
-    _tasks: Vec<tokio::task::JoinHandle<()>>,
-}
-
-impl Enabled {
-    async fn action(&self, id: &str, args: Value) -> Result<Option<Value>, ActionError> {
-        let handler = Registration::action(&self.regs, id)
-            .unwrap_or_else(|| panic!("action {id} is registered"));
-        handler(args).await
-    }
-
-    async fn doc(&self, id: &str) -> Value {
-        let run = Registration::service(&self.regs, id).expect("the document is registered");
-        let last = Arc::new(Mutex::new(Value::Null));
-        let slot = last.clone();
-        let publish: kurashi_mod_api::Publish = Arc::new(move |v| *slot.lock().unwrap() = v);
-        let task = tokio::spawn(run(publish, self.settings.clone()));
-        settle().await;
-        task.abort();
-        last.lock().unwrap().clone()
-    }
-
-    fn launcher(&self, q: &str) -> Vec<kurashi_mod_api::LauncherRow> {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Launcher { spec, .. } => Some((spec.query)(q)),
-                _ => None,
-            })
-            .expect("the launcher provider is registered")
-    }
-}
-
-/// Lets the jobs and services run until they wait.
-/// (A job may wait up to 3 s for another mod's document to come; the clock is paused, so this costs nothing.)
-async fn settle() {
-    for _ in 0..20 {
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-}
-
-fn manifest_list(key: &str) -> Vec<String> {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../mods/health/mod.toml"
-    ))
-    .unwrap();
-    let doc: toml_lite::Doc = toml_lite::parse(&text);
-    doc.list(key)
-}
-
-/// A tiny reader for the manifest's two top-level string lists (the crate has no TOML dependency of its own).
-mod toml_lite {
-    pub struct Doc(String);
-    pub fn parse(s: &str) -> Doc {
-        Doc(s.to_string())
-    }
-    impl Doc {
-        pub fn list(&self, key: &str) -> Vec<String> {
-            let start = self
-                .0
-                .find(&format!("\n{key} = ["))
-                .expect("the list is in the manifest");
-            let rest = &self.0[start..];
-            let end = rest.find("\n]").expect("the list ends");
-            rest[..end]
-                .lines()
-                .skip(1)
-                .filter_map(|l| {
-                    l.trim()
-                        .strip_prefix('"')
-                        .and_then(|l| l.split('"').next())
-                        .map(String::from)
-                })
-                .collect()
-        }
-    }
+/// The shell around the mod (the harness's, I626) with its documents in a working morning's state.
+fn shell() -> Arc<Shell> {
+    let s = Shell::new();
+    s.set(
+        "svc.idle",
+        json!({"enabled": true, "stage": "active", "inhibitors": []}),
+    );
+    s.set("runtime.lock", json!({"locked": false}));
+    s.set("svc.notifications", json!({"dnd": false}));
+    s.set(
+        "svc.nightlight",
+        json!({"available": true, "enabled": false}),
+    );
+    s.set("svc.workspaces", json!({"outputs": {}, "sharing": false}));
+    s.set("mod.calendar", json!({"available": false}));
+    s.set("mod.weather", json!({"available": false}));
+    s.set("mod.ai", json!({"available": false}));
+    s
 }
 
 fn enable(
@@ -208,50 +62,18 @@ fn enable_with(
     if let Some((http, secrets)) = garmin {
         module = module.with_garmin(http, secrets, "https://garmin.test");
     }
-    let (feed, rx) = watch::channel(values);
-    let settings = Settings::new(rx);
-    let mut ctx =
-        ModCtx::new(&manifest_list("provides"), settings.clone(), shell.clone()).with_uses(&uses());
-    module.enable(&mut ctx).expect("the mod enables");
-    let jobs = ctx.take_jobs();
-    let regs = ctx.finish().expect("nothing is left behind");
-    let tasks = jobs
-        .iter()
-        .map(|j| {
-            let ctx = JobCtx::with_active(settings.clone(), Arc::new(|_| {}));
-            tokio::spawn((j.run)(ctx))
-        })
-        .collect();
-    Enabled {
-        regs,
-        jobs,
-        settings,
-        feed,
-        _tasks: tasks,
-    }
-}
-
-/// The manifest's uses and the base set every mod may use (as `kurashid::native` passes them).
-fn uses() -> Vec<String> {
-    let mut u = manifest_list("uses");
-    u.extend(
-        ["mod.panel.open", "settings.open", "ui.close", "ui.keep"].map(|a| format!("action:{a}")),
-    );
-    u
-}
-
-fn values(pairs: &[(&str, Value)]) -> Values {
-    pairs
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.clone()))
-        .collect()
+    Enable::new()
+        .values(values)
+        .shell(shell)
+        .start_jobs()
+        .run(&module)
 }
 
 #[tokio::test(start_paused = true)]
 async fn the_first_unlock_of_the_morning_brings_the_brief_once_and_it_goes_when_dismissed() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T08:10:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     shell.set("runtime.lock", json!({"locked": true}));
     shell.set("mod.weather", json!({"available": true, "units": "metric", "now": {"temp": 6, "code": "cloudy"}, "hours": []}));
     let e = enable(dir.path(), &clock, &server, &shell, values(&[]));
@@ -281,7 +103,7 @@ async fn the_first_unlock_of_the_morning_brings_the_brief_once_and_it_goes_when_
         false,
         "once a day"
     );
-    let _ = &e.feed;
+    let _ = &e.values;
 }
 
 #[tokio::test(start_paused = true)]
@@ -312,7 +134,7 @@ async fn a_stressful_meeting_owes_a_break_that_comes_when_it_ends_stays_past_its
     };
     // In the meeting, late enough for half an hour of high stress to have synced.
     let clock = Clock::fixed(&at(from + 30 + 15 + 12));
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -367,7 +189,7 @@ async fn the_walk_comes_on_a_dry_afternoon_with_few_steps_and_its_button_starts_
     let dir = tempfile::tempdir().unwrap();
     // A Saturday: no meetings in the demo's calendar.
     let clock = Clock::fixed("2026-11-28T15:10:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let hours: Vec<Value> = (15..19)
         .map(|h| json!({"t": format!("2026-11-28T{h}:00"), "pop": 10, "is_day": h < 17}))
         .collect();
@@ -407,7 +229,7 @@ async fn the_walk_comes_on_a_dry_afternoon_with_few_steps_and_its_button_starts_
 async fn the_wind_down_offers_the_warm_light_and_turns_it_on() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T22:40:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let _e = enable(
         dir.path(),
         &clock,
@@ -428,7 +250,7 @@ async fn the_wind_down_offers_the_warm_light_and_turns_it_on() {
 async fn a_breath_with_live_heart_rate_ends_on_time_and_keeps_before_and_after() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -470,7 +292,7 @@ async fn a_breath_with_live_heart_rate_ends_on_time_and_keeps_before_and_after()
 async fn the_launcher_answers_and_hides_with_the_figures() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -499,7 +321,7 @@ async fn the_launcher_answers_and_hides_with_the_figures() {
 async fn asking_needs_a_local_model_and_sends_the_week_not_the_raw_data() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -549,7 +371,7 @@ async fn asking_needs_a_local_model_and_sends_the_week_not_the_raw_data() {
 async fn the_export_is_private_and_forget_removes_everything() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -591,7 +413,7 @@ async fn the_export_is_private_and_forget_removes_everything() {
 async fn sharing_the_screen_hides_the_figures_and_a_window_change_does_not_wake_anything() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T11:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let e = enable(
         dir.path(),
         &clock,
@@ -617,7 +439,7 @@ async fn sharing_the_screen_hides_the_figures_and_a_window_change_does_not_wake_
     settle().await;
     assert_eq!(e.doc("health.live").await["privacy"]["hidden"], false);
     // Off in the settings: sharing shows them.
-    e.feed.send_modify(|v| {
+    e.values.send_modify(|v| {
         v.insert("hide_when_sharing".into(), json!(false));
     });
     shell.set("svc.workspaces", json!({"outputs": {}, "sharing": true}));
@@ -662,7 +484,7 @@ impl Http for FakeGarmin {
 async fn a_garmin_key_goes_to_the_keyring_switches_the_source_and_the_day_comes_from_garmin() {
     let dir = tempfile::tempdir().unwrap();
     let clock = Clock::fixed("2026-11-26T15:00:00+01:00");
-    let (server, shell) = (Arc::new(Server::default()), Shell::new());
+    let (server, shell) = (Arc::new(Server::default()), shell());
     let keyring = Arc::new(MemoryKeyring::default());
     let e = enable_with(
         dir.path(),
@@ -696,13 +518,14 @@ async fn a_garmin_key_goes_to_the_keyring_switches_the_source_and_the_day_comes_
         ]
     );
     assert_eq!(
-        shell.calls("set source"),
+        shell.written("source"),
         vec![json!("garmin")],
         "the source follows the key"
     );
 
     // The daemon writes the setting; the feed brings it.
-    e.feed.send_replace(values(&[("source", json!("garmin"))]));
+    e.values
+        .send_replace(values(&[("source", json!("garmin"))]));
     let doc = e.doc("health").await;
     assert_eq!(doc["demo"], false);
     assert_eq!(doc["source"]["id"], "garmin");

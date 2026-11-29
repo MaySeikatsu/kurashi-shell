@@ -61,11 +61,6 @@ Item {
         if (id === "hr" && l.state === "on") return { v: l.hr, live: true, zone: l.zone, at_ms: l.at_ms, stale: false }
         return (p.d.metrics || {})[id] || null
     }
-    function select(i) {
-        p.tab = p.tabs[(i + p.tabs.length) % p.tabs.length]
-        var it = tabRep.itemAt((i + p.tabs.length) % p.tabs.length)
-        if (it) it.forceActiveFocus()
-    }
 
     // The body keeps clear of the card's scroll bar at its end edge (the Stage card scrolls a tall tab, I504).
     Column {
@@ -197,65 +192,13 @@ Item {
         }
 
         // ---- The tabs.
-        Item {
+        Tabs {
             width: parent.width
-            height: tabRow.height + 1
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: Qt.alpha(Theme.outline, 0.6)
-            }
-            Row {
-                id: tabRow
-                spacing: Theme.pad + Theme.xs
-                Repeater {
-                    id: tabRep
-                    model: p.tabs
-                    Item {
-                        id: tabItem
-                        required property var modelData
-                        required property int index
-                        readonly property bool on: p.tab === modelData
-                        width: tabText.implicitWidth
-                        height: tabText.implicitHeight + Theme.gap + 3
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.PageTab
-                        Accessible.name: tabText.text
-                        Accessible.selected: on
-                        Keys.onLeftPressed: p.select(index - 1)
-                        Keys.onRightPressed: p.select(index + 1)
-                        Keys.onReturnPressed: p.tab = modelData
-                        Keys.onEnterPressed: p.tab = modelData
-                        Keys.onSpacePressed: p.tab = modelData
-                        Text {
-                            id: tabText
-                            y: Theme.xs
-                            text: p.tr("mod-health.ui.tab." + tabItem.modelData)
-                            color: tabItem.on ? Theme.fg : Theme.dim
-                            font.pixelSize: Theme.fsLabel
-                            font.weight: tabItem.on ? Theme.wMedium : Theme.wRegular
-                            font.family: Theme.fam(text, Theme.families)
-                        }
-                        // The open tab: a short bar in the ink on the row's rule.
-                        Rectangle {
-                            visible: tabItem.on
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: -1
-                            width: parent.width
-                            height: 2
-                            radius: 1
-                            color: Theme.fg
-                        }
-                        FocusRing { anchors.fill: parent; anchors.margins: -Theme.xs; shown: tabItem.activeFocus; corner: Theme.rSm }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: p.tab = tabItem.modelData
-                        }
-                    }
-                }
-            }
+            form: "line"
+            model: p.tabs
+            current: p.tab
+            label: id => p.tr("mod-health.ui.tab." + id)
+            onPicked: id => p.tab = id
         }
 
         // ---- What a tab cannot show: hidden figures, no source, nothing yet.

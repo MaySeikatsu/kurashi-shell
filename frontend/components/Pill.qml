@@ -1,10 +1,10 @@
 import QtQuick
-import qs.core
-import qs.kit
+import "../core"
 
-// A pill to pick one of a few (W101: the deck, the note type, a tab): its words, lit while chosen; Tab reaches it, Return
-// or Space picks it, Left and Right are the row's (the row's owner moves the focus). A screen reader hears it as a
-// radio button with its state.
+// Pill (qs.kit, I631): a pill to pick one of a few — a deck, a note type, a tab of a row (Tabs) — its words, lit while
+// chosen (`on`), with a count beside them (`count`, -1: none; above 0 in a data colour). Tab reaches it, Return, Enter or
+// Space picks it; Left and Right are the row's (its owner moves the focus). A screen reader hears a radio button with its
+// state (a tab row makes it a page tab).
 Item {
     id: p
     property string text: ""
@@ -17,6 +17,7 @@ Item {
     Accessible.role: Accessible.RadioButton
     Accessible.name: p.count >= 0 ? p.text + ", " + p.count : p.text
     Accessible.checked: p.on
+    Accessible.selected: p.on
     Keys.onReturnPressed: p.picked()
     Keys.onEnterPressed: p.picked()
     Keys.onSpacePressed: p.picked()
@@ -24,7 +25,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: p.on ? Qt.alpha(Theme.accent, 0.18) : area.containsMouse ? Qt.alpha(Theme.fg, 0.06) : "transparent"
+        color: p.on ? Qt.alpha(Theme.accent, 0.18) : hover.hovered ? Qt.alpha(Theme.fg, 0.06) : "transparent"
         border.width: 1
         border.color: p.on ? Theme.accent : Qt.alpha(Theme.outline, 0.9)
     }
@@ -33,6 +34,7 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.xs + 2
         Text {
+            id: words
             text: p.text
             color: p.on ? Theme.fg : Theme.dim
             font.pixelSize: Theme.fsLabel
@@ -45,15 +47,10 @@ Item {
             color: p.count > 0 ? Theme.dataColor(2) : Theme.dim
             font.pixelSize: Theme.fsCaption
             font.features: ({ "tnum": 1 })
-            anchors.baseline: parent.children[0].baseline
+            anchors.baseline: words.baseline
         }
     }
     FocusRing { anchors.fill: parent; anchors.margins: -2; shown: p.activeFocus; corner: height / 2 }
-    MouseArea {
-        id: area
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: p.picked()
-    }
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: p.picked() }
 }

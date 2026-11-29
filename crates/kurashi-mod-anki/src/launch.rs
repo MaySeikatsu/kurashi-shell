@@ -5,14 +5,16 @@
 //! the PID is Anki's) and closed by it: SIGTERM is Anki's own close (`AnkiQt.onUnixSignal`: the profile is unloaded and
 //! synced), measured with Anki 26.09; AnkiConnect's `guiExitAnki` never fires there (its `QTimer` is collected before it
 //! runs). An Anki the user opened has another PID and is never signalled. A sound is played by `mpv` from the
-//! collection's media folder, one at a time: a new one stops the last. Behind a trait for the tests. (Sysmon's
-//! `launch.rs` starts its monitor the same way; one shared helper in the mod kit is CONTRACT-CHANGE row 823.)
+//! collection's media folder, one at a time: a new one stops the last. Behind a trait for the tests. The start itself is
+//! the kit's (`kurashi_mod_kit::launch`, I630), which sysmon's monitor goes through too.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+
+use kurashi_mod_kit::launch;
 
 pub trait Launch: Send + Sync {
     /// Whether `program` is a file on `PATH` that may be run.
@@ -86,9 +88,7 @@ pub fn base_folder() -> Option<PathBuf> {
 
 impl Launch for System {
     fn on_path(&self, program: &str) -> bool {
-        std::env::var_os("PATH").is_some_and(|paths| {
-            std::env::split_paths(&paths).any(|dir| executable(&dir.join(program)))
-        })
+        launch::on_path(program)
     }
 
     fn first_run(&self) -> bool {
@@ -97,43 +97,23 @@ impl Launch for System {
     }
 
     fn anki(&self, hidden: bool) -> io::Result<()> {
-        use std::os::unix::process::CommandExt;
-        let mut cmd = if self.on_path("systemd-run") {
-            let mut c = std::process::Command::new("systemd-run");
-            c.args(["--user", "--scope", "--quiet", "--collect", "--unit"])
-                .arg(format!("app-kurashi-anki-{}", std::process::id()))
-                .args(["--", ANKI]);
-            c
-        } else {
-            std::process::Command::new(ANKI)
+        let app = launch::App {
+            unit: Some(format!("app-kurashi-anki-{}", std::process::id())),
+            env: if hidden {
+                vec![("QT_QPA_PLATFORM".into(), "offscreen".into())]
+            } else {
+                Vec::new()
+            },
         };
-        for (k, _) in std::env::vars_os() {
-            if k.to_string_lossy().starts_with("KURASHI_") {
-                cmd.env_remove(&k);
-            }
-        }
-        if hidden {
-            cmd.env("QT_QPA_PLATFORM", "offscreen");
-        }
-        cmd.process_group(0);
-        cmd.stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut child = cmd.spawn()?;
         let alive = Arc::new(AtomicBool::new(true));
+        let gone = alive.clone();
+        let pid = launch::spawn_app(ANKI, &[], &app, move || gone.store(false, Ordering::SeqCst))?;
         *self.anki.lock().unwrap() = Some(Started {
-            pid: child.id(),
-            alive: alive.clone(),
+            pid,
+            alive,
             adopted: false,
         });
-        // Reaped on a thread of its own, so a closed Anki leaves no zombie behind the daemon.
-        std::thread::Builder::new()
-            .name("anki-reaper".into())
-            .spawn(move || {
-                let _ = child.wait();
-                alive.store(false, Ordering::SeqCst);
-            })
-            .map(drop)
+        Ok(())
     }
 
     fn running(&self) -> bool {
@@ -200,9 +180,4 @@ impl Launch for System {
         *slot = Some(child);
         Ok(())
     }
-}
-
-fn executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }

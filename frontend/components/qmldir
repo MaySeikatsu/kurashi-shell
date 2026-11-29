@@ -59,3 +59,6 @@ MenuCard 1.0 MenuCard.qml
 SettingsLink 1.0 SettingsLink.qml
 AmbientEdge 1.0 AmbientEdge.qml
 AmbientFill 1.0 AmbientFill.qml
+TextField 1.0 TextField.qml
+Tabs 1.0 Tabs.qml
+Pill 1.0 Pill.qml

@@ -7,8 +7,8 @@
 
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Weekday};
 
+use crate::Clock;
 use crate::model::{Activity, Context, Day, Hrv, Point, Sleep, Split, Stage};
-use crate::time::Clock;
 
 /// The watch "synced" this long before now: today's data runs up to here.
 pub const SYNC_LAG_MIN: i64 = 12;
@@ -494,7 +494,7 @@ pub fn live_hr(clock: &Clock, ms: i64, calm: f64) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::time::Clock;
+    use crate::Clock;
 
     fn clock() -> Clock {
         Clock::fixed("2026-11-26T15:00:00+01:00")

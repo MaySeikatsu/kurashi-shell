@@ -27,7 +27,7 @@ Item {
     width: parent ? parent.width : implicitWidth
     implicitHeight: body.implicitHeight
     // K171: what takes the keyboard when the panel opens.
-    readonly property Item focusTarget: tabRep.count > 0 ? tabRep.itemAt(0) : null
+    readonly property Item focusTarget: tabRow.first
 
     readonly property var d: Store.docs["mod.screentime"] || ({})
     readonly property bool ok: d.available === true
@@ -107,47 +107,7 @@ Item {
             e.accepted = true
         }
     }
-    function select(i) {
-        var n = (i + p.tabs.length) % p.tabs.length
-        p.tab = p.tabs[n]
-        var it = tabRep.itemAt(n)
-        if (it) it.forceActiveFocus()
-    }
 
-    // A pill of the tab row: lit while chosen.
-    component Tab: Item {
-        id: t
-        property string key: ""
-        property bool chosen: false
-        signal chose()
-        implicitWidth: word.implicitWidth + Theme.pad * 2
-        implicitHeight: Math.round(Theme.controlH * 0.85)
-        activeFocusOnTab: true
-        Accessible.role: Accessible.PageTab
-        Accessible.name: word.text
-        Accessible.selected: t.chosen
-        Keys.onReturnPressed: t.chose()
-        Keys.onSpacePressed: t.chose()
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: t.chosen ? Qt.alpha(Theme.accent, 0.2) : (hover.hovered ? Qt.alpha(Theme.fg, 0.06) : "transparent")
-            border.width: 1
-            border.color: t.chosen ? Theme.accent : Qt.alpha(Theme.outline, 0.8)
-        }
-        Text {
-            id: word
-            anchors.centerIn: parent
-            text: I18n.tr("mod-screentime.ui.tab." + t.key)
-            color: t.chosen ? Theme.fg : Theme.dim
-            font.pixelSize: Theme.fsLabel
-            font.weight: t.chosen ? Theme.wMedium : Theme.wRegular
-            font.family: Theme.fam(text, Theme.families)
-        }
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: t.chose() }
-        FocusRing { anchors.fill: parent; anchors.margins: -2; shown: t.activeFocus; corner: height / 2 }
-    }
     // A figure: its value over its words.
     component Figure: Column {
         property string value: ""
@@ -278,23 +238,14 @@ Item {
             }
         }
 
-        // ---- The tabs.
-        Row {
+        // ---- The tabs (the kit's).
+        Tabs {
+            id: tabRow
             visible: p.ok
-            spacing: Theme.xs + 2
-            Repeater {
-                id: tabRep
-                model: p.tabs
-                Tab {
-                    required property var modelData
-                    required property int index
-                    key: modelData
-                    chosen: p.tab === modelData
-                    Keys.onLeftPressed: p.select(index - 1)
-                    Keys.onRightPressed: p.select(index + 1)
-                    onChose: p.tab = modelData
-                }
-            }
+            model: p.tabs
+            current: p.tab
+            label: id => I18n.tr("mod-screentime.ui.tab." + id)
+            onPicked: id => p.tab = id
         }
 
         // ---- Day.

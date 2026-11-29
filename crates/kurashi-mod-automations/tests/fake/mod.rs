@@ -2,73 +2,34 @@
 //! catalogue's classes, the notification server, the settings and tokio's paused clock.
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset};
-use kurashi_mod_api::{ActionError, BoxFuture, JobCtx, ReachClass, Reachable, Settings, Values};
+use kurashi_mod_api::{
+    ActionError, BoxFuture, Hooks, JobCtx, ReachClass, Reachable, Settings, Values,
+};
 use kurashi_mod_automations::doc;
 use kurashi_mod_automations::engine::{self, Now, Reacher, Shared};
+use kurashi_mod_kit::clock::Clock;
 use kurashi_mod_kit::notify::Recorder;
 use kurashi_mod_kit::texts::Texts;
+use kurashi_testkit::mods::Shell;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-type Handler = Box<dyn Fn(&Fake, &Value) + Send + Sync>;
+/// The shell (the mods' harness, I626): documents the tests set, actions they answer (each recorded).
+pub type Fake = Shell;
 
-/// Documents the tests set, actions they answer (each recorded), and the catalogue's classes.
-#[derive(Default)]
-pub struct Fake {
-    docs: Mutex<BTreeMap<String, watch::Sender<Value>>>,
-    calls: Mutex<Vec<(String, Value)>>,
-    handlers: Mutex<BTreeMap<String, Handler>>,
+/// The windows the tests open and close in `svc.workspaces`.
+pub trait Windows {
+    /// The windows of `svc.workspaces`: one output `DP-1` with workspace 1, plus `HDMI-A-1` with workspace 2 (shown).
+    fn windows(&self, list: Value);
+    fn open(&self, id: u64, app: &str);
+    fn close(&self, app: &str);
 }
 
-impl Fake {
-    /// The document's sender; a document nobody set yet reads `{available: false}` (its mod is off).
-    pub fn sender(&self, doc: &str) -> watch::Sender<Value> {
-        let mut docs = self.docs.lock().unwrap();
-        let tx = docs
-            .entry(doc.into())
-            .or_insert_with(|| watch::channel(json!({"available": false})).0);
-        tx.clone()
-    }
-
-    pub fn set(&self, doc: &str, v: Value) {
-        self.sender(doc).send_replace(v);
-    }
-
-    pub fn get(&self, doc: &str) -> Value {
-        self.sender(doc).borrow().clone()
-    }
-
-    /// How many feeds of `doc` are held (the engine's own and its forwarder's count as one each).
-    pub fn followers(&self, doc: &str) -> usize {
-        self.docs
-            .lock()
-            .unwrap()
-            .get(doc)
-            .map_or(0, watch::Sender::receiver_count)
-    }
-
-    pub fn calls(&self, action: &str) -> Vec<Value> {
-        let calls = self.calls.lock().unwrap();
-        calls
-            .iter()
-            .filter_map(|(a, v)| if a == action { Some(v.clone()) } else { None })
-            .collect()
-    }
-
-    pub fn on(&self, action: &str, f: impl Fn(&Fake, &Value) + Send + Sync + 'static) {
-        self.handlers
-            .lock()
-            .unwrap()
-            .insert(action.into(), Box::new(f));
-    }
-
-    /// The windows of `svc.workspaces`: one output `DP-1` with workspace 1, plus `HDMI-A-1` with workspace 2 (shown).
-    pub fn windows(&self, list: Value) {
+impl Windows for Shell {
+    fn windows(&self, list: Value) {
         self.set(
             "svc.workspaces",
             json!({
@@ -79,7 +40,7 @@ impl Fake {
         );
     }
 
-    pub fn open(&self, id: u64, app: &str) {
+    fn open(&self, id: u64, app: &str) {
         let mut ws = self.get("svc.workspaces");
         ws["windows"].as_array_mut().unwrap().push(
             json!({"id": id, "app_id": app, "workspace": 1, "output": "DP-1", "focused": false}),
@@ -87,7 +48,7 @@ impl Fake {
         self.set("svc.workspaces", ws);
     }
 
-    pub fn close(&self, app: &str) {
+    fn close(&self, app: &str) {
         let mut ws = self.get("svc.workspaces");
         ws["windows"]
             .as_array_mut()
@@ -111,19 +72,11 @@ const CATALOGUE: &[(&str, ReachClass)] = &[
 
 impl Reacher for Reach {
     fn follow(&self, doc: &str) -> watch::Receiver<Value> {
-        self.0.sender(doc).subscribe()
+        Hooks::follow(&*self.0, doc)
     }
 
     fn call(&self, action: &str, args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
-        self.0
-            .calls
-            .lock()
-            .unwrap()
-            .push((action.into(), args.clone()));
-        if let Some(h) = self.0.handlers.lock().unwrap().get(action) {
-            h(&self.0, &args);
-        }
-        Box::pin(async { Ok(None) })
+        Hooks::call(&*self.0, action, args)
     }
 
     fn catalogue(&self) -> Vec<Reachable> {
@@ -151,13 +104,10 @@ pub struct Rig {
     pub store: std::path::PathBuf,
 }
 
-/// A clock that starts at `at` and runs with tokio's (paused) time.
+/// A clock that starts at `at` and runs with tokio's (paused) time (the kit's, I653).
 pub fn clock(at: &str) -> Now {
-    let base = DateTime::parse_from_rfc3339(at).unwrap();
-    let start = tokio::time::Instant::now();
-    Arc::new(move || -> DateTime<FixedOffset> {
-        base + chrono::Duration::from_std(start.elapsed()).unwrap()
-    })
+    let clock = Clock::starting(at);
+    Arc::new(move || clock.now())
 }
 
 pub fn rule(id: &str, when: &str, then: &str) -> Value {

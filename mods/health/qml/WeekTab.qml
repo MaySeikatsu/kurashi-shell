@@ -287,7 +287,7 @@ Column {
         Row {
             width: parent.width
             spacing: Theme.gap
-            Field {
+            TextField {
                 id: field
                 width: parent.width - askButton.width - Theme.gap
                 a11y: wk.tr("mod-health.action.ask")

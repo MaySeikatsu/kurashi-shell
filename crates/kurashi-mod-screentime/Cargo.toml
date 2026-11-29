@@ -16,11 +16,9 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
-# The shipped manifest, read and checked by the daemon's own validator: the tests enable the mod with its provides and uses.
-kurashi-mods = { path = "../kurashi-mods" }
-semver = "1"
 
 [lints]
 workspace = true

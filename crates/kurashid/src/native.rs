@@ -21,7 +21,6 @@ use kurashi_mod_api::{
     ActiveFn, Choice, ChoicesFn, FaceUpdate, Forced, Hooks, JobCtx, JobFn, ModCtx, ModError,
     NativeMod, Publish, Registration, ServiceFn, Settings, SettingsError, Values,
 };
-use kurashi_mods::contract::{BASE_ACTIONS, BASE_DOCS};
 use kurashi_mods::{
     Manifest, ModEntry, ModState, Provide, Registry, SettingType, SettingValue, Tier, UseKind,
 };
@@ -906,19 +905,15 @@ impl Native {
             values: watch::channel(values).0,
             forced: watch::channel(forced_of(store, &keys)).0,
         });
-        let mut provides: Vec<String> = manifest.provides.iter().map(ToString::to_string).collect();
-        let mut capabilities = manifest.capabilities.clone();
         // K155 (W93): `[[host]]` declares the program: it stands for `host:<name>` (and the job that keeps a program
         // started with the mod running), and a file in the mod's own `bin/` needs no `exec:` capability.
+        let provides = manifest.ctx_provides();
+        let mut capabilities = manifest.capabilities.clone();
         let bin_dir = reg
             .get(module.id())
             .map(|e| e.dir.join("bin"))
             .unwrap_or_default();
         for h in &manifest.hosts {
-            provides.push(format!("host:{}", h.name));
-            if h.start == kurashi_mods::HostStart::Enabled {
-                provides.push(format!("job:host-{}", h.name));
-            }
             if hosts::is_executable(&bin_dir.join(&h.exec)) {
                 capabilities.push(format!("exec:{}", h.exec));
             }
@@ -941,25 +936,7 @@ impl Native {
         if let Some(missing) = self.missing_use(&manifest.contract) {
             return Err(ModError::MissingUse(missing));
         }
-        let uses: Vec<String> = manifest
-            .contract
-            .uses
-            .iter()
-            .filter_map(|u| {
-                let kind = match u.kind {
-                    UseKind::Doc => "doc",
-                    UseKind::Action => "action",
-                    UseKind::Intent => return None,
-                };
-                Some(format!(
-                    "{kind}:{}{}",
-                    u.id,
-                    if u.optional { "?" } else { "" }
-                ))
-            })
-            .chain(BASE_DOCS.iter().map(|d| format!("doc:{d}")))
-            .chain(BASE_ACTIONS.iter().map(|a| format!("action:{a}")))
-            .collect();
+        let uses = manifest.contract.ctx_uses();
         let mut ctx = ModCtx::new(&provides, settings.settings(), link.clone())
             .with_uses(&uses)
             .with_capabilities(&capabilities)

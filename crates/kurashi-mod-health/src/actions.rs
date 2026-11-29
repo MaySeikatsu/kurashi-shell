@@ -3,9 +3,8 @@
 
 use std::sync::Arc;
 
-use kurashi_mod_api::{
-    ActionError, Call, Follow, LauncherRow, ModCtx, ModError, Settings, SettingsWriter,
-};
+use kurashi_mod_api::{ActionError, Call, Follow, LauncherRow, ModCtx, ModError, SettingsWriter};
+use kurashi_mod_kit::serve::Actions;
 use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
 
@@ -91,20 +90,12 @@ pub fn ask_prompt(doc: &Value, question: &str) -> String {
 }
 
 pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Arc<Uses>) -> Result<(), ModError> {
-    let settings = ctx.settings().clone();
+    let mut acts = Actions::new(ctx, shared, &uses, Cfg::read);
     macro_rules! act {
         ($id:literal, $label:literal, |$s:ident, $cfg:ident, $args:ident, $uses:ident| $body:expr) => {{
-            let s = shared.clone();
-            let settings: Settings = settings.clone();
-            let uses = uses.clone();
-            ctx.action($id, $label, move |$args: Value| {
-                let $s = s.clone();
-                let $cfg = Cfg::read(&settings);
-                let $uses = uses.clone();
-                async move {
-                    let _ = &$uses;
-                    $body
-                }
+            acts.on_as($id, $label, |$s, $cfg, $uses, $args: Value| async move {
+                let _ = &$uses;
+                $body
             })?;
         }};
     }

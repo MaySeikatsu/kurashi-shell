@@ -104,14 +104,14 @@ FocusScope {
                 visible: rv.ready && rv.st === "idle" && !rv.compact
                 width: parent.width
                 spacing: Theme.xs + 2
-                Pick {
+                Pill {
                     text: rv.tr("mod-anki.deck.all")
                     on: (rv.d.deck || "") === ""
                     onPicked: rv.act("anki.deck", { deck: "" })
                 }
                 Repeater {
                     model: (rv.d.decks || []).filter(function (x) { return x.depth === 0 || x.new + x.learn + x.review > 0 }).slice(0, 8)
-                    Pick {
+                    Pill {
                         required property var modelData
                         text: modelData.depth > 0 ? "› " + modelData.short : modelData.name
                         count: modelData.new + modelData.learn + modelData.review

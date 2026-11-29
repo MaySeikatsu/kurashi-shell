@@ -11,7 +11,7 @@ use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
 use tokio::sync::{Notify, watch};
 
-use crate::clock::Clock;
+use crate::Clock;
 use crate::count::{Counter, Credit, Marks, Scene};
 use crate::model::Day;
 use crate::settings::Cfg;

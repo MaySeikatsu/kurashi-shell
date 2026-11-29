@@ -68,7 +68,7 @@ Column {
         spacing: Theme.xs + 2
         Repeater {
             model: (ad.doc.decks || []).filter(function (d) { return d.name !== "Default" || d.cards > 0 })
-            Pick {
+            Pill {
                 required property var modelData
                 text: modelData.depth > 0 ? "› " + modelData.short : modelData.name
                 on: ad.deck === modelData.name
@@ -82,7 +82,7 @@ Column {
         spacing: Theme.xs + 2
         Repeater {
             model: ad.models
-            Pick {
+            Pill {
                 required property var modelData
                 text: modelData.name
                 on: ad.model === modelData.name

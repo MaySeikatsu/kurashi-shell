@@ -4,17 +4,11 @@
 
 mod common;
 
-use common::{pass, settle, shell, start};
+use common::{Desk, pass, settle, shell, start};
 use kurashi_mod_api::Values;
 use kurashi_mod_screentime::Clock;
-use serde_json::{Value, json};
-
-fn values(pairs: &[(&str, Value)]) -> Values {
-    pairs
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.clone()))
-        .collect()
-}
+use kurashi_testkit::mods::values;
+use serde_json::json;
 
 #[tokio::test(start_paused = true)]
 async fn focus_idle_and_the_lock_are_counted_to_the_second_split_at_the_hour() {
@@ -99,13 +93,13 @@ async fn kept_awake_is_said_apart_a_suspend_counts_nothing_and_idle_off_is_noted
     assert_eq!(d["today"]["awake_ms"], 600_000);
     assert_eq!(d["awake"], false);
     assert_eq!(d["notes"], json!([]));
-    r.fake.doc(
+    r.fake.set(
         "svc.idle",
         json!({"enabled": false, "stage": "active", "inhibitors": []}),
     );
     settle().await;
     assert_eq!(r.doc()["notes"], json!(["idle_off"]));
-    r.fake.doc("svc.workspaces", json!({"available": false}));
+    r.fake.set("svc.workspaces", json!({"available": false}));
     settle().await;
     assert_eq!(r.doc()["notes"], json!(["idle_off", "apps_unknown"]));
 }
@@ -299,7 +293,7 @@ async fn the_actions_open_the_panel_browse_the_days_and_weeks_and_write_limits()
     assert_eq!(r.doc()["view"]["seq"], 1);
     // Open already: the panel turns to the tab asked for and stays open.
     r.fake
-        .doc("runtime.ui", json!({"panel": "mod:screentime:screentime"}));
+        .set("runtime.ui", json!({"panel": "mod:screentime:screentime"}));
     r.act("screentime.show", json!({"tab": "day"}))
         .await
         .unwrap();
@@ -343,10 +337,10 @@ async fn the_actions_open_the_panel_browse_the_days_and_weeks_and_write_limits()
         .await
         .unwrap();
     assert_eq!(
-        r.fake.calls("setting limits"),
+        r.fake.written("limits"),
         [json!([{"app": "firefox", "minutes": 90}])]
     );
-    assert_eq!(r.fake.calls("setting daily_limit"), [json!(180)]);
+    assert_eq!(r.fake.written("daily_limit"), [json!(180)]);
     let d = r.doc();
     assert!(d["uptime"]["boot_ms"].as_i64() < d["uptime"]["session_ms"].as_i64());
     assert!(d["uptime"]["session_ms"].as_i64() < d["at_ms"].as_i64());

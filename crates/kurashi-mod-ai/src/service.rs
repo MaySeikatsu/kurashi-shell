@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kurashi_mod_api::{ActionError, Publish, Settings, SettingsWriter};
+use kurashi_mod_kit::serve::publish_new;
 use serde_json::{Map, Value, json};
 use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
@@ -946,11 +947,7 @@ pub async fn run(shared: Arc<Shared>, publish: Publish, mut settings: Settings) 
     let mut rx = e.state.subscribe();
     let mut last = Value::Null;
     loop {
-        let d = doc(&rx.borrow_and_update(), &settings);
-        if d != last {
-            publish(d.clone());
-            last = d;
-        }
+        publish_new(&publish, &mut last, doc(&rx.borrow_and_update(), &settings));
         tokio::select! {
             r = rx.changed() => if r.is_err() { return },
             alive = settings.changed() => if !alive { return },

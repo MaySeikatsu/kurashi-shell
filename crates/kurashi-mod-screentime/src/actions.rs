@@ -4,10 +4,9 @@
 
 use std::sync::Arc;
 
-use kurashi_mod_api::{
-    ActionError, Call, Follow, LauncherRow, ModCtx, ModError, Settings, SettingsWriter,
-};
+use kurashi_mod_api::{ActionError, Call, Follow, LauncherRow, ModCtx, ModError, SettingsWriter};
 use kurashi_mod_kit::history::{downloads, make_private_dir, write_private};
+use kurashi_mod_kit::serve::Actions;
 use kurashi_mod_kit::texts::Texts;
 use serde_json::{Value, json};
 
@@ -48,7 +47,7 @@ fn flip(args: &Value, now: bool) -> bool {
 }
 
 /// The record as CSV, one line per figure: `date,item,value` (seconds, counts, local times; `app:<id>` per app).
-pub fn csv(days: &[&Day], clock: &crate::clock::Clock) -> String {
+pub fn csv(days: &[&Day], clock: &crate::Clock) -> String {
     let mut out = String::from("date,item,value\n");
     let hm = |ms: Option<i64>| {
         ms.map(|m| {
@@ -224,12 +223,10 @@ async fn handle(s: Arc<Shared>, cfg: Cfg, u: Arc<Uses>, id: &'static str, a: Val
 }
 
 pub fn register(ctx: &mut ModCtx, shared: &Arc<Shared>, uses: Uses) -> Result<(), ModError> {
-    let uses = Arc::new(uses);
-    let settings: Settings = ctx.settings().clone();
+    let mut acts = Actions::new(ctx, shared, &Arc::new(uses), Cfg::read);
     for (id, label) in ACTIONS {
-        let (s, settings, uses) = (shared.clone(), settings.clone(), uses.clone());
-        ctx.action(id, label, move |args: Value| {
-            handle(s.clone(), Cfg::read(&settings), uses.clone(), id, args)
+        acts.on_as(id, label, move |s, cfg, uses, args| {
+            handle(s, cfg, uses, id, args)
         })?;
     }
     Ok(())

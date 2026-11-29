@@ -12,41 +12,21 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 . "$ROOT/frontend/test-lib.sh"
+TEST=test-automations
 NAME=${1:-w105-automations}
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/mods/automations/shots
 CARD_GEOM=${CARD_GEOM:-"900,120 760x900"}
-FAILS=0 CHECKS=0 PIDS=()
 mkdir -p "$OUT"
-die() { echo "test-automations: $*" >&2; exit 1; }
-# A check: its outcome (1 or 0, from `holds`) and what it says.
-ok() {
-  CHECKS=$((CHECKS + 1))
-  [ "$1" = 1 ] && { echo "ok: $2"; return; }
-  echo "FAIL: $2"
-  FAILS=$((FAILS + 1))
-}
-holds() { if "$@"; then echo 1; else echo 0; fi; }
+
+# The sandbox from nothing (the saved truths and the log of an earlier run would set rules off at start), its own homes,
+# the binaries copied in: frontend/test-lib.sh's real shell (I646).
+real_sandbox "$NAME"
 stop_all() {
   swaymsg '[app_id="foot"] kill' >/dev/null 2>&1 || true
-  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
-  "$ROOT/tools/bench/sandbox.sh" stop "$NAME" >/dev/null || true
+  real_stop
 }
-
-# The sandbox, its own homes, the binaries copied in (a rebuild meanwhile does not change what runs).
-eval "$("$ROOT/tools/bench/sandbox.sh" start "$NAME")"
 trap stop_all EXIT
-R=$XDG_RUNTIME_DIR W=$XDG_RUNTIME_DIR/work
-# A fresh state: the saved truths and the log of an earlier run would set rules off at start.
-rm -rf "$R/xdg/state"
-export HOME=$R/home KURASHI_DATA_DIR=$ROOT XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state
-export XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache
-mkdir -p "$W" "$R/kurashi" "$HOME" "$XDG_CONFIG_HOME/kurashi" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
-cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
-rm -f "$R/kurashid.log" "$R/qs.log"
-wait_until 30 swaymsg -t get_outputs >/dev/null 2>&1 || die "the headless compositor does not answer (see $R/sway.log)"
-K() { timeout 15 "$W/kurashi" "$@"; }
-is() { tk_ipc "$1" | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if ($2) else 1)" 2>/dev/null; }
 rule_is() { is mod.automations "any(r.get('id') == '$1' and ($2) for r in d.get('rules', []))"; }
 logged() { is mod.automations "any(e.get('rule') == '$1' and e.get('outcome') == '$2' for e in d.get('log', []))"; }
 
@@ -68,12 +48,7 @@ then = "notify.dnd {\"on\":true}"
 else = "notify.dnd {\"on\":false}"
 ask = false
 TOML
-env LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
-  PULSE_SERVER="unix:$R/no-pulse/native" "$W/kurashid" >> "$R/kurashid.log" 2>&1 &
-PIDS+=($!)
-wait_until 15 K ping >/dev/null 2>&1 || die "kurashid did not come up (see $R/kurashid.log)"
-K act mod.enable '{"id": "automations"}' >/dev/null || die "mod.enable automations failed"
-wait_until 20 is mod.automations 'd.get("available") is True' || die "mod.automations is not served"
+real_daemon automations
 
 echo "-- 1. the rule is ready"
 ok "$(holds wait_until 10 rule_is foot-quiet 'r.get("state") == "ready" and r.get("truth") is False')" "ready: foot has no window, When is false"
@@ -81,12 +56,7 @@ ok "$(holds is mod.automations 'd.get("following") == ["svc.workspaces"]')" "Ma:
 ok "$(holds is svc.notifications 'd.get("dnd") is False')" "do-not-disturb is off before"
 
 # The frontend, for the panel and its warnings: started once the screen has its colour, judged by the log going quiet.
-swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
-since=$(log_size "$R/qs.log")
-shown=$(screen_hash)
-env -u KURASHI_SOCKET LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
-PIDS+=($!)
-wait_frontend "$R/qs.log" "$since" 20 0.6 "$shown" || die "the frontend did not load (see $R/qs.log)"
+real_frontend
 
 echo "-- 2. a window opens: the rule runs; it closes: When it ends runs"
 swaymsg exec 'foot --app-id foot sh -c "sleep 600"' >/dev/null
@@ -121,7 +91,6 @@ wait_settled 6 0.6 "$CARD_GEOM"
 grim "$OUT/suite-rules.png"
 # By keyboard alone (K171: the first rule row holds the keys when the panel opens): Space switches the rule off, Return
 # opens it in the editor (the large card, the name field holding the keys); the shot shows what the keys reached.
-key() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@" >> "$R/keys.log" 2>&1 || true; }
 key space
 ok "$(holds wait_until 5 rule_is a 'r.get("enabled") is False')" "keys: Space on the first rule switches it off"
 key return
@@ -132,10 +101,5 @@ key escape
 K act ui.close '{}' >/dev/null || true
 
 echo "-- 5. quiet logs"
-qml_warn=$(grep -c 'mods/automations' "$R/qs.log" 2>/dev/null || true)
-ok "$([ "${qml_warn:-0}" = 0 ] && echo 1 || echo 0)" "no QML warning from the mod (${qml_warn:-0}; see $R/qs.log)"
-ok "$(holds sh -c "! grep -q 'panicked' '$R/kurashid.log'")" "no panic in kurashid's log"
-
 [ "$FAILS" = 0 ] || dump
-echo "test-automations: $CHECKS checks, $FAILS failed"
-[ "$FAILS" = 0 ]
+real_verdict automations

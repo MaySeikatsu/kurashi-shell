@@ -14,12 +14,12 @@ use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 use tokio::sync::{Notify, watch};
 
+use crate::Clock;
 use crate::garmin::Garmin;
 use crate::history::{self, History};
 use crate::nudges::{Break, Memory, Scene};
 use crate::settings::Cfg;
 use crate::source;
-use crate::time::Clock;
 
 /// How many live beats the trace keeps (one a second).
 pub const BEATS: usize = 60;

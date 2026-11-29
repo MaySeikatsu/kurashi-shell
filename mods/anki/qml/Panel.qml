@@ -64,12 +64,6 @@ Item {
     }
     onViewChanged: follow()
     Component.onCompleted: follow()
-    function select(i) {
-        var n = (i + p.tabs.length) % p.tabs.length
-        p.tab = p.tabs[n]
-        var it = tabRep.itemAt(n)
-        if (it) it.forceActiveFocus()
-    }
 
     Column {
         id: body
@@ -120,24 +114,13 @@ Item {
             }
         }
 
-        // ---- The tabs, as pills: Tab reaches them, Left and Right move along, Return or Space opens one.
-        Row {
-            spacing: Theme.xs + 2
-            Repeater {
-                id: tabRep
-                model: p.tabs
-                Pick {
-                    required property var modelData
-                    required property int index
-                    text: p.tr("mod-anki.ui.tab." + modelData)
-                    count: modelData === "review" ? ((p.d.due || {}).total || 0) : -1
-                    on: p.tab === modelData
-                    Accessible.role: Accessible.PageTab
-                    Keys.onLeftPressed: p.select(index - 1)
-                    Keys.onRightPressed: p.select(index + 1)
-                    onPicked: p.tab = modelData
-                }
-            }
+        // ---- The tabs, as pills (the review's due count on its own): the kit's Tabs.
+        Tabs {
+            model: p.tabs
+            current: p.tab
+            label: id => p.tr("mod-anki.ui.tab." + id)
+            count: id => id === "review" ? ((p.d.due || {}).total || 0) : -1
+            onPicked: id => p.tab = id
         }
 
         Text {

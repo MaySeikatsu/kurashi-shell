@@ -6,8 +6,8 @@
 use chrono::NaiveDate;
 use kurashi_mod_api::BoxFuture;
 
+use crate::Clock;
 use crate::model::Day;
-use crate::time::Clock;
 
 /// The refusal of a part that is not built yet (live heart rate from a sensor; Shōjiki: it says so instead of showing
 /// nothing).

@@ -1,9 +1,12 @@
 //! Dev-only test helpers shared by the test suites (CLAUDE.md rule 10): a private `dbus-daemon` bus and
-//! scratch directories. Nothing here touches the user's session or system bus, and no shipped crate depends
+//! scratch directories; with the feature `mods`, the native mods' behaviour-test harness ([`mods`]). Nothing here touches the user's session or system bus, and no shipped crate depends
 //! on this one.
 //!
 //! The suites run the real `dbus-daemon` from `nix develop`, so names, signals and disconnects behave as on
 //! the session bus.
+
+#[cfg(feature = "mods")]
+pub mod mods;
 
 use std::io::{BufRead, BufReader};
 use std::path::Path;

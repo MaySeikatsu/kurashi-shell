@@ -5,15 +5,14 @@
 
 mod fake;
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use fake::{Fake, Launcher};
 use kurashi_mod_anki::launch::Launch;
 use kurashi_mod_anki::{AnkiMod, By, Cfg, Shared, Start};
-use kurashi_mod_api::{FaceUpdate, Hooks, ModCtx, NativeMod, Registration, Settings};
 use kurashi_mod_kit::secret::{MemoryKeyring, Secrets};
+use kurashi_testkit::mods::{enable, manifest};
 use serde_json::{Map, Value, json};
-use tokio::sync::watch;
 
 /// 2026-11-28 14:00 local-ish: the fake's "now" in seconds; the mod's clock in ms.
 const NOW_S: i64 = 1_795_870_800;
@@ -464,50 +463,8 @@ async fn the_launcher_finds_a_note_by_its_word_or_reading() {
 
 // ---- The registrations against the manifest.
 
-struct Quiet {
-    faces: Mutex<Vec<FaceUpdate>>,
-}
-
-impl Hooks for Quiet {
-    fn face(&self, _face: &str, update: FaceUpdate) {
-        self.faces.lock().unwrap().push(update);
-    }
-    fn choices_changed(&self, _source: &str) {}
-}
-
-fn manifest() -> String {
-    std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../mods/anki/mod.toml"
-    ))
-    .unwrap()
-}
-
-/// The manifest's top-level list `key`, one quoted item a line (the crate has no TOML reader of its own).
-fn list(text: &str, key: &str) -> Vec<String> {
-    let head = format!("\n{key} = [");
-    let Some(at) = text.find(&head) else {
-        return Vec::new();
-    };
-    let body = &text[at + head.len()..];
-    let body = &body[..body.find(']').unwrap_or(body.len())];
-    // Inside the brackets every second piece between quotes is an item.
-    body.split('"')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_string)
-        .collect()
-}
-
 #[tokio::test]
 async fn every_action_registered_is_declared_and_the_enable_is_accepted() {
-    let text = manifest();
-    let provides = list(&text, "provides");
-    // The daemon adds the base set every mod may use (`kurashi_mods::contract::BASE_ACTIONS`).
-    let mut uses = list(&text, "uses");
-    uses.push("action:mod.panel.open".into());
-    uses.push("doc:runtime.ui".into());
-    let caps = list(&text, "capabilities");
     let dir = tempfile::tempdir().unwrap();
     let fake = Fake::new(dir.path().to_path_buf(), "2026-11-28", NOW_S);
     let m = AnkiMod::with(
@@ -517,42 +474,26 @@ async fn every_action_registered_is_declared_and_the_enable_is_accepted() {
         Arc::new(|| NOW_S * 1000),
         dir.path().join("anki.json"),
     );
-    let feed = watch::channel(Default::default()).1;
-    let mut ctx = ModCtx::new(
-        &provides,
-        Settings::new(feed),
-        Arc::new(Quiet {
-            faces: Mutex::default(),
-        }),
-    )
-    .with_uses(&uses)
-    .with_capabilities(&caps);
-    m.enable(&mut ctx).unwrap();
-    let jobs = ctx.take_jobs();
-    assert_eq!(jobs.len(), 1);
-    let regs = ctx.finish().unwrap();
-    let declared: Vec<String> = text
-        .lines()
-        .filter_map(|l| {
-            l.strip_prefix("id = \"")
-                .and_then(|l| l.strip_suffix('"'))
-                .map(String::from)
-        })
+    // Enabled as the daemon enables it: the manifest's provides, uses and capabilities (the harness's, I626).
+    let e = enable(&m, Default::default());
+    assert_eq!(e.jobs.len(), 1);
+    let declared: Vec<String> = manifest("anki")
+        .contract
+        .actions
+        .iter()
+        .map(|a| a.id.clone())
         .collect();
-    let mut actions = 0;
-    for r in &regs {
-        if let Registration::Action { id, .. } = r {
-            actions += 1;
-            assert!(declared.contains(id), "{id} is declared in mod.toml");
-        }
+    let actions = e.actions();
+    for id in &actions {
+        assert!(declared.contains(id), "{id} is declared in mod.toml");
     }
     assert_eq!(
-        actions,
-        declared.len() - 1,
-        "every declared action is registered (the manifest's own id aside)"
+        actions.len(),
+        declared.len(),
+        "every declared action is registered"
     );
-    assert!(Registration::service(&regs, "anki").is_some());
-    assert!(Registration::service(&regs, "anki.review").is_some());
+    e.service("anki");
+    e.service("anki.review");
 }
 
 #[test]

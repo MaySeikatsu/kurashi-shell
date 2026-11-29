@@ -27,51 +27,56 @@ fn mod_over(dir: PathBuf) -> WeatherMod {
 async fn the_clock_aside_names_the_call_to_action_only_while_no_place_is_saved() {
     let on = enable(&mod_over(state_dir("slot-cycle", &[])), settings(&[]));
     assert_eq!(
-        on.recorder.slot_calls(),
+        slot_calls(&on),
         [NO_PLACE],
         "no place saved: the reason is sent at enable"
     );
 
-    call(&on.action("weather.place.add"), json!({"place": tokyo()}))
+    call(&on.handler("weather.place.add"), json!({"place": tokyo()}))
         .await
         .expect("saved");
     assert_eq!(
-        on.recorder.slot_calls(),
+        slot_calls(&on),
         [NO_PLACE, PLACE_SAVED],
         "a saved place takes the reason back"
     );
 
     // Moving the only place changes no order, so nothing is sent.
     call(
-        &on.action("weather.place.move"),
+        &on.handler("weather.place.move"),
         json!({"id": "1850147", "dir": "up"}),
     )
     .await
     .expect("answered");
     assert_eq!(
-        on.recorder.slot_calls().len(),
+        slot_calls(&on).len(),
         2,
         "a move that changes nothing sends nothing"
     );
 
     // Another place is saved, so removing the first leaves one and sends nothing.
-    call(&on.action("weather.place.add"), json!({"place": chicago()}))
-        .await
-        .expect("saved");
-    call(&on.action("weather.place.remove"), json!({"id": "1850147"}))
-        .await
-        .expect("removed");
-    assert_eq!(
-        on.recorder.slot_calls().len(),
-        2,
-        "one place is still saved"
-    );
+    call(
+        &on.handler("weather.place.add"),
+        json!({"place": chicago()}),
+    )
+    .await
+    .expect("saved");
+    call(
+        &on.handler("weather.place.remove"),
+        json!({"id": "1850147"}),
+    )
+    .await
+    .expect("removed");
+    assert_eq!(slot_calls(&on).len(), 2, "one place is still saved");
 
-    call(&on.action("weather.place.remove"), json!({"id": "4887398"}))
-        .await
-        .expect("removed");
+    call(
+        &on.handler("weather.place.remove"),
+        json!({"id": "4887398"}),
+    )
+    .await
+    .expect("removed");
     assert_eq!(
-        on.recorder.slot_calls(),
+        slot_calls(&on),
         [NO_PLACE, PLACE_SAVED, NO_PLACE],
         "the last place is gone: the call to action comes back"
     );
@@ -84,7 +89,7 @@ async fn a_place_saved_before_enable_needs_no_reason() {
         settings(&[]),
     );
     assert!(
-        on.recorder.slot_calls().is_empty(),
+        slot_calls(&on).is_empty(),
         "a saved place: nothing to say at enable"
     );
 }
@@ -97,24 +102,23 @@ async fn the_place_offered_to_the_shell_follows_the_saved_places_and_the_setting
     let place = on.location();
     assert_eq!(place(), None, "no place saved");
 
-    call(&on.action("weather.place.add"), json!({"place": tokyo()}))
+    call(&on.handler("weather.place.add"), json!({"place": tokyo()}))
         .await
         .expect("saved");
-    call(&on.action("weather.place.add"), json!({"place": chicago()}))
-        .await
-        .expect("saved");
-    assert_eq!(
-        *on.recorder.places.lock().unwrap(),
-        2,
-        "each change is said"
-    );
+    call(
+        &on.handler("weather.place.add"),
+        json!({"place": chicago()}),
+    )
+    .await
+    .expect("saved");
+    assert_eq!(on.shell.places(), 2, "each change is said");
     assert_eq!(
         place().map(|p| p.name),
         Some(tokyo().name),
         "the first saved"
     );
 
-    on.tx
+    on.values
         .send(settings(&[("place", json!(chicago().id))]))
         .unwrap();
     let p = place().expect("the place the setting names");

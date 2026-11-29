@@ -2,83 +2,13 @@
 //! the actions write, the service publishes, an edit made behind its back arrives through the watch, and the watch
 //! ends with the service (Ma).
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use kurashi_mod_api::{
-    ActionFn, FaceUpdate, Hooks, ModCtx, NativeMod, Registration, ServiceFn, Settings, Values,
-};
+use kurashi_mod_api::Values;
 use kurashi_mod_tasks::{Paths, TasksMod};
+use kurashi_testkit::mods::enable;
 use serde_json::{Value, json};
-use tokio::sync::watch;
-
-struct NoHooks;
-impl Hooks for NoHooks {
-    fn face(&self, _face: &str, _update: FaceUpdate) {}
-    fn choices_changed(&self, _source: &str) {}
-}
-
-struct Enabled {
-    regs: Vec<Registration>,
-    tx: watch::Sender<Values>,
-}
-
-impl Enabled {
-    fn service(&self) -> (Value, ServiceFn) {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Service { initial, run, .. } => Some((initial.clone(), run.clone())),
-                _ => None,
-            })
-            .expect("a service")
-    }
-    fn action(&self, id: &str) -> ActionFn {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("action {id}"))
-    }
-}
-
-fn enable(m: &TasksMod, values: Values) -> Enabled {
-    let provides: Vec<String> = [
-        "service:tasks",
-        "action:tasks.*",
-        "desk:tasks",
-        "desk:notes",
-    ]
-    .iter()
-    .map(|s| (*s).to_owned())
-    .collect();
-    let (tx, rx) = watch::channel(values);
-    let mut ctx = ModCtx::new(&provides, Settings::new(rx), Arc::new(NoHooks));
-    m.enable(&mut ctx).expect("enables");
-    Enabled {
-        regs: ctx.finish().expect("no refused registration"),
-        tx,
-    }
-}
-
-type Seen = Arc<Mutex<Vec<Value>>>;
-
-fn last(seen: &Seen) -> Value {
-    seen.lock().unwrap().last().cloned().unwrap_or(Value::Null)
-}
-
-async fn wait_for(seen: &Seen, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-    for _ in 0..100 {
-        let v = last(seen);
-        if ok(&v) {
-            return v;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("{what}: last document {}", last(seen));
-}
 
 fn texts(d: &Value) -> Vec<String> {
     d["tasks"]
@@ -107,28 +37,24 @@ async fn add_toggle_external_edit_and_notes() {
     .into_iter()
     .collect();
     let e = enable(&m, values);
-    let (initial, run) = e.service();
+    let initial = e.initial("tasks");
     assert_eq!(initial["state"], "missing");
     assert_eq!(initial["notes"]["state"], "missing");
     let file = dir.path().join("vault/Tasks.md");
     assert_eq!(initial["file"], file.to_string_lossy().as_ref());
 
-    let seen: Seen = Arc::default();
-    let s2 = seen.clone();
-    let service = tokio::spawn(run(
-        Arc::new(move |v| s2.lock().unwrap().push(v)),
-        Settings::new(e.tx.subscribe()),
-    ));
-    wait_for(&seen, "first publish", |d| d["state"] == "missing").await;
+    let seen = e.subscribe("tasks");
+    seen.until("first publish", |d| d["state"] == "missing")
+        .await;
 
     // Two adds: the file and its folder are made.
-    let add = e.action("tasks.add");
+    let add = e.handler("tasks.add");
     let first = add(json!({"text": "Buy milk"}))
         .await
         .expect("add")
         .expect("reply");
     add(json!({"text": "  Call\nmum  "})).await.expect("add");
-    let d = wait_for(&seen, "two tasks", |d| d["open"] == 2).await;
+    let d = seen.until("two tasks", |d| d["open"] == 2).await;
     assert_eq!(d["state"], "ready");
     assert_eq!(texts(&d), ["Buy milk", "Call mum"]);
     assert_eq!(
@@ -137,13 +63,13 @@ async fn add_toggle_external_edit_and_notes() {
     );
 
     // Toggle: done today, kept in the list, struck through by the views.
-    let toggle = e.action("tasks.toggle");
+    let toggle = e.handler("tasks.toggle");
     let r = toggle(json!({"id": first["id"]}))
         .await
         .expect("toggle")
         .expect("reply");
     assert_eq!(r["done"], true);
-    let d = wait_for(&seen, "one done", |d| d["done"] == 1).await;
+    let d = seen.until("one done", |d| d["done"] == 1).await;
     assert_eq!(d["tasks"][0]["done"], true);
     assert!(
         std::fs::read_to_string(&file)
@@ -158,10 +84,11 @@ async fn add_toggle_external_edit_and_notes() {
         "# Inbox\n- [ ] Call mum\n- [ ] Water plants 📅 2026-10-21\n",
     )
     .unwrap();
-    let d = wait_for(&seen, "external edit", |d| {
-        texts(d).contains(&"Water plants".to_owned())
-    })
-    .await;
+    let d = seen
+        .until("external edit", |d| {
+            texts(d).contains(&"Water plants".to_owned())
+        })
+        .await;
     assert_eq!(d["tasks"][0]["id"], call_id);
     assert_eq!(d["tasks"][1]["due"], "2026-10-21");
     assert_eq!(d["tasks"][1]["section"], "Inbox");
@@ -179,34 +106,36 @@ async fn add_toggle_external_edit_and_notes() {
     );
 
     // Edit, remove, clear done.
-    let edit = e.action("tasks.edit");
+    let edit = e.handler("tasks.edit");
     let r = edit(json!({"id": call_id, "text": "Call mum back"}))
         .await
         .expect("edit")
         .expect("reply");
     assert_ne!(r["id"], call_id);
-    e.action("tasks.remove")(json!({"id": r["id"]}))
+    e.handler("tasks.remove")(json!({"id": r["id"]}))
         .await
         .expect("remove");
-    let d = wait_for(&seen, "removed", |d| d["open"] == 1).await;
+    let d = seen.until("removed", |d| d["open"] == 1).await;
     assert_eq!(texts(&d), ["Water plants"]);
     let water = d["tasks"][0]["id"].clone();
     toggle(json!({"id": water})).await.expect("toggle");
-    let r = e.action("tasks.clear_done")(json!({}))
+    let r = e.handler("tasks.clear_done")(json!({}))
         .await
         .expect("clear")
         .expect("reply");
     assert_eq!(r["removed"], 1);
-    let d = wait_for(&seen, "cleared", |d| d["open"] == 0 && d["done"] == 0).await;
+    let d = seen
+        .until("cleared", |d| d["open"] == 0 && d["done"] == 0)
+        .await;
     assert_eq!(d["state"], "ready");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "# Inbox\n");
 
     // The note: written whole, published as LF.
-    let notes = e.action("tasks.notes.set");
+    let notes = e.handler("tasks.notes.set");
     notes(json!({"text": "# Groceries\nmilk\n"}))
         .await
         .expect("notes");
-    let d = wait_for(&seen, "note", |d| d["notes"]["state"] == "ready").await;
+    let d = seen.until("note", |d| d["notes"]["state"] == "ready").await;
     assert_eq!(d["notes"]["text"], "# Groceries\nmilk\n");
     let note_file = dir.path().join("data/kurashi/notes.md");
     assert_eq!(
@@ -215,27 +144,28 @@ async fn add_toggle_external_edit_and_notes() {
     );
 
     // `> note <text>`: one more line at the end, the rest untouched.
-    e.action("tasks.notes.add")(json!({"text": "eggs"}))
+    e.handler("tasks.notes.add")(json!({"text": "eggs"}))
         .await
         .expect("notes.add");
-    let d = wait_for(&seen, "note line", |d| {
-        d["notes"]["text"] == "# Groceries\nmilk\neggs\n"
-    })
-    .await;
+    let d = seen
+        .until("note line", |d| {
+            d["notes"]["text"] == "# Groceries\nmilk\neggs\n"
+        })
+        .await;
     assert_eq!(d["notes"]["state"], "ready");
     assert!(
-        e.action("tasks.notes.add")(json!({"text": "  "}))
+        e.handler("tasks.notes.add")(json!({"text": "  "}))
             .await
             .is_err(),
         "an empty line is refused"
     );
 
     // The settings feed ends (the mod is disabled): the service ends with its watch.
-    drop(e.tx);
-    tokio::time::timeout(Duration::from_secs(2), service)
-        .await
-        .expect("the service ends with its settings feed")
-        .expect("no panic");
+    drop(e.values);
+    assert!(
+        seen.ends_within(Duration::from_secs(2)).await,
+        "the service ends with its settings feed"
+    );
 }
 
 #[cfg(unix)]
@@ -255,10 +185,10 @@ async fn read_only_refuses_writes() {
         .into_iter()
         .collect();
     let e = enable(&m, values);
-    let (initial, _) = e.service();
+    let initial = e.initial("tasks");
     assert_eq!(initial["state"], "ready");
     assert_eq!(initial["reason"], "mod-tasks.read_only");
-    let err = e.action("tasks.add")(json!({"text": "b"}))
+    let err = e.handler("tasks.add")(json!({"text": "b"}))
         .await
         .unwrap_err();
     assert_eq!(

@@ -8,7 +8,6 @@
 //! launcher provider.
 
 pub mod actions;
-pub mod clock;
 pub mod count;
 pub mod doc;
 pub mod job;
@@ -28,7 +27,7 @@ use kurashi_mod_kit::notify::{DbusNotifier, Notifier};
 use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 
-pub use clock::Clock;
+pub use kurashi_mod_kit::clock::Clock;
 pub use settings::Cfg;
 pub use shared::Shared;
 
