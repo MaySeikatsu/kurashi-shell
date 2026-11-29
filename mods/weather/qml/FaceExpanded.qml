@@ -26,15 +26,25 @@ FaceBase {
         id: col
         anchors.centerIn: parent
         spacing: Theme.gap
-        Text {
+        Row {
             visible: f.rs !== null
-            text: f.rs
-                ? "☂ " + W.fill(I18n.tr("mod-weather.rain_in"), { min: f.rs.in_min })
-                    + " · " + I18n.tr("mod-weather.rain_intensity." + W.intensityKey(f.rs.intensity))
-                : ""
-            color: Theme.fg
-            font.pixelSize: Theme.fsTitle
-            font.family: Theme.fam(text, Theme.families)
+            spacing: Theme.gap
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "umbrella"
+                glyph: "☂"
+                filled: true
+                size: Theme.fsTitle + 4
+                color: Theme.dataColor(1)
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: f.rs
+                    ? W.fill(I18n.tr("mod-weather.rain_in"), { min: f.rs.in_min })
+                        + " · " + I18n.tr("mod-weather.rain_intensity." + W.intensityKey(f.rs.intensity))
+                    : ""
+                font.pixelSize: Theme.fsTitle
+            }
         }
         Text {
             visible: f.rs !== null && f.d.place !== undefined

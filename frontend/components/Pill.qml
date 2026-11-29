@@ -4,17 +4,19 @@ import "../core"
 // Pill (qs.kit, I631): a pill to pick one of a few — a deck, a note type, a tab of a row (Tabs) — its words, lit while
 // chosen (`on`), with a count beside them (`count`, -1: none; above 0 in a data colour). Tab reaches it, Return, Enter or
 // Space picks it; Left and Right are the row's (its owner moves the focus). A screen reader hears a radio button with its
-// state (a tab row makes it a page tab).
+// state (a tab row makes it a page tab). `toggle` (W110: the clock card's day-mark switches) makes it an on/off chip: a
+// screen reader hears a check box, `on` its state.
 Item {
     id: p
     property string text: ""
     property bool on: false
     property int count: -1
+    property bool toggle: false
     signal picked()
     implicitWidth: row.implicitWidth + 2 * Theme.pad
     implicitHeight: Math.round(Theme.controlH * 0.85)
     activeFocusOnTab: true
-    Accessible.role: Accessible.RadioButton
+    Accessible.role: p.toggle ? Accessible.CheckBox : Accessible.RadioButton
     Accessible.name: p.count >= 0 ? p.text + ", " + p.count : p.text
     Accessible.checked: p.on
     Accessible.selected: p.on

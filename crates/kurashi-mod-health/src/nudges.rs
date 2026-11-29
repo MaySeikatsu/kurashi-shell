@@ -228,9 +228,35 @@ pub fn next_free(busy: &[(i64, i64)], now: i64, need_ms: i64, day_end: i64) -> O
     (t + need_ms <= day_end).then_some(t)
 }
 
+/// I654 (W110, docs/ux/time-and-weather.md "The family"): whether the timer runs a Pomodoro break now — a timer of the
+/// `mod.timer` document (`uses = ["doc:mod.timer?"]`) in a short or long break, running. Such a break is the break this
+/// mod asks for: the watch counts it as taken, so no reminder comes on top of it and the cooldown starts again.
+pub fn pomodoro_break(timer_doc: &serde_json::Value) -> bool {
+    timer_doc["timers"].as_array().is_some_and(|l| {
+        l.iter().any(|t| {
+            t["state"] == "running"
+                && matches!(t["phase"].as_str(), Some("short_break" | "long_break"))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_running_pomodoro_break_counts_as_a_break() {
+        use serde_json::json;
+        let running = |phase: &str| json!({"timers": [{"kind": "pomodoro", "state": "running", "phase": phase}]});
+        assert!(pomodoro_break(&running("short_break")));
+        assert!(pomodoro_break(&running("long_break")));
+        assert!(!pomodoro_break(&running("focus")));
+        assert!(!pomodoro_break(
+            &json!({"timers": [{"kind": "pomodoro", "state": "paused", "phase": "short_break"}]})
+        ));
+        assert!(!pomodoro_break(&json!({"available": false})));
+        assert!(!pomodoro_break(&serde_json::Value::Null));
+    }
 
     fn cfg() -> Cfg {
         Cfg {

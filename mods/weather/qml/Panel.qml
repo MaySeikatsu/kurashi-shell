@@ -3,12 +3,15 @@ import qs.core
 import qs.components
 import "Weather.js" as W
 
-// Panel of the weather mod (docs/ux/weather.md, Design). The Stage card hosts it and draws the frame, so the
-// panel draws none of its own: the header (place, age, refresh, places, settings), the states when there is no
-// forecast to show, the hero, the chips with data only, the hourly strip, seven days on one shared scale, the sun
-// row and the credit. The places mode searches the geocoder in the UI language, previews a result before it is
-// saved, and moves and removes saved places; the top one is the default unless Settings names another. Every value
-// is the daemon's; this file only maps and lays out.
+// Panel of the weather mod (docs/ux/weather.md "Design", redesigned in W110). The Stage card hosts it and draws the
+// frame, so the panel draws none of its own. One hero, the rest quiet: the header (the place, the data's age only when it
+// matters, refresh, places, settings) → the hero (the sky's icon, the temperature large, the condition, feels-like and
+// today's high and low) → an alert line only when rain is near or a storm is ahead → the hours as one readable row
+// (temperature and the chance of rain together, whole columns, scrolling) → the days on the week's one scale → the quiet
+// facts (wind, humidity, UV, the sun) → the credit. When there is no forecast to show, the state is said in words with
+// its one step (no place, loading, offline, too old). The places mode searches the geocoder in the UI language,
+// previews a result before it is saved, and moves and removes saved places. Every value is the daemon's; this file maps
+// and lays out.
 Item {
     // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
     required property var store
@@ -22,9 +25,11 @@ Item {
 
     // The Stage card's outer width this panel asks for (contract row 66, I53: 360 to 720 px, and the output's
     // width). The card gives the panel its content width (the card less its margins); the panel lays out to it.
-    property int cardWidth: 400
+    property int cardWidth: hasNow && mode === "weather" ? 660 : 420
     width: parent.width
     implicitHeight: body.implicitHeight
+    // (K171) the keys go to the hourly strip when the card opens on the forecast, to the search field in the places mode.
+    readonly property Item focusTarget: p.mode === "places" ? searchField : null
 
     readonly property var d: Store.docs["mod.weather"] || ({})
     readonly property bool loaded: Store.docs["mod.weather"] !== undefined
@@ -35,47 +40,38 @@ Item {
     readonly property bool hasNow: ok && d.now !== undefined
     readonly property string tier: d.tier || ""
     readonly property bool veryStale: ok && tier === "very_stale"
-    readonly property bool dim: tier === "stale" || veryStale
+    readonly property bool stale: tier === "stale"
+    readonly property bool dim: stale || veryStale
     readonly property string locale: (Store.docs["i18n"] && Store.docs["i18n"].locale) || "en"
     readonly property var hours: d.hours || []
     readonly property var days: d.days || []
     readonly property var saved: d.places || []
     readonly property string unitTemp: I18n.tr("mod-weather.unit.temp." + (d.units || "metric"))
     readonly property string unitWind: I18n.tr("mod-weather.unit.wind." + (d.units || "metric"))
-    readonly property real scaleLo: days.length ? Math.min.apply(null, days.map(function (x) { return x.min })) : 0
-    readonly property real scaleHi: days.length ? Math.max.apply(null, days.map(function (x) { return x.max })) : 1
-    // The chance of rain in the next three hours: the highest of them, when the daemon sent any.
-    readonly property var rain3: {
-        var m = null
-        for (var i = 0; i < Math.min(3, hours.length); i++) {
-            var v = hours[i].pop
-            if (W.has(v) && (m === null || v > m)) m = v
-        }
-        return m
-    }
+    readonly property bool wide: width >= 560
     readonly property string ageText: p.ageOf(d.age_s)
+    // The header's second line: the age, said only when it matters — aging or stale data, or a failed fetch (fresh data
+    // needs no "updated just now"; the peek and the accessible name say it).
     readonly property string subText: {
-        var parts = []
-        if (d.updated_local) {
-            parts.push(p.tier === "stale"
-                ? I18n.tr("mod-weather.tier.stale") + " · " + p.ageText
-                : W.fill(I18n.tr("mod-weather.updated"), { age: p.ageText }))
-        }
-        return parts.join(" · ")
+        if (!p.ok || !d.updated_local) return ""
+        if (p.stale) return I18n.tr("mod-weather.tier.stale") + " · " + W.fill(I18n.tr("mod-weather.updated"), { age: p.ageText })
+        if (p.tier === "aging" || d.reason !== undefined) return W.fill(I18n.tr("mod-weather.updated"), { age: p.ageText })
+        return ""
     }
     readonly property string hiLo: days.length
         ? W.fill(I18n.tr("mod-weather.high_low"), { max: W.deg(days[0].max), min: W.deg(days[0].min) })
         : ""
-    readonly property string sunText: {
-        var s = d.sun
-        if (!s) return ""
-        if (s.polar === "day") return I18n.tr("mod-weather.sun.polar_day")
-        if (s.polar === "night") return I18n.tr("mod-weather.sun.polar_night")
-        var parts = []
-        if (s.sunrise) parts.push(W.fill(I18n.tr("mod-weather.sun.rise"), { time: W.hm(s.sunrise) }))
-        if (s.sunset) parts.push(W.fill(I18n.tr("mod-weather.sun.set"), { time: W.hm(s.sunset) }))
-        return parts.join(" · ")
+    // The alert line: rain within the hour (the nowcast), else a thunderstorm in the next three hours. Nothing otherwise.
+    readonly property var storm: hasNow ? W.stormAhead(hours, 4) : null
+    readonly property string alertText: {
+        if (!hasNow || veryStale) return ""
+        if (d.rain_soon) return W.fill(I18n.tr("mod-weather.rain_in"), { min: d.rain_soon.in_min }) + " · "
+            + I18n.tr("mod-weather.rain_intensity." + W.intensityKey(d.rain_soon.intensity))
+        if (storm) return W.fill(I18n.tr("mod-weather.sky.storm"), { time: W.hm(storm.t) })
+        return ""
     }
+    readonly property string sunrise: d.sun && d.sun.sunrise ? W.hm(d.sun.sunrise) : ""
+    readonly property string sunset: d.sun && d.sun.sunset ? W.hm(d.sun.sunset) : ""
 
     // Places mode state: the last search, the chosen result, and what the last action answered.
     property string mode: "weather"
@@ -90,18 +86,6 @@ Item {
 
     Accessible.role: Accessible.Pane
     Accessible.name: I18n.tr("mod-weather.title")
-
-    function css(c) {
-        return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + c.a + ")"
-    }
-
-    // Short weekday of a local date, in the UI locale (Qt weekdays run Monday = 1 to Sunday = 7).
-    function dayLabel(iso) {
-        var t = W.ymd(iso)
-        if (!t) return ""
-        var dow = new Date(t[0], t[1] - 1, t[2]).getDay()
-        return Qt.locale(p.locale).dayName(dow === 0 ? 7 : dow, Locale.ShortFormat)
-    }
 
     // A place as the user reads it: "Tokyo, JP".
     function labelOf(pl) {
@@ -136,10 +120,6 @@ Item {
         Store.act("weather.refresh", {}, function (done, err) {
             if (done && done.data) p.waitS = done.data.started ? 0 : (done.data.retry_in_s || 0)
         })
-    }
-
-    function openSettings() {
-        Store.act("settings.open", { key: "mods.weather.place" })
     }
 
     function runSearch() {
@@ -219,17 +199,13 @@ Item {
         onTriggered: p.waitS = Math.max(0, p.waitS - 1)
     }
 
-    Connections {
-        target: p
-        function onHoursChanged() { trend.requestPaint() }
-    }
-
-    Column {
+    PanelColumn {
         id: body
         width: p.width
-        spacing: Theme.gap
+        ready: p.loaded
+        loadingWords: I18n.tr("mod-weather.loading")
 
-        // Header: the place and its age, then refresh, the places toggle and settings.
+        // Header: the place (and its age only when it matters), then refresh, the places toggle and settings.
         Item {
             id: header
             width: body.width
@@ -239,32 +215,22 @@ Item {
                 anchors.left: parent.left
                 anchors.right: buttons.left
                 anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                Text {
+                Label {
                     width: parent.width
-                    text: p.d.place ? p.d.place.name : I18n.tr("mod-weather.title")
                     elide: Text.ElideRight
-                    color: Theme.fg
                     font.pixelSize: Theme.fsTitle
-                    font.family: Theme.fam(text, Theme.families)
+                    font.weight: Theme.wMedium
+                    text: p.mode === "places" ? I18n.tr("mod-weather.places") : p.d.place ? p.d.place.name : I18n.tr("mod-weather.title")
                 }
-                Text {
+                Label {
                     width: parent.width
                     visible: text !== ""
-                    text: p.subText
                     elide: Text.ElideRight
-                    color: Theme.dim
+                    dim: true
                     font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
-                }
-                Text {
-                    width: parent.width
-                    visible: p.waitS > 0
-                    text: W.fill(I18n.tr("mod-weather.refresh_wait"), { n: p.waitS })
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
+                    text: p.mode !== "weather" ? "" : p.waitS > 0 ? W.fill(I18n.tr("mod-weather.refresh_wait"), { n: p.waitS }) : p.subText
                 }
             }
             Row {
@@ -273,406 +239,274 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.xs
                 IconButton {
+                    visible: p.mode === "weather" && p.hasPlace
+                    icon: "refresh"
                     glyph: "↻"
                     a11y: I18n.tr("mod-weather.refresh")
                     onClicked: p.refresh()
                 }
-                Button {
-                    label: p.mode === "places" ? I18n.tr("mod-weather.forecast") : I18n.tr("mod-weather.places")
+                IconButton {
+                    icon: p.mode === "places" ? "close" : "location_on"
+                    glyph: p.mode === "places" ? "✕" : "⌖"
+                    lit: p.mode === "places"
+                    a11y: p.mode === "places" ? I18n.tr("mod-weather.forecast") : I18n.tr("mod-weather.places")
                     onClicked: p.mode = p.mode === "places" ? "weather" : "places"
                 }
-                IconButton {
-                    glyph: "⚙"
-                    a11y: I18n.tr("mod-weather.settings")
-                    onClicked: p.openSettings()
-                }
+                SettingsLink { key: "mods.weather.place" }
             }
         }
 
         // The failure of the last fetch, beside the data it did not replace (offline, rate limit, server).
-        Text {
-            width: body.width
-            wrapMode: Text.WordWrap
+        Note {
             visible: p.mode === "weather" && p.ok && p.d.reason !== undefined
+            error: true
             text: p.d.reason !== undefined
                 ? I18n.tr(p.d.reason) + (p.d.next_try_s !== undefined
                     ? " · " + W.fill(I18n.tr("mod-weather.next_try"), { n: Math.max(1, Math.ceil(p.d.next_try_s / 60)) })
                     : "")
                 : ""
-            color: Theme.dim
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
         }
 
-        // No forecast to show: the state in words (Shōjiki), with the call to action where there is one.
+        // No forecast to show: the state in words (Shōjiki), a large quiet icon, and the call to action where there is one.
         Column {
             id: states
             width: body.width
             spacing: Theme.gap
             visible: p.mode === "weather" && !p.hasNow
-
-            Text {
+            Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: p.noPlace ? "location_on" : (p.d.reason === "mod-weather.error.offline" ? "cloud_off" : "cloud")
+                glyph: p.noPlace ? "⌖" : "☁"
+                size: Theme.fsDisplay * 2
+                color: Theme.dim
+            }
+            LoadingText {
                 width: parent.width
+                horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: !p.loaded ? I18n.tr("mod-weather.loading")
-                    : p.noPlace ? I18n.tr("mod-weather.no_location")
-                    : p.veryStale ? W.fill(I18n.tr("mod-weather.very_stale"), { time: W.hm(p.d.updated_local) })
-                    : I18n.tr(p.d.reason || "mod-weather.loading")
+                loading: !p.noPlace && !p.veryStale && (p.d.reason === undefined || p.d.reason === "mod-weather.loading")
                 color: p.noPlace ? Theme.fg : Theme.dim
                 font.pixelSize: p.noPlace ? Theme.fsTitle : Theme.fs
-                font.family: Theme.fam(text, Theme.families)
+                words: p.noPlace ? I18n.tr("mod-weather.no_location")
+                    : p.veryStale ? W.fill(I18n.tr("mod-weather.very_stale"), { time: W.hm(p.d.updated_local) })
+                    : I18n.tr(p.d.reason || "mod-weather.loading")
             }
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
+            Note {
                 visible: p.noPlace
+                horizontalAlignment: Text.AlignHCenter
                 text: I18n.tr("mod-weather.no_location.help")
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
             }
             // While data is shown, the failure and its next try are the header's line; without data they are here, once.
-            Text {
-                width: parent.width
+            Note {
                 visible: !p.ok && p.d.next_try_s !== undefined && !p.noPlace
+                horizontalAlignment: Text.AlignHCenter
                 text: p.d.next_try_s !== undefined
                     ? W.fill(I18n.tr("mod-weather.next_try"), { n: Math.max(1, Math.ceil(p.d.next_try_s / 60)) })
                     : ""
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
             }
-            Button {
+            Item {
                 visible: p.noPlace
-                label: I18n.tr("mod-weather.search.label")
-                primary: true
-                onClicked: p.mode = "places"
+                width: parent.width
+                height: setPlace.height
+                Button {
+                    id: setPlace
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    label: I18n.tr("mod-weather.search.label")
+                    primary: true
+                    onClicked: p.mode = "places"
+                }
             }
         }
 
-        // Hero: glyph, temperature, feels and the day's high and low. Stale values are dimmed (and the header says so).
+        // The forecast's blocks: the hero and its alert (A), the facts (B), the days (C) and the hours (D). In the bar's card
+        // (wide, two columns) A and B stand left of C, D under them across the card, so the whole forecast fits the card's
+        // height without scrolling; narrow (a sidebar) they stack A, D, C, B — now, the next hours, the week, the details.
+        Item {
+            id: blocks
+            width: body.width
+            visible: p.mode === "weather" && p.ok && !p.veryStale && p.hasNow
+            readonly property real colW: p.wide ? Math.floor((width - 2 * Theme.pad) / 2) : width
+            readonly property real aH: blockA.implicitHeight
+            readonly property real bH: facts.visible ? facts.implicitHeight : 0
+            readonly property real cH: dayList.visible ? dayList.implicitHeight : 0
+            readonly property real dH: hoursStrip.visible ? hoursStrip.implicitHeight : 0
+            readonly property real leftH: aH + (bH > 0 ? Theme.pad + bH : 0)
+            height: p.wide ? Math.max(leftH, cH) + (dH > 0 ? Theme.pad + dH : 0)
+                : aH + (dH > 0 ? Theme.pad + dH : 0) + (cH > 0 ? Theme.pad + cH : 0) + (bH > 0 ? Theme.pad + bH : 0)
+            opacity: p.dim ? Theme.staleOpacity : 1
+
+        Column {
+            id: blockA
+            width: blocks.colW
+            spacing: Theme.pad
         Row {
             id: hero
-            width: body.width
+            width: parent.width
             spacing: Theme.pad
-            visible: p.mode === "weather" && p.hasNow
-            opacity: p.dim ? Theme.staleOpacity : 1
-            Text {
-                text: p.hasNow ? W.glyph(p.now.code, p.now.is_day) : ""
-                color: Theme.fg
-                font.pixelSize: 44
-                font.family: Theme.fam(text, Theme.families)
+            Accessible.role: Accessible.StaticText
+            Accessible.name: p.hasNow ? W.fill(I18n.tr("mod-weather.a11y.widget"), {
+                place: p.d.place ? p.d.place.name : "", temp: W.num(p.now.temp) + p.unitTemp,
+                condition: I18n.tr("mod-weather.condition." + p.now.code), age: p.ageText }) : ""
+            Icon {
+                id: heroIcon
+                anchors.verticalCenter: parent.verticalCenter
+                name: p.hasNow ? W.icon(p.now.code, p.now.is_day) : ""
+                glyph: p.hasNow ? W.glyph(p.now.code, p.now.is_day) : ""
+                size: Theme.fsDisplay * 2 + 8
+                filled: true
+                color: Theme.secondary
+            }
+            Label {
+                id: heroTemp
+                anchors.verticalCenter: parent.verticalCenter
+                text: p.hasNow ? W.deg(p.now.temp) : ""
+                font.pixelSize: Theme.fsDisplay * 2 + 4
+                font.weight: Theme.wMedium
+                font.features: { "tnum": 1 }
             }
             Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: hero.width - heroIcon.width - heroTemp.width - 2 * Theme.pad
                 spacing: 2
-                Text {
-                    text: p.hasNow ? W.num(p.now.temp) + p.unitTemp : ""
-                    color: Theme.fg
-                    font.pixelSize: 40
-                    font.family: Theme.fam(text, Theme.families)
-                }
-                Text {
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    font.pixelSize: Theme.fsTitle
                     text: p.hasNow ? I18n.tr("mod-weather.condition." + p.now.code) : ""
-                    color: Theme.fg
-                    font.pixelSize: Theme.fs
-                    font.family: Theme.fam(text, Theme.families)
                 }
-                Text {
-                    text: p.hasNow ? W.fill(I18n.tr("mod-weather.feels"), { temp: W.num(p.now.feels) + p.unitTemp }) : ""
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    dim: true
+                    font.pixelSize: Theme.fsLabel
+                    text: p.hasNow ? W.fill(I18n.tr("mod-weather.feels"), { temp: W.deg(p.now.feels) }) : ""
                 }
-                Text {
+                Label {
+                    width: parent.width
                     visible: p.hiLo !== ""
+                    elide: Text.ElideRight
+                    dim: true
+                    font.pixelSize: Theme.fsLabel
                     text: p.hiLo
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
                 }
             }
         }
 
-        // Chips: only the values the daemon sent (an empty chip is no chip).
-        Flow {
-            width: body.width
-            spacing: Theme.gap
-            visible: p.mode === "weather" && p.hasNow
-            Chip {
-                visible: p.rain3 !== null
-                text: p.rain3 !== null ? W.fill(I18n.tr("mod-weather.chip.rain_3h"), { pop: W.num(p.rain3) }) : ""
+        // The alert: rain within the hour, or a storm ahead — the one thing worth the accent, said once.
+        Rectangle {
+            visible: p.alertText !== ""
+            width: parent.width
+            height: alertRow.implicitHeight + 2 * Theme.gap
+            radius: Theme.rSm
+            color: Qt.alpha(p.d.rain_soon ? Theme.dataColor(1) : Theme.warning, 0.16)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: p.alertText
+            Row {
+                id: alertRow
+                anchors.verticalCenter: parent.verticalCenter
+                x: Theme.gap
+                width: parent.width - 2 * Theme.gap
+                spacing: Theme.gap
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: p.d.rain_soon ? "umbrella" : "thunderstorm"
+                    glyph: p.d.rain_soon ? "☂" : "⛈"
+                    filled: true
+                    color: p.d.rain_soon ? Theme.dataColor(1) : Theme.warning
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - Theme.iconSize - Theme.gap
+                    wrapMode: Text.WordWrap
+                    font.weight: Theme.wMedium
+                    text: p.alertText
+                }
             }
-            Chip {
+        }
+
+        }
+
+        // The hours: one row, temperature and the chance of rain together, whole columns, scrolling.
+        Hours {
+            id: hoursStrip
+            width: blocks.width
+            height: implicitHeight
+            y: p.wide ? Math.max(blocks.leftH, blocks.cH) + Theme.pad : blocks.aH + Theme.pad
+            visible: p.hours.length > 0
+            hours: p.hours
+            locale: p.locale
+        }
+
+        // The days on the week's one scale.
+        Days {
+            id: dayList
+            width: blocks.colW
+            x: p.wide ? blocks.width - blocks.colW : 0
+            y: p.wide ? 0 : blocks.aH + (blocks.dH > 0 ? Theme.pad + blocks.dH : 0) + Theme.pad
+            visible: p.days.length > 0
+            days: p.days
+            now: p.hasNow ? p.now : null
+            locale: p.locale
+        }
+
+        // The quiet facts, two columns. Only what the daemon sent.
+        Grid {
+            id: facts
+            width: blocks.colW
+            y: p.wide ? blocks.aH + Theme.pad : blocks.aH + (blocks.dH > 0 ? Theme.pad + blocks.dH : 0) + (blocks.cH > 0 ? Theme.pad + blocks.cH : 0) + Theme.pad
+            columns: 2
+            columnSpacing: Theme.pad
+            rowSpacing: Theme.pad
+            readonly property real cellW: (width - (columns - 1) * columnSpacing) / columns
+            Fact {
                 visible: W.has(p.now.wind)
-                text: W.has(p.now.wind)
-                    ? W.fill(I18n.tr("mod-weather.chip.wind"), { speed: W.num(p.now.wind), unit: p.unitWind })
-                        + (W.has(p.now.gust) ? " · " + W.fill(I18n.tr("mod-weather.chip.gust"), { gust: W.num(p.now.gust), unit: p.unitWind }) : "")
-                    : ""
+                width: facts.cellW
+                icon: "air"
+                glyph: "≈"
+                name: I18n.tr("mod-weather.fact.wind")
+                value: W.num(p.now.wind) + " " + p.unitWind
+                word: W.has(p.now.gust) ? W.fill(I18n.tr("mod-weather.chip.gust"), { gust: W.num(p.now.gust), unit: p.unitWind }) : ""
             }
-            Chip {
+            Fact {
                 visible: W.has(p.now.humidity)
-                text: W.has(p.now.humidity) ? W.fill(I18n.tr("mod-weather.chip.humidity"), { pct: W.num(p.now.humidity) }) : ""
+                width: facts.cellW
+                icon: "water_drop"
+                glyph: "💧"
+                name: I18n.tr("mod-weather.fact.humidity")
+                value: W.num(p.now.humidity) + "%"
+                share: W.has(p.now.humidity) ? p.now.humidity / 100 : -1
+                ink: Theme.dataColor(1)
             }
-            Chip {
+            Fact {
                 visible: W.has(p.now.uv)
-                text: W.has(p.now.uv)
-                    ? W.fill(I18n.tr("mod-weather.chip.uv"), {
-                        index: W.num(p.now.uv),
-                        level: I18n.tr("mod-weather.uv." + W.uvLevel(p.now.uv))
-                    })
-                    : ""
+                width: facts.cellW
+                icon: "sunny"
+                glyph: "☀"
+                name: I18n.tr("mod-weather.fact.uv")
+                value: W.num(p.now.uv)
+                word: W.has(p.now.uv) ? I18n.tr("mod-weather.uv." + W.uvLevel(p.now.uv)) : ""
+                share: W.has(p.now.uv) ? p.now.uv / 11 : -1
+                ink: Theme.dataColor(3)
             }
+            Fact {
+                visible: p.sunrise !== "" || p.sunset !== "" || (p.d.sun && p.d.sun.polar !== undefined)
+                width: facts.cellW
+                icon: "wb_twilight"
+                glyph: "◒"
+                name: I18n.tr("mod-weather.fact.sun")
+                value: p.d.sun && p.d.sun.polar === "day" ? I18n.tr("mod-weather.sun.polar_day_short")
+                    : p.d.sun && p.d.sun.polar === "night" ? I18n.tr("mod-weather.sun.polar_night_short")
+                    : p.sunrise + " – " + p.sunset
+                word: p.d.sun && p.d.sun.polar !== undefined ? "" : I18n.tr("mod-weather.fact.sun.word")
+            }
+        }
         }
 
-        // Hourly strip: the temperature as a line, one column per hour, starting now. The chance of rain is a labelled
-        // row under it: a value for every hour the daemon sent one for, and a bar on a track of 100 %. The row's label
-        // stays in place while the hours scroll.
-        Item {
-            id: hourly
-            width: body.width
-            height: 100
-            visible: p.mode === "weather" && p.ok && p.hours.length > 0 && !p.veryStale
-            Text {
-                id: rainLabel
-                x: 0
-                y: 62
-                width: 40
-                elide: Text.ElideRight
-                text: I18n.tr("mod-weather.hours.rain")
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
-            }
-            Flickable {
-                id: strip
-                x: rainLabel.width
-                width: hourly.width - rainLabel.width
-                height: 100
-                clip: true
-                activeFocusOnTab: true
-                flickableDirection: Flickable.HorizontalFlick
-                contentWidth: hourRow.width
-                contentHeight: height
-                boundsBehavior: Flickable.StopAtBounds
-                Accessible.role: Accessible.List
-                Accessible.name: I18n.tr("mod-weather.hours")
-                Keys.onLeftPressed: contentX = Math.max(0, contentX - 52)
-                Keys.onRightPressed: contentX = Math.min(Math.max(0, contentWidth - width), contentX + 52)
-                WheelHandler {
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: function (event) {
-                        var step = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x
-                        strip.contentX = Math.max(0, Math.min(Math.max(0, strip.contentWidth - strip.width), strip.contentX - step / 2))
-                    }
-                }
-                Item {
-                    id: hourRow
-                    width: p.hours.length * 52
-                    height: strip.height
-                    Canvas {
-                        id: trend
-                        width: hourRow.width
-                        height: 100
-                        onPaint: {
-                            var ctx = getContext("2d")
-                            ctx.reset()
-                            var n = p.hours.length
-                            if (n < 2) return
-                            var lo = Infinity
-                            var hi = -Infinity
-                            for (var i = 0; i < n; i++) {
-                                var t = p.hours[i].temp
-                                if (t < lo) lo = t
-                                if (t > hi) hi = t
-                            }
-                            var span = Math.max(1, hi - lo)
-                            ctx.strokeStyle = p.css(Theme.fg)
-                            ctx.lineWidth = 1.5
-                            ctx.beginPath()
-                            for (var j = 0; j < n; j++) {
-                                // The line lives in its own band (y 30 to 42), between the glyph and the value.
-                                var x = j * 52 + 26
-                                var y = 42 - (p.hours[j].temp - lo) / span * 12
-                                if (j === 0) ctx.moveTo(x, y)
-                                else ctx.lineTo(x, y)
-                            }
-                            ctx.stroke()
-                        }
-                    }
-                    Repeater {
-                        model: p.hours
-                        Item {
-                            x: index * 52
-                            width: 52
-                            height: strip.height
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 0
-                                text: index === 0 ? I18n.tr("mod-weather.now") : W.hm(modelData.t)
-                                color: index === 0 ? Theme.fg : Theme.dim
-                                font.pixelSize: Theme.fsCaption
-                                font.family: Theme.fam(text, Theme.families)
-                            }
-                            // Rows: time 0, glyph 12, temperature line 30–42, value 46, chance of rain 62, and the rain
-                            // track from 78 to 100 (22 px = 100 %), filled from the bottom to the chance.
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 12
-                                text: W.glyph(modelData.code, modelData.is_day)
-                                color: Theme.fg
-                                font.pixelSize: Theme.fs
-                                font.family: Theme.fam(text, Theme.families)
-                            }
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 46
-                                text: W.deg(modelData.temp)
-                                color: Theme.fg
-                                font.pixelSize: Theme.fsCaption
-                                font.family: Theme.fam(text, Theme.families)
-                            }
-                            Text {
-                                visible: W.has(modelData.pop)
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 62
-                                text: W.has(modelData.pop) ? W.num(modelData.pop) + "%" : ""
-                                color: Theme.dim
-                                font.pixelSize: Theme.fsCaption
-                                font.family: Theme.fam(text, Theme.families)
-                            }
-                            Rectangle {
-                                visible: W.has(modelData.pop)
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                width: 12
-                                height: 22
-                                radius: 2
-                                color: "transparent"
-                                border.width: 1
-                                border.color: Theme.outline
-                            }
-                            Rectangle {
-                                visible: W.has(modelData.pop) && modelData.pop > 0
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                width: 12
-                                height: W.has(modelData.pop) ? modelData.pop / 100 * 22 : 0
-                                radius: 2
-                                color: Theme.dataColor(1)   // I63: precipitation in the first data colour
-                                opacity: W.has(modelData.pop) ? 0.35 + 0.65 * modelData.pop / 100 : 0
-                            }
-                        }
-                    }
-                }
-                FocusRing { anchors.fill: parent; shown: strip.activeFocus; corner: Theme.rSm }
-            }
-            ScrollEdge { view: strip; horizontal: true }
-        }
-
-        // Seven days on one shared scale: each bar spans the day's low to its high, on the week's range that the
-        // header names (the scale the bars are read against). Today's label is bold.
-        Item {
-            id: daysHead
-            width: body.width
-            height: heading.implicitHeight
-            visible: p.mode === "weather" && p.ok && p.days.length > 0 && !p.veryStale
-            Text {
-                id: heading
-                anchors.left: parent.left
-                anchors.right: span.left
-                anchors.rightMargin: Theme.gap
-                elide: Text.ElideRight
-                text: I18n.tr("mod-weather.days")
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
-            }
-            Text {
-                id: span
-                anchors.right: parent.right
-                text: W.fill(I18n.tr("mod-weather.days.span"), { min: W.deg(p.scaleLo), max: W.deg(p.scaleHi) })
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
-            }
-        }
-        Column {
-            width: body.width
-            spacing: 4
-            visible: p.mode === "weather" && p.ok && p.days.length > 0 && !p.veryStale
-            Repeater {
-                model: p.days
-                Row {
-                    width: body.width
-                    height: 20
-                    spacing: Theme.gap
-                    Text {
-                        width: 36
-                        height: parent.height
-                        verticalAlignment: Text.AlignVCenter
-                        text: index === 0 ? I18n.tr("mod-weather.today") : p.dayLabel(modelData.date)
-                        color: Theme.fg
-                        font.bold: index === 0
-                        font.pixelSize: Theme.fs
-                        font.family: Theme.fam(text, Theme.families)
-                    }
-                    Text {
-                        width: 22
-                        height: parent.height
-                        verticalAlignment: Text.AlignVCenter
-                        text: W.glyph(modelData.code, true)
-                        color: Theme.fg
-                        font.pixelSize: Theme.fs
-                        font.family: Theme.fam(text, Theme.families)
-                    }
-                    Text {
-                        width: 34
-                        height: parent.height
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignRight
-                        text: W.deg(modelData.min)
-                        color: Theme.dim
-                        font.pixelSize: Theme.fsCaption
-                    }
-                    Item {
-                        width: body.width - 36 - 22 - 34 - 34 - Theme.gap * 4
-                        height: parent.height
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width
-                            height: 6
-                            radius: 3
-                            color: Theme.outline
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: (modelData.min - p.scaleLo) / Math.max(1, p.scaleHi - p.scaleLo) * parent.width
-                            width: Math.max(6, (modelData.max - modelData.min) / Math.max(1, p.scaleHi - p.scaleLo) * parent.width)
-                            height: 6
-                            radius: 3
-                            color: Theme.dataColor(3)   // I63: the day's temperature range in the warm data colour
-                        }
-                    }
-                    Text {
-                        width: 34
-                        height: parent.height
-                        verticalAlignment: Text.AlignVCenter
-                        text: W.deg(modelData.max)
-                        color: Theme.fg
-                        font.pixelSize: Theme.fsCaption
-                    }
-                }
-            }
-        }
-
-        Text {
-            width: body.width
-            visible: p.mode === "weather" && p.ok && p.sunText !== ""
-            wrapMode: Text.WordWrap
-            text: p.sunText
-            color: Theme.dim
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
+        // Too old to show values (very stale): the last forecast's hours and days are gone with them; the state above
+        // says when it was last known. Stale (2× the refresh) keeps them, dimmed.
+        Note {
+            visible: p.mode === "weather" && p.ok
+            text: I18n.tr("mod-weather.credit")
         }
 
         // Places mode: search, preview, save; then the saved list. The top place is the default unless Settings
@@ -846,18 +680,21 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 2
                         IconButton {
+                            icon: "arrow_upward"
                             glyph: "↑"
                             enabled: savedRow.index > 0
                             a11y: W.fill(I18n.tr("mod-weather.saved.up"), { name: savedRow.modelData.name })
                             onClicked: p.move(savedRow.modelData.id, "up")
                         }
                         IconButton {
+                            icon: "arrow_downward"
                             glyph: "↓"
                             enabled: savedRow.index < p.saved.length - 1
                             a11y: W.fill(I18n.tr("mod-weather.saved.down"), { name: savedRow.modelData.name })
                             onClicked: p.move(savedRow.modelData.id, "down")
                         }
                         IconButton {
+                            icon: "close"
                             glyph: "✕"
                             a11y: W.fill(I18n.tr("mod-weather.saved.remove"), { name: savedRow.modelData.name })
                             onClicked: p.remove(savedRow.modelData.id)
@@ -886,28 +723,5 @@ Item {
             }
         }
 
-        // Footer: the refresh cadence on one line, then the credit the CC BY 4.0 licence asks for on its own line, so
-        // that neither wraps in the middle of a phrase at the card's width.
-        Column {
-            width: body.width
-            spacing: 2
-            Text {
-                width: body.width
-                visible: !!d.refresh_min
-                wrapMode: Text.WordWrap
-                text: d.refresh_min ? W.fill(I18n.tr("mod-weather.refresh_every"), { n: d.refresh_min }) : ""
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
-            }
-            Text {
-                width: body.width
-                wrapMode: Text.WordWrap
-                text: I18n.tr("mod-weather.credit")
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.family: Theme.fam(text, Theme.families)
-            }
-        }
     }
 }

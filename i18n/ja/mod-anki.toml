@@ -131,3 +131,6 @@
 
 "mod-anki.launcher.add" = "「{text}」を Anki に追加"
 "mod-anki.launcher.add.sub" = "新しいノート、単語は最初のフィールドに"
+# W110: 日付の印の切り替え（既定はオフ）と、時計の凡例での名前。
+"mods.anki.daymarks" = "時計の月表示に復習"
+"mods.anki.daymarks.help" = "時計の月表示で、Anki の復習があった日の下に小さな四角。数が多いほど濃く。既定はオフ：月表示には予定だけが出ます。"

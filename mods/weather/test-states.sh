@@ -23,12 +23,12 @@ FX=$ROOT/crates/kurashi-mod-weather/tests/fixtures
 # Machine B's iGPU when it exists; elsewhere sandbox.sh picks the display GPU (boot_vga).
 [ -e /dev/dri/renderD129 ] && export KURASHI_RENDER_NODE=${KURASHI_RENDER_NODE:-/dev/dri/renderD129}
 # The crops of the fresh panel (grim geometry "x,y WxH", layout px of the 2560 x 1440 output): the hourly strip with its
-# rain row, and the seven days. The card sits under the bar at 1080,36 and is 400 px wide.
-HOURS_GEOM=${HOURS_GEOM:-"1090,278 380x112"}
-DAYS_GEOM=${DAYS_GEOM:-"1090,388 380x270"}
+# rain row, and the seven days. W110: the card stands at its widget, the bar's right end, 660 px wide (1880..2560).
+HOURS_GEOM=${HOURS_GEOM:-"1905,360 650x100"}
+DAYS_GEOM=${DAYS_GEOM:-"2232,92 320x200"}
 # Where the pointer clicks the header's Places button (layout px of the 2560 x 1440 output).
-PLACES_X=${PLACES_X:-1402}
-PLACES_Y=${PLACES_Y:-73}
+PLACES_X=${PLACES_X:-2498}
+PLACES_Y=${PLACES_Y:-66}
 # The fixture's forecast is for 2026-10-09 14:00 in Tokyo (1791522000). The daemon's clock starts at that moment (the
 # shim's offset is the difference to the real clock at the start), so the fixture's hours and days are the ones ahead.
 TOKYO_1400=1791522000

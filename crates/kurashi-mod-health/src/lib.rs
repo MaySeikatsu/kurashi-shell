@@ -217,6 +217,7 @@ impl NativeMod for HealthMod {
             workspaces: ctx.follow("svc.workspaces")?,
             calendar: ctx.follow("mod.calendar")?,
             weather: ctx.follow("mod.weather")?,
+            timer_doc: ctx.follow("mod.timer")?,
             timer: ctx.calls("timer.start")?,
             nightlight: ctx.calls("nightlight.toggle")?,
         };

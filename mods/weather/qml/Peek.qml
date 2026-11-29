@@ -38,6 +38,9 @@ PeekLines {
         var day = d.days && d.days.length > 0 ? d.days[0] : null
         if (day) out.push(W.fill(I18n.tr("mod-weather.high_low"), { max: W.deg(day.max), min: W.deg(day.min) }))
         if (d.rain_soon) out.push(W.fill(I18n.tr("mod-weather.rain_from"), { time: W.hm(d.rain_soon.from) }))
+        // W110: the storm the widget's warning tint stands for, in words.
+        var storm = hasNow && !veryStale && tier !== "stale" ? W.stormAhead(d.hours || [], 4) : null
+        if (storm) out.push(W.fill(I18n.tr("mod-weather.sky.storm"), { time: W.hm(storm.t) }))
         if (veryStale) {
             out.push(W.fill(I18n.tr("mod-weather.very_stale"), { time: W.hm(d.updated_local) }))
         } else {

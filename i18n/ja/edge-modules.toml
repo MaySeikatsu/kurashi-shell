@@ -15,3 +15,7 @@
 "edge-modules.clock.ambient" = "縁に表示中：{label}（{by}）"
 "edge-modules.clock.ambient.hidden" = "{label}（{by}）· 時間の気配がオフのため非表示"
 "edge-modules.clock.ambient.then" = "次に：{label}"
+# W110: 時計のカードの日付の印 — 凡例の切り替え。
+"edge-modules.clock.marks" = "日付の印"
+"edge-modules.clock.marks.help" = "月表示の日付の下に付く印。予定はいつも表示し、ほかの印はそれぞれの Mod の設定です。"
+"edge-modules.clock.marks.forced" = "設定ファイルで固定"

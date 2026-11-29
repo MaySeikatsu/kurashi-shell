@@ -278,3 +278,4 @@
 "mod-health.ui.garmin.unverified" = "Early version: Garmin's figures are read by a best guess until they are checked with a real account; a figure the mod cannot find is left out."
 "mod-health.ui.garmin.close" = "Close"
 "mod-health.ui.garmin.first" = "Connect Garmin above to see your figures here."
+"mod-health.ui.daymark.legend" = "Sleep score"

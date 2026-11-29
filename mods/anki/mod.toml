@@ -98,6 +98,14 @@ default = true
 label = "mods.anki.glance_streak"
 help = "mods.anki.glance_streak.help"
 
+# W110 (docs/MODS.md "Day marks"): the reviews in the clock's month — off by default, the month shows events.
+[[setting]]
+key = "daymarks"
+type = "bool"
+default = false
+label = "mods.anki.daymarks"
+help = "mods.anki.daymarks.help"
+
 [[setting]]
 key = "island_due"
 type = "bool"

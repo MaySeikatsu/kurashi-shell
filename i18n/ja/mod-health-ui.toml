@@ -271,3 +271,4 @@
 "mod-health.ui.garmin.unverified" = "初期版：実際のアカウントで確かめるまで、Garmin の数値は推定した形で読み取ります。見つからない数値は表示しません。"
 "mod-health.ui.garmin.close" = "閉じる"
 "mod-health.ui.garmin.first" = "上で Garmin に接続すると、ここに数値が表示されます。"
+"mod-health.ui.daymark.legend" = "睡眠スコア"
