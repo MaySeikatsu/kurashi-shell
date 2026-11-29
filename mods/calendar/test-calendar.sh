@@ -341,6 +341,11 @@ stop_daemon
 # The bar widget's click opens the clock card (CONTRACT-CHANGE row 203). Row 412's fallback (a refused {face: clock} falls back to
 # island.expand {}) is reached when the list leaves the clock out (K68; the step after this one, row 454).
 echo "== the bar widget's click opens the clock card"
+# Within 90 minutes of midnight the fixture's day is moved to noon (BASE_S above), so nothing comes within the hour and the
+# widget is empty: a call running until 23:59 gives it something to show (the click steps then pass at any time of day).
+if [ "$(date -d '+90 min' +%F)" != "$(date +%F)" ]; then
+  ev "$CALS/work/late-call.ics" latecall "Late call" "DTSTART:$(date -d '-10 min' +%Y%m%dT%H%M00)" "DTEND:$(date +%Y%m%d)T235900"
+fi
 start_all sekai 1
 sleep 1.5
 timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" click 2300 15 left >/dev/null 2>&1 || true
