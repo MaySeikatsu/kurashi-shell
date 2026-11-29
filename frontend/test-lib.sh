@@ -132,3 +132,86 @@ K() { "$SB" act "$@"; }
 raw() { K raw "$1" 2>&1 | head -1; }
 doc() { raw "{\"t\":\"sub\",\"id\":\"s\",\"doc\":\"$1\"}"; }
 has() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+
+# ---- The real shell for a mod's suite (I646): the real kurashid and the real Quickshell frontend in the headless sway
+# sandbox, with the checks' bookkeeping. Sourced as the rest; set ROOT, BIN (kurashid and kurashi) and TEST (the
+# script's name, for its words) first. A suite that defines its own helper after sourcing keeps its own.
+#   real_sandbox <name>    the sandbox `name` from nothing (a collection or state file left from an earlier run would be
+#                          read as this one's), the binaries copied in (a rebuild meanwhile does not change what runs),
+#                          config, state, data, cache and HOME of its own; sets R (its runtime dir), W (the binaries) and
+#                          FAKEBIN (first on the daemon's PATH: a stand-in `systemd-run --scope … -- cmd` that executes
+#                          cmd here, so nothing reaches the user's systemd and the PID stays the command's)
+#   real_daemon [mod]      kurashid with FAKEBIN first on its PATH, no system bus and no sound; with `mod`, the mod
+#                          switched on and its document served (`mod.<mod>` available); its PID in DAEMON
+#   real_frontend          the frontend on the sandbox's screen (a plain background first), loaded; its PID in FRONTEND
+#   real_stop              kills both and only this sandbox's processes (a suite's own EXIT trap calls it last)
+#   real_verdict <mod>     no QML error or warning from the mod (with QML_ALL=1, no QML error anywhere), no panic in
+#                          kurashid's log; the count of the checks, and the verdict (exit 1 on a failure)
+#   real_sandbox also defines the checks' helpers (other suites keep theirs: they never call it; a suite's own helper of
+#   the same name goes after the call): ok <0|1> <words>, holds <command …> (1 when it succeeds), is <doc> <python
+#   condition on d>, K <kurashi args…>, key <wl_keys args…>, die <words>; FAILS and CHECKS count.
+real_sandbox() {
+  REAL_NAME=$1
+  FAILS=0 CHECKS=0 DAEMON='' FRONTEND=''
+  die() { echo "${TEST:-test}: $*" >&2; exit 1; }
+  ok() { CHECKS=$((CHECKS + 1)); if [ "$1" = 1 ]; then echo "ok: $2"; else echo "FAIL: $2"; FAILS=$((FAILS + 1)); fi; }
+  holds() { if "$@"; then echo 1; else echo 0; fi; }
+  is() { tk_ipc "$1" | python3 -c "import json,sys; d = json.load(sys.stdin) or {}; sys.exit(0 if ($2) else 1)" 2>/dev/null; }
+  key() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@" >> "$R/keys.log" 2>&1 || true; }
+  eval "$("$ROOT/tools/bench/sandbox.sh" start "$REAL_NAME")"
+  R=$XDG_RUNTIME_DIR
+  W=$R/work
+  FAKEBIN=$W/bin
+  rm -rf "$R/xdg" "$R/home" "$R/tmp" "$R/kurashi"
+  mkdir -p "$W" "$FAKEBIN" "$R/kurashi"
+  cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
+  rm -f "$R/qs.log" "$R/kurashid.log"
+  K() { timeout 15 "$W/kurashi" "$@"; }
+  wait_until 30 swaymsg -t get_outputs >/dev/null 2>&1 || die "the headless compositor does not answer (see $R/sway.log)"
+  export XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache
+  export HOME=$R/home KURASHI_DATA_DIR=$ROOT
+  mkdir -p "$XDG_CONFIG_HOME/kurashi" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$HOME"
+  printf '%s\n' '#!/usr/bin/env bash' 'while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done' 'shift' 'exec "$@"' \
+    > "$FAKEBIN/systemd-run"
+  chmod +x "$FAKEBIN/systemd-run"
+}
+real_daemon() {
+  env PATH="$FAKEBIN:$PATH" LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
+    PULSE_SERVER="unix:$R/no-pulse/native" PULSE_RUNTIME_PATH="$R/no-pulse" "$W/kurashid" >> "$R/kurashid.log" 2>&1 &
+  DAEMON=$!
+  wait_until 40 K ping >/dev/null 2>&1 || die "kurashid did not come up (see $R/kurashid.log)"
+  [ -n "${1:-}" ] || return 0
+  K act mod.enable "{\"id\": \"$1\"}" >/dev/null 2>&1 || true
+  wait_until 20 is "mod.$1" 'd.get("available") is True' || die "mod.$1 is not served (mod.enable: see $R/kurashid.log)"
+}
+real_frontend() {
+  swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
+  local before since
+  before=$(screen_hash)
+  since=$(log_size "$R/qs.log")
+  env -u KURASHI_SOCKET LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
+  FRONTEND=$!
+  wait_frontend "$R/qs.log" "$since" 20 0.6 "$before" || die "the frontend did not load (see $R/qs.log)"
+}
+real_stop() {
+  for p in $FRONTEND $DAEMON; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
+  "$ROOT/tools/bench/sandbox.sh" stop "$REAL_NAME" >/dev/null || true
+}
+real_verdict() {
+  local re='ReferenceError|TypeError|binding loop|is not a function|is not defined|is not a type|Cannot assign|Unable to assign|Cannot read'
+  if [ "${QML_ALL:-0}" = 1 ] && grep -aE "$re" "$R/qs.log" >/dev/null 2>&1; then
+    echo "QML errors in qs.log: $(grep -aE "$re" "$R/qs.log" | head -5)" >&2
+    FAILS=$((FAILS + 1))
+  elif grep -aE "$re" "$R/qs.log" | grep -a "mods/$1" >/dev/null 2>&1; then
+    echo "QML errors from the mod: $(grep -aE "$re" "$R/qs.log" | grep -a "mods/$1" | head -5)" >&2
+    FAILS=$((FAILS + 1))
+  fi
+  if grep -ai "mods/$1" "$R/qs.log" 2>/dev/null | grep -Eiq 'warn|error'; then
+    echo "QML warnings from the mod: $(grep -ai "mods/$1" "$R/qs.log" | grep -Ei 'warn|error' | head -8)" >&2
+    FAILS=$((FAILS + 1))
+  fi
+  grep -q panicked "$R/kurashid.log" 2>/dev/null && { echo "kurashid panicked (see $R/kurashid.log)" >&2; FAILS=$((FAILS + 1)); }
+  echo "checks: $((CHECKS - FAILS)) of $CHECKS passed"
+  [ "$FAILS" -eq 0 ] || die "$FAILS failure(s); logs in $R"
+  echo "ok"
+}

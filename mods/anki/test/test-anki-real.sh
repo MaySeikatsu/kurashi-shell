@@ -42,7 +42,7 @@ ANKI_PKG=${ANKI_REAL:-$(nix build --no-link --print-out-paths --impure \
 MPV_PKG=${MPV_REAL:-$(nix build --no-link --print-out-paths --impure --expr "$EXPR pkgs.mpv")}
 [ -x "$ANKI_PKG/bin/anki" ] || die "no Anki at $ANKI_PKG"
 
-anki_sandbox
+real_sandbox "$NAME"
 rm -f "$R/mpv.log" "$API_LOG"
 # Anki's single-instance socket is a file named after the user in the temp dir: with the same name a test Anki would
 # hand over to the user's own and raise its window. A name of the sandbox's own keeps them apart.
@@ -84,8 +84,8 @@ echo "\$*" >> "$R/mpv.log"
 SH
 chmod +x "$FAKEBIN/anki" "$FAKEBIN/mpv"
 anki_config "$URL"
-anki_daemon
-anki_frontend
+real_daemon anki
+real_frontend
 
 echo "-- 1. Anki closed"
 ok "$(holds wait_until 10 is mod.anki '(d.get("anki") or {}).get("state") == "closed"')" "closed: nothing listens, the document says so"
@@ -175,7 +175,7 @@ ok "$([ "$n1" -eq "$n0" ] && echo 1 || echo 0)" "Ma: no request to AnkiConnect i
 echo "-- 9. a daemon restart, then the mod closes the Anki it started"
 kill "$DAEMON"; wait "$DAEMON" 2>/dev/null || true
 ok "$(holds test -n "$(anki_pids)")" "restart: Anki outlives the daemon"
-anki_daemon
+real_daemon anki
 K act anki.refresh '{}' >/dev/null
 ok "$(holds wait_until 10 is mod.anki '(a := d.get("anki") or {}).get("state") == "ready" and a.get("by") == "shell"')" "restart: the mod takes its Anki back (its PID in the state file)"
 K act anki.close '{}' >/dev/null 2>&1 || true
@@ -199,4 +199,4 @@ kill "$USER_ANKI" 2>/dev/null || true
 wait_until 30 anki_gone || true
 
 echo "-- 11. the logs"
-anki_verdict
+real_verdict anki

@@ -57,11 +57,11 @@ Column {
     Row {
         visible: s.st === "key"
         spacing: Theme.gap
-        Input {
+        TextField {
             id: key
             width: Math.min(280, s.width - keyBtn.width - Theme.gap)
             placeholder: s.tr("mod-anki.ui.key.placeholder")
-            input.echoMode: TextInput.Password
+            secret: true
             onAccepted: s.act("anki.key", { key: key.text })
         }
         Button { id: keyBtn; label: s.tr("mod-anki.ui.key.save"); onClicked: s.act("anki.key", { key: key.text }) }

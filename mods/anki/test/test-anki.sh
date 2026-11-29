@@ -27,7 +27,7 @@ END_GEOM="1900,8 660x24"
 CARD_GEOM=${CARD_GEOM:-"1300,30 1260x900"}
 mkdir -p "$OUT"
 
-anki_sandbox
+real_sandbox "$NAME"
 rm -f "$R/anki.log"
 DAEMON='' FRONTEND=''
 stop_all() {
@@ -49,8 +49,8 @@ SH
 printf '#!/usr/bin/env bash\nexit 0\n' > "$FAKEBIN/mpv"
 chmod +x "$FAKEBIN/anki" "$FAKEBIN/mpv"
 anki_config "http://127.0.0.1:$PORT"
-anki_daemon
-anki_frontend
+real_daemon anki
+real_frontend
 
 echo "-- 1. Anki not running"
 ok "$(holds wait_until 10 is mod.anki '(d.get("anki") or {}).get("state") == "closed"')" "closed: nothing listens, the document says so"
@@ -94,4 +94,4 @@ anki_add_duplicate
 K act ui.close '{}' >/dev/null 2>&1 || true
 
 echo "-- 6. the logs"
-anki_verdict
+real_verdict anki

@@ -84,7 +84,7 @@ Column {
         Row {
             width: parent.width
             spacing: Theme.gap
-            Field {
+            TextField {
                 id: field
                 width: parent.width - connectButton.width - Theme.gap
                 secret: true

@@ -13,3 +13,6 @@ LoadingText 1.0 ../components/LoadingText.qml
 PeekLines 1.0 ../components/PeekLines.qml
 QuickTile 1.0 ../components/quick/QuickTile.qml
 AppIcon 1.0 ../components/bar/AppIcon.qml
+TextField 1.0 ../components/TextField.qml
+Tabs 1.0 ../components/Tabs.qml
+Pill 1.0 ../components/Pill.qml
