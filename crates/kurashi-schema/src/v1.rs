@@ -1138,7 +1138,11 @@ pub struct MediaColors {
     /// Dynamic Media Color
     /// The shell and the apps that follow its theme take the colours of the track playing now. Your palette and light or
     /// dark stay as they are: turn this off and they are back.
-    #[kurashi(appearance = "effects", default = false, overridden_by = "lightweight.on => false")]
+    #[kurashi(
+        appearance = "effects",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub follow: bool,
     /// Apps follow too
     /// Apps cannot blend, so each track changes their colours at once and some of them reload. Off, only the shell takes
@@ -1209,7 +1213,11 @@ pub struct WallpaperGrade {
     /// Wallpaper Color Grade
     /// Recolours the wallpaper to the theme's colours whenever they change, by Dynamic Media Color too. The picture's detail
     /// stays and the file itself is never changed: turn this off and it is back. Needs the Wallpaper mod.
-    #[kurashi(appearance = "wallpaper", default = false, overridden_by = "lightweight.on => false")]
+    #[kurashi(
+        appearance = "wallpaper",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub enabled: bool,
     /// How it recolours
     /// Automatic matches a colourful picture's colours to the theme's, and runs a nearly colourless one through them from
@@ -1448,7 +1456,11 @@ pub struct ChromeGradient {
     /// Gradient
     /// The chrome's fill — neutral or the strong colour — runs from one tone or colour to another across the screen (or
     /// every screen), in the pattern below; text stays legible over all of it.
-    #[kurashi(appearance = "effects", default = false, overridden_by = "lightweight.on => false")]
+    #[kurashi(
+        appearance = "effects",
+        default = false,
+        overridden_by = "lightweight.on => false"
+    )]
     pub on: bool,
     /// Gradient colours
     /// Tones: the strong colour from darker to lighter. Colours: the palette's accent, secondary and tertiary run into

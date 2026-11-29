@@ -30,7 +30,10 @@ fn a_decoration_becomes_the_mod_switched_on_with_it() {
     assert_eq!(doc["cursor"]["theme"].as_bool(), Some(true));
     assert_eq!(strings(&doc["mods"]["loaded"]), ["timer", "pointer"]);
     assert_eq!(strings(&doc["mods"]["enabled"]), ["timer", "pointer"]);
-    assert_eq!(doc["mods"]["pointer"]["decoration"].as_str(), Some("sparkles"));
+    assert_eq!(
+        doc["mods"]["pointer"]["decoration"].as_str(),
+        Some("sparkles")
+    );
 }
 
 #[test]

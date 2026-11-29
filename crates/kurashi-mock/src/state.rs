@@ -200,10 +200,7 @@ impl State {
             // W53.0b parity (contract row 565): sounds off, no cursor theme, as kurashid starts. The pointer effects mod
             // (W108) draws from `svc.pointer` (`{available, output, x, y}`, W58), which a test moves with `mock.doc`.
             ("svc.sound", json!({"enabled": false, "cues": []})),
-            (
-                "svc.cursor",
-                json!({"theme": false, "state": "off"}),
-            ),
+            ("svc.cursor", json!({"theme": false, "state": "off"})),
             (
                 "svc.pointer",
                 json!({"available": true, "x": 0.0, "y": 0.0}),

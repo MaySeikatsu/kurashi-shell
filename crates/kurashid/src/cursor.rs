@@ -293,11 +293,7 @@ pub fn register(hub: &Arc<Hub>, store: &Arc<ConfigStore>, compositor: Option<Kin
         compositor,
         turn: Mutex::new(()),
     });
-    hub.register(
-        DOC,
-        json!({"theme": false, "state": "off"}),
-        None,
-    );
+    hub.register(DOC, json!({"theme": false, "state": "off"}), None);
     let spawn = |c: Arc<Cursor>| match tokio::runtime::Handle::try_current() {
         // `niri validate` is a subprocess: off the caller's thread.
         Ok(rt) => {
