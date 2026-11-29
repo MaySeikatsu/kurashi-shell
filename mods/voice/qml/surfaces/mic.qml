@@ -25,7 +25,8 @@ PanelWindow {
     margins.right: Theme.pad
     implicitWidth: pill.width
     implicitHeight: pill.height
-    exclusionMode: ExclusionMode.Ignore
+    // Normal: placed in the usable area, so it sits under a top bar instead of over its clock.
+    exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay

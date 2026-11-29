@@ -112,8 +112,7 @@ FocusScope {
                     text: {
                         var o = fx.d.outcome || {}
                         var l = V.said(fx.tr, o.say)
-                        var why = o.reason ? fx.tr(o.reason) : ""
-                        return l !== "" ? l + (why !== "" && o.kind !== "ran" ? " — " + why : "") : why
+                        return l !== "" ? l : (o.reason ? fx.tr(o.reason) : "")
                     }
                     color: fx.phase === "failed" ? Theme.error : Theme.fg
                     font.pixelSize: Theme.fsLabel

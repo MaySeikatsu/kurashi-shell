@@ -157,7 +157,7 @@
 "mod-voice.did.nothing" = "聞き取れませんでした"
 "mod-voice.did.nothing_to_answer" = "答えを待っているものはありません"
 "mod-voice.did.unknown" = "コマンドとして分かりませんでした"
-"mod-voice.did.unavailable" = "オフの mod が必要です（{action}）"
+"mod-voice.did.unavailable" = "{module} mod が必要ですが、オフです"
 "mod-voice.did.failed" = "うまくいきませんでした（{action}）"
 "mod-voice.did.cancelled" = "やめました"
 "mod-voice.did.ran_action" = "{action}"

@@ -196,6 +196,7 @@ impl NativeMod for VoiceMod {
         follows.insert("svc.audio".to_string(), ctx.follow("svc.audio")?);
         follows.insert("svc.workspaces".to_string(), ctx.follow("svc.workspaces")?);
         follows.insert("mod.ai".to_string(), ctx.follow("mod.ai")?);
+        follows.insert("runtime.ui".to_string(), ctx.follow("runtime.ui")?);
         let mut calls = BTreeMap::new();
         calls.insert("ai.ask".to_string(), ctx.calls("ai.ask")?);
         calls.insert("ai.complete".to_string(), ctx.calls("ai.complete")?);

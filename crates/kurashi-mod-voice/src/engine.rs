@@ -961,7 +961,10 @@ impl Shared {
         match class {
             None => Some(Outcome {
                 kind: "unavailable",
-                say: Say { key: "unavailable".into(), fields: vec![("action".into(), action.into())] },
+                say: Say {
+                    key: "unavailable".into(),
+                    fields: vec![("module".into(), action.split('.').next().unwrap_or(action).into())],
+                },
                 action: action.into(),
                 reason: "mod-voice.error.action_missing".into(),
                 ..base

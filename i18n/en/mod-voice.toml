@@ -158,7 +158,7 @@
 "mod-voice.did.nothing" = "Didn't catch that"
 "mod-voice.did.nothing_to_answer" = "Nothing is waiting for an answer"
 "mod-voice.did.unknown" = "Didn't understand that as a command"
-"mod-voice.did.unavailable" = "That needs a mod that is switched off ({action})"
+"mod-voice.did.unavailable" = "That needs the {module} mod, which is switched off"
 "mod-voice.did.failed" = "That didn't work ({action})"
 "mod-voice.did.cancelled" = "Not done"
 "mod-voice.did.ran_action" = "{action}"

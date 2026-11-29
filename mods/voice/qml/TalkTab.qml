@@ -35,11 +35,11 @@ Column {
     // ---- The orb and the words of the moment.
     Item {
         width: parent.width
-        height: 200
+        height: 150
         Orb {
             id: orb
             anchors.horizontalCenter: parent.horizontalCenter
-            size: 168
+            size: 148
             level: t.live ? (t.d.mic.level || 0) : t.d.speaking ? (t.d.speaking.level || 0) : 0
             tint: t.live ? Theme.error : t.phase === "asking" ? Theme.warning : t.phase === "failed" ? Theme.error
                 : t.d.speaking ? Theme.secondary : Theme.accent
@@ -51,8 +51,8 @@ Column {
         Item {
             id: talk
             anchors.centerIn: orb
-            width: 84
-            height: 84
+            width: 72
+            height: 72
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: t.tr(t.live ? "mod-voice.ui.talk.stop" : "mod-voice.ui.talk.start")
@@ -84,7 +84,7 @@ Column {
                 anchors.centerIn: parent
                 name: t.live ? "stop" : t.busy ? "graphic_eq" : t.chosen === "command" ? "record_voice_over" : t.chosen === "ask" ? "voice_chat" : "mic"
                 glyph: "●"
-                size: 36
+                size: 30
                 color: t.live ? Theme.error : Theme.fg
             }
             FocusRing { anchors.fill: parent; shown: talk.activeFocus; corner: width / 2 }
@@ -136,8 +136,7 @@ Column {
         text: {
             var o = t.d.outcome || {}
             var l = V.said(t.tr, o.say)
-            var why = o.reason ? t.tr(o.reason) : ""
-            return l !== "" ? l + (why !== "" && o.kind !== "ran" ? " — " + why : "") : why
+            return l !== "" ? l : (o.reason ? t.tr(o.reason) : "")
         }
         color: t.phase === "failed" ? Theme.error : Theme.fg
         font.pixelSize: Theme.fsLabel
@@ -199,13 +198,14 @@ Column {
         font.pixelSize: Theme.fsLabel
     }
     Repeater {
-        model: (t.d.history || []).slice(0, 6)
+        model: (t.d.history || []).slice(0, 3)
         delegate: Block {
             id: turn
             required property var modelData
             width: t.width
-            implicitHeight: tcol.implicitHeight + 2 * Theme.gap
+            implicitHeight: trow.implicitHeight + 2 * Theme.gap
             Row {
+                id: trow
                 x: Theme.gap
                 y: Theme.gap
                 width: parent.width - 2 * Theme.gap

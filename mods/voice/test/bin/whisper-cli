@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # The suite's recognizer: a WAV in, text out — the text the suite put in $VOICE_TEST_TEXT for this turn. It checks the
-# WAV is a real one (RIFF, some audio) and logs its arguments to $VOICE_TEST_LOG.
+# WAV is a real one (RIFF, some audio) and logs its arguments to $VOICE_TEST_LOG. While the file $VOICE_TEST_REAL names
+# exists, it hands the turn to the real whisper.cpp ($VOICE_TEST_REAL_WHISPER) with the same arguments: the suite's
+# optional end-to-end step with a real model.
 import os, sys
 
 args = sys.argv[1:]
@@ -9,6 +11,9 @@ log = os.environ.get("VOICE_TEST_LOG", "/dev/null")
 size = os.path.getsize(wav) if wav and os.path.isfile(wav) else 0
 with open(log, "a") as f:
     f.write(f"whisper-cli: {' '.join(args)} bytes={size}\n")
+real = os.environ.get("VOICE_TEST_REAL_WHISPER", "")
+if real and os.path.exists(os.environ.get("VOICE_TEST_REAL", "/nonexistent")):
+    os.execv(real, [real] + args)
 if size < 44 or open(wav, "rb").read(4) != b"RIFF":
     print("error: not a WAV", file=sys.stderr)
     sys.exit(2)

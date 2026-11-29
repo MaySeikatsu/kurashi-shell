@@ -153,6 +153,11 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
                 st.tab = tab;
                 st.tab_n += 1;
             });
+            // `mod.panel.open` toggles: asked while the panel shows, it would close it.
+            let ui = s.d.shell.follow("runtime.ui").borrow().clone();
+            if ui["panel"] == "mod:voice:voice" {
+                return Ok(None);
+            }
             s.d.shell.call("mod.panel.open", json!({"id": "voice", "panel": "voice"})).await
         }
     })?;
