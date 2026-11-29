@@ -37,6 +37,8 @@ uses = [
     "action:nightlight.toggle",
     "doc:mod.calendar?",
     "doc:mod.weather?",
+    # I654 (W110): a Pomodoro break counts as the break the mod asks for.
+    "doc:mod.timer?",
     "action:timer.start?",
     "doc:mod.ai?",
     "action:ai.ask?",

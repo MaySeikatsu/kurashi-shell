@@ -32,6 +32,8 @@ pub struct Uses {
     pub workspaces: Follow,
     pub calendar: Follow,
     pub weather: Follow,
+    /// I654: `mod.timer`, for a Pomodoro break that counts as the break (followed only while breaks are on).
+    pub timer_doc: Follow,
     pub timer: Call,
     pub nightlight: Call,
 }
@@ -313,6 +315,7 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
     let mut signals = s.notifier.signals();
     let mut calendar: Option<tokio::sync::watch::Receiver<Value>> = None;
     let mut weather: Option<tokio::sync::watch::Receiver<Value>> = None;
+    let mut timer_doc: Option<tokio::sync::watch::Receiver<Value>> = None;
     let mut was_locked = lock.borrow()["locked"] == true;
     // When the session stopped being in use (ms), for "the first return after a long idle".
     let mut away_since: Option<i64> = None;
@@ -453,6 +456,27 @@ pub async fn watch(s: Arc<Shared>, job: JobCtx, uses: Uses) {
             }
             s.save_memory();
             s.live_changed();
+        }
+
+        // I654 (W110): a Pomodoro break the timer runs is the break this asks for — counted as taken, so the cooldown
+        // starts again and no reminder comes on top of it. The timer's document is followed only while breaks are on.
+        if cfg.breaks {
+            let rx = timer_doc.get_or_insert_with(|| uses.timer_doc.watch());
+            if nudges::pomodoro_break(&rx.borrow()) {
+                let moved = {
+                    let mut g = s.lock();
+                    let moved = now - g.mem.break_last_ms >= 60_000;
+                    if moved {
+                        g.mem.break_last_ms = now;
+                    }
+                    moved
+                };
+                if moved {
+                    s.save_memory();
+                }
+            }
+        } else {
+            timer_doc = None;
         }
 
         // The break.
