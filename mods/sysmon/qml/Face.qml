@@ -10,12 +10,12 @@ import "format.js" as F
 // pill is a column: the `!` mark over the reading. It reads `mod.sysmon.trouble` (10 s cadence, plus every change the
 // summary sees), so the face itself starts no 2 s sampling (Ma).
 FaceBase {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
     id: f
     current: true
+    // ModLoader hands these in (K26); the views read the core singletons instead.
+    required property var i18n
+    required property var theme
+    required property var store
 
     Watch { doc: "mod.sysmon.trouble"; active: f.live }
     readonly property var r: Store.docs["mod.sysmon.trouble"] || ({})

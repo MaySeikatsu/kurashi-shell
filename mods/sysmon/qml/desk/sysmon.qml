@@ -11,11 +11,11 @@ import ".."
 // (its ModLoader is gated on that, Ma); the desk takes no keys (K43): a click opens the panel. Height 0 while there are no
 // figures (MODS.md, desk cards: nothing to say, nothing drawn).
 Item {
-    // Handed in by ModLoader (K26 loader contract).
-    required property var store
-    required property var theme
-    required property var i18n
     id: dc
+    // ModLoader hands these in (K26); the card reads the core singletons instead.
+    required property var i18n
+    required property var theme
+    required property var store
 
     Watch { doc: "mod.sysmon" }
 
@@ -30,13 +30,13 @@ Item {
         return F.stat(dc.s, w)
     }
 
-    width: parent ? parent.width : 300
     implicitHeight: wanted ? card.height : 0
+    width: parent ? parent.width : 300
 
     DeskCard {
         id: card
-        visible: dc.wanted
         width: dc.width
+        visible: dc.wanted
 
         Column {
             width: parent.width
@@ -95,10 +95,10 @@ Item {
             }
             // Busy or in trouble: who.
             Label {
-                visible: text !== ""
                 width: parent.width
-                elide: Text.ElideRight
+                visible: text !== ""
                 dim: true
+                elide: Text.ElideRight
                 font.pixelSize: Theme.fsCaption
                 text: dc.verdict === "trouble" && dc.s.trouble.culprit
                     ? F.fill(I18n.tr("sysmon.desk.culprit"), { name: F.culpritName(dc.s.trouble.culprit) })
@@ -106,10 +106,11 @@ Item {
             }
         }
 
+        // Under nothing clickable: the whole card opens the panel.
         MouseArea {
             anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
             onClicked: Store.act("mod.panel.open", { id: "sysmon", panel: "sysmon" }, function () {})
+            cursorShape: Qt.PointingHandCursor
         }
     }
 }

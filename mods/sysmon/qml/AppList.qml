@@ -101,48 +101,33 @@ Column {
     }
 
     // ---- the launcher's question (`> kill firefox`)
-    Item {
+    Alert {
         visible: list.ask !== null
         width: list.width
-        height: visible ? askCol.implicitHeight + 2 * Theme.gap : 0
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.rSm
-            color: Qt.alpha(Theme.error, 0.08)
-            border.width: 1
-            border.color: Qt.alpha(Theme.error, 0.35)
+        Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            font.weight: Theme.wBold
+            text: !list.ask ? "" : list.ask.id
+                ? F.fill(list.tr("sysmon.apps.ask_title"), { name: list.ask.name })
+                : F.fill(list.tr("sysmon.apps.ask_none"), { query: list.ask.query })
         }
-        Column {
-            id: askCol
-            x: Theme.gap
-            y: Theme.gap
-            width: parent.width - 2 * Theme.gap
-            spacing: Theme.xs
-            Label {
-                width: parent.width
-                wrapMode: Text.Wrap
-                font.weight: Theme.wBold
-                text: !list.ask ? "" : list.ask.id
-                    ? F.fill(list.tr("sysmon.apps.ask_title"), { name: list.ask.name })
-                    : F.fill(list.tr("sysmon.apps.ask_none"), { query: list.ask.query })
-            }
-            Note {
-                visible: !!list.ask && !!list.ask.id && list.ask.can_end === false
-                text: list.ask && list.ask.end_reason ? list.tr(list.ask.end_reason) : ""
-            }
-            Confirm {
-                visible: !!list.ask && !!list.ask.id && list.ask.can_end !== false
-                width: parent.width
-                question: list.ask && list.ask.id ? F.fill(list.tr("sysmon.apps.confirm_end"), { name: list.ask.name, n: list.ask.n }) : ""
-                yes: list.tr("sysmon.panel.end")
-                onAnswered: list.send({ kind: "app", id: list.ask.id, sig: "term", name: list.ask.name, n: list.ask.n })
-                onCancelled: Store.act("sysmon.app.ask", { app: "" })
-            }
-            Button {
-                visible: !!list.ask && (!list.ask.id || list.ask.can_end === false)
-                label: list.tr("sysmon.apps.ask_dismiss")
-                onClicked: Store.act("sysmon.app.ask", { app: "" })
-            }
+        Note {
+            visible: !!list.ask && !!list.ask.id && list.ask.can_end === false
+            text: list.ask && list.ask.end_reason ? list.tr(list.ask.end_reason) : ""
+        }
+        Confirm {
+            visible: !!list.ask && !!list.ask.id && list.ask.can_end !== false
+            width: parent.width
+            question: list.ask && list.ask.id ? F.fill(list.tr("sysmon.apps.confirm_end"), { name: list.ask.name, n: list.ask.n }) : ""
+            yes: list.tr("sysmon.panel.end")
+            onAnswered: list.send({ kind: "app", id: list.ask.id, sig: "term", name: list.ask.name, n: list.ask.n })
+            onCancelled: Store.act("sysmon.app.ask", { app: "" })
+        }
+        Button {
+            visible: !!list.ask && (!list.ask.id || list.ask.can_end === false)
+            label: list.tr("sysmon.apps.ask_dismiss")
+            onClicked: Store.act("sysmon.app.ask", { app: "" })
         }
     }
 

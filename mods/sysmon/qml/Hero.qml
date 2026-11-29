@@ -81,88 +81,73 @@ Column {
     }
 
     // The culprit, with its End.
-    Item {
+    Alert {
         visible: h.culprit !== null
         width: h.width
-        height: visible ? cul.implicitHeight + 2 * Theme.gap : 0
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.rSm
-            color: Qt.alpha(Theme.error, 0.08)
-            border.width: 1
-            border.color: Qt.alpha(Theme.error, 0.35)
-        }
-        Column {
-            id: cul
-            x: Theme.gap
-            y: Theme.gap
-            width: parent.width - 2 * Theme.gap
+        Row {
+            width: parent.width
             spacing: Theme.gap
-            Row {
-                width: parent.width
-                spacing: Theme.gap
-                AppIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 28
-                    height: 28
-                    appId: h.culprit ? h.culprit.app_id : ""
+            AppIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28
+                height: 28
+                appId: h.culprit ? h.culprit.app_id : ""
+            }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 28 - Theme.gap
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    font.weight: Theme.wBold
+                    text: h.culprit ? h.culprit.name : ""
+                    Accessible.name: h.culprit ? F.fill(I18n.tr("sysmon.hero.culprit_a11y"), {
+                        name: F.culpritName(h.culprit), cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) }) : ""
                 }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 28 - Theme.gap
-                    Label {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        font.weight: Theme.wBold
-                        text: h.culprit ? h.culprit.name : ""
-                        Accessible.name: h.culprit ? F.fill(I18n.tr("sysmon.hero.culprit_a11y"), {
-                            name: F.culpritName(h.culprit), cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) }) : ""
-                    }
-                    Label {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        dim: true
-                        font.pixelSize: Theme.fsCaption
-                        font.features: { "tnum": 1 }
-                        text: !h.culprit ? "" : F.fill(I18n.tr("sysmon.hero.culprit_line"), {
-                            app: h.culprit.app_name || h.culprit.name, n: h.culprit.n || 1,
-                            cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) })
-                    }
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    dim: true
+                    font.pixelSize: Theme.fsCaption
+                    font.features: { "tnum": 1 }
+                    text: !h.culprit ? "" : F.fill(I18n.tr("sysmon.hero.culprit_line"), {
+                        app: h.culprit.app_name || h.culprit.name, n: h.culprit.n || 1,
+                        cpu: F.pct(h.culprit.cpu), mem: F.pct(h.culprit.mem) })
                 }
             }
-            Row {
-                visible: h.culprit !== null && h.culprit.can_end === true && h.pending === ""
-                spacing: Theme.gap
-                Button {
-                    label: F.fill(I18n.tr("sysmon.hero.end"), { name: h.culprit ? F.name(h.culprit.name, 20) : "" })
-                    icon: "close"
-                    primary: true
-                    onClicked: { h.refusal = ""; h.pending = "term" }
-                }
-                Button {
-                    label: I18n.tr("sysmon.panel.force")
-                    onClicked: { h.refusal = ""; h.pending = "kill" }
-                }
+        }
+        Row {
+            visible: h.culprit !== null && h.culprit.can_end === true && h.pending === ""
+            spacing: Theme.gap
+            Button {
+                label: F.fill(I18n.tr("sysmon.hero.end"), { name: h.culprit ? F.name(h.culprit.name, 20) : "" })
+                icon: "close"
+                primary: true
+                onClicked: { h.refusal = ""; h.pending = "term" }
             }
-            Confirm {
-                visible: h.pending !== ""
-                width: parent.width
-                question: !h.culprit ? "" : (h.culprit.n || 1) > 1
-                    ? F.fill(I18n.tr(h.pending === "kill" ? "sysmon.apps.confirm_force" : "sysmon.apps.confirm_end"), { name: h.culprit.name, n: h.culprit.n })
-                    : F.fill(I18n.tr(h.pending === "kill" ? "sysmon.panel.confirm_force" : "sysmon.panel.confirm_end"), { name: h.culprit.name })
-                yes: I18n.tr(h.pending === "kill" ? "sysmon.panel.force" : "sysmon.panel.end")
-                onAnswered: h.send(h.pending)
-                onCancelled: h.pending = ""
+            Button {
+                label: I18n.tr("sysmon.panel.force")
+                onClicked: { h.refusal = ""; h.pending = "kill" }
             }
-            Note {
-                visible: h.culprit !== null && h.culprit.can_end !== true && !!h.culprit.end_reason
-                text: h.culprit && h.culprit.end_reason ? I18n.tr(h.culprit.end_reason) : ""
-            }
-            Note {
-                visible: h.refusal !== ""
-                error: true
-                text: h.refusal !== "" ? I18n.tr(h.refusal) : ""
-            }
+        }
+        Confirm {
+            visible: h.pending !== ""
+            width: parent.width
+            question: !h.culprit ? "" : (h.culprit.n || 1) > 1
+                ? F.fill(I18n.tr(h.pending === "kill" ? "sysmon.apps.confirm_force" : "sysmon.apps.confirm_end"), { name: h.culprit.name, n: h.culprit.n })
+                : F.fill(I18n.tr(h.pending === "kill" ? "sysmon.panel.confirm_force" : "sysmon.panel.confirm_end"), { name: h.culprit.name })
+            yes: I18n.tr(h.pending === "kill" ? "sysmon.panel.force" : "sysmon.panel.end")
+            onAnswered: h.send(h.pending)
+            onCancelled: h.pending = ""
+        }
+        Note {
+            visible: h.culprit !== null && h.culprit.can_end !== true && !!h.culprit.end_reason
+            text: h.culprit && h.culprit.end_reason ? I18n.tr(h.culprit.end_reason) : ""
+        }
+        Note {
+            visible: h.refusal !== ""
+            error: true
+            text: h.refusal !== "" ? I18n.tr(h.refusal) : ""
         }
     }
 }

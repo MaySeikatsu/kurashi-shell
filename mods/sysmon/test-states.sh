@@ -184,6 +184,8 @@ start_writer() {
 write_config() {  # the [mods.sysmon] settings, one line each
   mkdir -p "$XDG_CONFIG_HOME/kurashi"
   {
+    # (I241: no idle dim or lock — a run of twenty states outlasts the idle timeout, and a locked screen hid the panel)
+    echo "idle.enabled = false"
     echo "[mods.sysmon]"
     for line in "$@"; do echo "$line"; done
   } > "$XDG_CONFIG_HOME/kurashi/config.toml"
@@ -221,6 +223,8 @@ start_all() {  # width load settings...
   local width=$1 load=$2
   shift 2
   stop_all
+  # (each state from a clean session state: no lock or idle step left by the one before)
+  rm -rf "$XDG_STATE_HOME" && mkdir -p "$XDG_STATE_HOME"
   prep_data "$width"
   rm -rf "$FIX"
   mkdir -p "$FIX"

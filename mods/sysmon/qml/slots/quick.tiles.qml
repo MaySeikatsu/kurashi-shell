@@ -22,6 +22,7 @@ QuickTile {
     readonly property bool pausedInSettings: !!cfg["mods.sysmon.paused"] && cfg["mods.sysmon.paused"].value === true
     readonly property var t: r.trouble || null
 
+    icon: "monitoring"
     glyph: "▦"
     label: I18n.tr("sysmon.tile.label")
     subtitle: {

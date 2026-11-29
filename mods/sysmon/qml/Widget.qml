@@ -17,12 +17,13 @@ import "format.js" as F
 // Visible = subscribed (Ma): hidden, it holds nothing.
 Item {
     id: w
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
-    property bool vertical: false
+    // (set by the bar: a side bar, a crowded bar)
     property bool compact: false
+    property bool vertical: false
+    // ModLoader hands these in (K26); the views read the core singletons instead.
+    required property var i18n
+    required property var theme
+    required property var store
 
     Watch { doc: "mod.sysmon"; active: w.visible }
 
