@@ -109,6 +109,21 @@ Item {
     }
     readonly property string pre: iconic ? part(tpl.substring(0, tpl.indexOf("{glyph}"))).trim() : ""
     readonly property string post: iconic ? part(tpl.substring(tpl.indexOf("{glyph}") + 7)).trim() : ""
+    // W110 (docs/ux/time-and-weather.md "The module recolours"; the user: "… or the bar's module recolours. Same for
+    // weather"): when it matters — rain within the hour, a thunderstorm in the next hours — the widget's ground takes the
+    // rain colour (or the warning colour) and its icon is the umbrella or the storm; the peek and the accessible name say
+    // it in words. Fair weather leaves the widget as it is (Ma: no noise).
+    readonly property var storm: hasNow && !dim ? W.stormAhead(d.hours || [], 4) : null
+    readonly property string alertIcon: !hasNow || dim ? "" : d.rain_soon ? "umbrella" : storm ? "thunderstorm" : ""
+    readonly property color alertColor: d.rain_soon ? Theme.dataColor(1) : Theme.warning
+    Rectangle {
+        visible: w.alertIcon !== ""
+        anchors.fill: parent
+        anchors.topMargin: w.vertical ? 0 : 3
+        anchors.bottomMargin: w.vertical ? 0 : 3
+        radius: Theme.rSm
+        color: Qt.alpha(w.alertColor, 0.18)
+    }
     Row {
         id: label_t
         visible: !w.vertical
@@ -123,7 +138,8 @@ Item {
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             visible: w.iconic
-            name: w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            name: w.alertIcon !== "" ? w.alertIcon : w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            color: w.alertIcon !== "" ? w.alertColor : Theme.fg
             glyph: w.hasNow ? W.glyph(w.now.code, w.now.is_day) : ""
             size: Theme.iconSize
             filled: true
@@ -143,7 +159,8 @@ Item {
         Icon {
             visible: w.hasNow
             width: Theme.barH
-            name: w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            name: w.alertIcon !== "" ? w.alertIcon : w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            color: w.alertIcon !== "" ? w.alertColor : Theme.fg
             glyph: w.vGlyph
             size: Theme.iconSize
             filled: true

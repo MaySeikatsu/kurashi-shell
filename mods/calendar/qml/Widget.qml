@@ -66,6 +66,34 @@ Item {
     Keys.onEnterPressed: w.open()
     Keys.onSpacePressed: w.open()
 
+    // W110 (docs/ux/time-and-weather.md "The module recolours"; the user, session 37: "for specific calendar events … the
+    // bar's module recolours"): the widget's ground takes the event's calendar colour as it comes — within the soon window
+    // (`mods.calendar.ambient_minutes`, 10 by default) a faint wash fills from the left towards the start; while the event
+    // runs the ground is tinted and fills with its elapsed share. The text says the same ("· 5 min", "· now"), so colour is
+    // never the only sign. No motion: it moves on the widget's own 30 s tick.
+    readonly property var cfgv: (Store.docs["config"] || {}).values || ({})
+    readonly property int soonMin: Number((cfgv["mods.calendar.ambient_minutes"] || {}).value || 10)
+    readonly property color evColor: has && ev.color ? ev.color : Theme.accent
+    readonly property real share: !has ? 0 : running
+        ? Math.max(0, Math.min(1, (nowS - ev.start) / Math.max(60, ev.end - ev.start)))
+        : Math.max(0, Math.min(1, 1 - (ev.start - nowS) / (soonMin * 60)))
+    readonly property bool soon: has && !running && ev.start - nowS <= soonMin * 60
+    Rectangle {
+        id: wash
+        visible: w.soon || w.running
+        anchors.fill: parent
+        anchors.topMargin: w.vertical ? 0 : 3
+        anchors.bottomMargin: w.vertical ? 0 : 3
+        radius: Theme.rSm
+        color: Qt.alpha(w.evColor, w.running ? 0.22 : 0.1)
+        clip: true
+        Rectangle {
+            width: w.vertical ? parent.width : parent.width * w.share
+            height: w.vertical ? parent.height * w.share : parent.height
+            y: w.vertical ? parent.height - height : 0
+            color: Qt.alpha(w.evColor, w.running ? 0.25 : 0.2)
+        }
+    }
     Row {
         id: row
         visible: !w.vertical
