@@ -1,0 +1,8 @@
+# w108 "export": no texture; every app writer on (files on each theme change).
+schema_version = 8
+
+[theme]
+export = ["foot", "kitty", "ghostty", "alacritty", "gtk3", "gtk4", "qt", "helix", "niri"]
+
+[theme.texture]
+kind = "none"

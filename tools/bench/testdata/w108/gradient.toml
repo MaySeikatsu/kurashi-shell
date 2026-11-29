@@ -1,0 +1,8 @@
+# w108 "gradient": no texture; the chrome gradient.
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[theme.colors.gradient]
+on = true

@@ -1,0 +1,5 @@
+# w108 "ref": the default style with the texture off — what a light core costs, the reference of every row.
+schema_version = 8
+
+[theme.texture]
+kind = "none"

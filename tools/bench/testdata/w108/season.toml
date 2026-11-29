@@ -1,0 +1,11 @@
+# w108 "season": no texture; the seasonal tint and the sound cues.
+schema_version = 8
+
+[theme]
+sounds = true
+
+[theme.texture]
+kind = "none"
+
+[theme.colors]
+season = true
