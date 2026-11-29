@@ -220,6 +220,29 @@ impl Contract {
         self.actions.iter().find(|a| a.id == id)
     }
 
+    /// The uses a mod's `ModCtx` is handed (`kurashi_mod_api::ModCtx::with_uses`): the declared documents and actions
+    /// (`doc:<id>`, `action:<id>`, `?` when optional), then the base set every mod may use. Intents are not the
+    /// crate's to reach. The daemon's enable and the mods' behaviour tests (`kurashi-testkit`) build it here.
+    pub fn ctx_uses(&self) -> Vec<String> {
+        self.uses
+            .iter()
+            .filter_map(|u| {
+                let kind = match u.kind {
+                    UseKind::Doc => "doc",
+                    UseKind::Action => "action",
+                    UseKind::Intent => return None,
+                };
+                Some(format!(
+                    "{kind}:{}{}",
+                    u.id,
+                    if u.optional { "?" } else { "" }
+                ))
+            })
+            .chain(BASE_DOCS.iter().map(|d| format!("doc:{d}")))
+            .chain(BASE_ACTIONS.iter().map(|a| format!("action:{a}")))
+            .collect()
+    }
+
     /// Whether mod `id` may read document `doc`: its own, the base set, or a declared use.
     pub fn may_read(&self, id: &str, doc: &str) -> bool {
         own_doc(id, doc)

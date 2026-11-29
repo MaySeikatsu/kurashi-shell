@@ -19,6 +19,7 @@ tracing.workspace = true
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 

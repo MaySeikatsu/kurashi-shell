@@ -344,6 +344,20 @@ pub struct HostProgram {
 }
 
 impl Manifest {
+    /// The provides a mod's `ModCtx` is handed: the manifest's, and for each `[[host]]` (K155) its `host:<name>`, with
+    /// the job `host-<name>` that keeps a program started with the mod running. The daemon's enable and the mods'
+    /// behaviour tests (`kurashi-testkit`) build it here.
+    pub fn ctx_provides(&self) -> Vec<String> {
+        let mut provides: Vec<String> = self.provides.iter().map(ToString::to_string).collect();
+        for h in &self.hosts {
+            provides.push(format!("host:{}", h.name));
+            if h.start == HostStart::Enabled {
+                provides.push(format!("job:host-{}", h.name));
+            }
+        }
+        provides
+    }
+
     /// Config key for one of this mod's settings: `mods.<id>.<key>` (K22).
     pub fn config_key(&self, key: &str) -> String {
         format!("mods.{}.{key}", self.id)

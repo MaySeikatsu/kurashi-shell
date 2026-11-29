@@ -10,6 +10,7 @@ use kurashi_mod_health::nudges::{Break, BreakSignal};
 use kurashi_mod_health::{Cfg, Clock, Shared};
 use kurashi_mod_kit::notify::{BoxFut, Notice, Notifier, Signal};
 use kurashi_mod_kit::texts::Texts;
+use kurashi_testkit::mods::fixture_shape;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -25,30 +26,6 @@ impl Notifier for Recorder {
     }
     fn signals(&self) -> mpsc::UnboundedReceiver<Signal> {
         mpsc::unbounded_channel().1
-    }
-}
-
-fn root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipc/server")
-}
-
-/// Every key path of `fixture` is in `doc` (arrays: their first element).
-fn same_shape(fixture: &Value, doc: &Value, path: &str, missing: &mut Vec<String>) {
-    match (fixture, doc) {
-        (Value::Object(f), Value::Object(d)) => {
-            for (k, v) in f {
-                match d.get(k) {
-                    Some(dv) => same_shape(v, dv, &format!("{path}.{k}"), missing),
-                    None => missing.push(format!("{path}.{k}")),
-                }
-            }
-        }
-        (Value::Array(f), Value::Array(d)) => {
-            if let (Some(a), Some(b)) = (f.first(), d.first()) {
-                same_shape(a, b, &format!("{path}[0]"), missing);
-            }
-        }
-        _ => {}
     }
 }
 
@@ -105,22 +82,8 @@ async fn moment() -> (Value, Value) {
 #[tokio::test]
 async fn the_documents_keep_their_fixtures_shape() {
     let (doc, live) = moment().await;
-    for (name, id, data) in [
-        ("snap_mod_health.json", "mod.health", &doc),
-        ("snap_mod_health_live.json", "mod.health.live", &live),
-    ] {
-        let path = root().join(name);
-        if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
-            let snap = json!({"t": "snap", "id": "s1", "doc": id, "rev": 1, "data": data});
-            std::fs::write(&path, serde_json::to_string(&snap).unwrap() + "\n").unwrap();
-            continue;
-        }
-        let fixture: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        let mut missing = Vec::new();
-        same_shape(&fixture["data"], data, "", &mut missing);
-        assert!(missing.is_empty(), "{name}: the document lacks {missing:?}");
-    }
+    fixture_shape("snap_mod_health.json", "mod.health", &doc);
+    fixture_shape("snap_mod_health_live.json", "mod.health.live", &live);
 }
 
 #[tokio::test]

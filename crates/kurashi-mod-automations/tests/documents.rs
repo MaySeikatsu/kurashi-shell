@@ -9,34 +9,8 @@ use std::time::Duration;
 
 use fake::{Rig, rule, settle};
 use kurashi_mod_automations::doc::{self, EditorDocs};
+use kurashi_testkit::mods::fixture_shape;
 use serde_json::{Value, json};
-
-fn root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/ipc/server")
-}
-
-/// The key paths of `fixture` that `doc` lacks (an array: its first element against the document's first).
-fn lacks(fixture: &Value, doc: &Value) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut todo = vec![(String::new(), fixture, doc)];
-    while let Some((at, f, d)) = todo.pop() {
-        if let (Some(fo), Some(dobj)) = (f.as_object(), d.as_object()) {
-            for (k, fv) in fo {
-                let here = format!("{at}.{k}");
-                match dobj.get(k) {
-                    None => out.push(here),
-                    Some(dv) => todo.push((here, fv, dv)),
-                }
-            }
-        } else if let (Some(fa), Some(da)) = (f.as_array(), d.as_array())
-            && let (Some(f0), Some(d0)) = (fa.first(), da.first())
-        {
-            todo.push((format!("{at}[0]"), f0, d0));
-        }
-    }
-    out.sort();
-    out
-}
 
 /// A believable desk: Steam brought Discord (ran), the quiet hours wait for the night, a rule that names a mod that is
 /// off, one that does not read, one held by the storm guard, and a question waiting for its answer.
@@ -97,26 +71,12 @@ async fn moment() -> (Rig, Value, Value) {
 #[tokio::test(start_paused = true)]
 async fn the_documents_have_the_fixtures_shape() {
     let (_rig, main, editor) = moment().await;
-    for (file, name, data) in [
-        ("snap_mod_automations.json", "mod.automations", &main),
-        (
-            "snap_mod_automations_editor.json",
-            "mod.automations.editor",
-            &editor,
-        ),
-    ] {
-        let path = root().join(file);
-        if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
-            let env = json!({"t": "snap", "id": "s1", "doc": name, "rev": 1, "data": data});
-            std::fs::write(&path, serde_json::to_string(&env).unwrap() + "\n").unwrap();
-            continue;
-        }
-        let fixture: Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(fixture["doc"], name);
-        let out = lacks(&fixture["data"], data);
-        assert!(out.is_empty(), "{file}: the document lacks {out:?}");
-    }
+    fixture_shape("snap_mod_automations.json", "mod.automations", &main);
+    fixture_shape(
+        "snap_mod_automations_editor.json",
+        "mod.automations.editor",
+        &editor,
+    );
 }
 
 #[tokio::test(start_paused = true)]

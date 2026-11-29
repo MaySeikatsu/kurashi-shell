@@ -9,20 +9,8 @@ use common::{pass, shell, start};
 use kurashi_mod_kit::history::{Months, parse_date};
 use kurashi_mod_screentime::Clock;
 use kurashi_mod_screentime::model::{Day, Owner};
+use kurashi_testkit::mods::fixture_shape;
 use serde_json::{Value, json};
-
-fn missing(fixture: &Value, doc: &Value, at: String, out: &mut Vec<String>) {
-    match (fixture, doc) {
-        (Value::Object(f), Value::Object(d)) => f.iter().for_each(|(k, v)| match d.get(k) {
-            Some(x) => missing(v, x, format!("{at}.{k}"), out),
-            None => out.push(format!("{at}.{k}")),
-        }),
-        (Value::Array(f), Value::Array(d)) if !f.is_empty() && !d.is_empty() => {
-            missing(&f[0], &d[0], format!("{at}[0]"), out)
-        }
-        _ => {}
-    }
-}
 
 /// A Thursday afternoon with a week behind it: three apps, a limit, a video held awake, the day marks on.
 async fn moment() -> Value {
@@ -83,17 +71,7 @@ async fn moment() -> Value {
 #[tokio::test(start_paused = true)]
 async fn the_document_keeps_its_fixtures_shape() {
     let doc = moment().await;
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures/ipc/server/snap_mod_screentime.json");
-    if std::env::var_os("KURASHI_WRITE_FIXTURES").is_some() {
-        let snap = json!({"t": "snap", "id": "s1", "doc": "mod.screentime", "rev": 1, "data": doc});
-        std::fs::write(&path, serde_json::to_string(&snap).unwrap() + "\n").unwrap();
-        return;
-    }
-    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let mut out = Vec::new();
-    missing(&fixture["data"], &doc, String::new(), &mut out);
-    assert!(out.is_empty(), "the document lacks {out:?}");
+    fixture_shape("snap_mod_screentime.json", "mod.screentime", &doc);
 }
 
 #[tokio::test(start_paused = true)]
