@@ -204,9 +204,13 @@ island-face = "a wallpaper has no live activity to show"
 1. **Manifest:** `icon` (Material Symbols; its Settings page, its Mods row, its launcher and menu rows), `name` and
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
-   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon); they are the
-   shell's own components, drawn by every look, so a mod never restyles. The bundled mods still import
-   `qs.components` (the check notes it, BACKLOG I557).
+   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
+   Tabs, Pill); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
+   import `qs.components` (the check notes it, BACKLOG I557). W106 (I629, I631): **TextField** is the one-line field (the
+   look's `field.form` — box, filled or FieldLine's underline — and caret; `label`, `placeholder`, `secret`, `bad`;
+   Return `accepted`, Ctrl+Return `acceptedHard`, `downKey` for a list under it); **Tabs** `{model; current; label(id);
+   count(id); form: pill | line}` is a view's tab row (Tab reaches it, Left/Right move and open, Return/Space open,
+   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few.
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,
@@ -215,6 +219,19 @@ island-face = "a wallpaper has no live activity to show"
 7. **Ma:** no `Process`, no polling; a timer or animation is gated on visibility; a service starts on its first
    subscriber.
 8. **Reach:** each feature is an action; the mod's settings open from its menu.
+
+A native mod's crate takes the shared blocks from `kurashi-mod-kit` (K153, W106) instead of its own copy: `launch`
+(`on_path`, `spawn_app`: a user's app in a scope of its own, I630), `clock::Clock` (the wall and monotonic clocks; the
+tests' fixed or tokio-run clock, I653), `serve` (`Actions::new(ctx, &shared, &uses, Cfg::read).on(id, body)`: each body
+gets the state, the settings in effect, the uses and the arguments; `publish_new` publishes a document only when it
+changed, I671), beside `texts`, `notify`, `secret`, `http`, `history`, `rng`. Its behaviour tests use
+`kurashi_testkit::mods` (feature `mods`, I626): `Enable::new().values(..).shell(&shell).start_jobs().run(&module)` enables
+it the way the daemon does (the shipped manifest's provides, uses and capabilities, read by `kurashi-mods`), a `Shell`
+stands in for the daemon (documents fed by the test, calls and settings writes recorded, faces, slot reasons, ambient
+claims and quiet holds kept), `Enabled` reaches its actions, documents (`doc`, `subscribe` → `until`), jobs and
+launcher rows, and `fixture_shape` holds a document to its golden fixture. Its real-shell suite starts from
+`frontend/test-lib.sh` (`real_sandbox`, `real_daemon <mod>`, `real_frontend`, `real_verdict <mod>`, I646).
+
 `kurashi mod new <id> --name … --icon … --with widget,peek,panel,desk,tile,menu,settings` writes a mod that passes all of it (templates
 in `crates/kurashi-mods/templates/`); the Mod Editor in Settings (docs/ux/mod-editor.md) drives the same generator. A new mod without
 daemon code is frontend-only (it draws core documents it `uses`) or runs a host process; Luau comes with the portable tier.

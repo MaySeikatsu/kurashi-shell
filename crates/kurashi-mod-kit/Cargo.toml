@@ -1,6 +1,6 @@
 [package]
 name = "kurashi-mod-kit"
-description = "What several native mods share (K153): daemon-side strings from i18n catalogues, notifications with buttons, API keys through libsecret, HTTP over ureq, a seeded generator, a private record by day"
+description = "What several native mods share (K153): daemon-side strings from i18n catalogues, notifications with buttons, API keys through libsecret, HTTP over ureq, a seeded generator, a private record by day, a clock, an app's start, actions and documents served"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

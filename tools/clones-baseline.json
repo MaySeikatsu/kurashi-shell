@@ -177,21 +177,17 @@
    "crates/kurashi-mock/src/main.rs": 1,
    "crates/kurashi-mock/src/state.rs": 1,
    "crates/kurashi-mock/src/webdock.rs": 41,
-   "crates/kurashi-mod-ai/tests/service.rs": 3,
    "crates/kurashi-mod-api/src/lib.rs": 2,
    "crates/kurashi-mod-calendar/src/http.rs": 12,
    "crates/kurashi-mod-calendar/src/lib.rs": 7,
    "crates/kurashi-mod-calendar/src/service.rs": 2,
-   "crates/kurashi-mod-calendar/tests/service.rs": 18,
    "crates/kurashi-mod-handwriting/src/font.rs": 15,
    "crates/kurashi-mod-lyrics/examples/fake_mpris.rs": 12,
    "crates/kurashi-mod-lyrics/src/http.rs": 25,
    "crates/kurashi-mod-lyrics/src/lib.rs": 4,
-   "crates/kurashi-mod-lyrics/tests/service.rs": 3,
    "crates/kurashi-mod-sessions/src/lib.rs": 10,
    "crates/kurashi-mod-sessions/src/model.rs": 2,
    "crates/kurashi-mod-tasks/src/lib.rs": 2,
-   "crates/kurashi-mod-tasks/tests/service.rs": 17,
    "crates/kurashi-mod-terminal/src/lib.rs": 21,
    "crates/kurashi-mod-timer/src/lib.rs": 2,
    "crates/kurashi-mod-wallpaper/src/lib.rs": 10,
@@ -203,7 +199,6 @@
    "crates/kurashi-mod-weather/src/http.rs": 25,
    "crates/kurashi-mod-weather/src/lib.rs": 2,
    "crates/kurashi-mod-weather/tests/cadence.rs": 6,
-   "crates/kurashi-mod-weather/tests/common/mod.rs": 1,
    "crates/kurashi-mod-weather/tests/mock_server.rs": 2,
    "crates/kurashi-mod-weather/tests/places.rs": 2,
    "crates/kurashi-mod-weather/tests/preview.rs": 4,
@@ -274,7 +269,7 @@
    "crates/kurashid/tests/settings_daemon.rs": 3,
    "crates/kurashid/tests/webdock.rs": 6
   },
-  "windows": 787
+  "windows": 745
  },
  "sh": {
   "files": {
