@@ -66,6 +66,9 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   (docs/MODS.md).
 
 ### Fixed
+- A mod switched on in the config whose features use the launcher (Voice) starts with the shell, instead of only when
+  switched on by hand.
+- Settings opened straight onto a setting shows its section's name in the header, not its key.
 - Settings docked in a sidebar takes the keyboard when a bind opens it.
 - The terminal in a card or sidebar no longer flashes before the daemon says it shows; the Island's morph springs follow
   the curve of each travel.
