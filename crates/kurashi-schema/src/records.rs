@@ -64,6 +64,10 @@ pub struct RecordSpec {
     pub unique: Option<String>,
     /// `item_label = "<field>"`; without one, the first string field names a row.
     pub item_label: Option<String>,
+    /// `editor = "<action>"` (session 38): the mod's own editor, with its pickers. Settings' Add calls it with
+    /// `{new: true}` and a row's Edit with `{rule: <the unique field's value>}`; the field form stays as "Edit as text".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<String>,
 }
 
 /// What is wrong with one row or field. The English text is the developer message; the UI shows

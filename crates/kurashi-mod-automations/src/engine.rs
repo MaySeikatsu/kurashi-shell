@@ -218,6 +218,9 @@ pub struct State {
     pub following: Vec<String>,
     /// The engine runs (the mod's job).
     pub live: bool,
+    /// The rule `automations.open {rule | new}` asked the panel's editor for (`""`: a new one), and a counter so the
+    /// same ask twice is seen, and when (a panel opened later does not take an old ask; Settings' Add and Edit, session 38).
+    pub editor_ask: Option<(String, u64, i64)>,
 }
 
 /// What the actions and the forwarders tell the engine.

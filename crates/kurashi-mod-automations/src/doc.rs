@@ -137,7 +137,7 @@ pub fn document(s: &Shared) -> Value {
             labels.insert(action, json!(a.label));
         }
     }
-    json!({
+    let mut d = json!({
         "available": true,
         "live": st.live,
         "paused": paused,
@@ -148,7 +148,12 @@ pub fn document(s: &Shared) -> Value {
         "log": st.log,
         "presets": presets,
         "labels": labels,
-    })
+    });
+    // Absent until Settings or a command asks the editor for a rule (B25: absent keys, never null).
+    if let Some((id, n, at)) = &st.editor_ask {
+        d["editor_ask"] = json!({"rule": id, "n": n, "at_ms": at});
+    }
+    d
 }
 
 /// The editor's form of a rule's parts (`when` and `only_if` as `{join, facts}`, `then` and `else` as step rows).

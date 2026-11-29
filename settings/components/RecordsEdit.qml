@@ -24,6 +24,21 @@ Column {
 
     readonly property var fields: rec.spec.fields ?? []
     readonly property string nameKey: rec.spec.item_label ?? (rec.fields.length ? rec.fields[0].key : "")
+    // The mod's own editor (the manifest's `editor`, session 38): Add and Edit open it, with its pickers; the field form
+    // is "Edit as text".
+    readonly property string editorAction: rec.spec.editor ?? ""
+    property bool asText: false
+    readonly property bool ownEditor: rec.editorAction !== "" && !rec.asText
+    // Add and Edit: the mod's editor where it has one, else the field form.
+    function add() {
+        if (!rec.ownEditor) { rec.openAdd(); return }
+        if (rec.enabled) Store.act(rec.editorAction, { "new": true })
+    }
+    function edit(i) {
+        if (!rec.ownEditor) { rec.openEdit(i); return }
+        var row = rec.items[i]
+        if (rec.enabled && row) Store.act(rec.editorAction, { rule: String(row[rec.spec.unique]) })
+    }
 
     // The form: -1 closed, rec.items.length for an add, else the index of the row being edited.
     property int formRow: -1
@@ -195,7 +210,7 @@ Column {
                     rec.removeAt(entry.index)
                     event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    rec.openEdit(entry.index)
+                    rec.edit(entry.index)
                     event.accepted = true
                 }
             }
@@ -248,7 +263,7 @@ Column {
                     label: I18n.tr("settings.records.edit")
                     accessibleName: I18n.fmt("settings.records.edit_for", { item: entry.name })
                     enabled: rec.enabled
-                    onClicked: rec.openEdit(entry.index)
+                    onClicked: rec.edit(entry.index)
                 }
                 Button {
                     objectName: "recordremove:" + entry.index
@@ -275,14 +290,25 @@ Column {
         font.pixelSize: Theme.fs - 2
         text: I18n.tr("settings.records.empty")
     }
-    Button {
-        id: addButton
-        objectName: "recordadd"
+    Row {
         visible: rec.formRow < 0
-        label: I18n.tr("settings.records.add")
-        accessibleName: I18n.tr("settings.records.add")
-        enabled: rec.enabled
-        onClicked: rec.openAdd()
+        spacing: Theme.gap
+        Button {
+            id: addButton
+            objectName: "recordadd"
+            label: I18n.tr("settings.records.add")
+            accessibleName: I18n.tr("settings.records.add")
+            enabled: rec.enabled
+            onClicked: rec.add()
+        }
+        // With the mod's own editor: the fields as text, for what the pickers do not offer.
+        Button {
+            objectName: "recordastext"
+            visible: rec.editorAction !== ""
+            label: I18n.tr(rec.asText ? "settings.records.with_editor" : "settings.records.as_text")
+            accessibleName: label
+            onClicked: rec.asText = !rec.asText
+        }
     }
 
     // The add and edit form: one control per declared field, the refusal under the field it names.

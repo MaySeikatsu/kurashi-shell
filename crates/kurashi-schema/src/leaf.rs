@@ -185,6 +185,7 @@ impl KurashiLeaf for ModuleGroups {
             ],
             unique: Some("id".to_owned()),
             item_label: Some("name".to_owned()),
+            editor: None,
         })
     }
 }

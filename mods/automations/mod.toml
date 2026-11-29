@@ -39,6 +39,8 @@ type = "records"
 default = []
 unique = "id"
 item_label = "name"
+# Settings' Add and Edit open the panel's editor, with its pickers (session 38); the fields stay as "Edit as text".
+editor = "automations.open"
 label = "mods.automations.rules"
 help = "mods.automations.rules.help"
   [[setting.field]]
@@ -132,7 +134,15 @@ id = "automations.open"
 label = "mod-automations.action.open"
 icon = "bolt"
 command = "automations"
-no_args = true
+  # On a rule's editor, or on a new one's (Settings' Edit and Add).
+  [[action.arg]]
+  name = "rule"
+  type = "string"
+  optional = true
+  [[action.arg]]
+  name = "new"
+  type = "bool"
+  optional = true
 
 [[action]]
 id = "automations.run"

@@ -203,6 +203,7 @@
 # W15-job-active (I48, docs/ux/settings.md のモッド): 実行中は理由を示し、理由がなければ停止中と示す。
 "settings.mods.running_now" = "稼働中: {reasons}"
 "settings.mods.not_running" = "停止中"
+"settings.mods.idle" = "オン — することができるまで休んでいます"
 "settings.mods.runs_program" = "独自のプログラムを実行します：{program}"
 "settings.mods.program_ask" = "{name} は独自のプログラムを実行します：{program}。あなたの権限で動き、権限に書かれたものに届きます。オンにしますか？"
 "settings.mods.automate_ask" = "{name} は、ルールが指すシェルのアクションを実行し、ルールが見る状態を読みます。危ないことは必ず確認します。オンにしますか？"
@@ -257,6 +258,8 @@
 "settings.records.add_title" = "新しい項目"
 "settings.records.edit_title" = "項目を編集"
 "settings.records.edit" = "編集"
+"settings.records.as_text" = "テキストで編集"
+"settings.records.with_editor" = "選択肢で編集"
 "settings.records.save" = "保存"
 "settings.records.cancel" = "キャンセル"
 "settings.records.choose" = "選択"

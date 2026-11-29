@@ -204,6 +204,7 @@
 # W15-job-active (I48, docs/ux/settings.md "Mods"): "Running now" names its reasons, or says it is not running.
 "settings.mods.running_now" = "Running now: {reasons}"
 "settings.mods.not_running" = "Not running"
+"settings.mods.idle" = "On — resting until there is something to do"
 "settings.mods.runs_program" = "Runs a program of its own: {program}"
 "settings.mods.program_ask" = "{name} runs a program of its own: {program}. It runs as you, and reaches what its capabilities say. Switch it on?"
 "settings.mods.automate_ask" = "{name} can run any of the shell's actions that your rules name, and read the state they watch. Nothing destructive runs without asking you. Switch it on?"
@@ -258,6 +259,8 @@
 "settings.records.add_title" = "New entry"
 "settings.records.edit_title" = "Edit entry"
 "settings.records.edit" = "Edit"
+"settings.records.as_text" = "Edit as text"
+"settings.records.with_editor" = "Edit with the pickers"
 "settings.records.save" = "Save"
 "settings.records.cancel" = "Cancel"
 "settings.records.choose" = "Choose"

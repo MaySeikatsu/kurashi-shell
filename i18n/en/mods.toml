@@ -64,6 +64,7 @@
 "mods.error.setting_option_not_records" = "unique and item_label belong to a records setting"
 "mods.error.setting_unique_unknown_field" = "unique names a field the list does not declare"
 "mods.error.setting_item_label_unknown_field" = "item_label names a field the list does not declare"
+"mods.error.setting_editor_invalid" = "editor must name one of the mod's actions (<id>.<verb>), and the list needs a unique field"
 "mods.error.setting_field_key_invalid" = "a field key is lowercase letters, digits and underscores, starting with a letter"
 "mods.error.setting_field_key_duplicate" = "two fields have the same key"
 "mods.error.setting_field_type_invalid" = "a field type is string, url, enum, bool or int"

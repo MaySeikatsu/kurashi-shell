@@ -333,7 +333,7 @@ Flickable {
                             font.pixelSize: Theme.fs - 2
                             text: (entry.mod.running_reasons || []).length > 0
                                 ? I18n.fmt("settings.mods.running_now", { reasons: Store.joinedWords(entry.mod.running_reasons, "") })
-                                : I18n.tr("settings.mods.not_running")
+                                : I18n.tr(entry.mod.state === "enabled" ? "settings.mods.idle" : "settings.mods.not_running")
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
                         }

@@ -50,6 +50,16 @@ Item {
         p.view = v
         Qt.callLater(function () { (tabRep.itemAt(v === "log" ? 1 : 0) || p).forceActiveFocus() })
     }
+    // `automations.open {rule | new}` (Settings' Add and Edit, session 38): the editor on that rule, or on a new one. An
+    // ask older than a few seconds is one an earlier opening took, so a later opening does not take it again.
+    readonly property int askedN: p.d.editor_ask ? p.d.editor_ask.n : 0
+    onAskedNChanged: {
+        var a = p.d.editor_ask
+        if (!a || Date.now() - a.at_ms > 8000) return
+        if (a.rule === "") { p.edit(null); return }
+        var r = (p.d.rules || []).find(function (x) { return x.id === a.rule })
+        if (r) p.edit(r)
+    }
     // A closed panel opens on the rules again; an unsaved draft is dropped with it (Cancel).
     onVisibleChanged: if (!visible) { p.view = "rules"; p.draft = null }
     Keys.onEscapePressed: event => {

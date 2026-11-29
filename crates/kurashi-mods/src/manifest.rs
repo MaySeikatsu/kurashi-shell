@@ -446,6 +446,8 @@ struct RawSetting {
     fields: Vec<RawField>,
     unique: Option<String>,
     item_label: Option<String>,
+    /// A records setting's own editor: an action of the mod (`<id>.<verb>`) that opens it.
+    editor: Option<String>,
     /// The launcher provider (`launcher:<name>`) whose prefix this string setting holds (K162).
     launcher: Option<String>,
     /// Shown only in Settings' Advanced view (K166).
@@ -533,6 +535,7 @@ fn records_options_on_other_type(i: usize, s: &RawSetting, errs: &mut Vec<Valida
     for (name, given) in [
         ("unique", s.unique.is_some()),
         ("item_label", s.item_label.is_some()),
+        ("editor", s.editor.is_some()),
     ] {
         if given {
             fail(errs, "setting_option_not_records", at(name), &s.ty);
@@ -729,6 +732,12 @@ fn records_setting(
             None
         }
     };
+    // The editor is an action (`<mod>.<verb>`), and names its row by the unique field.
+    if let Some(e) = &s.editor
+        && (!e.contains('.') || e.starts_with('.') || e.ends_with('.') || unique.is_none())
+    {
+        fail(errs, "setting_editor_invalid", at("editor"), e.as_str());
+    }
     if errs.len() != before {
         // The declaration is wrong; checking the default against it would only repeat the trouble.
         return None;
@@ -737,6 +746,7 @@ fn records_setting(
         fields,
         unique,
         item_label,
+        editor: s.editor.clone(),
     };
     let items = match &s.default {
         toml::Value::Array(items) => items,

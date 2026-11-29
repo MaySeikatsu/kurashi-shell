@@ -108,7 +108,8 @@ Column {
         font.pixelSize: Theme.fs - 1
         text: h.entry && (h.entry.running_reasons || []).length > 0
             ? I18n.fmt("settings.mods.running_now", { reasons: Store.joinedWords(h.entry.running_reasons, "") })
-            : I18n.tr("settings.mods.not_running")
+            // On with nothing to do: idle by design (Ma), not stopped (session 38).
+            : I18n.tr(h.entry && h.entry.state === "enabled" ? "settings.mods.idle" : "settings.mods.not_running")
         Accessible.role: Accessible.StaticText
         Accessible.name: text
     }

@@ -192,8 +192,26 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, u: Arc<Uses>) -> Result<(), M
             .map_err(|e| refused(e.i18n_key()))?;
         Ok(Some(json!({"paused": on})))
     })?;
-    // The panel, from the launcher's `>` mode, a bind or the module menu.
-    a.on("automations.open", |_s, _cfg, u, _args| async move {
+    // The panel, from the launcher's `>` mode, a bind or the module menu; with `{rule}` on that rule's editor, with
+    // `{new: true}` on a new one (Settings' Edit and Add: the manifest's `editor`, session 38).
+    a.on("automations.open", |s, cfg, u, args| async move {
+        let ask = if args["new"] == true {
+            Some(String::new())
+        } else if args.get("rule").is_some() {
+            let id = rule_arg(&args)?;
+            find(&cfg.rows, &id).ok_or_else(|| refused(E_RULE))?;
+            Some(id)
+        } else {
+            None
+        };
+        if let Some(id) = ask {
+            let at = (s.now)().timestamp_millis();
+            let mut st = s.lock();
+            let n = st.editor_ask.as_ref().map_or(0, |(_, n, _)| *n) + 1;
+            st.editor_ask = Some((id, n, at));
+            drop(st);
+            s.bump();
+        }
         u.panel
             .call(json!({"id": "automations", "panel": "automations"}))
             .await
