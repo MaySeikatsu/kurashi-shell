@@ -201,3 +201,31 @@ As planned, with these differences and notes (session 37, W103):
 Shots (nested niri, 1920×1080): `target/w103-review/out/shots/` — `full-*`, `panel-*` (washi light, washi dark, sekai
 fill, no frame, ja), `fill40`, `top`, `corner`, `end-*` (the alert), `quick-*` (the Focus tile naming its hold),
 `clockcard*`, `line-noframe`, `fill-sekai`, `calendar-soon`; the sway suite's in `mods/timer/shots/`.
+
+## W110: the family audited and finished (session 38)
+The user: "What did you do to the weather and calendar? It looks even worse than before" — W103 built the backend and
+left the cards; and "further ideas for timer/pomodoro, calendar events and so on haven't been integrated as planned …
+please finish this up too". Every idea of W103's request, looked at on nested niri (tools/bench/niri-sandbox.sh; washi,
+sekai, material; light and dark; en and ja; shots in the W110 report):
+
+| The user's idea | State after W110 | Seen |
+|---|---|---|
+| A timer / Pomodoro / focus fills the outline of the frame as it ticks | `clock.ambient = edge`, frame on: the ring round the window cut fills from 12 o'clock | yes (washi, frame on, a 2-min focus at half) |
+| … or the bar's background as if ticking | `clock.ambient = fill`: the bar's ground fills | yes (washi, a third of a focus) |
+| … a line where there is no frame | the bar's inner edge (sekai's floating groups, washi without frame) | yes |
+| Flash on the alarm | the end's alert claim (accent, pulse; steady under reduced motion), cut to 60 s | yes (a 3-s tea timer) |
+| For specific calendar events the bar/frame recolours | the event's span on the edge (schedule claim); "On the edge: Team sync · until 18:09 (Calendar)" in the clock card | yes |
+| … or the bar's module recolours | **new (W110)**: the calendar widget's ground takes the event's colour within the soon window, filling to the start, and while it runs | yes |
+| Same for weather | the sky claim (rain within the hour fills to its onset; a storm marks); **new**: the weather widget's ground tints rain/warning and its icon becomes the umbrella/storm; the peek names the storm | yes |
+| DND reacts to calendar events | `mods.calendar.quiet = busy|all` holds DND "In Team sync" until the event's end; the Focus tile says so | yes |
+| … and to the Pomodoro / focus | `focus_quiet` (on) holds DND during a focus; the panel says "Notifications held" | yes |
+| A Pomodoro break counts as the health mod's break (I654) | **new**: the health mod follows `mod.timer` (`uses doc:mod.timer?`) while breaks are on; a running short/long break counts as the break taken | unit test (no niri view: a nudge is a notification an hour away) |
+| Timer, Pomodoro, focus from the launcher, binds, `kurashi act`, voice | `> timer`, `> pomodoro`, `> focus`, `> stop timers` (K154); every action bindable; the voice mod's grammar starts timers, Pomodoros and focus blocks | launcher rows by manifest; voice by its own suite |
+| Calendar events reachable | **new**: `calendar.open` ("Show the agenda", `> agenda`, bindable, voice through the catalogue) opens the clock card on its agenda | yes (`kurashi act calendar.open`) |
+| Quick tiles | the timer's tile; the Focus tile names its holds; a calendar has nothing to switch (its skip) | yes (Focus "In Team sync") |
+| Weather on the lock screen | **not built**: no lock face hosts `lock.aside` (CONTRACT-CHANGE row 886) | — |
+| Voice as its own mod | the voice mod exists (W109); `calendar.add` waits on CONTRACT-CHANGE row 884 (the calendar stays read-only in v1) | — |
+
+**Day marks (the user's decision, session 38):** the calendar's events always; every other mod's marks off by default,
+switched by its own `daymarks` setting (in the clock card's tune pills and on its Settings page); a legend under the
+month names each mark that is on, from the label its contribution declares. Contract: MODS.md "Day marks".

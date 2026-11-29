@@ -2290,6 +2290,10 @@
 # Streak in the bar — The bar shows your streak beside the cards due.
 # glance_streak = true
 #
+# Reviews in the clock's month — A small square under each day of the clock's month that had Anki
+# reviews, as deep as the count. Off by default: the month shows only your events.
+# daymarks = false
+#
 # Remind me on the Island — Once a day, while cards are due, the Island says so for a moment.
 # island_due = false
 #
@@ -2531,7 +2535,7 @@
 #
 # Sleep on the calendar — A small dot for each night's sleep score under the days of the clock's
 # month.
-# daymarks = true
+# daymarks = false
 #
 # Hide while sharing the screen — The figures read ••• while the screen is shared. The shell
 # cannot tell yet when it is shared: until then, use Hide health figures.
@@ -3104,6 +3108,10 @@
 # Show rain and storms on the frame — With rain alerts on: rain within the hour fills the frame's
 # edge as it comes, and a thunderstorm in the next three hours marks it. Fair weather shows nothing.
 # ambient = true
+#
+# Forecast in the clock's month — The sky's icon under each forecast day of the clock's month. Off
+# by default: the month shows only your events.
+# daymarks = false
 #
 # Bar text — Text of the bar widget. Use {glyph} for the condition, {temp} for the temperature and
 # {feels} for the feels-like value.
