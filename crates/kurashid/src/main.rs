@@ -170,7 +170,7 @@ async fn run() -> anyhow::Result<()> {
             kurashid::theme::register(&hub, &store, fonts.clone());
             kurashid::palettes_user::register_actions(&mut actions, &hub, &store, fonts);
             kurashid::keys::register(&hub, &store, compositor.as_ref().map(|t| t.kind));
-            // W53.0b (K80, I317): the style's pointer (a niri include, as the keys) and the pointer decoration.
+            // W53.0b (K80, I317): the style's pointer (a niri include, as the keys); its decoration is a mod since W108.
             kurashid::cursor::register(&hub, &store, compositor.as_ref().map(|t| t.kind));
             Some(store)
         }
@@ -250,6 +250,10 @@ async fn run() -> anyhow::Result<()> {
         },
     );
     kurashid::location::wire(&hub, config.as_ref());
+    // W108 (I608): the Lightweight mode's automatic hold (`lightweight.auto = battery` follows svc.power only then).
+    if let Some(store) = config.clone() {
+        kurashid::lightweight::register(&tokio::runtime::Handle::current(), &hub, &store);
+    }
     // W103: what the frame and bars show of the mods (svc.ambient), before the mods that claim it.
     kurashid::ambient::register(&hub);
     kurashid::wiring::nightlight(&hub, &mut actions, config.clone());

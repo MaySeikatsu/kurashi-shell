@@ -197,13 +197,12 @@ impl State {
             ),
             // W77/W79 (K146): Settings' dock; absent while no sidebar section shows Settings (`dock` is set by `settings.dock`).
             (kurashid::config::SETTINGS_RUNTIME_DOC, json!({})),
-            // W53.0b parity (contract row 565): sounds off, no cursor theme or decoration, as kurashid starts. A test turns
-            // the decoration on with `mock.doc` (`svc.cursor.decoration`) and moves the pointer the same way
-            // (`svc.pointer`: `{available, output, x, y}`, W58).
+            // W53.0b parity (contract row 565): sounds off, no cursor theme, as kurashid starts. The pointer effects mod
+            // (W108) draws from `svc.pointer` (`{available, output, x, y}`, W58), which a test moves with `mock.doc`.
             ("svc.sound", json!({"enabled": false, "cues": []})),
             (
                 "svc.cursor",
-                json!({"theme": false, "state": "off", "decoration": ""}),
+                json!({"theme": false, "state": "off"}),
             ),
             (
                 "svc.pointer",
@@ -3383,7 +3382,7 @@ mod tests {
         let mut st = state();
         assert_eq!(st.data("runtime.lock")["face"], "plain");
         assert_eq!(st.data("svc.sound")["enabled"], false);
-        assert_eq!(st.data("svc.cursor")["decoration"], "");
+        assert_eq!(st.data("svc.cursor")["state"], "off");
         assert_eq!(st.data("svc.pointer")["available"], true);
 
         let no_card = st.act("ui.title", &json!({"button": "close"})).unwrap_err();

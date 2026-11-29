@@ -304,3 +304,9 @@
 "settings.sidebar.open" = "Open"
 "settings.sidebar.key" = "Key: {combo}"
 "settings.sidebar.no_key" = "No key: set one under Keys"
+# W108 (docs/ux/light-core.md): under "Lightweight mode", what it turns off (LightweightStatus).
+"settings.lightweight.off_list" = "Turns off {n}: {names}."
+"settings.lightweight.off_nothing" = "None of the heavy effects is on now; the mode would keep them off."
+"settings.lightweight.on_list" = "Turned off {n}: {names}. They come back when the mode ends."
+"settings.lightweight.on_nothing" = "Nothing heavy was on; the mode keeps the effects off while it lasts."
+"settings.lightweight.separator" = ", "

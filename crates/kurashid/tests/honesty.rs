@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-const A11Y_LAYER: &str = "accessibility";
 const A11Y_REASON: &str = "settings.inert.overridden_by";
 const REQUIRES_REASON: &str = "settings.inert.requires";
 const PENDING_RESTART: &str = "settings.pending.restart";
@@ -438,7 +437,7 @@ async fn enforced_managed_value_pins_the_key_and_masks_the_user_set() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// Step 4: switching an accessibility mode on forces every key it overrides, and each forced key
+/// Step 4: switching a mode on (an accessibility mode, the Lightweight mode: W108) forces every key it overrides, and each forced key
 /// names the mode and the reason; switching it off hands the key back to its default.
 #[tokio::test]
 async fn a11y_modes_force_their_coupled_keys_with_a_reason() {
@@ -460,7 +459,7 @@ async fn a11y_modes_force_their_coupled_keys_with_a_reason() {
         for (key, forced) in coupled {
             let want = Provenanced {
                 value: forced.clone(),
-                source: Source::Forced(A11Y_LAYER.into()),
+                source: Source::Forced(kurashid::config::mode_layer(mode).into()),
                 forced_by: Some(mode.clone()),
                 reason: Some(A11Y_REASON.into()),
                 inert_by: None,

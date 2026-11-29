@@ -1,4 +1,5 @@
-//! Cursor personality (W53.0b, K80, I317), both off by default.
+//! The style's pointer (W53.0b, K80, I317), off by default. (The pointer decoration that sat beside it — a trail,
+//! sparkles, a ring — is the pointer effects mod's since W108: `mods/pointer`, docs/ux/light-core.md.)
 //! - **The style's pointer** (`cursor.theme`, `cursor.size`): a stylised Xcursor theme the style brings
 //!   (`cursors/<set>/` in the package: an `index.theme` and `cursors/`; the set is the style's `decor.cursor` token, else
 //!   one named like the style). It is set as the compositor's cursor theme the way K64's keys are: kurashid writes
@@ -6,12 +7,8 @@
 //!   theme into `$XDG_DATA_HOME/icons/kurashi-<set>` so niri finds it by name. A file we did not write (a Home-Manager
 //!   link, the user's own) is never overwritten; with the switch off ours becomes a stub that sets nothing (an include of
 //!   it keeps working). niri only for now: on other compositors the state is `unsupported`.
-//! - **The pointer decoration** (`cursor.decoration`): which one the frontend's effects sheet draws (`trail`, `sparkles`,
-//!   `ring`; `style` = the style's `decor.cursor_decoration` token), fed by `svc.pointer`. Where the compositor cannot
-//!   say where the pointer is, `decoration_reason` says so and none is drawn.
 //!
-//! `svc.cursor` reports both: `{theme, compositor, state, set?, name?, file?, include?, reason?, detail?, decoration,
-//! decoration_reason?}`.
+//! `svc.cursor` reports it: `{theme, compositor, state, set?, name?, file?, include?, reason?, detail?}`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -31,10 +28,7 @@ const HEADER: &str =
     "// Written by kurashid from the cursor.* settings (Settings → Appearance → Cursor).";
 /// The theme tokens of the style (the look's slots, W53.0a); `""` or absent = none.
 pub const TOKEN_THEME: &str = "decor.cursor";
-pub const TOKEN_DECORATION: &str = "decor.cursor_decoration";
-pub const DECORATIONS: [&str; 3] = ["trail", "sparkles", "ring"];
 pub const REASON_NO_SET: &str = "cursor.no_set";
-pub const REASON_NO_DECORATION: &str = "cursor.no_decoration";
 pub const REASON_WRITE_FAILED: &str = "cursor.error.write_failed";
 pub const REASON_REFUSED: &str = "cursor.error.refused";
 /// The theme is linked into `$XDG_DATA_HOME/icons`, which the session's `XCURSOR_PATH` leaves out: the compositor (which
@@ -76,16 +70,6 @@ pub fn set_name(token: &str, style: &str, root: &Path) -> Option<String> {
 /// The theme name a set is installed under.
 pub fn theme_name(set: &str) -> String {
     format!("kurashi-{set}")
-}
-
-/// The decoration drawn: `(kind, reason)`; kind `""` = none.
-pub fn decoration(setting: &str, style_token: &str) -> (String, Option<&'static str>) {
-    match setting {
-        "trail" | "sparkles" | "ring" => (setting.to_owned(), None),
-        "style" if DECORATIONS.contains(&style_token) => (style_token.to_owned(), None),
-        "style" => (String::new(), Some(REASON_NO_DECORATION)),
-        _ => (String::new(), None),
-    }
 }
 
 pub fn render(name: &str, size: u32) -> String {
@@ -297,14 +281,6 @@ impl Cursor {
             doc["reason"] = json!(REASON_NOT_ON_PATH);
             doc["icons"] = json!(icons.to_string_lossy());
         }
-        let (kind, why) = decoration(
-            &crate::theme::s(&self.store, "cursor.decoration"),
-            &token(TOKEN_DECORATION),
-        );
-        doc["decoration"] = json!(kind);
-        if let Some(w) = why {
-            doc["decoration_reason"] = json!(w);
-        }
         let _ = self.hub.set(DOC, doc, None);
     }
 }
@@ -319,7 +295,7 @@ pub fn register(hub: &Arc<Hub>, store: &Arc<ConfigStore>, compositor: Option<Kin
     });
     hub.register(
         DOC,
-        json!({"theme": false, "state": "off", "decoration": ""}),
+        json!({"theme": false, "state": "off"}),
         None,
     );
     let spawn = |c: Arc<Cursor>| match tokio::runtime::Handle::try_current() {
@@ -421,21 +397,6 @@ mod tests {
             Path::new("/tmp/x/icons"),
             Some("/home/u/.local/share/icons")
         ));
-    }
-
-    #[test]
-    fn the_decoration_is_the_users_or_the_styles() {
-        assert_eq!(decoration("off", "ring"), (String::new(), None));
-        assert_eq!(decoration("trail", ""), ("trail".into(), None));
-        assert_eq!(decoration("style", "sparkles"), ("sparkles".into(), None));
-        assert_eq!(
-            decoration("style", ""),
-            (String::new(), Some(REASON_NO_DECORATION))
-        );
-        assert_eq!(
-            decoration("style", "boom"),
-            (String::new(), Some(REASON_NO_DECORATION))
-        );
     }
 
     #[test]

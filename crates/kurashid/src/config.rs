@@ -63,6 +63,25 @@ pub const CORE_SOURCES: [&str; 17] = [
     "desktop.cards",
 ];
 
+/// The forced layers the `overridden_by` modes write (W108): the a11y modes' and the Lightweight mode's.
+pub const MODE_LAYERS: [&str; 2] = ["accessibility", "lightweight"];
+/// The layer that holds the Lightweight mode on by itself (`lightweight.auto`, W108).
+pub const POWER_LAYER: &str = "power";
+pub const LIGHTWEIGHT_KEY: &str = "lightweight.on";
+pub const LIGHTWEIGHT_AUTO_KEY: &str = "lightweight.auto";
+/// The reason `lightweight.on` reads while the battery holds it on.
+pub const REASON_ON_BATTERY: &str = "settings.inert.on_battery";
+
+/// The forced layer an `overridden_by` mode key writes: `lightweight.*` → `lightweight`, every other (the a11y modes) →
+/// `accessibility`.
+pub fn mode_layer(mode: &str) -> &'static str {
+    if mode.starts_with("lightweight.") {
+        MODE_LAYERS[1]
+    } else {
+        MODE_LAYERS[0]
+    }
+}
+
 /// The config files' migrations (user file, profiles, managed.toml; `schema_version`).
 pub fn migrations() -> Vec<kurashi_config::Migration> {
     vec![
@@ -101,8 +120,64 @@ pub fn migrations() -> Vec<kurashi_config::Migration> {
             to: 8,
             apply: v7_to_v8,
         },
+        kurashi_config::Migration {
+            from: 8,
+            to: 9,
+            apply: v8_to_v9,
+        },
     ]
 }
+
+/// W108 (docs/ux/light-core.md): the pointer decoration became the pointer effects mod (`mods/pointer`). A file keeps
+/// what it drew: `cursor.decoration = "<kind>"` other than `off` becomes the mod switched on (`mods.loaded` and
+/// `mods.enabled` gain `pointer`) with `[mods.pointer] decoration = "<kind>"`; `off` turns nothing on. The key goes
+/// either way. Root table only (the key was never per output).
+fn v8_to_v9(doc: &mut kurashi_config::DocumentMut) -> Result<(), String> {
+    let root = doc.as_table_mut();
+    let kind = root
+        .get_mut("cursor")
+        .and_then(toml_edit::Item::as_table_like_mut)
+        .and_then(|c| c.remove("decoration"))
+        .and_then(|v| v.as_str().map(str::to_owned));
+    if root
+        .get("cursor")
+        .and_then(toml_edit::Item::as_table_like)
+        .is_some_and(toml_edit::TableLike::is_empty)
+    {
+        root.remove("cursor");
+    }
+    let Some(kind) = kind.filter(|k| k != "off") else {
+        return Ok(());
+    };
+    let mods = root
+        .entry("mods")
+        .or_insert_with(|| toml_edit::Item::Table(toml_edit::Table::new()))
+        .as_table_like_mut()
+        .ok_or("mods is not a table")?;
+    for list in ["loaded", "enabled"] {
+        let item = mods
+            .entry(list)
+            .or_insert_with(|| toml_edit::value(toml_edit::Array::new()));
+        let a = item
+            .as_array_mut()
+            .ok_or_else(|| format!("mods.{list} is not a list"))?;
+        if !a.iter().any(|v| v.as_str() == Some(POINTER_MOD)) {
+            a.push(POINTER_MOD);
+        }
+    }
+    let pointer = mods
+        .entry(POINTER_MOD)
+        .or_insert_with(|| toml_edit::Item::Table(toml_edit::Table::new()))
+        .as_table_like_mut()
+        .ok_or("mods.pointer is not a table")?;
+    if pointer.get("decoration").is_none() {
+        pointer.insert("decoration", toml_edit::value(kind));
+    }
+    Ok(())
+}
+
+/// The pointer effects mod's id (W108): what the v8 → v9 migration switches on for a file that drew a decoration.
+const POINTER_MOD: &str = "pointer";
 
 /// The desk card id the weather mod's own card has (W92 row 2).
 const WEATHER_CARD: &str = "mod:weather:weather";
@@ -1744,9 +1819,10 @@ impl ConfigStore {
         self.listeners.lock().expect("listeners").push(Box::new(f));
     }
 
-    /// Schema couplings the daemon evaluates (ARCHITECTURE §3): `overridden_by` a11y modes
-    /// become `forced:accessibility` entries with `forced_by` = the mode key, so the UI shows
-    /// why a control is inert instead of silently ignoring it (Shōjiki).
+    /// Schema couplings the daemon evaluates (ARCHITECTURE §3): `overridden_by` modes — the a11y modes and the
+    /// Lightweight mode (W108) — become forced entries with `forced_by` = the mode key, each family in its own layer
+    /// ([`mode_layer`]: `forced:accessibility`, `forced:lightweight`), so the UI shows why a control is inert instead of
+    /// silently ignoring it (Shōjiki).
     fn apply_couplings(&self) {
         let mut cfg = self.cfg.lock().expect("config lock");
         let mut want: Vec<(String, Value, String)> = Vec::new();
@@ -1766,7 +1842,7 @@ impl ConfigStore {
                     // K80: a value the mode leaves alone (high contrast keeps a bevel) — read beneath the old force.
                     && !(!except.is_empty()
                         && cfg
-                            .resolve_beneath("accessibility", key, None)
+                            .resolve_beneath(mode_layer(mode), key, None)
                             .is_some_and(|p| except.contains(&p.value)))
                 {
                     want.push((key.to_string(), v.clone(), mode.clone()));
@@ -1778,18 +1854,54 @@ impl ConfigStore {
         if *have == want {
             return;
         }
-        cfg.clear_forced("accessibility", None);
+        for layer in MODE_LAYERS {
+            cfg.clear_forced(layer, None);
+        }
         for (key, value, mode) in &want {
             let forced = kurashi_config::Forced {
                 value: value.clone(),
                 forced_by: Some(mode.clone()),
                 reason: Some("settings.inert.overridden_by".into()),
             };
-            if let Err(e) = cfg.set_forced("accessibility", (key.clone(), None), forced) {
-                tracing::warn!(%key, error = %e, "cannot force a11y coupling");
+            if let Err(e) = cfg.set_forced(mode_layer(mode), (key.clone(), None), forced) {
+                tracing::warn!(%key, error = %e, "cannot force a mode's coupling");
             }
         }
         *have = want;
+    }
+
+    /// W108 (I608): the Lightweight mode's automatic hold — `lightweight.on` forced on (`Some(reason)`, layer
+    /// `forced:power`, `forced_by` = `lightweight.auto`) or released (`None`), then everything republished; the mode's own
+    /// couplings follow in the same pass. A no-op when nothing changes.
+    pub fn hold_lightweight(&self, reason: Option<&str>) {
+        {
+            let mut cfg = self.cfg.lock().expect("config lock");
+            let slot = (LIGHTWEIGHT_KEY.to_string(), None);
+            let now = cfg
+                .resolve(LIGHTWEIGHT_KEY, None)
+                .filter(|p| p.source == Source::Forced(POWER_LAYER.into()))
+                .and_then(|p| p.reason);
+            if now.as_deref() == reason {
+                return;
+            }
+            match reason {
+                Some(r) => {
+                    let forced = kurashi_config::Forced {
+                        value: Value::Bool(true),
+                        forced_by: Some(LIGHTWEIGHT_AUTO_KEY.into()),
+                        reason: Some(r.into()),
+                    };
+                    if let Err(e) = cfg.set_forced(POWER_LAYER, slot, forced) {
+                        tracing::warn!(error = %e, "cannot hold the lightweight mode");
+                        return;
+                    }
+                }
+                None => {
+                    cfg.clear_forced(POWER_LAYER, Some(&slot));
+                }
+            }
+        }
+        self.publish();
     }
 
     /// The style's and the look's recipes become the `theme:` layer (K42, K53), rewritten only when either changes. It

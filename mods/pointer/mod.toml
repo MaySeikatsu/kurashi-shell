@@ -1,0 +1,25 @@
+# Pointer effects (W108, docs/ux/light-core.md; was the core's effects sheet, W53.0b, K80, I317): a trail as in osu!,
+# sparkles, or a ring drawn round the pointer, over everything (apps included) on the pointer's output. Frontend only: the
+# core's `svc.pointer` (K79) says where the pointer is; the style's own decoration is its look's `decor.cursor_decoration`
+# token. Off by default, and nothing of it is loaded while it is off. The cursor theme (`cursor.theme`) stays the core's: it
+# is a theme output, not an effect.
+id = "pointer"
+name = "mods.pointer.name"
+description = "mods.pointer.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.5"
+# One window per output, mapped only while the pointer moves there with a decoration on (0 frames at rest).
+provides = ["surface:pointer"]
+uses = ["doc:svc.pointer"]
+capabilities = []
+cost = "low"
+icon = "mouse"
+
+[[setting]]
+key = "decoration"
+type = "enum"
+default = "trail"
+choices = ["style", "trail", "sparkles", "ring"]
+label = "mods.pointer.decoration"
+help = "mods.pointer.decoration.help"

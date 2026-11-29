@@ -1,29 +1,41 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../core"
+import qs.core
 
-// The effects sheet (W53.0b, K80, I312, I317): the pointer decoration — a trail as in osu!, sparkles, or a ring — drawn
-// over everything (apps included) on the pointer's output. The daemon names the decoration (`svc.cursor.decoration`:
-// `cursor.decoration`, or the style's own; "" = none) and says where the pointer is (`svc.pointer`, K79: cursor sessions
-// over the whole screen). Off by default.
-// Ma: `svc.pointer` is watched (its sessions run) only while a decoration is chosen; the sheet — a layer surface with an
-// empty input region (clicks pass through), exclusion ignored, no keyboard — exists only while the pointer moves and its
-// marks fade, and is gone a moment after the pointer rests (I312: made only while an effect runs). Where the compositor
-// cannot say where the pointer is (`available` false), nothing is drawn: a client sees the pointer only over its own
-// surfaces, and Settings says why. Motion off (reduced motion too): no decoration.
+// The pointer effects mod's sheet (`surface:pointer`, one per output; W108, was the core's effects sheet, W53.0b, K80,
+// I312, I317): a trail as in osu!, sparkles, or a ring, drawn over everything (apps included) while the pointer moves on
+// this output. The decoration is the mod's setting (`mods.pointer.decoration`), `style` = the look's own
+// (`decor.cursor_decoration`; none when the look brings none). Where the pointer is comes from the core's `svc.pointer`
+// (K79: cursor sessions over the whole screen).
+// Ma: `svc.pointer` is watched (its sessions run) only while a decoration is in effect; the window — a layer surface with
+// an empty input region (clicks pass through), exclusion ignored, no keyboard — exists only while the pointer moves on this
+// output and its marks fade, and is gone a moment after the pointer rests (I312). Where the compositor cannot say where
+// the pointer is (`available` false), nothing is drawn: a client sees the pointer only over its own surfaces. Motion off
+// (reduced motion too) or the Lightweight mode on: no decoration.
 Scope {
     id: fx
+    required property var screen
 
-    Watch { doc: "svc.cursor" }
-    readonly property string kind: Theme.motionKind === "none" ? "" : ((Store.docs["svc.cursor"] || {}).decoration || "")
+    Watch { doc: "config" }
+    readonly property var cfgValues: (Store.docs["config"] || {}).values || ({})
+    readonly property string setting: {
+        var e = cfgValues["mods.pointer.decoration"]
+        return e && e.value !== undefined ? String(e.value) : "trail"
+    }
+    readonly property string styled: String(Theme.tok("decor.cursor_decoration", "") || "")
+    readonly property var kinds: ["trail", "sparkles", "ring"]
+    readonly property string chosen: setting === "style" ? styled : setting
+    // The Lightweight mode (W108, `lightweight.on` in effect) rests the decoration too, as it holds the core's effects.
+    readonly property bool light: { var e = cfgValues["lightweight.on"]; return !!e && e.value === true }
+    readonly property string kind: Theme.motionKind === "none" || light || kinds.indexOf(chosen) < 0 ? "" : chosen
     Watch { doc: "svc.pointer"; active: fx.kind !== "" }
     readonly property var pointer: kind !== "" ? (Store.docs["svc.pointer"] || {}) : ({})
     readonly property bool available: pointer.available === true
+    readonly property string outName: screen ? screen.name : ""
 
     // The marks: {x, y, t, vx, vy, s} in output px; `t` ms since the epoch.
     property var marks: []
-    property string output: ""
     property real lastX: -1
     property real lastY: -1
     // How long a mark lives (ms); the sheet goes away this long after the last move.
@@ -31,9 +43,12 @@ Scope {
     property bool running: false
 
     onPointerChanged: {
-        if (!available || !pointer.output) return
+        if (!available || pointer.output !== outName) {
+            // The pointer left this output: what is drawn here fades out with the marks' life.
+            lastX = -1
+            return
+        }
         var now = Date.now()
-        if (pointer.output !== output) { marks = []; output = pointer.output; lastX = -1 }
         var x = pointer.x, y = pointer.y
         var m = marks.filter(function (k) { return now - k.t < fx.life })
         if (kind === "sparkles") {
@@ -52,7 +67,7 @@ Scope {
         running = true
         rest.restart()
     }
-    // Not drawn once the switch goes off or the pointer cannot be followed.
+    // Not drawn once the setting goes off or the pointer cannot be followed.
     onKindChanged: if (kind === "") { running = false; marks = [] }
     onAvailableChanged: if (!available) { running = false; marks = [] }
     Timer {
@@ -64,17 +79,12 @@ Scope {
     LazyLoader {
         active: fx.running && fx.kind !== "" && fx.available
         PanelWindow {
-            id: sheet
-            screen: {
-                for (var i = 0; i < Quickshell.screens.length; i++)
-                    if (Quickshell.screens[i].name === fx.output) return Quickshell.screens[i]
-                return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-            }
+            screen: fx.screen
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            WlrLayershell.namespace: "kurashi-effects"
+            WlrLayershell.namespace: "kurashi-pointer"
             color: "transparent"
             mask: Region {}
 

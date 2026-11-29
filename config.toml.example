@@ -10,7 +10,7 @@
 # ==== Core ======================================================================================
 #
 # Per-output keys can be overridden per monitor, e.g. [outputs."DP-1".bar] height = 40.
-# schema_version = 8
+# schema_version = 9
 
 # [layout]
 #
@@ -546,6 +546,7 @@
 # Gradient — The chrome's fill — neutral or the strong colour — runs from one tone or
 # colour to another across the screen (or every screen), in the pattern below; text stays
 # legible over all of it.
+#   forced to false while lightweight.on is on
 # on = false
 #
 # Gradient colours — Tones: the strong colour from darker to lighter. Colours: the
@@ -602,7 +603,7 @@
 # glow run through colours. It draws frames while it runs, so it is off by default and stops
 # with the motion profile None and with reduced motion.
 #   only while theme.motion.profile != "none" · forced to false while a11y.reduce_motion is
-#   on · since schema v7
+#   on · forced to false while lightweight.on is on · since schema v7
 # on = false
 #
 # Runs — Always; only while a card, a sidebar or the launcher is open; or only while music
@@ -647,6 +648,7 @@
 # Dynamic Media Color — The shell and the apps that follow its theme take the colours of
 # the track playing now. Your palette and light or dark stay as they are: turn this off and
 # they are back.
+#   forced to false while lightweight.on is on
 # follow = false
 #
 # Apps follow too — Apps cannot blend, so each track changes their colours at once and
@@ -684,6 +686,7 @@
 # Wallpaper Color Grade — Recolours the wallpaper to the theme's colours whenever they
 # change, by Dynamic Media Color too. The picture's detail stays and the file itself is
 # never changed: turn this off and it is back. Needs the Wallpaper mod.
+#   forced to false while lightweight.on is on
 # enabled = false
 #
 # How it recolours — Automatic matches a colourful picture's colours to the theme's, and
@@ -772,7 +775,8 @@
 # Background blur — Blur what is behind translucent surfaces. Forced off when the
 # compositor cannot blur.
 #   only while theme.material.kind == "translucent" · needs compositor capability blur ·
-#   forced to false while a11y.reduce_transparency is on
+#   forced to false while a11y.reduce_transparency is on · forced to false while
+#   lightweight.on is on
 # blur = false
 #
 # Shadows — How strong the shadows under blocks and surfaces are: 0 draws none, 1 is the
@@ -820,7 +824,8 @@
 # aims at it, the surfaces' shadows turn away from it too, eased; off, they fall from where
 # the light rests.
 #   only while theme.material.elevation == "follow" · forced to false while
-#   a11y.reduce_motion is on · advanced · since schema v7
+#   a11y.reduce_motion is on · forced to false while lightweight.on is on · advanced ·
+#   since schema v7
 # elevation_pointer = false
 #
 # Scroll edges — Where a list or a page is cut by the edge of its card or sidebar: Blur
@@ -836,7 +841,7 @@
 # open and close in, and what moves when. A style recommends one; pick another, or change
 # any part below on top of it.
 #   choices: from `motion.profiles` (resolved at runtime) · forced to "reduced" while
-#   a11y.reduce_motion is on
+#   a11y.reduce_motion is on · forced to "reduced" while lightweight.on is on
 # profile = "expressive"
 #
 # Animation speed — Multiplies every motion duration's speed (2.0 = twice as fast).
@@ -1110,7 +1115,8 @@
 # Font mix — Mixes several fonts letter by letter, so text looks less regular, as
 # handwriting does. Handwriting takes shipped fonts; Custom takes yours. It works with any
 # fonts; the first gives the sizes. Digits and other scripts stay as they are.
-#   choices: "off" | "handwriting" | "custom" · since schema v7
+#   choices: "off" | "handwriting" | "custom" · forced to "off" while lightweight.on is on ·
+#   since schema v7
 # preset = "off"
 #
 # How many fonts — How many of the fonts to mix, from the first. Two is the quietest.
@@ -1129,7 +1135,8 @@
 # colour. CRT: a phosphor glow with a colour fringe. Candle: a warm light that flickers
 # while something is open. Rainbow: every letter its own colour. Shimmer: a light passes
 # over the text now and then.
-#   choices: "none" | "glow" | "crt" | "candle" | "rainbow" | "shimmer" · since schema v7
+#   choices: "none" | "glow" | "crt" | "candle" | "rainbow" | "shimmer" · forced to "none"
+#   while lightweight.on is on · since schema v7
 # effect = "none"
 #
 # Fresh text — How text appears when its surface opens or its words change. Typed: letter
@@ -1137,7 +1144,8 @@
 # letters turn into the ones that belong there. Brushed: painted in from the left. Rise:
 # each letter rises into place. Ink: it soaks into the paper.
 #   choices: "none" | "type" | "decipher" | "kana" | "brush" | "rise" | "ink" · only while
-#   theme.motion.profile != "none" · since schema v7
+#   theme.motion.profile != "none" · forced to "none" while lightweight.on is on · since
+#   schema v7
 # spawn = "none"
 #
 # Applies to — Headings alone (card and page titles, the bar's clock, notifications,
@@ -1177,7 +1185,8 @@
 #   choices: "none" | "paper" | "paper_dots" | "paper_lines" | "paper_grid" | "fabric" |
 #   "wool" | "stone" | "halftone" | "metal" | "leather" | "wood" | "paint" | "brush" |
 #   "display" | "tread_plate" | "old_paper" | "canvas" · forced to "none" while
-#   a11y.high_contrast is on · forced to "none" while a11y.reduce_transparency is on
+#   a11y.high_contrast is on · forced to "none" while a11y.reduce_transparency is on ·
+#   forced to "none" while lightweight.on is on
 # kind = "none"
 #
 # Where — The shell's surfaces, the wallpaper (baked into the picture), both, or an
@@ -1339,40 +1348,48 @@
 # broken — long strokes with gaps where the pen left the paper — or rough, a very uneven
 # hand line.
 #   choices: "solid" | "dotted" | "dashed" | "broken" | "rough" | "sketch" · forced to
-#   "solid" while a11y.high_contrast is on
+#   "solid" while a11y.high_contrast is on · forced to "solid" while lightweight.on is on
 # line = "solid"
 #
 # Pen pressure — Outlines swell and thin along their length, as with a fountain pen.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on
 # pressure = 0.0
 #
 # Skips — The pen skips now and then: small gaps in the outlines.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on
 # breaks = 0.0
 #
 # Ink flow — The ink runs thinner in places: the outlines' opacity varies along them.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on
 # fade = 0.0
 #
 # Hand — Straight lines and curves wander a little, as if drawn by hand.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on
 # wobble = 0.0
 #
 # Text: pen pressure — Letters and icons swell and thin, as written with a fountain pen.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · advanced
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on · advanced
 # text_pressure = 0.0
 #
 # Text: skips — Small breaks in letters and icons where the pen skipped.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · advanced
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on · advanced
 # text_breaks = 0.0
 #
 # Text: ink flow — Letters and icons vary a little in opacity, as ink does.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · advanced
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on · advanced
 # text_fade = 0.0
 #
 # Text: hand — Letters and icons wander a little off the straight line, as if written by
 # hand.
-#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · advanced
+#   range: 0.0..=1.0, step 0.05 · forced to 0.0 while a11y.high_contrast is on · forced to
+#   0.0 while lightweight.on is on · advanced
 # text_wobble = 0.0
 
 # [a11y]
@@ -1702,6 +1719,19 @@
 # the place in effect.
 #   only while location.manual == true
 # name = ""
+
+# [lightweight]
+#
+# Lightweight mode — The shell uses as little as it can: no texture or light, no
+# hand-drawn lines, text effects or font mix, no colour flow, gradient or colours from what
+# plays, no blur, short fades for motion. Each setting it holds says so and comes back when
+# the mode ends.
+# on = false
+#
+# Automatically — On battery: the mode is on while the computer runs on its battery, and
+# ends when it is plugged in.
+#   choices: "off" | "battery"
+# auto = "off"
 
 # [media]
 #
@@ -2036,12 +2066,6 @@
 # Pointer size
 #   range: 16..=64, step 4 (px) · only while cursor.theme == true · since schema v7
 # size = 24
-#
-# Pointer decoration — A trail behind the pointer, sparkles or a ring round it, drawn over
-# everything while the pointer moves and gone when it rests. Where the compositor does not
-# say where the pointer is, none is drawn.
-#   choices: "off" | "style" | "trail" | "sparkles" | "ring" · since schema v7
-# decoration = "off"
 
 # [quick]
 #
@@ -2545,6 +2569,18 @@
 #
 # Current line in the bar — The bar widget shows the line being sung. Off: only the note icon.
 # bar_line = true
+#
+
+# [mods.pointer]
+#
+# Pointer effects — A trail behind the pointer, sparkles or a ring round it, drawn over everything
+# while the pointer moves and gone when it rests. Where the compositor does not say where the
+# pointer is, none is drawn.
+#
+# Decoration — The style's own is the one its look brings (none when it brings none). None is
+# drawn while motion is off or the Lightweight mode is on.
+#   choices: "style" | "trail" | "sparkles" | "ring"
+# decoration = "trail"
 #
 
 # [mods.screentime]

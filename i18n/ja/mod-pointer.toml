@@ -1,0 +1,9 @@
+# ポインタの効果 mod（W108、docs/ux/light-core.md。もとはコアの `cursor.decoration`）。
+"mods.pointer.name" = "ポインタの効果"
+"mods.pointer.description" = "ポインタの後ろの軌跡、きらめき、または周りの輪。ポインタが動く間はすべての上に描かれ、止まると消えます。コンポジタがポインタの位置を教えない環境では描きません。"
+"mods.pointer.decoration" = "飾り"
+"mods.pointer.decoration.help" = "スタイル独自は、そのルックが持つ飾りです（持たないルックでは何も描きません）。モーションがオフの間と軽量モードの間は描きません。"
+"mods.pointer.decoration.style" = "スタイル独自"
+"mods.pointer.decoration.trail" = "軌跡"
+"mods.pointer.decoration.sparkles" = "きらめき"
+"mods.pointer.decoration.ring" = "輪"
