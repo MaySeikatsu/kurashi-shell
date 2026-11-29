@@ -876,6 +876,21 @@ impl Shared {
                 say: Say { key: "nothing_to_answer".into(), fields: vec![] },
                 ..base
             }),
+            Some(Intent::CloseWindow) => {
+                let ws = self.d.shell.follow("svc.workspaces").borrow().clone();
+                let win = ws["windows"].as_array().and_then(|w| w.iter().find(|x| x["focused"] == true)).cloned();
+                match win.and_then(|w| w["id"].as_u64().map(|id| (id, w["app_id"].as_str().unwrap_or_default().to_string()))) {
+                    Some((id, app)) => {
+                        let say = Say { key: "close_window".into(), fields: vec![("app".into(), app)] };
+                        self.run_action("window.close", json!({"id": id}), say, cfg.confirm_all, base).await
+                    }
+                    None => Some(Outcome {
+                        kind: "unknown",
+                        say: Say { key: "no_window".into(), fields: vec![] },
+                        ..base
+                    }),
+                }
+            }
             Some(Intent::Hush) => {
                 self.hush();
                 Some(Outcome { kind: "ran", say: Say { key: "hushed".into(), fields: vec![] }, ..base })

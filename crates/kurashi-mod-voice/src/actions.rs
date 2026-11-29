@@ -125,6 +125,22 @@ pub fn register(ctx: &mut ModCtx, s: &Arc<Shared>, texts: Texts) -> Result<(), M
         Ok(None)
     })?;
     sync(ctx, s, "voice.forget", |s, a| s.forget(str_arg(&a, "kind")?, str_arg(&a, "name")?))?;
+    // A downloaded model put in use: a write of the setting, one undo step.
+    let (x, writer) = (s.clone(), ctx.settings_writer());
+    ctx.action("voice.model", "mod-voice.action.model", move |a| {
+        let (s, w) = (x.clone(), writer.clone());
+        async move {
+            let name = str_arg(&a, "name")?.to_string();
+            if crate::models::model(&name).is_none() {
+                return Err(ActionError::Invalid("mod-voice.error.unknown_model".into()));
+            }
+            w.set("model", json!(name))
+                .await
+                .map_err(|e| ActionError::Invalid(e.i18n_key().into()))?;
+            s.refresh_setup();
+            Ok(None)
+        }
+    })?;
     let panel = s.clone();
     ctx.action("voice.open", "mod-voice.action.open", move |a| {
         let s = panel.clone();

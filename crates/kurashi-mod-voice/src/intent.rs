@@ -39,6 +39,8 @@ pub enum Intent {
     Record,
     /// Stop the voice memo.
     RecordStop,
+    /// Close the focused window (`window.close {id}`; the daemon's `ask` class).
+    CloseWindow,
 }
 
 /// A result line: the i18n key (`mod-voice.did.<key>`) and its fields.
@@ -145,6 +147,11 @@ re!(TIMER_B, r"^(?:set |start |make |create )?(?:a |an )?(?P<dur>.+?) (?:timer|c
 re!(REMIND, r"^remind me (?:in|after) (?P<dur>.+?) to (?P<label>.+)$");
 re!(DND_ON, r"^(?:(?:turn|switch|put) on |enable |start |activate )(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:do not disturb|dnd|silent mode|quiet mode)(?: on)?$|^(?:mute|silence|hold) (?:the )?notifications$");
 re!(DND_OFF, r"^(?:(?:turn|switch) off |disable |stop |end |deactivate )(?:do not disturb|dnd|silent mode|quiet mode)$|^(?:do not disturb|dnd|silent mode|quiet mode) off$|^(?:turn |switch )?(?:do not disturb|dnd) off$|^(?:unmute|show|allow) (?:the )?notifications$");
+re!(LOGOUT, r"^(?:log out|log me out|sign out|end (?:the|my) session)$");
+re!(POWEROFF, r"^(?:shut down|shutdown|power off|turn off the (?:computer|pc))(?: the computer| now)?$");
+re!(REBOOT, r"^(?:restart|reboot)(?: the (?:computer|pc))?(?: now)?$");
+re!(SUSPEND, r"^(?:suspend|go to sleep|sleep)(?: the (?:computer|pc))?(?: now)?$");
+re!(CLOSE_WINDOW, r"^close (?:this |the |that |my )?(?:window|app)$");
 re!(LOCK, r"^lock(?: (?:the|my))?(?: (?:screen|computer|session|desktop|pc))?$");
 re!(VOL_UP, r"^(?:turn (?:it |the volume )?up|volume up|louder|raise (?:the )?volume|increase (?:the )?volume)$");
 re!(VOL_DOWN, r"^(?:turn (?:it |the volume )?down|volume down|quieter|softer|lower (?:the )?volume|decrease (?:the )?volume)$");
@@ -220,6 +227,21 @@ fn parse_en(s: &str, today: NaiveDate) -> Option<Intent> {
     }
     if LOCK.is_match(s) {
         return Some(run("session.lock", json!({}), Say::new("locked")));
+    }
+    if LOGOUT.is_match(s) {
+        return Some(run("session.logout", json!({}), Say::new("logout")));
+    }
+    if POWEROFF.is_match(s) {
+        return Some(run("session.poweroff", json!({}), Say::new("poweroff")));
+    }
+    if REBOOT.is_match(s) {
+        return Some(run("session.reboot", json!({}), Say::new("reboot")));
+    }
+    if SUSPEND.is_match(s) {
+        return Some(run("session.suspend", json!({}), Say::new("suspend")));
+    }
+    if CLOSE_WINDOW.is_match(s) {
+        return Some(Intent::CloseWindow);
     }
     if VOL_UP.is_match(s) {
         return Some(run("audio.volume.up", json!({}), Say::new("volume_up")));
@@ -518,6 +540,11 @@ re!(JA_TIMER_A, r"^(?P<dur>[0-9０-９一二三四五六七八九十百半]+.*?)
 re!(JA_TIMER_B, r"^タイマー(?:を)?(?P<dur>.+?)(?:で|に)?(?:セット|設定|かけて|お願い|して|開始|スタート)?(?:して)?$");
 re!(JA_DND_OFF, r"^(?:おやすみモード|集中モード|サイレントモード|通知オフ)を?(?:オフ|解除|切って|やめて|終了)(?:にして|して)?$|^通知を?(?:オン|戻して)(?:にして|して)?$");
 re!(JA_DND_ON, r"^(?:おやすみモード|集中モード|サイレントモード)(?:を)?(?:オン|開始|つけて|にして)?(?:にして)?$|^通知を?(?:オフ|切って|止めて)(?:にして)?$");
+re!(JA_LOGOUT, r"^ログアウト(?:して)?$");
+re!(JA_POWEROFF, r"^(?:シャットダウン|電源を切って|電源オフ)(?:して)?$");
+re!(JA_REBOOT, r"^再起動(?:して)?$");
+re!(JA_SUSPEND, r"^(?:スリープ|サスペンド)(?:して)?$");
+re!(JA_CLOSE, r"^(?:この)?ウィンドウを?閉じて$");
 re!(JA_LOCK, r"^(?:画面|パソコン|PC)?を?ロック(?:して)?$");
 re!(JA_VOL_UP, r"^(?:音量|ボリューム)を?(?:上げて|大きく(?:して)?|アップ)$");
 re!(JA_VOL_DOWN, r"^(?:音量|ボリューム)を?(?:下げて|小さく(?:して)?|ダウン)$");
@@ -591,6 +618,21 @@ fn parse_ja(s: &str, today: NaiveDate) -> Option<Intent> {
     }
     if JA_LOCK.is_match(s) {
         return Some(run("session.lock", json!({}), Say::new("locked")));
+    }
+    if JA_LOGOUT.is_match(s) {
+        return Some(run("session.logout", json!({}), Say::new("logout")));
+    }
+    if JA_POWEROFF.is_match(s) {
+        return Some(run("session.poweroff", json!({}), Say::new("poweroff")));
+    }
+    if JA_REBOOT.is_match(s) {
+        return Some(run("session.reboot", json!({}), Say::new("reboot")));
+    }
+    if JA_SUSPEND.is_match(s) {
+        return Some(run("session.suspend", json!({}), Say::new("suspend")));
+    }
+    if JA_CLOSE.is_match(s) {
+        return Some(Intent::CloseWindow);
     }
     if JA_VOL_UP.is_match(s) {
         return Some(run("audio.volume.up", json!({}), Say::new("volume_up")));
@@ -896,6 +938,11 @@ mod tests {
         assert_eq!(act("おやすみモードを解除して"), ("notify.dnd".into(), json!({"on": false})));
         assert_eq!(act("Lock the screen").0, "session.lock");
         assert_eq!(act("画面をロックして").0, "session.lock");
+        assert_eq!(act("log out").0, "session.logout");
+        assert_eq!(act("shut down the computer").0, "session.poweroff");
+        assert_eq!(act("再起動して").0, "session.reboot");
+        assert_eq!(parse("close this window", d()), Some(Intent::CloseWindow));
+        assert_eq!(parse("ウィンドウを閉じて", d()), Some(Intent::CloseWindow));
         assert_eq!(act("volume up").0, "audio.volume.up");
         assert_eq!(act("音量を下げて").0, "audio.volume.down");
         assert_eq!(act("next song").0, "media.next");

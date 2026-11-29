@@ -553,6 +553,15 @@ icon = "close"
   type = "string"
 
 [[action]]
+id = "voice.model"
+label = "mod-voice.action.model"
+icon = "model_training"
+  [[action.arg]]
+  name = "name"
+  type = "enum"
+  choices = ["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "large-v3-turbo-q5_0", "large-v3-turbo"]
+
+[[action]]
 id = "voice.forget"
 label = "mod-voice.action.forget"
 icon = "delete"

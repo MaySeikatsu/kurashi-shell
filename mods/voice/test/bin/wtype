@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+# The suite's typist: what would be typed (stdin with "-", else the arguments) goes to $VOICE_TEST_LOG.
+import os, sys
+
+args = sys.argv[1:]
+text = sys.stdin.read() if args == ["-"] else " ".join(args)
+with open(os.environ.get("VOICE_TEST_LOG", "/dev/null"), "a") as f:
+    f.write(f"wtype: {text}\n")

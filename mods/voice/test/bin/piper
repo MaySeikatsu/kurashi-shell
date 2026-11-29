@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+# The suite's speech: the text read from stdin is logged; a second of a soft tone comes out as raw s16 at the voice's
+# rate (16 kHz, the suite's voice config says so).
+import math, os, struct, sys
+
+text = sys.stdin.readline().strip()
+with open(os.environ.get("VOICE_TEST_LOG", "/dev/null"), "a") as f:
+    f.write(f"piper: {text}\n")
+out = sys.stdout.buffer
+for i in range(16000):
+    out.write(struct.pack("<h", int(6000 * math.sin(i / 16000 * 330 * 2 * math.pi) * (1 if (i // 1600) % 2 == 0 else 0.3))))
+out.flush()

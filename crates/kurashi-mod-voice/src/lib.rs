@@ -35,18 +35,6 @@ pub use io::Machine;
 /// The daemon-side strings (launcher rows, the share prompt).
 pub const TEXTS: &str = "mod-voice.toml";
 
-/// The documents and actions the manifest `uses` (beyond the reach): read and called through `ModCtx`.
-pub const FOLLOWS: &[&str] = &["svc.audio", "svc.workspaces", "mod.ai"];
-pub const CALLS: &[&str] = &[
-    "ai.ask",
-    "ai.complete",
-    "launcher.open",
-    "launcher.launch",
-    "terminal.run",
-    "sound.cue",
-    "mod.panel.open",
-];
-
 /// What the tests hand in instead of the machine and the shell.
 pub struct Fakes {
     pub machine: Machine,
@@ -204,13 +192,18 @@ impl NativeMod for VoiceMod {
         // K175: commands reach the actions the user names; the reach is the capability's.
         let reach = ctx.reach()?;
         let mut follows = BTreeMap::new();
-        for d in FOLLOWS {
-            follows.insert((*d).to_string(), ctx.follow(d)?);
-        }
+        // Named one by one: `kurashi mod check` counts the literals against the manifest's `uses`.
+        follows.insert("svc.audio".to_string(), ctx.follow("svc.audio")?);
+        follows.insert("svc.workspaces".to_string(), ctx.follow("svc.workspaces")?);
+        follows.insert("mod.ai".to_string(), ctx.follow("mod.ai")?);
         let mut calls = BTreeMap::new();
-        for a in CALLS {
-            calls.insert((*a).to_string(), ctx.calls(a)?);
-        }
+        calls.insert("ai.ask".to_string(), ctx.calls("ai.ask")?);
+        calls.insert("ai.complete".to_string(), ctx.calls("ai.complete")?);
+        calls.insert("launcher.open".to_string(), ctx.calls("launcher.open")?);
+        calls.insert("launcher.launch".to_string(), ctx.calls("launcher.launch")?);
+        calls.insert("terminal.run".to_string(), ctx.calls("terminal.run")?);
+        calls.insert("sound.cue".to_string(), ctx.calls("sound.cue")?);
+        calls.insert("mod.panel.open".to_string(), ctx.calls("mod.panel.open")?);
         let face = ctx.face("voice", FaceSpec::RELEVANCE)?;
         let cloud = Arc::new(Mutex::new(programs::CloudCfg::default()));
         let label = labels();
