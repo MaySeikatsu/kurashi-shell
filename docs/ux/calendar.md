@@ -121,3 +121,34 @@ W37 adds to it: the keyboard steps of `test-calendar.sh` (an all-day and a timed
 details, then out of the card; a multi-day all-day and a multi-day timed event; an empty day; tomorrow, which proves the
 agenda follows the selected day), the `description` in the document (row 410), the dark scheme and Japanese once. The
 widget's click with media current is not shot: no MPRIS player in the sandbox, and row 411 decides an open card's face.
+
+## The clock card (W110, session 38)
+The user's screenshot: the date header wrapped to two lines beside a too-narrow weather aside whose "Updated 18 min ago"
+wrapped; nearly every day carried dots from five mods with no legend, so "Nothing scheduled" seemed to contradict the
+month. Looked at: **GNOME's date menu** (the weekday over the date, one dot for events), **KDE's digital clock popup**
+(a month with event dots and an agenda beside it), **macOS** (the month in Notification Center, Calendar's event dots
+in the event's colour), **Apple Calendar month** (dots only for events), **Windows 11** (no dots), **DMS / Noctalia**
+(event dots and the weather in the clock's popup).
+
+- **Header**: two lines that never wrap — the weekday small in the accent, the date at the display size under it, each
+  shrinking to fit (down to the title size) and then eliding; the weather's aside (≤ 140 px, compact) to its right,
+  centred on them. The ambient line (what the frame's edge shows) under the header, full width.
+- **The month** as before (W19/W21/W53); its marks follow the day-mark rule (MODS.md "Day marks"): **the calendar's
+  events always, every other mod's marks off by default**, each switched by its mod's own setting.
+- **Legend** under the grid: each mark that is on, its sample beside its words ("● Events", "☁ Forecast"), so the month
+  and the agenda tell the same story. The **tune key** beside it opens the marks' switches in the card: a note ("Your
+  events are always marked; each other mark is its mod's own setting") and an on/off pill per mod that has marks
+  ("Anki reviews", "Sleep score", "Screen time", "Forecast"); a forced setting is inert and says "set by your config".
+  The same switches stand on each mod's Settings page.
+- **Agenda** heading "Today · Sun 29 Nov" on today, "Agenda · Mon 30 Nov" on another day.
+- **The module recolours** (time-and-weather.md): the bar widget's ground takes the event's calendar colour within the
+  soon window (`ambient_minutes`), filling towards the start, and while the event runs, filling with its elapsed share;
+  the text says "· 5 min" / "· now".
+- **Actions** (K154): `calendar.open` ("Show the agenda", `> agenda`, bindable, `kurashi act calendar.open`, reachable by
+  a spoken command through the voice mod's catalogue) opens the clock card on its agenda; `calendar.refresh` as before.
+
+Definition of done (W110): [x] header never wraps in en or ja beside the aside; [x] nothing clipped at the card's
+heights (the card scrolls only with the switches open); [x] a fresh config shows only the calendar's marks with Anki,
+screen time, health and weather on; [x] switching a mod's marks on shows them and the legend names them (suite
+`test-calendar.sh`); [x] the widget recolours; [x] `calendar.open`; [x] looked at on nested niri (sekai, material, light,
+dark, en, ja).

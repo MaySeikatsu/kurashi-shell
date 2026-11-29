@@ -125,6 +125,14 @@ icon = "sync"
 command = "calendar"
 no_args = true
 
+# W110 (K154): the day's agenda from the launcher (`> agenda`), a key bind, `kurashi act` and a spoken command.
+[[action]]
+id = "calendar.open"
+label = "mod-calendar.action.open"
+icon = "calendar_month"
+command = "agenda"
+no_args = true
+
 [[menu]]
 at = "module"
 action = "calendar.refresh"

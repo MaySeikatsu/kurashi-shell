@@ -90,3 +90,67 @@ sunset?, uv_max?}], rain_soon?:{from, intensity}, updated_at, age_s, tier: "fres
 
 ## Later
 AQI + pollen · JMA warnings · radar link · per-place widgets · weather-tinted decor pack (BACKLOG rows).
+
+## The card redesigned (W110, session 38)
+The user, on 0.7.0: "What did you do to the weather and calendar? It looks even worse than before." The card had four
+outlined pills crowding under the hero, an hourly strip of three rows that said one thing (a flat line, a percent row,
+then a "Rain" row of empty boxes) and was cut at the right edge, a seven-day list whose icon collided with "Today", one
+weight for everything, and footer lines that were noise. Looked at again: **iOS Weather** (the hourly strip as one row —
+time, icon, temperature, the chance of rain under the icon only from 10 %; ten days with range bars on one scale, a dot
+for now on today's), **macOS Notification Center** (one hero, the rest small), **GNOME Weather** (hours as a scrolling
+row, the day list), **KDE's weather widget** (details as a grid of quiet values), **Windows 11 widgets** (glance vs
+detail), **Caelestia / end-4 / DMS / Noctalia** (an icon font, a hero temperature, compact forecast rows).
+
+**Hierarchy.** One loud thing: the sky's icon (Material Symbols, the theme's secondary) and the temperature at twice
+the display size. Beside it the condition, feels-like, today's high and low. Everything else is quiet.
+
+**Layout.** The bar's card is 660 px wide while there is a forecast (420 for the states and the places): two columns —
+hero, the alert line and the facts on the left, the seven days on the right — and the hours under both across the card,
+so the whole forecast fits the card's height at 1080p without scrolling. Narrow (a sidebar, < 560 px) the blocks stack:
+now, the hours, the days, the facts.
+
+- **Alert line** (only when it matters): rain within the hour ("Rain in 15 min · light", the umbrella, the rain colour)
+  or a thunderstorm in the next hours ("Thunderstorm from 16:00", the warning colour). Fair weather: nothing.
+- **Hours** (`Hours.qml`): one readable row per hour — the time (the day's first hour after midnight names its weekday,
+  with a hairline), the icon (in the rain colour when rain is likely), the temperature, and the chance of rain in the
+  rain colour where it is ≥ 10 % — so no legend row is needed. Whole columns only (the width is fitted), it scrolls by
+  wheel, keys and drag and rests on whole columns; a hairline under it shows which of the 24 hours are in view (no fade:
+  a faded hour is a cut one). The desk card shows the columns that fit, fixed.
+- **Days** (`Days.qml`): name (measured: "Today", 今日), icon, the chance of rain where worth a word, the low, the range
+  bar on the week's one scale (cool to warm along it), the high; a dot on today's bar where the temperature is now.
+- **Facts** (`Fact.qml`, the health mod's figure tiles are the family's model): wind (gusts under it), humidity (a
+  meter), UV (a meter against 11 and its level), the sun (rise – set, or the polar note). No boxes.
+- **Header**: the place; the age only when it matters (aging, stale, a failed fetch: "Offline · Next try in 1 min" in
+  the error ink); refresh, places, Settings (the shell's SettingsLink).
+- **Credit**: one line, "Weather data by Open-Meteo.com (CC BY 4.0)". "Auto-refresh every 30 min" is gone (Settings).
+
+**States.** No place: the place icon, "Set a place", the hint and "Search for a place" (the narrow card). Loading: the
+look's loading line. Offline / rate limited / server, with data: the values kept, the failure under the header; without
+data: the cloud-off icon and the reason with the next try. Stale: everything dimmed, "Stale · Updated 2 h ago". Very
+stale: values gone, "Last known at 09:10". ja: the day names and units from the locale; nothing is fixed-width text.
+
+**One visual language** (Weather.js `icon`): the bar widget draws the icon where the template says `{glyph}` (the
+template's other text stays text), the clock's aside, the desk card, the day marks, the rain face and the card draw the
+same icon for the same sky; temperatures are `21°` everywhere (the unit once, in the accessible names).
+
+**The module recolours** (time-and-weather.md): rain within the hour or a storm ahead tints the bar widget's ground
+(rain colour, warning colour) and swaps its icon for the umbrella or the storm; the peek says it in words.
+
+**Clock aside** (W110): compact beside the clock card's two-line date — icon, temperature, "↑23° ↓14°", the chance of
+rain (rain colour) or the state; the age only when stale. It never wraps.
+
+**Day marks** (MODS.md "Day marks"): the forecast's icons in the clock's month are **off by default**
+(`mods.weather.daymarks`); the legend calls them "Forecast".
+
+**Keyboard and a11y.** Tab reaches refresh, places, Settings, the hours (Left/Right one hour); every hour and day has an
+accessible name with its values ("14:00, 21°, Partly cloudy, 30% chance of rain"); the alert is an alert message; colour
+is never the only sign (the words say rain and storm). **Motion**: none of its own. **Budget**: the card is subscribed
+only while open; no timer but the refresh wait's countdown.
+
+### Definition of done (W110)
+- [x] Hero, alert, hours, days, facts, credit; two columns in the bar's card without scrolling at 1080p; stacked narrow.
+- [x] The hours readable without a legend row, never cut; the day list's columns measured (no collision in en or ja).
+- [x] States: no place, loading, offline with and without data, stale and very stale (the suite's tiers), ja.
+- [x] One icon language across the bar, card, aside, desk card, day marks, rain face; the widget recolours for rain
+      and storms; the peek names a storm.
+- [x] Looked at on nested niri: sekai and material, light and dark, en and ja (shots in the W110 report).

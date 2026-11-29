@@ -200,6 +200,24 @@ reason — for the next reader, not for the user:
 island-face = "a wallpaper has no live activity to show"
 ```
 
+### Day marks (`slot:clock.expanded.daymark`, W110)
+The clock card's month marks its days with what the mods contribute; a month where five mods mark every day says
+nothing (the user, session 38). So **a mod's marks are off by default and its own setting decides** — the core names no
+mod and keeps no list (K28, K154); only marks the user asked for are drawn, and the legend under the grid names each.
+The user's rule: a calendar's events are always marked; every other mod's marks are off until switched on.
+A contribution (`qml/slots/clock.expanded.daymark.qml`) declares, besides `date` (set by the host per cell, row 108):
+- `marksOn: bool` — whether its marks are on now; read from the mod's own bool setting (by convention `daymarks`,
+  default `false`, from the `config` document the host keeps watched). A contribution without the property counts as on.
+- `setting: string` — that setting's config key (`"mods.<id>.daymarks"`), or `""` for marks that are always on (the
+  calendar's events). The card's tune key lists a switch (an on/off pill) for every contribution that names one; the
+  mod's own Settings page has the same switch (the generated row). A forced setting (K66) is inert there and says so.
+- `label: string` — what its mark means, in the user's language ("Events", "Anki reviews"): the legend's words.
+- `legend: bool` (set by the host) — the legend's instance: draw one sample mark, whatever the date, and subscribe to
+  nothing.
+The host makes one legend instance per contribution (it reads `marksOn`, `label`, `setting` from it) and day-cell
+instances only for the contributions that are on, three at most per cell in contribution order. A mark is at most
+14 × 14 px and draws nothing for a date it has no mark for. While its marks are off a contribution subscribes to nothing.
+
 ### Feeling native (the ruleset `kurashi mod check` holds)
 1. **Manifest:** `icon` (Material Symbols; its Settings page, its Mods row, its launcher and menu rows), `name` and
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
