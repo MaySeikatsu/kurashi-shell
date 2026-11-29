@@ -8,7 +8,7 @@ name = "mods.pointer.name"
 description = "mods.pointer.description"
 version = "0.1.0"
 tier = "native"
-kurashi = ">=0.5"
+kurashi = ">=0.0.1"
 # One window per output, mapped only while the pointer moves there with a decoration on (0 frames at rest).
 provides = ["surface:pointer"]
 uses = ["doc:svc.pointer"]
