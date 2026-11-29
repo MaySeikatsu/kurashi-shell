@@ -130,7 +130,7 @@ async fn subscribed_it_fetches_at_the_refresh_cadence_and_stops_with_the_last_su
     );
     let on = enable(&m, values(30, false));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
 
     tokio::time::sleep(Duration::from_secs(95 * MIN)).await;
     assert_eq!(fake.forecasts(), 4, "fetches at 0, 30, 60 and 90 minutes");
@@ -166,7 +166,7 @@ async fn a_failed_fetch_keeps_the_last_data_and_ages_it_through_the_tiers() {
     );
     let on = enable(&m, values(30, false));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
 
     tokio::time::sleep(Duration::from_secs(MIN)).await;
     let first = latest(&mut out).expect("first document");
@@ -258,7 +258,6 @@ async fn rain_alerts_watch_the_nowcast_without_a_subscriber_and_raise_once_per_o
         Units::Metric,
     );
     let on = enable(&m, values(30, true));
-    let recorder = on.recorder.clone();
 
     tokio::time::sleep(Duration::from_secs(125 * MIN)).await;
     assert_eq!(
@@ -267,7 +266,7 @@ async fn rain_alerts_watch_the_nowcast_without_a_subscriber_and_raise_once_per_o
         "one request per refresh, no subscriber needed"
     );
     assert_eq!(
-        recorder.faces.lock().expect("faces").as_slice(),
+        faces(&on),
         [
             "weather raise 60 60",
             "weather clear",
@@ -276,7 +275,7 @@ async fn rain_alerts_watch_the_nowcast_without_a_subscriber_and_raise_once_per_o
         "one raise per onset, taken back when the rain starts, never while it rains"
     );
     // W103: the frame's edge follows the same onsets — rain coming fills it, the rain itself clears it.
-    let sky = recorder.sky.lock().expect("sky").clone();
+    let sky = sky(&on);
     assert_eq!(
         sky.first().map(String::as_str),
         Some("show Rain in 60 min · light"),
@@ -309,7 +308,7 @@ async fn manual_refresh_waits_a_minute_and_saved_places_are_kept_once() {
     );
     let on = enable(&m, values(30, false));
 
-    let refresh = on.action("weather.refresh");
+    let refresh = on.handler("weather.refresh");
     let first = call(&refresh, json!({})).await.expect("ok").expect("reply");
     assert_eq!(first["started"], json!(true));
     let second = call(&refresh, json!({})).await.expect("ok").expect("reply");
@@ -323,7 +322,7 @@ async fn manual_refresh_waits_a_minute_and_saved_places_are_kept_once() {
     let third = call(&refresh, json!({})).await.expect("ok").expect("reply");
     assert_eq!(third["started"], json!(true));
 
-    let add = on.action("weather.place.add");
+    let add = on.handler("weather.place.add");
     let reply = call(
         &add,
         json!({"place": serde_json::to_value(tokyo()).expect("json")}),
@@ -350,7 +349,7 @@ async fn manual_refresh_waits_a_minute_and_saved_places_are_kept_once() {
     assert_eq!(offers[1].value, "1850147");
     assert_eq!(offers[1].label, "東京, JP");
 
-    let remove = on.action("weather.place.remove");
+    let remove = on.handler("weather.place.remove");
     assert!(
         call(&remove, json!({"id": "nope"})).await.is_err(),
         "unknown place is refused"
@@ -375,14 +374,14 @@ async fn scrolling_moves_to_the_next_saved_place_and_the_setting_wins_again_afte
     );
     let on = enable(&m, values(30, false));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
     tokio::time::sleep(Duration::from_secs(MIN)).await;
     assert_eq!(
         latest(&mut out).expect("doc")["place"]["id"],
         json!("1850147")
     );
 
-    let next = on.action("weather.place.next");
+    let next = on.handler("weather.place.next");
     let moved = call(&next, json!({})).await.expect("ok").expect("reply");
     assert_eq!(moved["id"], json!("4887398"));
     tokio::time::sleep(Duration::from_secs(MIN)).await;
@@ -392,7 +391,7 @@ async fn scrolling_moves_to_the_next_saved_place_and_the_setting_wins_again_afte
     );
 
     // A changed `place` setting ends the scroll: the setting is in effect again.
-    on.tx
+    on.values
         .send(settings(&[
             ("refresh", json!(30)),
             ("place", json!("1850147")),

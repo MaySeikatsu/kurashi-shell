@@ -1,28 +1,14 @@
 //! The lyrics service as the daemon runs it: enabled through a `ModCtx`, its service started with a publish sink and a
 //! settings feed, the track `svc.media` shows (followed, W91). The transport is in memory: each test says what LRCLIB answers.
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kurashi_mod_api::{
-    ActionFn, BoxFuture, FaceUpdate, Hooks, ModCtx, NativeMod, Registration, ServiceFn, Settings,
-    Values,
-};
+use kurashi_mod_api::BoxFuture;
 use kurashi_mod_lyrics::{Http, HttpError, LyricsMod};
+use kurashi_testkit::mods::{Enabled, Subscriber, values};
 use serde_json::{Value, json};
-use tokio::sync::{Notify, watch};
-
-/// The daemon's end: `svc.media`, as the tests set it.
-struct Media(watch::Sender<Value>);
-impl Hooks for Media {
-    fn face(&self, _face: &str, _update: FaceUpdate) {}
-    fn choices_changed(&self, _source: &str) {}
-    fn follow(&self, doc: &str) -> watch::Receiver<Value> {
-        assert_eq!(doc, "svc.media");
-        self.0.subscribe()
-    }
-}
+use tokio::sync::Notify;
 
 type Answer = Result<String, HttpError>;
 type AnswerFn = Box<dyn Fn(&str) -> Answer + Send>;
@@ -70,105 +56,55 @@ fn found(lrc: &str) -> Answer {
     Ok(json!({"syncedLyrics": lrc, "plainLyrics": "one\ntwo", "instrumental": false}).to_string())
 }
 
+/// The mod enabled as the daemon enables it (the harness's, I626), `svc.media` set by the test, and a view that
+/// subscribes and unsubscribes (each subscription runs the service anew; every publish is kept).
 struct Running {
-    service: ServiceFn,
-    media: watch::Sender<Value>,
-    retry: ActionFn,
-    docs: watch::Receiver<Vec<Value>>,
-    sink: Arc<watch::Sender<Vec<Value>>>,
-    settings: watch::Sender<Values>,
-    task: Option<tokio::task::JoinHandle<()>>,
+    e: Enabled,
+    sub: Option<Subscriber>,
+    earlier: Vec<Value>,
 }
 
 impl Running {
     fn start(&mut self) {
-        let sink = self.sink.clone();
-        let publish: kurashi_mod_api::Publish = Arc::new(move |v| sink.send_modify(|d| d.push(v)));
-        self.task = Some(tokio::spawn((self.service)(
-            publish,
-            Settings::new(self.settings.subscribe()),
-        )));
+        self.sub = Some(self.e.subscribe("lyrics"));
     }
     fn stop(&mut self) {
-        if let Some(t) = self.task.take() {
-            t.abort();
+        if let Some(sub) = self.sub.take() {
+            self.earlier.extend(sub.all());
         }
     }
     /// The player shows this track now (`{}`: nothing plays).
     async fn send(&self, track: Value) {
-        self.media.send_replace(track);
+        self.e.shell.set("svc.media", track);
     }
     /// Waits until the last published document satisfies `ok`, and returns it.
     async fn until(&mut self, what: &str, ok: impl Fn(&Value) -> bool) -> Value {
-        let r = tokio::time::timeout(Duration::from_secs(5), async {
-            loop {
-                if let Some(v) = self.docs.borrow_and_update().last().filter(|v| ok(v)) {
-                    return v.clone();
-                }
-                self.docs.changed().await.expect("sink");
-            }
-        })
-        .await;
-        r.unwrap_or_else(|_| {
-            panic!(
-                "timed out waiting for {what}; got {:?}",
-                self.docs.borrow().last()
-            )
-        })
+        self.sub
+            .as_ref()
+            .expect("a view subscribes")
+            .until(what, ok)
+            .await
     }
     fn published(&self) -> Vec<Value> {
-        self.docs.borrow().clone()
+        let mut all = self.earlier.clone();
+        all.extend(self.sub.iter().flat_map(Subscriber::all));
+        all
     }
 }
 
-fn enable(fake: Arc<Fake>, dir: &std::path::Path, values: &[(&str, Value)]) -> Running {
+fn enable(fake: Arc<Fake>, dir: &std::path::Path, pairs: &[(&str, Value)]) -> Running {
     let m = LyricsMod::with(
         fake,
         "http://lrclib.test".into(),
         dir.to_path_buf(),
         Arc::new(|| 1_000_000),
     );
-    let provides: Vec<String> = ["service:lyrics", "action:lyrics.*"]
-        .iter()
-        .map(|s| (*s).to_owned())
-        .collect();
-    let values: Values = values
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), v.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let (settings, rx) = watch::channel(values);
-    let media = watch::channel(json!({"available": false})).0;
-    let mut ctx = ModCtx::new(&provides, Settings::new(rx), Arc::new(Media(media.clone())))
-        .with_uses(&["doc:svc.media".to_string()]);
-    m.enable(&mut ctx).expect("the mod enables");
-    let regs = ctx.finish().expect("no refused registration");
-    let service = regs
-        .iter()
-        .find_map(|r| match r {
-            Registration::Service { run, initial, .. } => {
-                assert_eq!(initial["state"], "none");
-                Some(run.clone())
-            }
-            _ => None,
-        })
-        .expect("service");
-    let action = |id: &str| {
-        regs.iter()
-            .find_map(|r| match r {
-                Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
-                _ => None,
-            })
-            .expect("action")
-    };
-    let (sink, docs) = watch::channel(Vec::new());
+    let e = kurashi_testkit::mods::enable(&m, values(pairs));
+    assert_eq!(e.initial("lyrics")["state"], "none");
     Running {
-        service,
-        media,
-        retry: action("lyrics.retry"),
-        docs,
-        sink: Arc::new(sink),
-        settings,
-        task: None,
+        e,
+        sub: None,
+        earlier: Vec::new(),
     }
 }
 
@@ -279,9 +215,7 @@ async fn no_lyrics_is_remembered_and_the_lookup_can_be_switched_off() {
     assert_eq!(fake.calls().len(), 2, "the none answer came from the cache");
 
     // Lookup off: a track not in the cache is not asked for.
-    r.settings.send_modify(|v| {
-        v.insert("online".into(), json!(false));
-    });
+    r.e.set("online", json!(false));
     r.send(json!({"title": "Other", "artist": "X", "length_us": 5_000_000}))
         .await;
     let d = r
@@ -302,12 +236,12 @@ async fn offline_and_server_errors_say_so_and_retry_asks_again() {
     assert_eq!(d["reason"], "mod-lyrics.offline");
 
     fake.set(|_| Err(HttpError::Status(503)));
-    (r.retry)(json!({})).await.expect("retry");
+    r.e.action("lyrics.retry", json!({})).await.expect("retry");
     let d = r.until("error", |d| d["state"] == "error").await;
     assert_eq!(d["reason"], "mod-lyrics.error.server");
 
     fake.set(|_| found(LRC));
-    (r.retry)(json!({})).await.expect("retry");
+    r.e.action("lyrics.retry", json!({})).await.expect("retry");
     r.until("ready", |d| d["state"] == "ready").await;
     assert_eq!(fake.calls().len(), 3);
 }

@@ -34,7 +34,7 @@ async fn moving_a_place_reorders_the_list_and_the_top_one_is_the_default() {
     let dir = state_dir("places-move", &[tokyo(), chicago()]);
     let on = enable(&mod_over(dir.clone()), settings(&[]));
     let reply = call(
-        &on.action("weather.place.move"),
+        &on.handler("weather.place.move"),
         json!({"id": "4887398", "dir": "up"}),
     )
     .await
@@ -62,7 +62,7 @@ async fn moving_a_place_reorders_the_list_and_the_top_one_is_the_default() {
 async fn a_move_past_either_end_changes_nothing_and_says_so() {
     let dir = state_dir("places-edge", &[tokyo(), chicago()]);
     let on = enable(&mod_over(dir.clone()), settings(&[]));
-    let mv = on.action("weather.place.move");
+    let mv = on.handler("weather.place.move");
     let top = call(&mv, json!({"id": "1850147", "dir": "up"}))
         .await
         .expect("ok")
@@ -80,7 +80,7 @@ async fn a_move_past_either_end_changes_nothing_and_says_so() {
 async fn an_unknown_place_or_direction_is_refused_with_its_key() {
     let dir = state_dir("places-refuse", &[tokyo()]);
     let on = enable(&mod_over(dir), settings(&[]));
-    let mv = on.action("weather.place.move");
+    let mv = on.handler("weather.place.move");
     let unknown = call(&mv, json!({"id": "9", "dir": "up"}))
         .await
         .expect_err("refused");
