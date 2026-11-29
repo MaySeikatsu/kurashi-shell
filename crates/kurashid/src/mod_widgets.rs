@@ -333,7 +333,10 @@ mod tests {
             widgets: vec!["timer".into(), "pomodoro".into()],
         };
         assert!(place(&mut e, BARS, &[timer], &mut placed, false, false));
-        assert_eq!(e[0][2], ["volume", "mod:timer:timer", "mod:timer:pomodoro", "clock"]);
+        assert_eq!(
+            e[0][2],
+            ["volume", "mod:timer:timer", "mod:timer:pomodoro", "clock"]
+        );
     }
 
     #[test]
