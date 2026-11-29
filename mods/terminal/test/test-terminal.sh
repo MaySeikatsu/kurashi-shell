@@ -387,13 +387,21 @@ frames() {
   wait
 }
 lt() { python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) < float(sys.argv[2]) else 1)" "$1" "$2"; }
+# A crop's contrast (its standard deviation, 0..1): the text's first line has it, the bare well has next to none.
+contrast() { magick "$1" -crop "$2" +repage -colorspace gray -format '%[fx:standard_deviation]' info:; }
 # Every frame in which the sheet stands at rest (its tab row as in `ref`) shows the text (its first line as in `ref`).
+# W107: the frame the host's text lands on the still is the text twice (the term's ground is clear, so the glyphs' edges
+# add up, a frame of heavier text) — the text, not a pop-in: such a frame counts while its line keeps at least half the
+# contrast of `ref`'s. A frame with neither (the line as bare as the well) is the pop-in this looks for.
 at_rest_has_text() { # <prefix> <ref.png> <n> <row crop> <text crop>
-  local p=$1 ref=$2 n=$3 rowc=$4 txtc=$5 bad=0 rest=0 f
+  local p=$1 ref=$2 n=$3 rowc=$4 txtc=$5 bad=0 rest=0 f c0
+  c0=$(contrast "$ref" "$txtc")
   for f in "$OUT/$p"-*.png; do
     if lt "$(rmse "$f" "$ref" "$rowc")" 0.03; then
       rest=$((rest + 1))
-      lt "$(rmse "$f" "$ref" "$txtc")" 0.06 || { bad=$((bad + 1)); echo "  $f: at rest, no text"; }
+      lt "$(rmse "$f" "$ref" "$txtc")" 0.06 && continue
+      if lt "$(python3 -c "print(2 * $(contrast "$f" "$txtc"))")" "$c0"; then bad=$((bad + 1)); echo "  $f: at rest, no text"
+      else echo "  $f: at rest, the text heavier (over its still)"; fi
     fi
   done
   echo "  $p: $rest of $n frames at rest, $bad without the text"
