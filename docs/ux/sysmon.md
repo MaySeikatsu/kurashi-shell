@@ -174,5 +174,17 @@ watching, trouble|null, cpu, mem, temp}`. All are the mod's own documents (no co
 - The panel's card is 460 px; the apps come before the history so they stand in the first view at the default card
   height (half the screen).
 - Sustained trouble on the edge is a `sky` mark, not an `alert` pulse (calm: the Island is the loud one).
+- **The culprit is a program, not a process**: the app that weighs most, then the program in it that does, then its busiest
+  process for the pid (six busy loops are "stress-loop, 6 processes", ended as one through `sysmon.app.end {app,
+  program}`). Seen on nested niri: six loops spawned in the sandbox, the face, the edge and the panel named them, End in
+  the Island's expanded face ended all six (SIGTERM), the trouble then named the next culprit (another shell's
+  Quickshell, its End refused with the reason).
+- **The vertical glance** is icon, figure and a 3 px meter per stat (a ring did not draw in the bar's column cell).
+- **The Alert box** (`qml/Alert.qml`) is the one box the monitor draws: the culprit, the launcher's question.
+- An app's open process list updates in place (a refresh every 2 s must not rebuild the End that holds the keys).
+- **Seen, not solved (BACKLOG):** twice in about fifteen starts the bar showed no sysmon widget at all (no overflow button
+  either) — once when the trouble face came up, once at a cold start under heavy host load; a restart drew it. The fit's
+  park (B48) or the ModLoader is the suspect; the states suite now turns the watch on for its trouble state so the trouble
+  is measured whatever the bar draws.
 - **Not built (BACKLOG):** sugar facts in the automations catalogue; an `ask` class a manifest can declare; per-app GPU;
   disk usage per mount; network per interface; history export; an "efficiency" (renice) action.
