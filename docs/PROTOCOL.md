@@ -270,7 +270,7 @@ switched off gets one row (id `settings:mods`, `mod: <id>`) that says so and ope
 `mod` and `fill` carry a Material Symbols name in `icon`.
 
 Layout actions (K71): `layout.toggle {target, output?}` brings a `hidden` component out or puts it away (targets as in
-`runtime.ui.shown`, plus `sidebar:<side>`, which runs `sidebar.toggle {side, output?}`; the focused output when `output` is absent; refused with `layout.error.target` for a target that is
+`runtime.ui.shown`, plus `sidebar:<side>` — `left`, `right`, and since K182 `top` and `bottom` — which runs `sidebar.toggle {side, output?}`; the focused output when `output` is absent; refused with `layout.error.target` for a target that is
 not on that output); `layout.bar.move {from, to, output?}` moves a bar and its zones from one edge to another in one
 undoable change; modules `to` already showed on their own stay, after the bar's, so a move loses none (refused with
 `layout.error.edge_taken` when `to` has a bar). The action registry is a query:

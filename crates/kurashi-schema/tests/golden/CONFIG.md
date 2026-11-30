@@ -2418,6 +2418,14 @@ The whole edge, or a centred part of it (how much: "Share of the edge", under Ad
 - type: `choice` · default: `"part"`
 - choices: `"part"` | `"full"`
 
+#### `sidebar.top.visibility` — Visibility
+
+Hidden: opened by its key, its button in the bar or the `> ` command. On hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans), as the side sidebars open.
+
+- type: `choice` · default: `"hidden"`
+- choices: `"hover"` | `"hidden"`
+- since schema v9
+
 #### `sidebar.top.length` — Share of the edge
 
 How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
@@ -2449,6 +2457,14 @@ The whole edge, or a centred part of it (how much: "Share of the edge", under Ad
 
 - type: `choice` · default: `"part"`
 - choices: `"part"` | `"full"`
+
+#### `sidebar.bottom.visibility` — Visibility
+
+Hidden: opened by its key, its button in the bar or the `> ` command. On hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans), as the side sidebars open.
+
+- type: `choice` · default: `"hidden"`
+- choices: `"hover"` | `"hidden"`
+- since schema v9
 
 #### `sidebar.bottom.length` — Share of the edge
 
@@ -3197,6 +3213,18 @@ Write these shortcuts into a file the compositor reads (niri: `kurashi-binds.kdl
 
 - type: `string` · default: `"Mod+A"`
 - only while `keys.write == true`
+
+#### `keys.sidebar_top` — Top sidebar
+
+- type: `string` · default: `""`
+- only while `keys.write == true`
+- since schema v9
+
+#### `keys.sidebar_bottom` — Bottom sidebar
+
+- type: `string` · default: `""`
+- only while `keys.write == true`
+- since schema v9
 
 #### `keys.quick` — Quick settings
 

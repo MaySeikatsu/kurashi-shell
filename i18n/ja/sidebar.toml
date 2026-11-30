@@ -8,6 +8,8 @@
 "action.sidebar.bottom.toggle" = "下のサイドバー"
 "sidebar.bar.right" = "右サイドバーを開く"
 "sidebar.bar.left" = "左サイドバーを開く"
+"sidebar.bar.top" = "上サイドバーを開く"
+"sidebar.bar.bottom" = "下サイドバーを開く"
 "sidebar.open_now" = "今すぐ開く"
 "sidebar.keys" = "キー：右サイドバーは {right}、左は {left}（programs.kurashi.niri.binds.enable と niri 設定の include \"kurashi-binds.kdl\" が必要）。"
 "sidebar.error.no_tabs" = "左のサイドバーにタブがありません。設定 › サイドバーで追加してください。"

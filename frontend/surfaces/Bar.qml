@@ -103,7 +103,7 @@ Scope {
     readonly property var zones: JSON.parse(zonesKey)
     // The modules whose neighbours stand close (the workspace keys and the sidebar buttons beside them); the others are
     // `Theme.pad` apart.
-    readonly property var tightIds: ["workspaces", "sidebar_left", "sidebar_right"]
+    readonly property var tightIds: ["workspaces", "sidebar_left", "sidebar_right", "sidebar_top", "sidebar_bottom"]
     // A zone as runs, each run one group block (chromes with groups): the island stands alone (its pill is its block), the
     // window list is a group of its own, every other stretch one group; a run's pieces are one module each, or a stretch of
     // tight ones. `key`: the group's origin key (Stage reads these three).

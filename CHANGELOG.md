@@ -27,6 +27,9 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   bar once (after the last mod widget, else after the volume), and from then on you move it, remove it or pin it again
   in Settings › Bars and layout like any module. A bar that had "Other mods' widgets" gets the widgets it showed, in its
   place.
+- **The top and bottom sidebars open the ways the side ones do**: a shortcut of their own (Settings › Keys, none by
+  default), a button in the bar (each sidebar's page: "Its button in the bar"), `layout.toggle {target: "sidebar:top"}`,
+  and — when you set their Visibility to "Show on hover" — resting the pointer on the middle of their edge.
 - The scroll edge in Settings fades the rows under the sticky header, not the header.
 - Screen time draws each app's time as a thick bar with the app's name inside it.
 - **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Anki, Automations,

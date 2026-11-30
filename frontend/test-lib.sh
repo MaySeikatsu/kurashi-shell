@@ -140,6 +140,8 @@ K() { "$SB" act "$@"; }
 raw() { K raw "$1" 2>&1 | head -1; }
 doc() { raw "{\"t\":\"sub\",\"id\":\"s\",\"doc\":\"$1\"}"; }
 has() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
+# One screen pixel as "r g b" (0–255): `pixel <x> <y>` in layout coordinates (test-bars, test-frame, test-sidebar-sheet).
+pixel() { grim -t ppm -g "$1,$2 1x1" - | tail -c 3 | od -An -tu1 | xargs; }
 
 # ---- The real shell for a mod's suite (I646): the real kurashid and the real Quickshell frontend in the headless sway
 # sandbox, with the checks' bookkeeping. Sourced as the rest; set ROOT, BIN (kurashid and kurashi) and TEST (the

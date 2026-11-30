@@ -182,7 +182,6 @@ shoot() { # shoot <decor> <name>: the screen (half size) and the top-left corner
   grim -s 4 -g "$g" "$OUT/$1/$2-corner.png"
 }
 # A pixel of the screen: "r g b".
-pixel() { grim -t ppm -g "$1,$2 1x1" - | tail -c 3 | od -An -tu1 | xargs; }
 # The test window (an xdg toplevel sway tiles); its rect "x y w h".
 window_rect() {
   cat > "$W/win.qml" <<'QML'

@@ -2178,3 +2178,22 @@ shows the table. Shared crates (`kurashi-mod-api`, `-kit`, `-hello`) are not mod
 version, not every mod's. Applied first on `feat/s38`: ai, calendar, timer, wallpaper, weather 0.2.0; lyrics, sysmon,
 tasks, terminal, webdock 0.1.1 (the changes of #65 and #66 included, which reached `main` without their bumps).
 
+
+## K182 — The top and bottom sidebars open the ways the side ones do: a key, a bar button, `layout.toggle`, hover (session 38)
+**Context.** The user, after setting a top sidebar up on 0.8.0: "top/bottom sidebar doesn't seem to work yet … I was unable
+to call them. Are they already wired the same as the left/right sidebars?" — then "please integrate it". K165 had left
+them reachable only by `sidebar.toggle` and the `>` commands: no key field, no bar module, `layout.toggle` refused
+`sidebar:top`, and no hover (the brief's v1 rejected it: the edge already reveals a hidden bar).
+**Decision.** Everything the side sidebars open by, except pinning: `keys.sidebar_top` / `keys.sidebar_bottom` (no
+default combo, as the user binds them), the bar modules `sidebar_top` / `sidebar_bottom` (one `SidebarToggle`, present
+while the sidebar has sections; Settings' "Its button in the bar" switch on each page puts it in the bar's end zone,
+before the right sidebar's button), `layout.toggle {target: "sidebar:top" | "sidebar:bottom"}`, and
+`sidebar.<edge>.visibility = hidden | hover` (default hidden). Hover uses the one reveal model (EdgeReveal on the shared
+strip, the dwell, 400 ms after leaving, held while the sheet has the keyboard) over the **part of the edge the sheet
+spans**, so a part-width sheet leaves the bar's ends (its workspaces, its tray) to the pointer; it opens on the output
+whose edge was touched and takes no click elsewhere (only a toggled sheet has the click-away layer). The K165 reason
+against hover stays true as a default, which is why it is opt-in.
+**Rejected.** `always` / `empty_desktop` and pinning (a pinned sheet would reserve half the screen; K165's "strip size
+first" stands); a default key (every free Mod+arrow is a compositor's).
+**Contract.** New config keys (schema v9, no migration: defaults); `layout.toggle`'s targets grow (PROTOCOL §6); new
+core module ids in the layout's zones.

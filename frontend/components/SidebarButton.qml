@@ -60,8 +60,8 @@ Item {
     Icon {
         id: glyph
         anchors.centerIn: parent
-        name: sb.side === "left" ? "left_panel_open" : "right_panel_open"
-        glyph: sb.side === "left" ? "◧" : "◨"
+        name: sb.side + "_panel_open"
+        glyph: ({ left: "◧", right: "◨", top: "⬒", bottom: "⬓" })[sb.side] || "◨"
         color: sb.open ? Theme.fgOnAccent : Theme.fg
     }
     // The relief over the square and the glyph, under the focus ring.

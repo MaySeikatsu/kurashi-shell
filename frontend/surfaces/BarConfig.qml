@@ -89,8 +89,9 @@ Scope {
         return false
     }
     readonly property bool sidebarButtons: zoneHas("sidebar_left") || zoneHas("sidebar_right")
-    readonly property bool leftSidebarTabs: {
-        var t = valueOf("sidebar.left.sections", [])
+    // Whether `side`'s sidebar has sections (left, top and bottom exist only then; K165).
+    function sidebarHasSections(side) {
+        var t = valueOf("sidebar." + side + ".sections", [])
         return Array.isArray(t) && t.length > 0
     }
 

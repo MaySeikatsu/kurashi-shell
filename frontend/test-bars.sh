@@ -100,7 +100,6 @@ shoot() { # shoot <decor> <name>: the screen (half size), and each bar's edge at
   mkdir -p "$OUT/$1"
   grim -s 0.5 "$OUT/$1/$2.png"
 }
-pixel() { grim -t ppm -g "$1,$2 1x1" - | tail -c 3 | od -An -tu1 | xargs; }
 BG="143 184 200"
 # I338 (K82): the background, or a shadow cast on it (each channel no lighter than the background's): not a bar's fill.
 bg_or_shade() { local p=($1) b=($BG); [ ${#p[@]} = 3 ] && [ ${p[0]} -le $((b[0] + 3)) ] && [ ${p[1]} -le $((b[1] + 3)) ] && [ ${p[2]} -le $((b[2] + 3)) ]; }

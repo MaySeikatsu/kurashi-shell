@@ -7658,6 +7658,29 @@
               "type": "choice"
             },
             {
+              "advanced": false,
+              "choices": [
+                {
+                  "label": "config.choice.visibility.hover",
+                  "value": "hover"
+                },
+                {
+                  "label": "config.choice.visibility.hidden",
+                  "value": "hidden"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "hidden",
+              "help": "config.sidebar.top.visibility.help",
+              "key": "sidebar.top.visibility",
+              "label": "config.sidebar.top.visibility.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
               "advanced": true,
               "control": "slider",
               "couplings": [],
@@ -7734,6 +7757,29 @@
               "per_output": false,
               "restart": false,
               "since": 1,
+              "type": "choice"
+            },
+            {
+              "advanced": false,
+              "choices": [
+                {
+                  "label": "config.choice.visibility.hover",
+                  "value": "hover"
+                },
+                {
+                  "label": "config.choice.visibility.hidden",
+                  "value": "hidden"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "hidden",
+              "help": "config.sidebar.bottom.visibility.help",
+              "key": "sidebar.bottom.visibility",
+              "label": "config.sidebar.bottom.visibility.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
               "type": "choice"
             },
             {
@@ -10027,6 +10073,46 @@
               "per_output": false,
               "restart": false,
               "since": 1,
+              "type": "string"
+            },
+            {
+              "advanced": false,
+              "control": "shortcut",
+              "couplings": [
+                {
+                  "key": "keys.write",
+                  "kind": "requires",
+                  "op": "eq",
+                  "reason": "settings.inert.requires",
+                  "value": true
+                }
+              ],
+              "default": "",
+              "key": "keys.sidebar_top",
+              "label": "config.keys.sidebar_top.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "string"
+            },
+            {
+              "advanced": false,
+              "control": "shortcut",
+              "couplings": [
+                {
+                  "key": "keys.write",
+                  "kind": "requires",
+                  "op": "eq",
+                  "reason": "settings.inert.requires",
+                  "value": true
+                }
+              ],
+              "default": "",
+              "key": "keys.sidebar_bottom",
+              "label": "config.keys.sidebar_bottom.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
               "type": "string"
             },
             {

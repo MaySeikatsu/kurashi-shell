@@ -370,6 +370,12 @@ pub struct Keys {
     /// Left sidebar
     #[kurashi(default = "Mod+A".to_owned(), requires = "keys.write == true")]
     pub sidebar_left: String,
+    /// Top sidebar
+    #[kurashi(default = String::new(), requires = "keys.write == true", since = 9)]
+    pub sidebar_top: String,
+    /// Bottom sidebar
+    #[kurashi(default = String::new(), requires = "keys.write == true", since = 9)]
+    pub sidebar_bottom: String,
     /// Quick settings
     #[kurashi(default = String::new(), requires = "keys.write == true")]
     pub quick: String,
@@ -3244,6 +3250,17 @@ sidebar_side!(
     SidebarMode::Pages
 );
 
+/// How a top or bottom sidebar comes out (K182): by its key, its bar button or the action only, or also on hover at its
+/// edge. No "always" or "empty desktop": a sheet half the screen tall is not pinned (docs/ux/edge-sidebars.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
+#[kurashi(i18n = "visibility")]
+pub enum SheetVisibility {
+    /// Show on hover
+    Hover,
+    /// Hidden (opens by key)
+    Hidden,
+}
+
 /// How much of its edge a top or bottom sidebar takes (K165).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
 pub enum SheetSpan {
@@ -3268,6 +3285,11 @@ macro_rules! sidebar_edge {
             /// The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
             #[kurashi(default = SheetSpan::Part)]
             pub span: SheetSpan,
+            /// Visibility
+            /// Hidden: opened by its key, its button in the bar or the `> ` command. On hover: rest the pointer on the
+            /// middle of the screen's edge (the part the sidebar spans), as the side sidebars open.
+            #[kurashi(default = SheetVisibility::Hidden, since = 9)]
+            pub visibility: SheetVisibility,
             /// Share of the edge
             /// How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
             #[kurashi(default = 66, range = 30..=100, step = 1, unit = "%", advanced)]

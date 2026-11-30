@@ -10,6 +10,8 @@
 "layout.module.tray" = "Tray"
 "layout.module.sidebar_left" = "Left sidebar button"
 "layout.module.sidebar_right" = "Right sidebar button"
+"layout.module.sidebar_top" = "Top sidebar button"
+"layout.module.sidebar_bottom" = "Bottom sidebar button"
 "layout.module.launcher" = "Launcher (start button)"
 "layout.module.mods" = "Other mods' widgets"
 "layout.module.mods.retired" = "Replaced by each mod's own widget: pick the mods' widgets one by one"

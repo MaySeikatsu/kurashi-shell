@@ -1,5 +1,6 @@
 # Sidebars on the top and bottom edges — UX brief (I607, K165)
-Status: v1 built in session 36 (`frontend/surfaces/SidebarSheet.qml`); the definition of done below says what is met.
+Status: v1 built in session 36 (`frontend/surfaces/SidebarSheet.qml`); session 38 (K182) added the key, the bar button,
+`layout.toggle` and hover. The definition of done below says what is met.
 Source: the user, session 36 — "I also want to add sidebars on the top and bottom of the screen, they could maybe
 have different size options, but the shown one from the terminal could be one option, so that it has a full width
 option and an option that shows it just over 2/3 of the screen or however large that surface is."
@@ -59,15 +60,18 @@ sheet that changes height with its page moves under the pointer.
 - **How it meets the bar.** On an edge with a bar or the frame's band the sheet hangs from it and is one sheet with it
   (JoinedCard: the fillets of the bar's cards, in the bar's material). On a bare edge it is the look's card, flush to
   the edge. It never covers its bar: it starts where the bar ends.
-- **Opening.** `sidebar.toggle {side: "top" | "bottom", output?}`, `sidebar.open`, and the commands `> Top sidebar` /
-  `> Bottom sidebar` (`sidebar.top.toggle`, `sidebar.bottom.toggle`). No default key: the user binds one (Settings ›
-  Keys lists the actions). Without sections the action is refused with the reason the left sidebar gives
+- **Opening.** `sidebar.toggle {side: "top" | "bottom", output?}`, `sidebar.open`, the commands `> Top sidebar` /
+  `> Bottom sidebar` (`sidebar.top.toggle`, `sidebar.bottom.toggle`), `layout.toggle {target: "sidebar:top"}`, the keys
+  `keys.sidebar_top` / `keys.sidebar_bottom` (no default combo: the user picks one in Settings › Keys), the bar modules
+  `sidebar_top` / `sidebar_bottom` (the page's "Its button in the bar") and, with `sidebar.<edge>.visibility = hover`,
+  resting the pointer on the part of the edge the sheet spans (K182: the side sidebars' dwell; it goes 400 ms after the
+  pointer left it, never while it holds the keyboard; no click-away layer, as it was not toggled). Without sections the action is refused with the reason the left sidebar gives
   ("no sections"). One at a time with the Stage's cards, the launcher and the other sidebars; it opens on the output
   that asked, else the focused one, and stays there while open.
 - **Closing.** Esc, the same toggle, a click outside it, `sidebar.close`, `ui.close`, anything else that opens.
-- **Not in v1** (and why): pinning with reserved space (a pinned top sheet would push every window down by half the
-  screen: it needs a "narrow strip" size first); hover at the edge (the edge already reveals a hidden bar and the edge
-  modules there); a bar button (the bar's ends belong to the side sidebars; a module for it is a small follow-up).
+- **Not yet** (and why): pinning with reserved space (a pinned top sheet would push every window down by half the
+  screen: it needs a "narrow strip" size first). Hover is opt-in, not the default: the edge also reveals a hidden bar
+  and the edge modules there (K165's reason, kept for the default).
 
 ## States
 closed (no window) · opening / closing (the slide out of the edge; cut when motion is off) · open · no sections (no
@@ -101,11 +105,12 @@ their documents only while it is open.
 - [x] a top sheet under a top bar joins it; on a bare edge (the bottom, with the bar on top) it is the look's card. Not seen: a bottom sheet under a bottom bar
 - [x] part (66 %) and full widths, at the default height (other heights not looked at)
 - [x] a mod panel (Tasks) and core sections (Calendar, Notifications) show as pages; a panel that fills the height is not checked
-- [ ] Esc, the toggle and a click outside close it; closed = no window
-- [ ] refused without sections, with the reason
+- [x] Esc, the toggle and a click outside close it; closed = no window (`frontend/test-sidebar-sheet.sh`)
+- [x] refused without sections, with the reason
 - [x] seen on nested niri in light and dark (the default look)
-- [ ] a suite: opens, the page is drawn, closes, no window after (not built yet if unticked)
+- [x] a suite: opens, the page is drawn, closes, no window after; the key, the bar button, `layout.toggle` and hover
+  (`frontend/test-sidebar-sheet.sh`, K182)
 
 ## Later
 Side-by-side columns in a wide sheet · a strip size that can be pinned and reserves space · "as wide as what it holds"
-(a panel's own width) · a bar module that opens it · a swipe from the edge · the terminal's sheet as a section of it.
+(a panel's own width) · a swipe from the edge · the terminal's sheet as a section of it.

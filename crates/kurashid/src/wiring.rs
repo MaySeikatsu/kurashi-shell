@@ -262,7 +262,7 @@ pub fn ui(hub: &Arc<Hub>, actions: &mut ActionRegistry) {
             Ok(None)
         }
     });
-    // W29 (docs/ux/sidebar.md): the edge sidebars. `{side: "left"|"right", output?}`; `runtime.ui.sidebar` names the open
+    // W29 (docs/ux/sidebar.md): the edge sidebars. `{side: "left"|"right"|"top"|"bottom", output?}` (K165); `runtime.ui.sidebar` names the open
     // side and `sidebar_output` the output it is on (absent: the frontend's focused output). One at a time: opening a
     // sidebar closes the Stage's panel and the launcher, and opening those closes it. A left sidebar with no tab
     // configured (`sidebar.left = []`) is refused.
@@ -3835,7 +3835,7 @@ fn layout_target_ok(l: &kurashi_layout::OutputLayout, target: &str) -> Result<bo
     Ok(match parts.as_slice() {
         ["bar", e] => l.edge(Edge::parse(e).ok_or_else(invalid)?).bar,
         ["dock"] => l.dock.on,
-        ["sidebar", "left" | "right"] => true,
+        ["sidebar", "left" | "right" | "top" | "bottom"] => true,
         ["module", e, z] => {
             let el = l.edge(Edge::parse(e).ok_or_else(invalid)?);
             let i = ZONES.iter().position(|x| x == z).ok_or_else(invalid)?;
@@ -3884,6 +3884,8 @@ pub fn layout_actions(store: &Arc<ConfigStore>, actions: &mut ActionRegistry) {
                     let side = match side {
                         "left" => "left",
                         "right" => "right",
+                        "top" => "top",
+                        "bottom" => "bottom",
                         _ => return Err(ActionError::Invalid(ARGS_INVALID.into())),
                     };
                     return open_sidebar(&hub, side, named, true);

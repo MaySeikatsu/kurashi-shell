@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// The core modules (K72), in the order Settings offers them and `unplaced` lists them.
-pub const CORE_MODULES: [&str; 26] = [
+pub const CORE_MODULES: [&str; 28] = [
     "workspaces",
     "windows",
     "island",
@@ -27,6 +27,8 @@ pub const CORE_MODULES: [&str; 26] = [
     "tray",
     "sidebar_left",
     "sidebar_right",
+    "sidebar_top",
+    "sidebar_bottom",
     "launcher",
     "wifi",
     "bluetooth",
@@ -46,8 +48,11 @@ pub const CORE_MODULES: [&str; 26] = [
 ];
 /// Core modules no default bar has, offered in Settings but never listed as `unplaced`: a start button (W53.0b, K80) is
 /// something a user or a style's layout preset adds, not something that went missing; so is each control of the control
-/// centre as a module of its own (W70: the centre holds them; a bar takes one when the user pins it).
-pub const OPTIONAL_MODULES: [&str; 15] = [
+/// centre as a module of its own (W70: the centre holds them; a bar takes one when the user pins it); so are the top and
+/// bottom sidebars' buttons (K182: those sidebars exist only once they have sections).
+pub const OPTIONAL_MODULES: [&str; 17] = [
+    "sidebar_top",
+    "sidebar_bottom",
     "launcher",
     "wifi",
     "bluetooth",

@@ -72,7 +72,7 @@ const fn bind(field: &'static str, action: &'static str) -> Bind {
 }
 
 /// The `keys.*` fields in the schema's order; the first of two actions on one combo is the one written.
-pub const BINDS: [Bind; 19] = [
+pub const BINDS: [Bind; 21] = [
     bind("launcher", "launcher.toggle"),
     bind("notifications", "notifications.center"),
     Bind {
@@ -82,6 +82,14 @@ pub const BINDS: [Bind; 19] = [
     Bind {
         args: Some(r#"{"side":"left"}"#),
         ..bind("sidebar_left", "sidebar.toggle")
+    },
+    Bind {
+        args: Some(r#"{"side":"top"}"#),
+        ..bind("sidebar_top", "sidebar.toggle")
+    },
+    Bind {
+        args: Some(r#"{"side":"bottom"}"#),
+        ..bind("sidebar_bottom", "sidebar.toggle")
     },
     bind("quick", "quick.toggle"),
     Bind {
@@ -1270,6 +1278,8 @@ mod tests {
             "Mod+N",
             "Mod+Shift+N",
             "Mod+A",
+            "",
+            "",
             "",
             "Mod+Shift+E",
             "Super+Alt+L",

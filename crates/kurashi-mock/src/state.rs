@@ -2720,16 +2720,16 @@ mod tests {
     #[test]
     fn svc_keys_follows_a_config_change() {
         let mut st = state();
-        assert_eq!(st.data("svc.keys")["binds"][4]["key"], "keys.quick");
-        assert_eq!(st.data("svc.keys")["binds"][4]["state"], "none");
+        assert_eq!(st.data("svc.keys")["binds"][6]["key"], "keys.quick");
+        assert_eq!(st.data("svc.keys")["binds"][6]["state"], "none");
         st.act(
             "mock.doc",
             &json!({"doc": "config", "patch": {"values": {"keys.quick": {"value": "Mod+Space"}}}}),
         )
         .unwrap();
-        assert_eq!(st.data("svc.keys")["binds"][4]["state"], "conflict");
+        assert_eq!(st.data("svc.keys")["binds"][6]["state"], "conflict");
         assert_eq!(
-            st.data("svc.keys")["binds"][4]["reason"],
+            st.data("svc.keys")["binds"][6]["reason"],
             "keys.conflict.taken"
         );
         assert_eq!(st.data("svc.keys")["binds"][0]["state"], "ok");

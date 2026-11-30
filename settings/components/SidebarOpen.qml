@@ -3,8 +3,8 @@ import "../core"
 
 // Under a side sidebar's Visibility (W102, I595; was one block under "Quick settings opens the right sidebar", I154): the
 // side's own line — a switch for its button in the bar (K71 folded the bar buttons into the zones), Open (the page's link
-// to what it configures, docs/ux/settings-rework.md §4) and its key as Keys has it. The left one only while the left
-// sidebar has sections.
+// to what it configures, docs/ux/settings-rework.md §4) and its key as Keys has it. The left, top and bottom ones (K182:
+// under their Visibility too) only while their sidebar has sections.
 Column {
     id: so
     property string side: "right"
@@ -18,7 +18,8 @@ Column {
 
     // Session 20: the side's button in the bar, as a switch — on when a zone of the bar's edge lists its module
     // (`sidebar_left` / `sidebar_right`, K71), so the switch is the layout's own state, not a second one. On adds it at
-    // that end of the bar (left: the start zone's front, right: the end zone's end); off takes it out of every zone.
+    // that end of the bar (left: the start zone's front, right: the end zone's end; top and bottom: the end zone, before a
+    // right sidebar's button that ends it); off takes it out of every zone.
     readonly property var edgeNames: ["top", "bottom", "left", "right"]
     readonly property var zoneNames: ["start", "center", "end"]
     readonly property string barEdge: {
@@ -43,7 +44,9 @@ Column {
         if (on) {
             var z = so.side === "left" ? "start" : "end"
             var l = so.zone(so.barEdge, z)
-            if (so.side === "left") l.unshift(id); else l.push(id)
+            if (so.side === "left") l.unshift(id)
+            else if (so.side !== "right" && l.length > 0 && l[l.length - 1] === "sidebar_right") l.splice(l.length - 1, 0, id)
+            else l.push(id)
             ops.push({ set: "edges." + so.barEdge + "." + z, value: l })
         } else {
             for (var i = 0; i < so.zoneNames.length; i++) {

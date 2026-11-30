@@ -147,6 +147,7 @@ Flickable {
     readonly property var extras: ({ "theme.export": cThemeExport, "theme.colors.scheme": cSchemeStatus,
                                        "theme.colors.season": cSeasonStatus, "location.manual": cLocationStatus, "lightweight.on": cLightweightStatus,
                                        "sidebar.right.visibility": cSidebarOpenRight, "sidebar.left.visibility": cSidebarOpenLeft, "theme.texture.kind": cTextureCards,
+                                       "sidebar.top.visibility": cSidebarOpenTop, "sidebar.bottom.visibility": cSidebarOpenBottom,
                                        "theme.light.mode": cLightDial, "theme.colors.ink": cInkSwatches,
                                        "theme.light.color": cLightSwatches, "theme.material.shadow": cShadowPreview,
                                        "theme.material.elevation": cElevationPreview,
@@ -197,6 +198,8 @@ Flickable {
     Component { id: cLightweightStatus; LightweightStatus {} }
     Component { id: cSidebarOpenRight; SidebarOpen { side: "right" } }
     Component { id: cSidebarOpenLeft; SidebarOpen { side: "left" } }
+    Component { id: cSidebarOpenTop; SidebarOpen { side: "top" } }
+    Component { id: cSidebarOpenBottom; SidebarOpen { side: "bottom" } }
     Component { id: cTextureCards; TextureCards {} }
     Component { id: cLightDial; LightDial {} }
     Component { id: cInkSwatches; InkSwatches {} }

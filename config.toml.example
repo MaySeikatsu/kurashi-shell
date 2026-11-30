@@ -1896,6 +1896,12 @@
 #   choices: "part" | "full"
 # span = "part"
 #
+# Visibility — Hidden: opened by its key, its button in the bar or the `> ` command. On
+# hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans),
+# as the side sidebars open.
+#   choices: "hover" | "hidden" · since schema v9
+# visibility = "hidden"
+#
 # Share of the edge — How wide a sidebar that takes a part of its edge is, as a share of
 # the screen's width.
 #   range: 30..=100, step 1 (%) · advanced
@@ -1916,6 +1922,12 @@
 # Advanced).
 #   choices: "part" | "full"
 # span = "part"
+#
+# Visibility — Hidden: opened by its key, its button in the bar or the `> ` command. On
+# hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans),
+# as the side sidebars open.
+#   choices: "hover" | "hidden" · since schema v9
+# visibility = "hidden"
 #
 # Share of the edge — How wide a sidebar that takes a part of its edge is, as a share of
 # the screen's width.
@@ -1971,6 +1983,14 @@
 # Left sidebar
 #   only while keys.write == true
 # sidebar_left = "Mod+A"
+#
+# Top sidebar
+#   only while keys.write == true · since schema v9
+# sidebar_top = ""
+#
+# Bottom sidebar
+#   only while keys.write == true · since schema v9
+# sidebar_bottom = ""
 #
 # Quick settings
 #   only while keys.write == true
