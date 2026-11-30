@@ -19,7 +19,7 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ## 2026-11-30 — session 38, part 2 (machine A): the user's live findings on 0.7.0 — time family redone, per-mod widgets, automations everywhere
 **State.** `main` = 0.5.0; PR #65 (`feat/s37`, 0.6.0) and PR #66 (`feat/s37c`, 0.7.0) open. **`feat/s38`** (0.8.0) is
-stacked on `feat/s37c`: `gate: passed on eaf683d4 at 2026-11-30T01:53Z: check, suites (merge set; 1 known failing as on main), hm-eval, nix build`. Clones rs 745 / qml 1086 / sh 1554. 141G free on `/`. The user switches with
+stacked on `feat/s37c`: `gate: passed on 51ce073f at 2026-11-30T18:14Z: check, suites (merge set, the 17:51Z run: 1 known failing as on main; test-handwriting flaked, passed alone on rerun — B165), hm-eval, nix build`. Clones rs 745 / qml 1086 / sh 1538. 141G free on `/`. The user switches with
 `sudo nixos-rebuild switch --flake ~/.config/nixos --override-input kurashi-shell github:MaySeikatsu/kurashi-shell/feat/s38`.
 **Done on `feat/s38`.**
 - W110 (time family): weather card and clock card redesigned; day marks with a legend (calendar's on, the rest opt-in via
@@ -35,13 +35,17 @@ stacked on `feat/s37c`: `gate: passed on eaf683d4 at 2026-11-30T01:53Z: check, s
 - W111 merged: the system monitor redone (rings on the bar, apps by scope with End / Force quit, sustained-trouble face,
   desk card, tile, frame edge, `> top`, `> kill`); `Ring` and `Fact` moved into the kit. Its worktree, branch and build dir
   are gone. Version 0.8.0; Anki, Automations, Health, Screen time and System monitor 0.2.0.
+- K182 (the user: "top/bottom sidebar … I was unable to call them"): the top and bottom sidebars open the ways the side
+  ones do — `keys.sidebar_top`/`_bottom`, bar buttons `sidebar_top`/`_bottom` (optional modules), `layout.toggle
+  sidebar:top|bottom`, `sidebar.<edge>.visibility = "hover"` over the part of the edge they span. Pinning stays out.
+  Suite `frontend/test-sidebar-sheet.sh` (merge set); `pixel` and the suite pointer moved into test-lib (sh 1538).
 **Running / half-done.** Nothing. Only the main checkout remains.
 **Next steps (in order).**
 1. The user's test of the `feat/s38` switch; findings into INBOX/BACKLOG.
 2. PRs: `feat/s38` (0.8.0) has its own PR stacked on `feat/s37c`; after #65 and #66 merge, retarget it to `main`; tag after each merge.
 3. Backlog from this session: I683, I685–I688 (I687: panels whose first-row key target is read before their Repeater
    is filled), the rest of I680, B145 (terminal, the dock), I634; new: I689 (Stage card scroll to focus), B164 (lock
-   marker in reused sandboxes), I690 (sysmon later), I691 (CONTRACT-CHANGE 892/893).
+   marker in reused sandboxes), B165 (handwriting suite flake), I690 (sysmon later), I691 (CONTRACT-CHANGE 892/893).
 4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
 **Open decisions for the user.** I640, I568, I611 (unchanged).
 
