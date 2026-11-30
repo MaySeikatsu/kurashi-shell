@@ -142,6 +142,22 @@ doc() { raw "{\"t\":\"sub\",\"id\":\"s\",\"doc\":\"$1\"}"; }
 has() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 # One screen pixel as "r g b" (0–255): `pixel <x> <y>` in layout coordinates (test-bars, test-frame, test-sidebar-sheet).
 pixel() { grim -t ppm -g "$1,$2 1x1" - | tail -c 3 | od -An -tu1 | xargs; }
+# One virtual pointer for a whole suite (tools/bench/wl_pointer.py --serve on a fifo, fd 7; needs W and ROOT): `start_pointer`,
+# `ptr move x y` / `ptr click x y left` (then 0.5 s to settle), `stop_pointer` (before the sandbox stops; idempotent).
+PTR_PID=${PTR_PID:-}
+start_pointer() {
+  rm -f "$W/ptr"; mkfifo "$W/ptr"
+  python3 -I "$ROOT/tools/bench/wl_pointer.py" --serve < "$W/ptr" >> "$W/ptr.log" 2>&1 &
+  PTR_PID=$!
+  exec 7> "$W/ptr"
+}
+stop_pointer() {
+  [ -n "$PTR_PID" ] || return 0
+  exec 7>&-
+  wait "$PTR_PID" 2>/dev/null || true
+  PTR_PID=""
+}
+ptr() { echo "$*" >&7; sleep 0.5; }
 
 # ---- The real shell for a mod's suite (I646): the real kurashid and the real Quickshell frontend in the headless sway
 # sandbox, with the checks' bookkeeping. Sourced as the rest; set ROOT, BIN (kurashid and kurashi) and TEST (the

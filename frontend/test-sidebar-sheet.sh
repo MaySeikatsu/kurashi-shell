@@ -17,12 +17,6 @@ TEST=test-sidebar-sheet
 . "$ROOT/frontend/test-lib.sh"
 real_sandbox "${1:-${KURASHI_SB_PREFIX:-}sheet-sb}"
 PTR_PID=""
-stop_pointer() {
-  [ -n "$PTR_PID" ] || return 0
-  exec 7>&-
-  wait "$PTR_PID" 2>/dev/null || true
-  PTR_PID=""
-}
 trap 'stop_pointer; real_stop' EXIT
 
 {
@@ -46,11 +40,7 @@ real_frontend
 SW=$(swaymsg -t get_outputs -r | jq -r '.[0].rect.width')
 SH=$(swaymsg -t get_outputs -r | jq -r '.[0].rect.height')
 
-rm -f "$W/ptr"; mkfifo "$W/ptr"
-python3 -I "$ROOT/tools/bench/wl_pointer.py" --serve < "$W/ptr" >> "$W/ptr.log" 2>&1 &
-PTR_PID=$!
-exec 7> "$W/ptr"
-ptr() { echo "$*" >&7; sleep 0.5; }
+start_pointer
 ptr move $(( SW / 2 )) $(( SH * 3 / 4 ))
 
 # The sheet is the look's dark card over the sandbox's light background: a dark pixel a quarter down (top) or up (bottom).

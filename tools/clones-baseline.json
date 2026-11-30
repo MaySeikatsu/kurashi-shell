@@ -284,7 +284,7 @@
    "frontend/test-context-menus.sh": 19,
    "frontend/test-controls.sh": 58,
    "frontend/test-desk.sh": 30,
-   "frontend/test-dock.sh": 60,
+   "frontend/test-dock.sh": 49,
    "frontend/test-dynamic-media.sh": 11,
    "frontend/test-edge-modules.sh": 13,
    "frontend/test-edges.sh": 33,
@@ -294,6 +294,7 @@
    "frontend/test-glow.sh": 33,
    "frontend/test-island-morph.sh": 24,
    "frontend/test-launcher.sh": 33,
+   "frontend/test-lib.sh": 7,
    "frontend/test-light-outputs.sh": 20,
    "frontend/test-look.sh": 22,
    "frontend/test-media.sh": 14,
@@ -316,12 +317,12 @@
    "frontend/test-real.sh": 13,
    "frontend/test-recipes.sh": 32,
    "frontend/test-shadows.sh": 35,
-   "frontend/test-sidebar-panel.sh": 34,
+   "frontend/test-sidebar-panel.sh": 23,
    "frontend/test-sidebars.sh": 4,
    "frontend/test-stage.sh": 15,
    "frontend/test-styles.sh": 4,
    "frontend/test-sway-adapter.sh": 8,
-   "frontend/test-tasks.sh": 54,
+   "frontend/test-tasks.sh": 53,
    "frontend/test-texture.sh": 58,
    "frontend/test-toasts.sh": 17,
    "frontend/test-tray-bt.sh": 4,
@@ -365,6 +366,6 @@
    "tools/bench/rerun-probes.sh": 1,
    "tools/bench/tile.sh": 16
   },
-  "windows": 1554
+  "windows": 1538
  }
 }
