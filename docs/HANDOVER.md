@@ -17,6 +17,37 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-11-30 — session 38, part 2 (machine A): the user's live findings on 0.7.0 — time family redone, per-mod widgets, automations everywhere
+**State.** `main` = 0.5.0; PR #65 (`feat/s37`, 0.6.0) and PR #66 (`feat/s37c`, 0.7.0) open. **`feat/s38`** (0.8.0) is
+stacked on `feat/s37c`: `gate: passed on eaf683d4 at 2026-11-30T01:53Z: check, suites (merge set; 1 known failing as on main), hm-eval, nix build`. Clones rs 745 / qml 1086 / sh 1554. 141G free on `/`. The user switches with
+`sudo nixos-rebuild switch --flake ~/.config/nixos --override-input kurashi-shell github:MaySeikatsu/kurashi-shell/feat/s38`.
+**Done on `feat/s38`.**
+- W110 (time family): weather card and clock card redesigned; day marks with a legend (calendar's on, the rest opt-in via
+  `mods.<id>.daymarks`); widgets recolour; `calendar.open`; a Pomodoro break counts as health's break (I654).
+- K179: each mod widget is its own bar entry, placed once (record `$XDG_STATE_HOME/kurashi/mod-widgets.json`); the `mods`
+  catch-all is retired and converted in place. Suites that rewrite config per step must drop that record (sysmon did).
+- K180 `runtime.automatic`: rules made by settings (Lightweight, night light, idle) shown in Automations with their source
+  setting. Lightweight `auto = "low"` + `low_at` (hold until plugged in). Automations bar glance; Settings' Rules row opens
+  the panel's editor (records `editor` option).
+- K181: each bundled mod's version moves with its changes (`tools/mod-versions.py --check` in `just check`).
+- Kit `ModWidget` base (I680, partly: automations, screen time, tasks); screen time's thick bars; Settings' scroll edge
+  below the sticky header; the suite runner reaps its sandboxes per suite (B163, after a disk-full).
+- W111 merged: the system monitor redone (rings on the bar, apps by scope with End / Force quit, sustained-trouble face,
+  desk card, tile, frame edge, `> top`, `> kill`); `Ring` and `Fact` moved into the kit. Its worktree, branch and build dir
+  are gone. Version 0.8.0; Anki, Automations, Health, Screen time and System monitor 0.2.0.
+**Running / half-done.** Nothing. Only the main checkout remains.
+**Next steps (in order).**
+1. The user's test of the `feat/s38` switch; findings into INBOX/BACKLOG.
+2. PRs: `feat/s38` (0.8.0) has its own PR stacked on `feat/s37c`; after #65 and #66 merge, retarget it to `main`; tag after each merge.
+3. Backlog from this session: I683, I685–I688 (I687: panels whose first-row key target is read before their Repeater
+   is filled), the rest of I680, B145 (terminal, the dock), I634; new: I689 (Stage card scroll to focus), B164 (lock
+   marker in reused sandboxes), I690 (sysmon later), I691 (CONTRACT-CHANGE 892/893).
+4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** I640, I568, I611 (unchanged).
+
+---
+
+
 ## 2026-11-29 — session 38 (machine A): session 37's agents finished and merged — gate fixes, kit, red suites, light core, voice
 **State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0) still open. **`feat/s37c`** (0.7.0) carries everything since,
 PR **#66** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
