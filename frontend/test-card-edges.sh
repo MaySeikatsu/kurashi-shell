@@ -83,8 +83,10 @@ for x in $(seq 960 -4 200); do [ "$(px stage "$x" $Y)" -ge 180 ] && L=$x; done
 [ "$L" -gt 200 ] || fail "no Stage card at row $Y"
 step stage h $Y $(( L - 170 )) $(( L - 10 )) 8 || fail "the Stage card's shadow ends in a line"
 # ---- no line along the connecting edge: the strip, the seam and the card read alike under the card's middle ----
-# (row by row over 60 px past the island's pill: the look's dots and grain average out, a line along the edge does not)
-magick "$OUT/stage.png" -crop "60x16+$(( L + 20 ))+28" +repage -filter box -resize '1x16!' "$OUT/seam.png"
+# (row by row over 60 px past the island's pill: a median along the row takes out the look's dots — a row of them is a
+# line of its own to an average, and how many fall in the strip moves with the card —, the box average the grain; a line
+# along the edge survives both)
+magick "$OUT/stage.png" -crop "60x16+$(( L + 20 ))+28" +repage -statistic median 15x1 -filter box -resize '1x16!' "$OUT/seam.png"
 step seam v 0 0 16 4 || fail "a line along the card's connecting edge"
 "$SB" act act ui.close > /dev/null; sleep 2
 
