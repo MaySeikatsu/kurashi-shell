@@ -2317,7 +2317,8 @@ echo "layout W3: Move bar to … took the bar and its zones to the bottom edge; 
 #     top's (the zone the bar left is empty, so the list is Clock alone).
 lfocus "pickrow:clock"
 kp delete
-wait_val edges.bottom.end '["volume","mods","recorder","keyboard","quick","tray","sidebar_right"]'
+# (the test's mods with a widget — demo-blur, media, viewer — each have their own entry where "mods" stood, K179)
+wait_val edges.bottom.end '["volume","mod:demo-blur:demo-blur","mod:media:media","mod:viewer:viewer","recorder","keyboard","quick","tray","sidebar_right"]'
 # (the page lists the unplaced row once the config document reaches it — wait for that, W55)
 for _ in $(seq 30); do [ "$(Q present unplaced:clock)" = yes ] && break; sleep 0.1; done
 [ "$(Q present unplaced:clock)" = yes ] || fail "unplaced: Clock is not offered back once no zone holds it"

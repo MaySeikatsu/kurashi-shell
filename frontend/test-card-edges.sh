@@ -76,11 +76,12 @@ step sheet v 40 60 700 6 || fail "a step in the sheet's shadow down the left sid
 # ---- a Stage card's shadow ends softly ----
 "$SB" act act mod.panel.open '{"id":"sysmon","panel":"sysmon"}' > /dev/null; sleep 3
 shot stage
-# (the card's box from the shape's own log would do; the first paper to the left of the middle along a row)
+# (the card's box from the shape's own log would do; the first paper to the left of the middle along a row — the scan steps 4 px,
+# so the outline can lie up to 4 px outside it: the shadow is read up to 10 px before)
 Y=300; L=0
 for x in $(seq 960 -4 200); do [ "$(px stage "$x" $Y)" -ge 180 ] && L=$x; done
 [ "$L" -gt 200 ] || fail "no Stage card at row $Y"
-step stage h $Y $(( L - 170 )) $(( L - 6 )) 8 || fail "the Stage card's shadow ends in a line"
+step stage h $Y $(( L - 170 )) $(( L - 10 )) 8 || fail "the Stage card's shadow ends in a line"
 # ---- no line along the connecting edge: the strip, the seam and the card read alike under the card's middle ----
 # (row by row over 60 px past the island's pill: the look's dots and grain average out, a line along the edge does not)
 magick "$OUT/stage.png" -crop "60x16+$(( L + 20 ))+28" +repage -filter box -resize '1x16!' "$OUT/seam.png"
