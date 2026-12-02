@@ -3589,6 +3589,14 @@ pub fn layout_config(val: &dyn Fn(&str) -> Value) -> kurashi_layout::OutputConfi
         },
         reserve: res(&format!("sidebar.{side}.reserve")),
         draw: draw(&format!("sidebar.{side}.draw")),
+        part: None,
+    };
+    // K183: the top and bottom sidebars — their reach and their part of the edge in % of the output.
+    let sheet = |side: &str| SidebarConfig {
+        width: num(&format!("sidebar.{side}.height"), 45),
+        part: (text(&format!("sidebar.{side}.span")) != "full")
+            .then(|| num(&format!("sidebar.{side}.length"), 66)),
+        ..sidebar(side)
     };
     // I502 (session 30): the named groups, `[[layout.groups]]` rows with their members comma-separated.
     let groups = val("layout.groups")
@@ -3633,6 +3641,8 @@ pub fn layout_config(val: &dyn Fn(&str) -> Value) -> kurashi_layout::OutputConfi
         },
         sidebar_right: sidebar("right"),
         sidebar_left: sidebar("left"),
+        sidebar_top: sheet("top"),
+        sidebar_bottom: sheet("bottom"),
         island_draw: draw("island.main.draw"),
     }
 }

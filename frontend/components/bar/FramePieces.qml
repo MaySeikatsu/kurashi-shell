@@ -74,6 +74,16 @@ Item {
             x0 = Math.min(x0, a.p[i].x + dx); x1 = Math.max(x1, a.p[i].x + dx)
             y0 = Math.min(y0, a.p[i].y + dy); y1 = Math.max(y1, a.p[i].y + dy)
         }
+        return coveredBox(a.c, x0, x1, y0, y1)
+    }
+    // Session 38 (K183): and so is the corner's fill — the neighbour fills that corner itself, and over a translucent
+    // look the two fills lay twice there (a darker quarter under a top sidebar across the whole edge).
+    readonly property var shownFillets: fillets.filter(function (f) {
+        var x = gx(f), y = gy(f)
+        return !(f.c && coveredBox(f.c, x, x + r, y, y + r))
+    })
+    function coveredBox(c, x0, x1, y0, y1) {
+        var a = { c: c }
         for (var j = 0; j < openings.length; j++) {
             var o = openings[j], e = o.edge
             if (e === "top" && a.c.charAt(0) === "t" || e === "bottom" && a.c.charAt(0) === "b") {
@@ -211,7 +221,7 @@ Item {
         }
     }
     Repeater {
-        model: fp.drawSheet ? fp.fillets : []
+        model: fp.drawSheet ? fp.shownFillets : []
         Fillet {
             required property var modelData
             r: fp.r

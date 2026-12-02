@@ -2197,3 +2197,37 @@ against hover stays true as a default, which is why it is opt-in.
 first" stands); a default key (every free Mod+arrow is a compositor's).
 **Contract.** New config keys (schema v9, no migration: defaults); `layout.toggle`'s targets grow (PROTOCOL §6); new
 core module ids in the layout's zones.
+
+## K183 — The top and bottom sidebars are the side sidebar turned: every option, mode, join and motion (session 38)
+**Context.** The user, after K182 on their own session: "top/bottom sidebar should behave the same as side ones and offer
+the same options, option to pin it, to reserve space and so on … same goes for its behavior and animations", with four
+screenshots: the sheet did not come out of the frame as a side column does (the band's rule ran on between band and
+sheet), it had none of the side sidebars' motion forms, across the whole edge its ends stood as rounded corners instead of
+joining the side bands, and the web dock's page reached past its bottom edge. K165 had built them as a surface of their
+own (`SidebarSheet.qml`, the terminal sheet's geometry and frame): a second sidebar beside `Sidebar.qml` that had each of
+those things to grow again.
+**Decision.** One sidebar, four edges: `Sidebar.qml` serves `top` and `bottom` too, and `SidebarSheet.qml` goes (rule 10).
+Its column is drawn in the one canonical frame (outer side on the screen's edge, start at the edge's start) turned to the
+window by one matrix (`canon`: mirrored for left, turned for top, turned and mirrored for bottom), so the shape, its
+fillets and joins, the wash, the relief (registered by the window: it samples by fragment position), the slide, the
+spring, the motion forms, the openings in the neighbours' rules, the pin, the grip and the hover reveal are the side
+sidebar's own. The layout lays them out as the side ones with the axes turned (`sidebars.top|bottom`: their ends meet the
+side bars or the band across the whole edge, free on a centred part; `joins.outer` frees the side along the edge under a
+floating bar). Schema: `sidebar.<edge>` gains `mode`, `pinned`, `reserve`, `draw`, and `visibility` takes the side
+sidebars' four values (the K182 two-value enum goes, unreleased); `height` stays a share of the output (per output, a
+whole percent), as the grip writes it. Space kept: its own window holds the zone (`inset + reach` less what its edge's
+holders keep), placed after its edge's and the side edges' holders — they keep their whole length (the frame's side
+strips, side bars, a pinned side column) and it stands between them, as the layout joins it. A side holder that turns up
+later has it unmapped a moment and mapped anew (a new layer surface: placed after it). Its zone is not told to `Light`:
+the windows of its edge were placed before it and their origins must not count it.
+**Found on the way (fixed).** The colour cross-fade (`ColorFade`) switched a layer on or off in a window hidden mid-fade
+— a sidebar unpinned in the same change as the colours — and took the shell down (both on the left sidebar of `main` and
+here): a hidden window takes no fade and lets its layer go as it hides. The frame's corner fill lay under a column that
+covers its corner (a darker quarter under a translucent look): it goes where the column's opening reaches the corner, as
+the corner's arc already did.
+**Rejected.** Growing the edge holder's zone by the sheet's (as I301's `reserve_open`): every side holder mapped after it
+is placed below it — the frame's side bands vanished beside a pinned sheet across the whole edge (seen on nested niri).
+A reach in px: `height` is a share of the output since K165 (released); the frontend turns it into px.
+**Contract.** `runtime.layout` gains `sidebars.top|bottom` (+ `joins.outer`, `height`, `length`, `zone` there; PROTOCOL
+§3.1, fixture `snap_runtime_layout.json`); new config keys (schema v9, defaults, no migration).
+

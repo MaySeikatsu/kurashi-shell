@@ -30,6 +30,13 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 - **The top and bottom sidebars open the ways the side ones do**: a shortcut of their own (Settings › Keys, none by
   default), a button in the bar (each sidebar's page: "Its button in the bar"), `layout.toggle {target: "sidebar:top"}`,
   and — when you set their Visibility to "Show on hover" — resting the pointer on the middle of their edge.
+- **The top and bottom sidebars behave as the side ones**: you can pin them (the pin in their tab row) or set them always
+  shown, and they keep their space so windows tile under them; on hover or on an empty desktop as the side ones; drawn
+  dynamic, connected or floating; across the whole edge they join the frame's side bands or side bars as one sheet; they
+  slide out of the bar (or open with your look's motion form) as the side sidebars do; their inner edge resizes them;
+  one column or pages with tabs. A web page in one stays inside it.
+- A bar module's card that opens away from the module (at the bar's centre, a large card) waits 1.5 s for the pointer to
+  reach it after a hover opened it, instead of closing on the way.
 - The scroll edge in Settings fades the rows under the sticky header, not the header.
 - Screen time draws each app's time as a thick bar with the app's name inside it.
 - **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Anki, Automations,
@@ -57,6 +64,11 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 - **Automations on the bar**: a bolt with the number of rules on; a question waiting turns it into a warning mark.
 - **Automations in Settings use the panel's editor**: Add and Edit on the Rules row open the rule editor with its
   pickers; "Edit as text" keeps the plain fields.
+
+### Fixed
+- The shell no longer crashes when a sidebar is unpinned in the same change as the look's colours (the colour fade).
+- A column joined to the frame across its corner no longer shows the frame's corner fill through it (a darker quarter
+  under a translucent look).
 
 ## [0.7.0] — 2026-11-29
 

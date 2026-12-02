@@ -24,7 +24,8 @@ Singleton {
         n[output][side] = !!on
         outs = n
     }
-    // The zone an edge's holder keeps for its sidebar while it is out (0 while it is in, and for top and bottom).
+    // The zone an edge's holder keeps for its sidebar while it is out (0 while it is in, and for top and bottom: a top or
+    // bottom sidebar holds its own, K183).
     function openZone(output, edge) {
         if ((edge !== "left" && edge !== "right") || !(outs[output] || {})[edge]) return 0
         var s = (ShellLayout.of(output).sidebars || {})[edge]

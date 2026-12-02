@@ -134,6 +134,15 @@ fillet goes. Fixture: `fixtures/ipc/server/snap_runtime_layout.json`.
   edges), `joins.start` / `joins.end` (what each end meets: `frame | bar:<edge> | edge | none` — `none` is a free end with
   rounded corners, under a floating bar; absent while floating), `radius` (as the dock's: the joined column's fillets
   and free corners).
+- `sidebars.<top|bottom>` (schema v9, K183): the same fields, the axes turned — `inset` from its own edge (past a docked
+  bar or the band; a gap off a floating bar), `span.start` / `span.end` px from the left and right edges, `joins.start` /
+  `joins.end` what its left and right ends meet (`none` both on a part of the edge), and `joins.outer` (only here) what
+  its side along its own edge meets (`frame | bar:<edge> | edge | none`; `none` under a floating bar). `width` is 0:
+  `height` is how far it reaches, in % of the output's height, and `length` (absent for the whole edge) the share of the
+  edge it spans, centred, in % — the frontend knows the output's size. `reserve` and `reserve_open` are 0 and it takes no
+  part in `edges.<edge>.reserve` or `holder`: `zone` says the space it keeps (`always`: pinned or always shown and
+  keeping space; `open`: only while it is out; absent: none); its own window holds it, placed after its edge's and the
+  side edges' holders.
 - `island`: `edge`, `zone`, `host` (`bar` when its edge has a bar, else `module`), `draw` + `draw_source`; absent when no
   zone names `island`.
 - `unplaced`: enabled modules with a glance that no zone shows (no zone names them and none holds `mods`), as module

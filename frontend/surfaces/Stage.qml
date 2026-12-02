@@ -167,6 +167,8 @@ PanelWindow {
             && IslandGeom.rectOf(outName, "module:" + openedFrom) !== null
     }
     readonly property bool toCentre: openedFrom !== "" && openedFrom !== "island" && (placeOf(openedFrom) === "centre" || large)
+    // (a card that does not hang under its module gives the pointer longer to get there: Peeks.hoverReachMs)
+    Binding { target: Peeks; property: "hoverAway"; value: stage.toCentre || !stage.fromModule }
     Timer {
         id: swap
         interval: 90
@@ -1915,7 +1917,7 @@ PanelWindow {
         onHeightChanged: stage.recordSize()
         // I458: what a hover opened stays while the pointer is on it, and is the user's once they press in it.
         // (W72: and says it is on the card, so an overlay window's leave onto the card does not close it)
-        HoverHandler { onHoveredChanged: { Peeks.onCard = hovered; hovered ? Peeks.hoverHold() : Peeks.hoverLeave() } }
+        HoverHandler { onHoveredChanged: Peeks.hoverOnCard(hovered) }
         PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) Peeks.hoverKeep() }
         // K28: a slot filling or emptying grows or shrinks the card smoothly. Off until the view is in (the reveal is
         // the shape's growth, or the slide), so opening the card does not animate its height from the closed size, nor

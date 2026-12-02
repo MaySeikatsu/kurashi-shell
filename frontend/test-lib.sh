@@ -158,6 +158,28 @@ stop_pointer() {
   PTR_PID=""
 }
 ptr() { echo "$*" >&7; sleep 0.5; }
+# The test window (an xdg toplevel the compositor tiles; needs W and R): `window_rect` starts it and leaves its rect in
+# `rect` ("x y w h", from sway's tree) once the screen stands still; `close_window` ends it (test-frame, test-bars,
+# test-sidebar-sheet). It has no title bar or border, so its rect is where its content starts.
+WIN=${WIN:-}
+window_rect() {
+  [ -f "$W/win.qml" ] || cat > "$W/win.qml" <<'QML'
+import QtQuick
+import Quickshell
+ShellRoot { FloatingWindow { color: "#c03030"; implicitWidth: 400; implicitHeight: 300 } }
+QML
+  env -u KURASHI_SOCKET qs -p "$W/win.qml" >> "$R/win.log" 2>&1 &
+  WIN=$!
+  rect=""
+  for _ in $(seq 50); do
+    rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
+    [ -n "$rect" ] && break; sleep 0.1
+  done
+  wait_settled 1.5 0.5
+  rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
+  return 0
+}
+close_window() { [ -n "$WIN" ] && { kill "$WIN" 2>/dev/null || true; wait "$WIN" 2>/dev/null || true; }; WIN=""; wait_settled 1 0.5; }
 
 # ---- The real shell for a mod's suite (I646): the real kurashid and the real Quickshell frontend in the headless sway
 # sandbox, with the checks' bookkeeping. Sourced as the rest; set ROOT, BIN (kurashid and kurashi) and TEST (the

@@ -142,27 +142,6 @@ expect_zone() { # expect_zone <id> <edge> <zone> <what>
 }
 expect_none() { local z; z=$(zone_of "$1"); [ -z "$z" ] || fail "$2: $1 is still drawn ($z)"; }
 
-# The test window (an xdg toplevel sway tiles); its rect "x y w h".
-cat > "$W/win.qml" <<'QML'
-import QtQuick
-import Quickshell
-ShellRoot { FloatingWindow { color: "#c03030"; implicitWidth: 400; implicitHeight: 300 } }
-QML
-window_rect() {
-  env -u KURASHI_SOCKET qs -p "$W/win.qml" >> "$R/win.log" 2>&1 &
-  WIN=$!
-  rect=""
-  for _ in $(seq 50); do
-    rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
-    [ -n "$rect" ] && break; sleep 0.1
-  done
-  # Was a fixed 1.5 s: the screen (the window and the bars around it) stands still, at most 1.5 s.
-  wait_settled 1.5 0.5
-  rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
-  return 0
-}
-# (Was a fixed 1 s after the kill: until the screen stands still, at most 1 s.)
-close_window() { [ -n "$WIN" ] && { kill "$WIN" 2>/dev/null || true; wait "$WIN" 2>/dev/null || true; }; WIN=""; wait_settled 1 0.5; }
 # One virtual pointer for the whole run (tools/bench/wl_pointer.py --serve).
 pointer() {
   if [ -z "$PTR" ]; then

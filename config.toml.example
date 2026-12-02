@@ -1891,24 +1891,47 @@
 #   choices: from `sidebar.sections` (resolved at runtime)
 # sections = []
 #
+# Layout — Pages with tabs: one section at a time, the tabs above it. One column: every
+# section stacked, scrolled together.
+#   choices: "stack" | "pages" · since schema v9
+# mode = "pages"
+#
 # Width — The whole edge, or a centred part of it (how much: "Share of the edge", under
 # Advanced).
 #   choices: "part" | "full"
 # span = "part"
 #
-# Visibility — Hidden: opened by its key, its button in the bar or the `> ` command. On
-# hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans),
-# as the side sidebars open.
-#   choices: "hover" | "hidden" · since schema v9
+# Visibility — Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On
+# hover: rest the pointer on the screen's edge (the part the sidebar spans). Always shown:
+# pinned open, the windows under it.
+#   choices: "always" | "hover" | "empty_desktop" | "hidden" · since schema v9
 # visibility = "hidden"
+#
+# Pinned — Kept open, the windows under it, while pinned (the pin in the sidebar's
+# corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
+#   per-output · advanced · since schema v9
+# pinned = false
+#
+# Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
+# pinned open; Always also keeps space while it is open on hover.
+#   choices: "auto" | "on" | "off" · only while sidebar.top.visibility != "hidden" ·
+#   advanced · since schema v9
+# reserve = "auto"
+#
+# Draw mode — Dynamic: joined to the bar (or the screen edge) and, across the whole edge,
+# to the sides, by rounded fillets. Floating: a gap away from every edge, every corner
+# rounded, with the look's shadow. Automatic follows the layout's draw mode.
+#   choices: "auto" | "floating" | "dynamic" | "connected" · advanced · since schema v9
+# draw = "auto"
 #
 # Share of the edge — How wide a sidebar that takes a part of its edge is, as a share of
 # the screen's width.
 #   range: 30..=100, step 1 (%) · advanced
 # length = 66
 #
-# Height — How far it reaches into the screen, as a share of the screen's height.
-#   range: 20..=95, step 5 (%) · advanced
+# Height — How far it reaches into the screen, as a share of the screen's height. Drag the
+# sidebar's inner edge to change it: each monitor keeps its own.
+#   range: 20..=95, step 1 (%) · per-output · advanced
 # height = 45
 
 # [sidebar.bottom]
@@ -1918,24 +1941,47 @@
 #   choices: from `sidebar.sections` (resolved at runtime)
 # sections = []
 #
+# Layout — Pages with tabs: one section at a time, the tabs above it. One column: every
+# section stacked, scrolled together.
+#   choices: "stack" | "pages" · since schema v9
+# mode = "pages"
+#
 # Width — The whole edge, or a centred part of it (how much: "Share of the edge", under
 # Advanced).
 #   choices: "part" | "full"
 # span = "part"
 #
-# Visibility — Hidden: opened by its key, its button in the bar or the `> ` command. On
-# hover: rest the pointer on the middle of the screen's edge (the part the sidebar spans),
-# as the side sidebars open.
-#   choices: "hover" | "hidden" · since schema v9
+# Visibility — Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On
+# hover: rest the pointer on the screen's edge (the part the sidebar spans). Always shown:
+# pinned open, the windows under it.
+#   choices: "always" | "hover" | "empty_desktop" | "hidden" · since schema v9
 # visibility = "hidden"
+#
+# Pinned — Kept open, the windows under it, while pinned (the pin in the sidebar's
+# corner); unpinned, it goes back to the visibility above, which pinning leaves as it is.
+#   per-output · advanced · since schema v9
+# pinned = false
+#
+# Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
+# pinned open; Always also keeps space while it is open on hover.
+#   choices: "auto" | "on" | "off" · only while sidebar.bottom.visibility != "hidden" ·
+#   advanced · since schema v9
+# reserve = "auto"
+#
+# Draw mode — Dynamic: joined to the bar (or the screen edge) and, across the whole edge,
+# to the sides, by rounded fillets. Floating: a gap away from every edge, every corner
+# rounded, with the look's shadow. Automatic follows the layout's draw mode.
+#   choices: "auto" | "floating" | "dynamic" | "connected" · advanced · since schema v9
+# draw = "auto"
 #
 # Share of the edge — How wide a sidebar that takes a part of its edge is, as a share of
 # the screen's width.
 #   range: 30..=100, step 1 (%) · advanced
 # length = 66
 #
-# Height — How far it reaches into the screen, as a share of the screen's height.
-#   range: 20..=95, step 5 (%) · advanced
+# Height — How far it reaches into the screen, as a share of the screen's height. Drag the
+# sidebar's inner edge to change it: each monitor keeps its own.
+#   range: 20..=95, step 1 (%) · per-output · advanced
 # height = 45
 
 # [sidebar]

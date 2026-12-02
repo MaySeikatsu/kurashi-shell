@@ -7638,6 +7638,32 @@
               "advanced": false,
               "choices": [
                 {
+                  "label": "config.choice.sidebar_mode.stack",
+                  "value": "stack"
+                },
+                {
+                  "label": "config.choice.sidebar_mode.pages",
+                  "value": "pages"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "pages",
+              "help": "config.sidebar.top.mode.help",
+              "key": "sidebar.top.mode",
+              "label": "config.sidebar.top.mode.label",
+              "modules": [
+                "sidebar_top"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": false,
+              "choices": [
+                {
                   "label": "config.choice.sheet_span.part",
                   "value": "part"
                 },
@@ -7661,8 +7687,16 @@
               "advanced": false,
               "choices": [
                 {
+                  "label": "config.choice.visibility.always",
+                  "value": "always"
+                },
+                {
                   "label": "config.choice.visibility.hover",
                   "value": "hover"
+                },
+                {
+                  "label": "config.choice.visibility.empty_desktop",
+                  "value": "empty_desktop"
                 },
                 {
                   "label": "config.choice.visibility.hidden",
@@ -7675,6 +7709,94 @@
               "help": "config.sidebar.top.visibility.help",
               "key": "sidebar.top.visibility",
               "label": "config.sidebar.top.visibility.label",
+              "modules": [
+                "sidebar_top"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": true,
+              "control": "toggle",
+              "couplings": [],
+              "default": false,
+              "help": "config.sidebar.top.pinned.help",
+              "key": "sidebar.top.pinned",
+              "label": "config.sidebar.top.pinned.label",
+              "modules": [
+                "sidebar_top"
+              ],
+              "per_output": true,
+              "restart": false,
+              "since": 9,
+              "type": "bool"
+            },
+            {
+              "advanced": true,
+              "choices": [
+                {
+                  "label": "config.choice.keep_space.auto",
+                  "value": "auto"
+                },
+                {
+                  "label": "config.choice.keep_space.on",
+                  "value": "on"
+                },
+                {
+                  "label": "config.choice.keep_space.off",
+                  "value": "off"
+                }
+              ],
+              "control": "select",
+              "couplings": [
+                {
+                  "key": "sidebar.top.visibility",
+                  "kind": "requires",
+                  "op": "ne",
+                  "reason": "settings.inert.requires",
+                  "value": "hidden"
+                }
+              ],
+              "default": "auto",
+              "help": "config.sidebar.top.reserve.help",
+              "key": "sidebar.top.reserve",
+              "label": "config.sidebar.top.reserve.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": true,
+              "choices": [
+                {
+                  "label": "config.choice.draw_own.auto",
+                  "value": "auto"
+                },
+                {
+                  "label": "config.choice.draw_own.floating",
+                  "value": "floating"
+                },
+                {
+                  "label": "config.choice.draw_own.dynamic",
+                  "value": "dynamic"
+                },
+                {
+                  "label": "config.choice.draw_own.connected",
+                  "value": "connected"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "auto",
+              "help": "config.sidebar.top.draw.help",
+              "key": "sidebar.top.draw",
+              "label": "config.sidebar.top.draw.label",
+              "modules": [
+                "sidebar_top"
+              ],
               "per_output": false,
               "restart": false,
               "since": 9,
@@ -7707,10 +7829,10 @@
               "label": "config.sidebar.top.height.label",
               "max": 95,
               "min": 20,
-              "per_output": false,
+              "per_output": true,
               "restart": false,
               "since": 1,
-              "step": 5,
+              "step": 1,
               "type": "int",
               "unit": "%"
             }
@@ -7740,6 +7862,32 @@
               "advanced": false,
               "choices": [
                 {
+                  "label": "config.choice.sidebar_mode.stack",
+                  "value": "stack"
+                },
+                {
+                  "label": "config.choice.sidebar_mode.pages",
+                  "value": "pages"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "pages",
+              "help": "config.sidebar.bottom.mode.help",
+              "key": "sidebar.bottom.mode",
+              "label": "config.sidebar.bottom.mode.label",
+              "modules": [
+                "sidebar_bottom"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": false,
+              "choices": [
+                {
                   "label": "config.choice.sheet_span.part",
                   "value": "part"
                 },
@@ -7763,8 +7911,16 @@
               "advanced": false,
               "choices": [
                 {
+                  "label": "config.choice.visibility.always",
+                  "value": "always"
+                },
+                {
                   "label": "config.choice.visibility.hover",
                   "value": "hover"
+                },
+                {
+                  "label": "config.choice.visibility.empty_desktop",
+                  "value": "empty_desktop"
                 },
                 {
                   "label": "config.choice.visibility.hidden",
@@ -7777,6 +7933,94 @@
               "help": "config.sidebar.bottom.visibility.help",
               "key": "sidebar.bottom.visibility",
               "label": "config.sidebar.bottom.visibility.label",
+              "modules": [
+                "sidebar_bottom"
+              ],
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": true,
+              "control": "toggle",
+              "couplings": [],
+              "default": false,
+              "help": "config.sidebar.bottom.pinned.help",
+              "key": "sidebar.bottom.pinned",
+              "label": "config.sidebar.bottom.pinned.label",
+              "modules": [
+                "sidebar_bottom"
+              ],
+              "per_output": true,
+              "restart": false,
+              "since": 9,
+              "type": "bool"
+            },
+            {
+              "advanced": true,
+              "choices": [
+                {
+                  "label": "config.choice.keep_space.auto",
+                  "value": "auto"
+                },
+                {
+                  "label": "config.choice.keep_space.on",
+                  "value": "on"
+                },
+                {
+                  "label": "config.choice.keep_space.off",
+                  "value": "off"
+                }
+              ],
+              "control": "select",
+              "couplings": [
+                {
+                  "key": "sidebar.bottom.visibility",
+                  "kind": "requires",
+                  "op": "ne",
+                  "reason": "settings.inert.requires",
+                  "value": "hidden"
+                }
+              ],
+              "default": "auto",
+              "help": "config.sidebar.bottom.reserve.help",
+              "key": "sidebar.bottom.reserve",
+              "label": "config.sidebar.bottom.reserve.label",
+              "per_output": false,
+              "restart": false,
+              "since": 9,
+              "type": "choice"
+            },
+            {
+              "advanced": true,
+              "choices": [
+                {
+                  "label": "config.choice.draw_own.auto",
+                  "value": "auto"
+                },
+                {
+                  "label": "config.choice.draw_own.floating",
+                  "value": "floating"
+                },
+                {
+                  "label": "config.choice.draw_own.dynamic",
+                  "value": "dynamic"
+                },
+                {
+                  "label": "config.choice.draw_own.connected",
+                  "value": "connected"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "auto",
+              "help": "config.sidebar.bottom.draw.help",
+              "key": "sidebar.bottom.draw",
+              "label": "config.sidebar.bottom.draw.label",
+              "modules": [
+                "sidebar_bottom"
+              ],
               "per_output": false,
               "restart": false,
               "since": 9,
@@ -7809,10 +8053,10 @@
               "label": "config.sidebar.bottom.height.label",
               "max": 95,
               "min": 20,
-              "per_output": false,
+              "per_output": true,
               "restart": false,
               "since": 1,
-              "step": 5,
+              "step": 1,
               "type": "int",
               "unit": "%"
             }

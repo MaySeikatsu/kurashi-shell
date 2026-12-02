@@ -29,9 +29,21 @@ import "../components/motion"
 // it round with its velocity; `Theme.springOn` false cuts). It never passes its rest: the free end stops at the screen's
 // edge. Resize (point 12): an 8 px grip along the inner edge, live while dragging, written on release as
 // `sidebar.<side>.width` (one undo step); double-click resets it; Ctrl+Left/Right by 10 px while the column has focus.
+// K183 (session 38, the user: "top/bottom sidebar should behave the same as side ones and offer the same options"): `side`
+// top or bottom is the same sidebar turned to its edge — every mode above, the pin, the space it keeps, the draw modes,
+// the joins (its ends meet the side bars or the band across the whole edge; a centred part has free ends), the slide and
+// the motion forms. Its drawing is the canonical column turned (`canon`: the column's outer side on the screen's edge,
+// its start at the edge's left end); its reach is a share of the output's height (`sidebar.<side>.height`, %), resized by
+// its inner edge and Ctrl+Up/Down. Its zone is held by its edge's holder on top of the holder's own (SidebarGeom.openZone;
+// runtime.layout `sidebars.<side>.zone`), or by its own window where nothing holds that edge. It exists only with sections.
 Scope {
     id: sb
-    required property string side            // "left" | "right"
+    required property string side            // "left" | "right" | "top" | "bottom"
+    // K183: a sidebar on the top or the bottom edge (the canonical column turned), and the sides whose canonical frame is
+    // mirrored: the screen's edge at the window's 0 on the axis across the edge.
+    readonly property bool horiz: side === "top" || side === "bottom"
+    readonly property bool mirror: side === "left" || side === "top"
+    readonly property real dirSign: mirror ? -1 : 1
     // shell.qml's focused output, read when the sidebar opens without a named output.
     property var focusedScreen: null
 
@@ -48,20 +60,22 @@ Scope {
 
     // The sidebar keys are global (`sidebar.<side>.*`).
     BarConfig { id: cfg; screen: null }
-    readonly property string widthKey: "sidebar." + side + ".width"
+    readonly property string widthKey: "sidebar." + side + (horiz ? ".height" : ".width")
     readonly property var widthEntry: cfg.entry(widthKey)
     // A layer above the user's sets the width: the grip is inert and says by whom (Shōjiki).
     readonly property string widthForcedBy: widthEntry && widthEntry.forced_by ? String(widthEntry.forced_by) : ""
     readonly property var sections: {
         var v = cfg.valueOf("sidebar." + side + ".sections", side === "left" ? ["mod:ai:ai"]
-            : ["header", "toggles", "sliders", "notifications", "calendar"])
+            : side === "right" ? ["header", "toggles", "sliders", "notifications", "calendar"] : [])
         return Array.isArray(v) ? v.filter(function (s) { return typeof s === "string" && s !== "" }) : []
     }
     // I283: one column (the right's default) or pages with tabs (the left's).
     readonly property string mode: {
-        var v = cfg.valueOf("sidebar." + side + ".mode", side === "left" ? "pages" : "stack")
-        return v === "pages" || v === "stack" ? v : (side === "left" ? "pages" : "stack")
+        var v = cfg.valueOf("sidebar." + side + ".mode", side === "right" ? "stack" : "pages")
+        return v === "pages" || v === "stack" ? v : (side === "right" ? "stack" : "pages")
     }
+    // K183: a top or bottom sidebar exists only with sections (K165).
+    readonly property bool present: !horiz || sections.length > 0
     readonly property bool instant: !Theme.springOn
     readonly property bool geometryLog: Quickshell.env("KURASHI_SIDEBAR_GEOMETRY") === "1"
     readonly property bool traceLog: Quickshell.env("KURASHI_SIDEBAR_TRACE") === "1"
@@ -100,6 +114,9 @@ Scope {
             readonly property string out: scr ? scr.name : ""
             readonly property int sw: scr ? scr.width : 1920
             readonly property int sh: scr ? scr.height : 1080
+            // K183: the output's length along the sidebar's edge, and across it.
+            readonly property int alongScr: sb.horiz ? sw : sh
+            readonly property int acrossScr: sb.horiz ? sh : sw
 
             // ---- the layout of this side on this output ----
             readonly property var lay: ShellLayout.of(out)
@@ -110,8 +127,10 @@ Scope {
             readonly property string draw: typeof sl.draw === "string" ? sl.draw : "dynamic"
             readonly property bool floating: draw === "floating"
             readonly property int inset: sb.num(sl.inset, floating ? ShellLayout.gap : 0)
-            readonly property int spanStart: sb.num((sl.span || {}).start, floating ? ShellLayout.gap : 0)
-            readonly property int spanEnd: sb.num((sl.span || {}).end, floating ? ShellLayout.gap : 0)
+            // K183: a top or bottom sidebar on a part of its edge stands centred (`length` % of the edge; its ends free).
+            readonly property real partLen: sb.horiz && typeof sl.length === "number" ? Math.round(sw * Math.max(30, Math.min(100, sl.length)) / 100) : -1
+            readonly property int spanStart: partLen >= 0 ? Math.round((sw - partLen) / 2) : sb.num((sl.span || {}).start, floating ? ShellLayout.gap : 0)
+            readonly property int spanEnd: partLen >= 0 ? sw - spanStart - partLen : sb.num((sl.span || {}).end, floating ? ShellLayout.gap : 0)
             // What each end meets: a bar, the band, the screen edge — or nothing (`"none"`, I253 a: under a floating bar the
             // column starts a gap below it, a free end with rounded corners and no fillet; "" here, as a floating column's).
             function free(j) { var s = String(j || ""); return s === "none" ? "" : s }
@@ -124,12 +143,19 @@ Scope {
             readonly property int floatR: Theme.rLg
             // A docked bar on the sidebar's own side: its outer side meets the bar (one sheet).
             readonly property var sideEdge: edges[sb.side] || ({})
-            readonly property bool sideBar: !floating && sideEdge.bar === true && sideEdge.draw !== "floating"
-            readonly property bool holder: sideEdge.holder === "sidebar"
+            // K183: what a top or bottom sidebar's outer side meets (the layout's `joins.outer`: none under a floating bar).
+            readonly property string joinOuter: sb.horiz ? (!floating && sl.joins ? free(sl.joins.outer) : "") : (floating ? "" : "edge")
+            readonly property bool sideBar: sb.horiz ? joinOuter.indexOf("bar:") === 0
+                : !floating && sideEdge.bar === true && sideEdge.draw !== "floating"
+            // (a top or bottom sidebar is never its edge's holder in the layout: its zone rides on the holder's, K183)
+            readonly property bool holder: !sb.horiz && sideEdge.holder === "sidebar"
             readonly property int reserve: holder ? sb.num(sideEdge.reserve, 0) : 0
             // A bar the column meets at an end or along its side (the rule's opening, SidebarGeom; the log's `bar`).
             readonly property string barEdge: joinStart.indexOf("bar:") === 0 ? joinStart.substring(4)
                 : (joinEnd.indexOf("bar:") === 0 ? joinEnd.substring(4) : (sideBar ? sb.side : "none"))
+            // The edges its start and its end meet (K183: a top or bottom sidebar's ends are on the left and right).
+            readonly property string startEdge: sb.horiz ? "left" : "top"
+            readonly property string endEdge: sb.horiz ? "right" : "bottom"
             // A docked bar the column meets at an end that slides (hover): the column's end follows the bar's edge, down
             // to the band while the bar is away (IslandGeom.lifts; the window is the screen's height, nothing resizes).
             function liftAt(j) { return j.indexOf("bar:") === 0 ? IslandGeom.liftOf(out, j.substring(4)) : 0 }
@@ -148,12 +174,21 @@ Scope {
             Behavior on aEnd { enabled: col.morphs; NumberAnimation { duration: Theme.stdMs; easing.type: Easing.OutCubic } }
             Behavior on aR { enabled: col.morphs; NumberAnimation { duration: Theme.stdMs; easing.type: Easing.OutCubic } }
 
-            // ---- width ----
-            readonly property int maxW: Math.max(320, Math.min(640, sw - inset - Theme.gap))
-            function clampW(w) { return Math.max(320, Math.min(maxW, Math.round(w))) }
-            // Multiples of 10 from 320 (the schema's step; an off-step value is refused).
-            function stepW(w) { return Math.max(320, Math.min(maxW - (maxW - 320) % 10, 320 + Math.round((w - 320) / 10) * 10)) }
-            readonly property int docW: clampW(sb.num(sl.width, Number(cfg.valueOf(sb.widthKey, 420)) || 420))
+            // ---- width (K183: a top or bottom sidebar's reach, px here, a share of the output's height in the config) ----
+            readonly property int minW: sb.horiz ? Math.round(sh * 0.2) : 320
+            readonly property int maxW: sb.horiz ? Math.max(minW, Math.min(Math.round(sh * 0.95), sh - inset - Theme.gap))
+                : Math.max(320, Math.min(640, sw - inset - Theme.gap))
+            function clampW(w) { return Math.max(minW, Math.min(maxW, Math.round(w))) }
+            // The value the config holds for `w` px: multiples of 10 from 320 (the schema's step; an off-step value is
+            // refused); a whole percent of the output's height from 20 to 95 on the top and bottom.
+            function valueOf(w) {
+                if (sb.horiz) return Math.max(20, Math.min(95, Math.round(w * 100 / Math.max(1, sh))))
+                return Math.max(320, Math.min(maxW - (maxW - 320) % 10, 320 + Math.round((w - 320) / 10) * 10))
+            }
+            function pxOf(v) { return sb.horiz ? clampW(sh * v / 100) : v }
+            function stepW(w) { return pxOf(valueOf(w)) }
+            readonly property int docW: sb.horiz ? clampW(sh * sb.num(sl.height, Number(cfg.valueOf(sb.widthKey, 45)) || 45) / 100)
+                : clampW(sb.num(sl.width, Number(cfg.valueOf(sb.widthKey, 420)) || 420))
             // While dragged (or written and not yet answered), the width the user is giving it.
             property int liveW: -1
             property int pendingW: -1
@@ -187,8 +222,8 @@ Scope {
             }
 
             // ---- when it is out ----
-            readonly property bool toggledHere: sb.toggled && sb.toggledOn === out
-            readonly property bool pinned: vis === "always"
+            readonly property bool toggledHere: sb.present && sb.toggled && sb.toggledOn === out
+            readonly property bool pinned: sb.present && vis === "always"
             readonly property bool emptyMode: vis === "empty_desktop"
             Watch { doc: "svc.workspaces"; active: col.emptyMode }
             readonly property bool emptyDesk: {
@@ -220,12 +255,12 @@ Scope {
                 screen: col.scr
                 edge: sb.side
                 key: "sidebar:" + sb.side
-                enabled: col.hoverOn && !col.toggledHere && col.out !== ""
+                enabled: sb.present && col.hoverOn && !col.toggledHere && col.out !== ""
                 from: col.spanStart
-                to: col.sh - col.spanEnd
+                to: col.alongScr - col.spanEnd
                 holdIn: col.pointerIn || col.focusHeld || col.resizing || col.onDock || col.onWebPage
             }
-            readonly property bool wanted: pinned || (emptyMode && emptyDesk) || toggledHere || reveal.revealed
+            readonly property bool wanted: pinned || (sb.present && emptyMode && emptyDesk) || toggledHere || reveal.revealed
             // Session 28 (colour flow "while something is open", core/ColorFlow.qml): a column that is out and not pinned
             // counts as open; a pinned one is part of the desk.
             property QtObject flowHolder: QtObject {
@@ -238,6 +273,27 @@ Scope {
             readonly property int openZone: SidebarGeom.openZone(out, sb.side)
             readonly property string outKey: out + "|" + wanted
             onOutKeyChanged: { SidebarGeom.setOut(out, sb.side, wanted) }
+            // K183: the zone a top or bottom sidebar keeps (the layout's `zone`, px from the screen's edge: its inset and its
+            // reach), always or while it is out. Its own window holds it, placed after every zone holder of its edge and of
+            // the side edges (the frame's side strips, side bars, a pinned side sidebar): those keep their whole height and
+            // it stands between them, as the layout joins it. A side holder that turns up later has it made again, after it
+            // (`sidesKey`); a holder that never says it is there holds it back 1.5 s at most.
+            readonly property int sheetZone: !sb.horiz || !sb.present ? 0
+                : (sl.zone === "always" || (sl.zone === "open" && wanted)) ? inset + docW : 0
+            function expectOf(e) { var x = edges[e] || {}; return x.holder && x.holder !== "none" ? sb.num(x.reserve, 0) : 0 }
+            readonly property string sidesKey: sb.horiz ? Light.zoneSum(out, "left") + "|" + Light.zoneSum(out, "right") : ""
+            readonly property bool sidesReady: Light.zoneSum(out, "left") >= expectOf("left") && Light.zoneSum(out, "right") >= expectOf("right")
+            property bool sidesWaited: false
+            Timer { id: sidesWait; interval: 1500; running: col.sheetZone > 0 && !col.sidesReady && !col.sidesWaited; onTriggered: col.sidesWaited = true }
+            // (made again: unmapped a moment and mapped anew — a new layer surface, placed after the others — never
+            // destroyed: a motion form's layer let go in a window already gone took the shell down)
+            property bool remaking: false
+            property string madeSides: ""
+            onSidesKeyChanged: {
+                if (sheetZone > 0 && madeSides !== "" && sidesKey !== madeSides) { remaking = true; remakeTimer.restart() }
+            }
+            Timer { id: remakeTimer; interval: 60; onTriggered: { col.madeSides = col.sidesKey; col.remaking = false } }
+            readonly property bool sidesFirst: !sb.horiz || sheetZone === 0 || sidesReady || sidesWaited
             // The window is on screen: out, sliding in or out.
             property bool held: false
             // B102 (session 29, K139; `sidebar.keep_loaded`, on by default): a column that has closed keeps its window and
@@ -294,7 +350,7 @@ Scope {
                 warm: true
                 onPendingChanged: if (sb.traceLog) console.log("sb-trace " + Date.now() + " " + sb.side + " form " + (pending ? "waits" : "starts"))
                 // (a column a screen tall: its form takes a little longer than a card's)
-                extent: col.sh
+                extent: col.alongScr
                 shapes: ["expand", "iris", "stamp", "outline"]
                 // (a slide still in flight keeps its way: a reversal continues it)
                 hold: col.held && (spring.running || timedP.running || (col.p > 0.001 && col.p < 0.999))
@@ -400,12 +456,12 @@ Scope {
 
             // ---- resize ----
             function writeWidth(w) {
-                var v = stepW(w)
+                var val = valueOf(w), v = pxOf(val)
                 liveW = v
                 if (v === docW) { liveW = -1; return }
                 pendingW = v
                 // I500 (session 30): the width is per output — a resize on one monitor leaves the others.
-                var op = { set: sb.widthKey, value: v }
+                var op = { set: sb.widthKey, value: val }
                 if (col.out !== "") op.output = col.out
                 Store.apply([op], function (errors) {
                     if (!errors) return
@@ -413,7 +469,7 @@ Scope {
                     col.liveW = -1
                     if (sb.geometryLog) console.log("sidebar-width refused " + JSON.stringify(errors))
                 })
-                if (sb.geometryLog) console.log("sidebar-width " + sb.side + " " + v)
+                if (sb.geometryLog) console.log("sidebar-width " + sb.side + " " + val)
             }
             function resetWidth() {
                 liveW = -1
@@ -428,7 +484,7 @@ Scope {
             // Ctrl+Left/Right: 10 px a press, written after a short pause (one undo step for a run of presses).
             function nudge(dir) {
                 if (sb.widthForcedBy !== "") return
-                liveW = clampW(colW + dir * 10)
+                liveW = clampW(colW + dir * (sb.horiz ? Math.max(1, sh / 100) : 10))
                 keyWrite.restart()
             }
             Timer { id: keyWrite; interval: 450; onTriggered: col.writeWidth(col.colW) }
@@ -449,10 +505,10 @@ Scope {
                 return true
             }
             LazyLoader {
-                active: (col.held || col.kept) && col.barsFirst
+                active: (col.held || col.kept) && col.barsFirst && col.sidesFirst
                 PanelWindow {
                     // (kept after a close, B102: unmapped until it opens again or its minute is over)
-                    visible: col.held
+                    visible: col.held && !col.remaking
                     // What the content asks: on screen, or only kept (a mod's panel is loaded only while live).
                     readonly property bool live: col.held
                     // (what was last said of it: the window's own visibility also changes while it is being made)
@@ -462,7 +518,7 @@ Scope {
                         up = on
                         if (on) {
                             if (catcher) wide = true
-                            Light.setZone(win, col.out, sb.side, col.holder ? col.reserve : 0)
+                            Light.setZone(win, col.out, sb.side, heldZone)
                             if (sb.geometryLog) console.log("sidebar-window up " + sb.side + " " + col.out)
                             logGeom()
                         } else {
@@ -484,25 +540,54 @@ Scope {
                     screen: col.scr
                     // A toggled column (hidden mode) takes the usable area's input: a click outside closes it.
                     readonly property bool catcher: col.toggledHere && !col.pinned
-                    anchors { top: true; bottom: true; left: sb.side === "left"; right: sb.side === "right" }
+                    anchors {
+                        top: sb.side !== "bottom"; bottom: sb.side !== "top"
+                        left: sb.side !== "right"; right: sb.side !== "left"
+                    }
                     // The column's part of the output: as wide as the widest column (a drag never resizes the window, so
-                    // the pointer's place stays put), the whole width while it catches clicks.
-                    readonly property real boxW: Math.min(col.sw, 640 + col.inset + col.joinR + Theme.gap + Theme.softR
-                        + Math.abs(Theme.sinkX) + 12)
+                    // the pointer's place stays put), the whole width while it catches clicks. K183: a top or bottom
+                    // sidebar's as deep as its reach (its widest while its grip is dragged: one resize as the drag starts,
+                    // the grip measures on the output).
+                    readonly property real boxExtra: col.inset + col.joinR + Theme.gap + Theme.softR + Math.abs(Theme.sinkX)
+                        + Math.abs(Theme.sinkY) + 12
+                    readonly property real boxW: sb.horiz ? Math.min(col.sh, (col.resizing ? col.maxW : col.colW) + boxExtra)
+                        : Math.min(col.sw, 640 + col.inset + col.joinR + Theme.gap + Theme.softR + Math.abs(Theme.sinkX) + 12)
                     // (once it is the whole width it stays so until the window goes: a toggled column that closes stops
                     // catching clicks at once, and a window that shrank at that moment drew one frame with the column
                     // out of place or missing before its form began — session 29, seen on nested niri)
                     property bool wide: false
-                    onCatcherChanged: if (catcher) wide = true
-                    implicitWidth: catcher || wide ? col.sw : Math.ceil(boxW)
+                    // (a column pinned while it was toggled keeps its window narrow: it is not closing)
+                    onCatcherChanged: if (catcher) wide = true; else if (col.pinned) wide = false
+                    implicitWidth: sb.horiz ? 0 : (catcher || wide ? col.sw : Math.ceil(boxW))
+                    implicitHeight: sb.horiz ? (catcher || wide ? col.sh : Math.ceil(boxW)) : 0
+                    // K183: the window's extent along its edge and across it, and the canonical frame turned to the window:
+                    // the column's outer side (canonical x = boxW) on the screen's edge, its start (canonical y = 0) at the
+                    // edge's top (left, right) or left end (top, bottom).
+                    readonly property real alongLen: sb.horiz ? width : height
+                    readonly property real acrossLen: sb.horiz ? height : width
+                    readonly property matrix4x4 canon: sb.side === "left" ? Qt.matrix4x4(-1, 0, 0, boxW, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+                        : sb.side === "top" ? Qt.matrix4x4(0, 1, 0, 0, -1, 0, 0, boxW, 0, 0, 1, 0, 0, 0, 0, 1)
+                        : sb.side === "bottom" ? Qt.matrix4x4(0, 1, 0, 0, 1, 0, 0, height - boxW, 0, 0, 1, 0, 0, 0, 0, 1)
+                        : Qt.matrix4x4(1, 0, 0, width - boxW, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+                    // A rect of the canonical frame (x across, y along) in the window.
+                    function wrect(a0, a1, l0, l1) {
+                        var a = realX(a0, a1)
+                        return sb.horiz ? Qt.rect(l0, a, l1 - l0, a1 - a0) : Qt.rect(a, l0, a1 - a0, l1 - l0)
+                    }
                     // K71: only the edge's holder keeps the zone (windows tile beside a pinned column); every other
                     // column ignores zones and stands where the layout says, from the screen's edges.
                     // I301: where nothing holds the edge's zone, a column that keeps space only while it is out holds it then.
-                    readonly property bool holdsOpen: !col.holder && col.wanted && col.sideEdge.holder === "none" && col.openZone > 0
+                    // K183: a top or bottom sidebar holds its own zone (placed after its edge's holders: the part past them).
+                    readonly property bool holdsOpen: sb.horiz ? col.sheetZone > 0
+                        : !col.holder && col.wanted && col.sideEdge.holder === "none" && col.openZone > 0
                     exclusionMode: col.holder || holdsOpen ? ExclusionMode.Normal : ExclusionMode.Ignore
                     // Only a holder sets the zone: setting `exclusiveZone` at all turns the window to ExclusionMode.Normal
                     // (measured: a column with `exclusiveZone: 0` was placed below the top bar's zone).
-                    Binding on exclusiveZone { when: col.holder || win.holdsOpen; value: col.holder ? col.reserve : col.openZone; restoreMode: Binding.RestoreNone }
+                    Binding on exclusiveZone {
+                        when: col.holder || win.holdsOpen
+                        value: col.holder ? col.reserve : sb.horiz ? Math.max(1, col.sheetZone - win.offAcross) : col.openZone
+                        restoreMode: Binding.RestoreNone
+                    }
                     color: "transparent"
                     WlrLayershell.layer: WlrLayer.Top
                     WlrLayershell.namespace: "kurashi-sidebar"
@@ -527,17 +612,24 @@ Scope {
                     readonly property real blurX1: Math.min(shX1, clipX1)
                     readonly property real blurY0: Math.max(y0, clipY0)
                     readonly property real blurY1: Math.min(y1, clipY1)
+                    readonly property rect blurRect: wrect(shX0, blurX1, blurY0, blurY1)
+                    readonly property bool blurs: Theme.blur && !win.flyouts && !win.formBlurOff
+                    // The body's corners as they lie on screen (the canonical frame's turned: K183).
+                    readonly property real cTL: sb.side === "left" ? shape.rTR : sb.side === "top" ? shape.rTR : shape.rTL
+                    readonly property real cTR: sb.side === "left" ? shape.rTL : sb.side === "top" ? shape.rBR : sb.side === "bottom" ? shape.rBL : shape.rTR
+                    readonly property real cBL: sb.side === "left" ? shape.rBR : sb.side === "top" ? shape.rTL : sb.side === "bottom" ? shape.rTR : shape.rBL
+                    readonly property real cBR: sb.side === "left" ? shape.rBL : sb.side === "top" ? shape.rBL : shape.rBR
                     BackgroundEffect.blurRegion: Region {
-                        x: win.realX(win.shX0, win.blurX1)
-                        y: win.blurY0
-                        width: Theme.blur && !win.flyouts && !win.formBlurOff ? Math.max(0, win.blurX1 - win.shX0) : 0
-                        height: Theme.blur && !win.flyouts && !win.formBlurOff ? Math.max(0, win.blurY1 - win.blurY0) : 0
+                        x: win.blurRect.x
+                        y: win.blurRect.y
+                        width: win.blurs ? Math.max(0, win.blurRect.width) : 0
+                        height: win.blurs ? Math.max(0, win.blurRect.height) : 0
                         // (the round corner within the sheet's corner shape: Theme.blurCorner)
                         readonly property real capR: Math.min(width, height) / 2
-                        topLeftRadius: Math.min(capR, Theme.blurCorner(shape.sTL))
-                        topRightRadius: Math.min(capR, Theme.blurCorner(shape.sTR))
-                        bottomLeftRadius: Math.min(capR, Theme.blurCorner(shape.sBL))
-                        bottomRightRadius: Math.min(capR, Theme.blurCorner(shape.sBR))
+                        topLeftRadius: Math.min(capR, Theme.blurCorner(win.cTL))
+                        topRightRadius: Math.min(capR, Theme.blurCorner(win.cTR))
+                        bottomLeftRadius: Math.min(capR, Theme.blurCorner(win.cBL))
+                        bottomRightRadius: Math.min(capR, Theme.blurCorner(win.cBR))
                         // W53.3: under flyouts the blur lies under each flyout's plate only (up to four: the notifications,
                         // the calendar and the sections after them; I325).
                         Region {
@@ -582,19 +674,27 @@ Scope {
                     LightSense {}
                     // A holder sits inside the zones of the holders the compositor placed before it (W43-frame's probe):
                     // its top on the output, as Light counts the other windows' zones. Every other column starts at the
-                    // screen's top.
-                    readonly property real offTop: col.holder ? Light.zoneOf(win, "top") : 0
+                    // screen's top. K183: a top or bottom sidebar that holds its own zone (nothing else holds its edge) is
+                    // placed inside the side zones before it, and its edge's: its start and its outer side move in by them.
+                    readonly property real offTop: sb.horiz ? 0 : (col.holder ? Light.zoneOf(win, "top") : 0)
+                    // (from what it holds, not from its exclusion mode: the zone it writes turns that mode, a binding loop)
+                    readonly property real offAlong: sb.horiz ? (holdsOpen ? Light.zoneSum(col.out, "left") : 0) : offTop
+                    readonly property real offAcross: sb.horiz && holdsOpen ? Light.zoneSum(col.out, sb.side) : 0
+                    // (a top or bottom sidebar's own zone is not told: the windows of its edge were placed before it, and their
+                    // origins must not count it)
+                    readonly property int heldZone: col.holder ? col.reserve : (holdsOpen && !sb.horiz ? col.openZone : 0)
                     // Where the usable area starts in this window (Placement reports a mod panel's rect from there).
-                    readonly property point placementOrigin: Qt.point(Math.max(0, col.zoneOf(sb.side) - (col.holder ? col.reserve : 0)),
-                        col.zoneOf("top") - offTop)
-                    readonly property string zoneKey: [col.out, sb.side, col.holder ? col.reserve : 0].join("|")
-                    onZoneKeyChanged: Light.setZone(win, col.out, sb.side, col.holder ? col.reserve : 0)
+                    readonly property point placementOrigin: sb.horiz
+                        ? Qt.point(Math.max(0, col.zoneOf("left") - offAlong), sb.side === "top" ? Math.max(0, col.zoneOf("top") - offAcross) : 0)
+                        : Qt.point(Math.max(0, col.zoneOf(sb.side) - (col.holder ? col.reserve : 0)), col.zoneOf("top") - offTop)
+                    readonly property string zoneKey: [col.out, sb.side, heldZone].join("|")
+                    onZoneKeyChanged: Light.setZone(win, col.out, sb.side, heldZone)
 
                     // ---- geometry: the canonical frame is the window's side part, `boxW` wide, its outer side at the
                     // screen's edge (mirrored for the left side); y as the window's ----
-                    readonly property real y0: col.aStart - col.liftStart - offTop
-                    readonly property real y1: col.sh - col.aEnd + col.liftEnd - offTop
-                    readonly property real rx1: boxW - col.aInset
+                    readonly property real y0: col.aStart - col.liftStart - offAlong
+                    readonly property real y1: col.alongScr - col.aEnd + col.liftEnd - offAlong
+                    readonly property real rx1: boxW - Math.max(0, col.aInset - offAcross)
                     readonly property real rx0: rx1 - col.colW
                     // (at rest: the slide is `slider`'s translation, below)
                     readonly property real shX0: rx0 - col.overPx
@@ -603,17 +703,23 @@ Scope {
                     readonly property real slideX: 0
                     readonly property bool openT: col.joinStart !== ""
                     readonly property bool openB: col.joinEnd !== ""
-                    readonly property bool openO: !col.floating
+                    readonly property bool openO: col.joinOuter !== ""
                     // What may be drawn: never over the neighbours a joined column meets (their fill is translucent); a
                     // floating column slides out from behind the screen's edge.
                     readonly property real clipX1: col.floating ? boxW : rx1
                     readonly property real clipY0: openT ? y0 : 0
-                    readonly property real clipY1: openB ? y1 : height
-                    // Canonical → window.
-                    function realX(x0c, x1c) { return sb.side === "left" ? boxW - x1c : width - boxW + x0c }
-                    readonly property rect restRect: Qt.rect(realX(rx0, rx1), y0, col.colW, y1 - y0)
+                    readonly property real clipY1: openB ? y1 : alongLen
+                    // Canonical → window: where the canonical span [x0c, x1c] across the edge starts on the window's axis
+                    // across it.
+                    function realX(x0c, x1c) { return sb.mirror ? boxW - x1c : acrossLen - boxW + x0c }
+                    readonly property rect restRect: wrect(rx0, rx1, y0, y1)
                     // K61: the column's material comes with it (output axes).
-                    readonly property point shapeCarry: Qt.point((sb.side === "left" ? -1 : 1) * col.off, 0)
+                    readonly property point shapeCarry: sb.horiz ? Qt.point(0, sb.dirSign * col.off) : Qt.point(sb.dirSign * col.off, 0)
+                    // Where this window stands on its output (K183: the openings, the grip, the material's registration). A top
+                    // or bottom sidebar says it (Light.originOf reads `sheetOrigin`): placed after the zones it counts.
+                    readonly property point origin: sb.horiz ? Qt.point(offAlong, sb.side === "top" ? offAcross : col.sh - offAcross - height)
+                        : Light.originOf(win)
+                    readonly property var sheetOrigin: sb.horiz ? origin : null
                     // K83 (W59.9a): the shape forms' frame — ShapeLayer's on this window, y away from the screen's edge (the
                     // canonical x mirrored: boxW − x), x along it (the window's y). The column at rest, and its origin: the
                     // sidebar button's press when one opened it, else a third of the column at its middle, on its outer side.
@@ -622,6 +728,7 @@ Scope {
                         var rev = IslandGeom.revision
                         var q = col.openedPress ? IslandGeom.pressOf(col.openedPress) : null
                         if (!q) return Qt.point(NaN, NaN)
+                        if (sb.horiz) return Qt.point(q.x - offAlong, sb.side === "top" ? q.y : col.sh - q.y)
                         return Qt.point(q.y - offTop, sb.side === "left" ? q.x : col.sw - q.x)
                     }
                     Binding { target: sbRun; property: "fromCx"; value: (win.y0 + win.y1) / 2 }
@@ -639,17 +746,22 @@ Scope {
 
                     function logGeom() {
                         if (!sb.geometryLog) return
-                        var ox = sb.side === "left" ? 0 : col.sw - width
+                        var ox = sb.horiz ? origin.x : (sb.side === "left" ? 0 : col.sw - width)
+                        var oy = sb.horiz ? origin.y : offTop
                         console.log("sidebar-geom " + col.out + " " + sb.side + " " + (col.floating ? "floating" : "panel")
                             + " win " + Math.round(width) + " " + Math.round(height) + " frame " + Math.round(ox + restRect.x)
-                            + "," + Math.round(offTop + restRect.y) + "," + Math.round(restRect.width) + "," + Math.round(restRect.height)
+                            + "," + Math.round(oy + restRect.y) + "," + Math.round(restRect.width) + "," + Math.round(restRect.height)
                             + " bar " + col.barEdge + " " + Theme.barH + " gap " + Theme.gap + " draw " + col.draw + " vis " + col.vis
                             + " joins " + (col.joinStart || "-") + "," + (col.joinEnd || "-") + " radius " + col.joinR
                             + " holder " + (col.holder ? col.reserve : 0) + " sections " + sb.sections.join(","))
                     }
                     onRestRectChanged: logGeom()
                     onWidthChanged: logGeom()
+                    onHeightChanged: if (sb.horiz) logGeom()
+                    onOriginChanged: if (sb.horiz) logGeom()
                     Component.onCompleted: {
+                        // (K183: the side holders this window was placed after)
+                        if (sb.horiz) col.madeSides = col.sidesKey
                         if (sb.traceLog) console.log("sb-trace " + Date.now() + " " + sb.side + " window made")
                         say(visible)
                     }
@@ -665,7 +777,9 @@ Scope {
                     // (bottom) and a docked bar on its own side — each `[edge, from, to]` along that bar's edge.
                     readonly property string openingsKey: {
                         if (!opens || !shape.ruled) return ""
-                        var ox = sb.side === "left" ? 0 : col.sw - width
+                        // (the window's place across the edge, and along it, on the output)
+                        var ox = sb.horiz ? origin.y : (sb.side === "left" ? 0 : col.sw - width)
+                        var oa = sb.horiz ? origin.x : offTop
                         var out = []
                         function across(edge, f) {
                             var a = ox + realX(rx0 - f, rx1)
@@ -678,11 +792,11 @@ Scope {
                         // the fillet's line, which lie in the rule's own row where this window cannot draw)
                         var nT = col.joinStart === "edge" ? 0 : col.aR, nB = col.joinEnd === "edge" ? 0 : col.aR
                         var nO = col.sideBar ? col.aR : 0
-                        if (col.joinStart === "bar:top" || col.joinStart === "frame") across("top", shape.ruleReach(shape.restTi(nT)))
-                        if (col.joinEnd === "bar:bottom" || col.joinEnd === "frame") across("bottom", shape.ruleReach(shape.restBi(nB)))
-                        if (col.sideBar || (!col.floating && ShellLayout.bandOf(col.out, sb.side) > 0))
-                            out.push([sb.side, Math.round(offTop + y0 - shape.ruleReach(shape.restOt(nO))),
-                                      Math.round(offTop + y1 + shape.ruleReach(shape.restOb(nO)))])
+                        if (col.joinStart === "bar:" + col.startEdge || col.joinStart === "frame") across(col.startEdge, shape.ruleReach(shape.restTi(nT)))
+                        if (col.joinEnd === "bar:" + col.endEdge || col.joinEnd === "frame") across(col.endEdge, shape.ruleReach(shape.restBi(nB)))
+                        if (col.sideBar || (win.openO && ShellLayout.bandOf(col.out, sb.side) > 0))
+                            out.push([sb.side, Math.round(oa + y0 - shape.ruleReach(shape.restOt(nO))),
+                                      Math.round(oa + y1 + shape.ruleReach(shape.restOb(nO)))])
                         return JSON.stringify(out)
                     }
                     onOpeningsKeyChanged: {
@@ -716,10 +830,11 @@ Scope {
                     // The column's body in window coordinates: the input region, the blur, what counts as inside.
                     Item {
                         id: shapeRect
-                        x: win.realX(win.shX0, win.shX1)
-                        y: win.y0
-                        width: col.colW
-                        height: Math.max(0, win.y1 - win.y0)
+                        readonly property rect r: win.wrect(win.shX0, win.shX1, win.y0, Math.max(win.y0, win.y1))
+                        x: r.x
+                        y: r.y
+                        width: r.width
+                        height: r.height
                         HoverHandler { id: shapeHover; onHoveredChanged: col.pointerIn = hovered || gripHover.hovered }
                     }
                     // The column's input: all of it, but the 2 px on the screen's edge while it came out on hover (the
@@ -728,15 +843,15 @@ Scope {
                         id: inputRect
                         readonly property int cut: reveal.cutFor(col.inset)
                         x: shapeRect.x + (sb.side === "left" ? cut : 0)
-                        y: shapeRect.y
-                        width: Math.max(0, shapeRect.width - cut)
-                        height: shapeRect.height
+                        y: shapeRect.y + (sb.side === "top" ? cut : 0)
+                        width: Math.max(0, shapeRect.width - (sb.horiz ? 0 : cut))
+                        height: Math.max(0, shapeRect.height - (sb.horiz ? cut : 0))
                     }
                     // While a toggle holds it open: the usable area takes clicks (the catcher; the bars keep theirs).
                     Item {
                         id: catchArea
-                        x: win.catcher ? col.zoneOf("left") : 0
-                        y: win.catcher ? col.zoneOf("top") - win.offTop : 0
+                        x: win.catcher ? col.zoneOf("left") - (sb.horiz ? win.origin.x : 0) : 0
+                        y: win.catcher ? col.zoneOf("top") - (sb.horiz ? win.origin.y : win.offTop) : 0
                         width: win.catcher ? Math.max(0, win.width - col.zoneOf("left") - col.zoneOf("right")) : 0
                         height: win.catcher ? Math.max(0, col.sh - col.zoneOf("top") - col.zoneOf("bottom")) : 0
                     }
@@ -776,10 +891,11 @@ Scope {
                     // Everything the column draws, cut where it meets its neighbours.
                     Item {
                         id: clipper
-                        x: win.realX(0, win.clipX1)
-                        y: win.clipY0
-                        width: win.clipX1
-                        height: Math.max(0, win.clipY1 - win.clipY0)
+                        readonly property rect r: win.wrect(0, win.clipX1, win.clipY0, Math.max(win.clipY0, win.clipY1))
+                        x: r.x
+                        y: r.y
+                        width: r.width
+                        height: r.height
                         clip: true
 
                         // The slide (session 27, measured on a real session): everything the column draws rides in one item,
@@ -791,41 +907,39 @@ Scope {
                             id: slider
                             width: clipper.width
                             height: clipper.height
-                            transform: Translate { x: (sb.side === "left" ? -1 : 1) * col.off }
+                            transform: Translate { x: sb.horiz ? 0 : sb.dirSign * col.off; y: sb.horiz ? sb.dirSign * col.off : 0 }
 
-                            // The column's shadows, in the canonical frame (outside what a sheet form captures).
+                            // The column's shadows, in the window's frame (outside what a sheet form captures), at the body's
+                            // rest rect: they fall the way the light says on every side (K67, row 421). K183: cut where the
+                            // canonical start, end and outer side lie on screen.
                             Item {
-                                x: box.x - clipper.x
-                                y: box.y - clipper.y
-                                width: win.boxW
+                                x: -clipper.x
+                                y: -clipper.y
+                                width: win.width
                                 height: win.height
                                 opacity: sbHost.sheetShadow
-                                transform: Scale { xScale: sb.side === "left" ? -1 : 1; origin.x: win.boxW / 2 }
                                 SoftShadow {
                                     visible: col.floating && shape.shown && !win.flyouts
-                                    x: shape.bodyRect.x
-                                    y: shape.bodyRect.y
-                                    width: shape.bodyRect.width
-                                    height: shape.bodyRect.height
+                                    x: shapeRect.x
+                                    y: shapeRect.y
+                                    width: shapeRect.width
+                                    height: shapeRect.height
                                     radius: col.floatR
-                                    // The column is drawn mirrored for the left side (the Scale above): mirror the shadow's x
-                                    // back so it falls the way the light says on both sides (K67, row 421).
-                                    mirror: sb.side === "left" ? -1 : 1
                                 }
                                 // W57 (K78): the column's elevation, cut where it joins the band, a bar or the screen's edge.
                                 Elevation {
                                     visible: shape.shown && !win.flyouts
-                                    x: shape.bodyRect.x
-                                    y: shape.bodyRect.y
-                                    width: shape.bodyRect.width
-                                    height: shape.bodyRect.height
+                                    x: shapeRect.x
+                                    y: shapeRect.y
+                                    width: shapeRect.width
+                                    height: shapeRect.height
                                     radius: col.floating ? col.floatR : col.joinR
                                     level: 2
                                     sheet: true
-                                    cutTop: win.openT
-                                    cutBottom: win.openB
-                                    cutRight: win.openO
-                                    mirrorX: sb.side === "left" ? -1 : 1
+                                    cutTop: sb.horiz ? sb.side === "top" && win.openO : win.openT
+                                    cutBottom: sb.horiz ? sb.side === "bottom" && win.openO : win.openB
+                                    cutLeft: sb.horiz ? win.openT : sb.side === "left" && win.openO
+                                    cutRight: sb.horiz ? win.openB : sb.side === "right" && win.openO
                                 }
                             }
                             // W59.9a: the column as drawn, window-aligned (a sheet form's layers then keep its material
@@ -840,11 +954,11 @@ Scope {
                             // The shape and its relief mask, in the canonical frame.
                             Item {
                                 id: box
-                                x: sb.side === "left" ? 0 : win.width - win.boxW
+                                x: 0
                                 y: 0
                                 width: win.boxW
-                                height: win.height
-                                transform: [Translate { x: win.slideX }, Scale { xScale: sb.side === "left" ? -1 : 1; origin.x: win.boxW / 2 }]
+                                height: win.alongLen
+                                transform: [Translate { x: win.slideX }, Matrix4x4 { matrix: win.canon }]
                                 ColumnShape {
                                     id: shape
                                     // (drawn as nothing under flyouts: `shown` keeps its geometry for the content and the input)
@@ -871,6 +985,9 @@ Scope {
                                     // layout's one radius, as its fillets (0 = connected, straight)
                                     radius: col.floating ? col.floatR : col.joinR
                                     flipX: sb.side === "left"
+                                    // K183: the canonical frame turned to the top or the bottom edge (the hard shadow still
+                                    // falls the screen's way)
+                                    turn: sb.side === "top" ? 1 : sb.side === "bottom" ? 2 : 0
                                     // Where the neighbour rules its edge (line chrome; floating keycap groups draw no strip).
                                     ruled: !col.floating && Theme.frameOutline
                                     chrome: col.floating
@@ -900,8 +1017,8 @@ Scope {
                                 x: box.x
                                 y: box.y
                                 width: win.boxW
-                                height: win.height
-                                transform: [Translate { x: win.slideX }, Scale { xScale: sb.side === "left" ? -1 : 1; origin.x: win.boxW / 2 }]
+                                height: win.alongLen
+                                transform: [Translate { x: win.slideX }, Matrix4x4 { matrix: win.canon }]
                                 Loader {
                                     anchors.fill: parent
                                     active: parent.visible
@@ -921,8 +1038,8 @@ Scope {
                                 x: box.x
                                 y: box.y
                                 width: win.boxW
-                                height: win.height
-                                transform: [Translate { x: win.slideX }, Scale { xScale: sb.side === "left" ? -1 : 1; origin.x: win.boxW / 2 }]
+                                height: win.alongLen
+                                transform: [Translate { x: win.slideX }, Matrix4x4 { matrix: win.canon }]
                                 Loader {
                                     anchors.fill: parent
                                     active: reliefBox.on
@@ -944,16 +1061,22 @@ Scope {
                                 z: 1
                                 x: shapeRect.x + Theme.pad
                                 y: shapeRect.y + Theme.pad
-                                width: col.colW - 2 * Theme.pad
+                                width: shapeRect.width - 2 * Theme.pad
                                 height: shapeRect.height - 2 * Theme.pad
                                 focus: true
                                 onActiveFocusChanged: col.focusHeld = activeFocus
                                 Keys.onPressed: event => {
                                     var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
-                                    if (ctrl && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+                                    if (ctrl && !sb.horiz && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
                                         // The inner edge moves: left widens a right column, right widens a left one.
                                         var widen = (event.key === Qt.Key_Left) === (sb.side === "right")
                                         col.nudge(widen ? 1 : -1)
+                                        event.accepted = true
+                                        return
+                                    }
+                                    // K183: up deepens a bottom sidebar, down a top one.
+                                    if (ctrl && sb.horiz && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                                        col.nudge((event.key === Qt.Key_Up) === (sb.side === "bottom") ? 1 : -1)
                                         event.accepted = true
                                         return
                                     }
@@ -995,7 +1118,7 @@ Scope {
                                 }
                                 Component.onCompleted: if (col.toggledHere) Qt.callLater(takeKeys)
                                 Accessible.role: Accessible.Pane
-                                Accessible.name: I18n.tr(sb.side === "left" ? "sidebar.a11y.left" : "sidebar.a11y.right")
+                                Accessible.name: I18n.tr("sidebar.a11y." + sb.side)
 
                                 // The pin (K84): in the header's row when the header tops a one-column sidebar, in the tab row
                                 // with pages (session 30, I500), else in a row of its own at the top, in the outer corner.
@@ -1008,7 +1131,7 @@ Scope {
                                     // B47: this column's output (the pin reads and writes its slot).
                                     outName: col.out
                                     anchors.top: parent.top
-                                    x: sb.side === "right" ? parent.width - width : 0
+                                    x: sb.side !== "left" ? parent.width - width : 0
                                 }
                                 Loader {
                                     id: colLoader
@@ -1058,7 +1181,7 @@ Scope {
                         id: shapeMask
                         x: -100000
                         width: win.boxW
-                        height: win.height
+                        height: win.alongLen
                         sourceItem: reliefBox.masked ? maskShape : null
                         hideSource: true
                     }
@@ -1071,10 +1194,10 @@ Scope {
                     Item {
                         id: grip
                         readonly property bool inert: sb.widthForcedBy !== ""
-                        x: (sb.side === "right" ? shapeRect.x : shapeRect.x + shapeRect.width) - 4
-                        y: shapeRect.y
-                        width: 8
-                        height: shapeRect.height
+                        x: sb.horiz ? shapeRect.x : (sb.side === "right" ? shapeRect.x : shapeRect.x + shapeRect.width) - 4
+                        y: sb.horiz ? (sb.side === "bottom" ? shapeRect.y : shapeRect.y + shapeRect.height) - 4 : shapeRect.y
+                        width: sb.horiz ? shapeRect.width : 8
+                        height: sb.horiz ? 8 : shapeRect.height
                         visible: col.wanted
                         Accessible.role: Accessible.Grip
                         Accessible.name: I18n.tr("sidebar.a11y.grip")
@@ -1084,9 +1207,10 @@ Scope {
                         // the cursor says it too).
                         Rectangle {
                             visible: !grip.inert && (gripHover.hovered || drag.pressed)
-                            x: 3
-                            width: 2
-                            height: parent.height
+                            x: sb.horiz ? 0 : 3
+                            y: sb.horiz ? 3 : 0
+                            width: sb.horiz ? parent.width : 2
+                            height: sb.horiz ? 2 : parent.height
                             radius: 1
                             color: Theme.accent
                             opacity: drag.pressed ? 0.9 : 0.55
@@ -1096,21 +1220,27 @@ Scope {
                             id: drag
                             anchors.fill: parent
                             enabled: !grip.inert
-                            cursorShape: Qt.SplitHCursor
+                            cursorShape: sb.horiz ? Qt.SplitVCursor : Qt.SplitHCursor
                             preventStealing: true
                             property real startX: 0
                             property int startW: 0
+                            // Where the pointer is across the edge, on the output (K183: a top or bottom sidebar's window
+                            // grows as the drag starts; the output does not move).
+                            function at(ev) {
+                                var p = mapToItem(null, ev.x, ev.y)
+                                return sb.horiz ? win.origin.y + p.y : p.x
+                            }
                             onPressed: ev => {
-                                startX = mapToItem(null, ev.x, 0).x
+                                startX = at(ev)
                                 startW = col.colW
                                 col.resizing = true
                                 col.liveW = startW
                             }
                             onPositionChanged: ev => {
                                 if (!pressed) return
-                                var dx = mapToItem(null, ev.x, 0).x - startX
+                                var dx = at(ev) - startX
                                 if (Math.abs(dx) >= 2) moved = true
-                                if (moved) col.liveW = col.clampW(startW + (sb.side === "right" ? -dx : dx))
+                                if (moved) col.liveW = col.clampW(startW + (sb.side === "right" || sb.side === "bottom" ? -dx : dx))
                             }
                             // A press that did not move (one half of a double click) writes nothing.
                             property bool moved: false

@@ -23,6 +23,8 @@
 
 "sidebar.a11y.right" = "右のサイドバー"
 "sidebar.a11y.left" = "左のサイドバー"
+"sidebar.a11y.top" = "上のサイドバー"
+"sidebar.a11y.bottom" = "下のサイドバー"
 "sidebar.header.user" = "あなた"
 "sidebar.header.settings" = "設定"
 "sidebar.header.failed" = "うまくいきませんでした。"

@@ -277,7 +277,7 @@
    "frontend/test-appearance-menu.sh": 7,
    "frontend/test-bar-fit.sh": 1,
    "frontend/test-bar-hover.sh": 27,
-   "frontend/test-bars.sh": 14,
+   "frontend/test-bars.sh": 12,
    "frontend/test-bindings.sh": 6,
    "frontend/test-card-edges.sh": 1,
    "frontend/test-colour-blend.sh": 17,
@@ -290,11 +290,11 @@
    "frontend/test-edges.sh": 33,
    "frontend/test-follow.sh": 25,
    "frontend/test-font-mix.sh": 9,
-   "frontend/test-frame.sh": 13,
+   "frontend/test-frame.sh": 11,
    "frontend/test-glow.sh": 33,
    "frontend/test-island-morph.sh": 24,
    "frontend/test-launcher.sh": 33,
-   "frontend/test-lib.sh": 7,
+   "frontend/test-lib.sh": 9,
    "frontend/test-light-outputs.sh": 20,
    "frontend/test-look.sh": 22,
    "frontend/test-media.sh": 14,
@@ -366,6 +366,6 @@
    "tools/bench/rerun-probes.sh": 1,
    "tools/bench/tile.sh": 16
   },
-  "windows": 1538
+  "windows": 1536
  }
 }

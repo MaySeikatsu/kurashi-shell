@@ -46,6 +46,9 @@ Shape {
     property bool chrome: false        // ring and hard shadow (the floating mode's block)
     property bool flipY: false         // the frame is mirrored vertically: the hard shadow still falls down on screen
     property bool flipX: false         // the frame is mirrored horizontally (a left column): it still falls the screen's way
+    // K183: the frame turned to the top (1: canonical x up the screen) or the bottom edge (2: down it), for a top or bottom
+    // sidebar: the hard shadow still falls the screen's way.
+    property int turn: 0
     // The fill ends on the neighbour's edge instead of running `k` px past it (it keeps the feet of its fillets, which
     // lie in the neighbour's rule). For a caller that draws the shape a line's width into its neighbour — so the
     // outline's tail, tangent to the neighbour's rule, is whole — over a translucent neighbour: a fill that ran on
@@ -63,8 +66,8 @@ Shape {
         : ruled ? Theme.frameOutlineColor : Theme.surfaceLineColor
     readonly property real gw: chrome ? Theme.ringW * 0.5 : 0
     // The hard shadow's vector (K67; `Theme.shadowDy` straight down by default), in the canonical frame.
-    readonly property real sdx: chrome ? (flipX ? -1 : 1) * Theme.sinkX : 0
-    readonly property real sdy: chrome ? Theme.sinkY : 0
+    readonly property real sdx: !chrome ? 0 : turn === 1 ? -Theme.sinkY : turn === 2 ? Theme.sinkY : (flipX ? -1 : 1) * Theme.sinkX
+    readonly property real sdy: !chrome ? 0 : turn !== 0 ? Theme.sinkX : Theme.sinkY
     readonly property real sd: (flipY ? -1 : 1) * sdy
     readonly property bool casts: sdx !== 0 || sdy !== 0
     // How far an open side lies past its neighbour's edge: further than every inset and the shadow (either way it falls).

@@ -3250,17 +3250,6 @@ sidebar_side!(
     SidebarMode::Pages
 );
 
-/// How a top or bottom sidebar comes out (K182): by its key, its bar button or the action only, or also on hover at its
-/// edge. No "always" or "empty desktop": a sheet half the screen tall is not pinned (docs/ux/edge-sidebars.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
-#[kurashi(i18n = "visibility")]
-pub enum SheetVisibility {
-    /// Show on hover
-    Hover,
-    /// Hidden (opens by key)
-    Hidden,
-}
-
 /// How much of its edge a top or bottom sidebar takes (K165).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
 pub enum SheetSpan {
@@ -3272,7 +3261,7 @@ pub enum SheetSpan {
 
 // K165 (docs/ux/edge-sidebars.md): a sidebar on the top or the bottom edge. Off until it has sections.
 macro_rules! sidebar_edge {
-    ($name:ident, $section:literal) => {
+    ($name:ident, $section:literal, $module:literal, $hidden:literal) => {
         #[derive(Debug, Clone, PartialEq, KurashiSchema)]
         #[kurashi(section = $section)]
         pub struct $name {
@@ -3281,28 +3270,50 @@ macro_rules! sidebar_edge {
             /// mods' panels. Empty: there is no sidebar on this edge.
             #[kurashi(default = strings(&[]), choices_from = "sidebar.sections")]
             pub sections: Vec<String>,
+            /// Layout
+            /// Pages with tabs: one section at a time, the tabs above it. One column: every section stacked, scrolled
+            /// together.
+            #[kurashi(default = SidebarMode::Pages, module = $module, since = 9)]
+            pub mode: SidebarMode,
             /// Width
             /// The whole edge, or a centred part of it (how much: "Share of the edge", under Advanced).
             #[kurashi(default = SheetSpan::Part)]
             pub span: SheetSpan,
             /// Visibility
-            /// Hidden: opened by its key, its button in the bar or the `> ` command. On hover: rest the pointer on the
-            /// middle of the screen's edge (the part the sidebar spans), as the side sidebars open.
-            #[kurashi(default = SheetVisibility::Hidden, since = 9)]
-            pub visibility: SheetVisibility,
+            /// Hidden: opened by its key, its button in the bar or `sidebar.toggle`. On hover: rest the pointer on the
+            /// screen's edge (the part the sidebar spans). Always shown: pinned open, the windows under it.
+            #[kurashi(default = Visibility::Hidden, module = $module, since = 9)]
+            pub visibility: Visibility,
+            /// Pinned
+            /// Kept open, the windows under it, while pinned (the pin in the sidebar's corner); unpinned, it goes back
+            /// to the visibility above, which pinning leaves as it is.
+            #[kurashi(default = false, module = $module, per_output, advanced, since = 9)]
+            pub pinned: bool,
+            /// Keep space
+            /// Whether windows keep clear of it. Automatic keeps space only while it is pinned open; Always also keeps
+            /// space while it is open on hover.
+            #[kurashi(default = KeepSpace::Auto, requires = $hidden, advanced, since = 9)]
+            pub reserve: KeepSpace,
+            /// Draw mode
+            /// Dynamic: joined to the bar (or the screen edge) and, across the whole edge, to the sides, by rounded
+            /// fillets. Floating: a gap away from every edge, every corner rounded, with the look's shadow. Automatic
+            /// follows the layout's draw mode.
+            #[kurashi(default = DrawChoice::Auto, module = $module, advanced, since = 9)]
+            pub draw: DrawChoice,
             /// Share of the edge
             /// How wide a sidebar that takes a part of its edge is, as a share of the screen's width.
             #[kurashi(default = 66, range = 30..=100, step = 1, unit = "%", advanced)]
             pub length: u32,
             /// Height
-            /// How far it reaches into the screen, as a share of the screen's height.
-            #[kurashi(default = 45, range = 20..=95, step = 5, unit = "%", advanced)]
+            /// How far it reaches into the screen, as a share of the screen's height. Drag the sidebar's inner edge to
+            /// change it: each monitor keeps its own.
+            #[kurashi(default = 45, range = 20..=95, step = 1, unit = "%", per_output, advanced)]
             pub height: u32,
         }
     };
 }
-sidebar_edge!(SidebarTop, "top_sidebar");
-sidebar_edge!(SidebarBottom, "bottom_sidebar");
+sidebar_edge!(SidebarTop, "top_sidebar", "sidebar_top", "sidebar.top.visibility != hidden");
+sidebar_edge!(SidebarBottom, "bottom_sidebar", "sidebar_bottom", "sidebar.bottom.visibility != hidden");
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 #[kurashi(page = "sidebar", section = "sidebar")]

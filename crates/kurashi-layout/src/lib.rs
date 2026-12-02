@@ -231,10 +231,14 @@ pub struct DockConfig {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SidebarConfig {
+    /// Left and right: px across. Top and bottom (K183): the share of the output's height in %.
     pub width: u32,
     pub visibility: Visibility,
     pub reserve: Reserve,
     pub draw: DrawSetting,
+    /// Top and bottom only (K183): the share of the edge a sidebar that takes a part of it spans, in %; `None` for the
+    /// whole edge (and for the side sidebars).
+    pub part: Option<u32>,
 }
 
 /// Everything one output's layout depends on, as the config resolves it for that output.
@@ -248,6 +252,9 @@ pub struct OutputConfig {
     pub dock: DockConfig,
     pub sidebar_right: SidebarConfig,
     pub sidebar_left: SidebarConfig,
+    /// K183: the top and bottom sidebars (they exist once they have sections; laid out regardless).
+    pub sidebar_top: SidebarConfig,
+    pub sidebar_bottom: SidebarConfig,
     /// `island.main.draw`.
     pub island_draw: DrawSetting,
     /// `layout.groups` (session 30, I502): the named groups a zone may list as `group:<id>`.
@@ -547,6 +554,10 @@ pub struct Dock {
 pub struct Sidebars {
     pub right: Sidebar,
     pub left: Sidebar,
+    /// K183: the top and bottom sidebars, laid out as the side ones with the axes turned: `inset` from their own edge,
+    /// `span` along it (from its left end to its right end), `joins.start`/`end` what their left and right ends meet.
+    pub top: Sidebar,
+    pub bottom: Sidebar,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -568,6 +579,19 @@ pub struct Sidebar {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joins: Option<Joins>,
     pub radius: u32,
+    /// Top and bottom (K183): how far it reaches into the output, in % of its height (`width` is 0 there: the
+    /// frontend knows the output's size).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<u32>,
+    /// Top and bottom: the share of the edge it spans, centred, in %; absent for the whole edge (then its ends meet
+    /// what `joins` names; a part's ends are free).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length: Option<u32>,
+    /// Top and bottom: the space it keeps — `always` (pinned, or always shown, and keeping space), `open` (only while
+    /// it is out) — held by its edge's holder on top of the holder's own (the frontend turns the share into px), or by
+    /// its own window where nothing holds that edge; absent: none. Its `reserve` and `reserve_open` are 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zone: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -580,6 +604,10 @@ pub struct Span {
 pub struct Joins {
     pub start: String,
     pub end: String,
+    /// Top and bottom (K183): what the side along its own edge meets (`bar:<edge>`, `frame`, `edge`, or `none` under a
+    /// floating bar: then it stands a gap off it). The side sidebars' outer side always meets their edge.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outer: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -800,13 +828,74 @@ pub fn output(g: &Globals, mods: &[ModWidgets], cfg: &OutputConfig) -> OutputLay
             joins: (draw != Draw::Floating).then_some(Joins {
                 start: top_meets,
                 end: bottom_meets,
+                outer: None,
             }),
             radius: join_radius(draw, g),
+            height: None,
+            length: None,
+            zone: None,
+        }
+    };
+    // K183: a top or bottom sidebar, the same turned: on its edge (past a docked bar or the band; a gap off a floating
+    // bar, whose side it does not meet), from what stands on the left edge to what stands on the right one — or a centred
+    // part of the edge, its ends free.
+    let sheet = |s: &SidebarConfig, side: Edge| {
+        let (draw, draw_source) = resolve(s.draw, g.draw);
+        let float = if draw == Draw::Floating { g.gap } else { 0 };
+        let (left, left_meets) = sidebar_end(Edge::Left);
+        let (right, right_meets) = sidebar_end(Edge::Right);
+        let off = |e: Edge| {
+            if floats_over(e) {
+                g.gap.max(float)
+            } else {
+                float
+            }
+        };
+        let (inset, outer) = if floats_over(side) {
+            (sidebar_end(side).0 + off(side), "none".to_string())
+        } else {
+            (base(side) + float, meets(side))
+        };
+        let open_only = s.reserve == Reserve::On
+            && matches!(s.visibility, Visibility::Hover | Visibility::EmptyDesktop);
+        let zone = if open_only {
+            Some("open")
+        } else if s.reserve.keeps(s.visibility) {
+            Some("always")
+        } else {
+            None
+        };
+        let free = || "none".to_string();
+        Sidebar {
+            draw,
+            draw_source,
+            visibility: s.visibility,
+            width: 0,
+            inset,
+            reserve: 0,
+            reserve_open: 0,
+            reserve_source: reserve_source(s.reserve),
+            reserve_reason: reserve_reason(s.visibility),
+            span: Span {
+                start: left + off(Edge::Left),
+                end: right + off(Edge::Right),
+            },
+            joins: (draw != Draw::Floating).then(|| Joins {
+                start: if s.part.is_some() { free() } else { left_meets },
+                end: if s.part.is_some() { free() } else { right_meets },
+                outer: Some(outer),
+            }),
+            radius: join_radius(draw, g),
+            height: Some(s.width),
+            length: s.part,
+            zone,
         }
     };
     let sidebars = Sidebars {
         right: sidebar(&cfg.sidebar_right, Edge::Right),
         left: sidebar(&cfg.sidebar_left, Edge::Left),
+        top: sheet(&cfg.sidebar_top, Edge::Top),
+        bottom: sheet(&cfg.sidebar_bottom, Edge::Bottom),
     };
 
     // The horizontal bars own the corners; a side bar runs between them (row 511): past a top/bottom bar that is not

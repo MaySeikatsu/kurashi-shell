@@ -68,12 +68,28 @@ fn defaults() -> OutputConfig {
             visibility: Visibility::Hidden,
             reserve: Reserve::Auto,
             draw: None,
+            part: None,
         },
         sidebar_left: SidebarConfig {
             width: 420,
             visibility: Visibility::Hidden,
             reserve: Reserve::Auto,
             draw: None,
+            part: None,
+        },
+        sidebar_top: SidebarConfig {
+            width: 45,
+            visibility: Visibility::Hidden,
+            reserve: Reserve::Auto,
+            draw: None,
+            part: Some(66),
+        },
+        sidebar_bottom: SidebarConfig {
+            width: 45,
+            visibility: Visibility::Hidden,
+            reserve: Reserve::Auto,
+            draw: None,
+            part: Some(66),
         },
         island_draw: None,
     }
@@ -259,7 +275,8 @@ fn bars_on_several_edges_each_hold_their_own() {
         l.sidebars.right.joins,
         Some(Joins {
             start: "bar:top".into(),
-            end: "bar:bottom".into()
+            end: "bar:bottom".into(),
+            outer: None
         })
     );
     // The left sidebar stands on the left bar.
@@ -382,7 +399,8 @@ fn sidebars_in_every_draw_mode() {
                     s.joins,
                     Some(Joins {
                         start: "bar:top".into(),
-                        end: "frame".into()
+                        end: "frame".into(),
+                        outer: None
                     })
                 );
                 assert_eq!(s.radius, if draw == Draw::Dynamic { 16 } else { 0 });
@@ -871,4 +889,64 @@ fn a_named_group_expands_to_its_tagged_members() {
             .any(|u| u.module.id == "mod:weather:weather"),
         "a member is placed"
     );
+}
+
+// --- K183: the top and bottom sidebars ---------------------------------------------------------------------------
+
+#[test]
+fn a_top_sidebar_stands_under_its_bar_and_meets_the_sides_across_the_whole_edge() {
+    let mut c = defaults();
+    c.frame.enabled = true;
+    c.sidebar_top.part = None;
+    let l = lay(&c, &[]);
+    let s = &l.sidebars.top;
+    // Under the docked top bar, from the band on the left to the band on the right.
+    assert_eq!(s.inset, c.bar_size);
+    assert_eq!((s.span.start, s.span.end), (8, 8));
+    let j = s.joins.as_ref().expect("joined");
+    assert_eq!((j.start.as_str(), j.end.as_str()), ("frame", "frame"));
+    assert_eq!(j.outer.as_deref(), Some("bar:top"));
+    assert_eq!((s.height, s.length, s.width), (Some(45), None, 0));
+    // The bottom one stands on the band (no bottom bar).
+    let b = &l.sidebars.bottom;
+    assert_eq!(b.inset, 8);
+    assert_eq!(b.joins.as_ref().and_then(|j| j.outer.as_deref()), Some("frame"));
+}
+
+#[test]
+fn a_part_of_the_edge_has_free_ends_and_a_floating_bar_frees_the_outer_side() {
+    let mut c = defaults();
+    c.edges[0].draw = Some(Draw::Floating);
+    let l = lay(&c, &[]);
+    let s = &l.sidebars.top;
+    let j = s.joins.as_ref().expect("joined");
+    assert_eq!((j.start.as_str(), j.end.as_str()), ("none", "none"));
+    assert_eq!(j.outer.as_deref(), Some("none"));
+    assert_eq!(s.length, Some(66));
+    // A gap off the floating bar.
+    let g = globals();
+    assert!(s.inset >= c.bar_size + g.gap);
+}
+
+#[test]
+fn a_pinned_top_sidebar_keeps_its_zone_through_the_edges_holder() {
+    use Reserve::*;
+    use Visibility::*;
+    for (vis, res, zone) in [
+        (Hidden, Auto, None),
+        (Always, Auto, Some("always")),
+        (Always, Off, None),
+        (Hover, Auto, None),
+        (Hover, On, Some("open")),
+        (EmptyDesktop, On, Some("open")),
+    ] {
+        let mut c = defaults();
+        c.sidebar_top.visibility = vis;
+        c.sidebar_top.reserve = res;
+        let l = lay(&c, &[]);
+        assert_eq!(l.sidebars.top.zone, zone, "{vis:?} {res:?}");
+        assert_eq!((l.sidebars.top.reserve, l.sidebars.top.reserve_open), (0, 0));
+        // The edge's own reserve is the bar's: the frontend adds the sidebar's share on top of it.
+        assert_eq!(l.edges.top.reserve, lay(&defaults(), &[]).edges.top.reserve);
+    }
 }

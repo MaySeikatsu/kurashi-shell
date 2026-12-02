@@ -24,6 +24,8 @@
 
 "sidebar.a11y.right" = "Right sidebar"
 "sidebar.a11y.left" = "Left sidebar"
+"sidebar.a11y.top" = "Top sidebar"
+"sidebar.a11y.bottom" = "Bottom sidebar"
 "sidebar.header.user" = "You"
 "sidebar.header.settings" = "Settings"
 "sidebar.header.failed" = "That did not work."
