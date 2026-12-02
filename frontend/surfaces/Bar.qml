@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../core"
@@ -740,7 +739,7 @@ Scope {
                                 paths: bg.ruleSegs.map(function (g) {
                                     return bar.vertical ? { points: [{ x: cx, y: g[0] }, { x: cx, y: g[1] }], closed: false }
                                                         : { points: [{ x: g[0], y: cy }, { x: g[1], y: cy }], closed: false }
-                                })
+                                }).concat(bg.tailArcs.map(function (a) { return { points: a.p, closed: false } }))
                             }
                         }
                         Repeater {
@@ -768,25 +767,21 @@ Scope {
                             for (var s = 0; s < sideOpen.length; s++) {
                                 var f = sideOpen[s].fillets
                                 if (!f) continue
-                                if (f.cFrom !== null && f.rFrom > 0.5 && sideOpen[s].from > 0.5) out.push(FG.tail(bar.edge, L, f.cFrom, f.rFrom, 1, ow))
-                                if (f.cTo !== null && f.rTo > 0.5 && sideOpen[s].to < ruleLen - 0.5) out.push(FG.tail(bar.edge, L, f.cTo, f.rTo, -1, ow))
+                                if (f.cFrom !== null && f.rFrom > 0.5 && sideOpen[s].from > 0.5)
+                                    out.push({ p: FG.tail(bar.edge, L, f.cFrom, f.rFrom, 1, ow), edge: bar.edge, L: L })
+                                if (f.cTo !== null && f.rTo > 0.5 && sideOpen[s].to < ruleLen - 0.5)
+                                    out.push({ p: FG.tail(bar.edge, L, f.cTo, f.rTo, -1, ow), edge: bar.edge, L: L })
                             }
                             return out
                         }
                         Repeater {
                             model: !rulePen.active ? bg.tailArcs : []
-                            Shape {
+                            TailArc {
                                 required property var modelData
-                                width: bg.width
-                                height: bg.height
-                                preferredRendererType: Shape.CurveRenderer
-                                ShapePath {
-                                    fillColor: "transparent"
-                                    strokeColor: Theme.frameOutlineColor
-                                    strokeWidth: Theme.frameOutlineW
-                                    capStyle: ShapePath.FlatCap
-                                    PathPolyline { path: modelData.map(function (p) { return Qt.point(p.x, p.y) }) }
-                                }
+                                arc: modelData
+                                areaW: bg.width
+                                areaH: bg.height
+                                lineW: Theme.frameOutlineW
                             }
                         }
                         // (the pieces going and coming, session 29: see `fadeOut`)

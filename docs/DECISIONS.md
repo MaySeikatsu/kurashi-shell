@@ -2234,7 +2234,10 @@ frame's radius centred at the rule's cut, which is the fillet's tail (≈ 10 px)
 arc beside the real one. The column now says where each fillet's circle is (SidebarGeom `fillets`: the centre along the edge
 and the radius at each end of its opening), and the frame's band and the bar (which drew no tail at all: a kink where its
 rule stopped) draw that tail on the fillet's own circle (`framegeom.js` `tail`, one routine for both). Openings without it
-(the dock, edge groups, cards) keep the old tail.
+(the dock, edge groups, cards) keep the old tail. Second look (the user: "the overlap on the edges … is still there a little.
+the curves should look as smooth as the normal frame curves"): the tail is drawn only on the rule's side of the line the
+column's own drawing starts at (`TailArc`, clipped), and the cut starts where the fillet starts — the rule no longer runs
+on under the tail (`ruleReach` for these openings): two strokes of the same curve had laid twice there.
 **Rejected.** Growing the edge holder's zone by the sheet's (as I301's `reserve_open`): every side holder mapped after it
 is placed below it — the frame's side bands vanished beside a pinned sheet across the whole edge (seen on nested niri).
 A reach in px: `height` is a share of the output since K165 (released); the frontend turns it into px.

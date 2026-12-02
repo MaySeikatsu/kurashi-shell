@@ -613,10 +613,14 @@ Scope {
                     // I296: cut as the column is drawn (`clipX1`, `clipY0/1`): while it slides its rect lies past the band it
                     // joins, and niri fills a blur region with the blurred wallpaper over the layers under it — the band
                     // showed the wallpaper while the column moved.
-                    readonly property real blurX1: Math.min(shX1, clipX1)
                     readonly property real blurY0: Math.max(y0, clipY0)
                     readonly property real blurY1: Math.min(y1, clipY1)
-                    readonly property rect blurRect: wrect(shX0, blurX1, blurY0, blurY1)
+                    // (session 38, the user: a sidebar "spawns with a different pattern" than at rest: the region stood at the
+                    // rest box while the column slid, so the column's edge showed unblurred and blur lay where it was not yet —
+                    // it moves with the slide now, as numbers (`off`), and is cut where the column is cut)
+                    readonly property real blurSX0: shX0 + col.off
+                    readonly property real blurSX1: Math.min(shX1 + col.off, clipX1)
+                    readonly property rect blurRect: wrect(blurSX0, Math.max(blurSX0, blurSX1), blurY0, blurY1)
                     readonly property bool blurs: Theme.blur && !win.flyouts && !win.formBlurOff
                     // The body's corners as they lie on screen (the canonical frame's turned: K183).
                     readonly property real cTL: sb.side === "left" ? shape.rTR : sb.side === "top" ? shape.rTR : shape.rTL
@@ -800,21 +804,22 @@ Scope {
                         // (A join with the frame's band opens the band's rule the same way: Frame.qml, FramePieces.)
                         // (the fillets at their rest size: a form grows the drawn ones over its last frames, and an
                         // opening that followed them had the bar redraw its rule on each of those frames, B90)
-                        // (and less each fillet's tail, `ruleReach`: the neighbour's rule runs on under the last pixels of
-                        // the fillet's line, which lie in the rule's own row where this window cannot draw)
+                        // (session 38: the cut starts where each fillet starts — its tail, the last pixels of its line that lie in
+                        // the rule's own row where this window cannot draw, is drawn there by the neighbour on the fillet's own
+                        // circle, from the `fillets` below; a rule that ran on under it, `ruleReach`, lay twice with it)
                         var nT = col.joinStart === "edge" ? 0 : col.aR, nB = col.joinEnd === "edge" ? 0 : col.aR
                         var nO = col.outerNeck ? col.aR : 0
                         if (col.joinStart === "bar:" + col.startEdge || col.joinStart === "frame") {
                             var fT = shape.restTi(nT)
-                            across(col.startEdge, shape.ruleReach(fT), fT)
+                            across(col.startEdge, fT, fT)
                         }
                         if (col.joinEnd === "bar:" + col.endEdge || col.joinEnd === "frame") {
                             var fB = shape.restBi(nB)
-                            across(col.endEdge, shape.ruleReach(fB), fB)
+                            across(col.endEdge, fB, fB)
                         }
                         if (col.sideBar || (win.openO && ShellLayout.bandOf(col.out, sb.side) > 0)) {
                             var fO0 = shape.restOt(nO), fO1 = shape.restOb(nO)
-                            out.push([sb.side, Math.round(oa + y0 - shape.ruleReach(fO0)), Math.round(oa + y1 + shape.ruleReach(fO1)),
+                            out.push([sb.side, Math.round(oa + y0 - fO0), Math.round(oa + y1 + fO1),
                                       fO0 > 0.5 ? Math.round(oa + y0 - fO0) : null, fO1 > 0.5 ? Math.round(oa + y1 + fO1) : null, fO0, fO1])
                         }
                         return JSON.stringify(out)

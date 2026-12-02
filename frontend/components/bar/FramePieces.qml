@@ -129,7 +129,7 @@ Item {
                 if (!ends[k][2] || ends[k][3] === null || ends[k][3] === undefined) continue
                 var a = fl ? ends[k][4] : Math.min(r, (o.to - o.from) / 2)
                 if (!(a > 0.5)) continue
-                out.push(FG.tail(o.edge, L, ends[k][3], a, ends[k][1], ow))
+                out.push({ p: FG.tail(o.edge, L, ends[k][3], a, ends[k][1], ow), edge: o.edge, L: L })
             }
         }
         return out
@@ -264,18 +264,12 @@ Item {
     }
     Repeater {
         model: fp.ow > 0 && !Theme.penOutline ? fp.tailArcs : []
-        Shape {
+        TailArc {
             required property var modelData
-            width: fp.width
-            height: fp.height
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: Theme.frameOutlineColor
-                strokeWidth: fp.ow
-                capStyle: ShapePath.FlatCap
-                PathPolyline { path: modelData.map(function (p) { return Qt.point(p.x, p.y) }) }
-            }
+            arc: modelData
+            areaW: fp.width
+            areaH: fp.height
+            lineW: fp.ow
         }
     }
     // The pen's lines. While a neighbour opens or closes, the rule's cut under it moves every frame for a moment: the pen
@@ -297,7 +291,7 @@ Item {
             l.push({ points: a.p.map(function (p) { return { x: p.x + dx - ox, y: p.y + dy - oy } }), closed: false })
         })
         fp.tailArcs.forEach(function (t) {
-            l.push({ points: t.map(function (p) { return { x: p.x - ox, y: p.y - oy } }), closed: false })
+            l.push({ points: t.p.map(function (p) { return { x: p.x - ox, y: p.y - oy } }), closed: false })
         })
         return l
     }

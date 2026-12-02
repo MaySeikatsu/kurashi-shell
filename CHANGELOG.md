@@ -71,6 +71,7 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   under a translucent look).
 - Sidebars meet the frame and the bars seamlessly: a top or bottom sidebar on a part of the edge turns into the frame's
   band with fillets at both ends, and no stray arc or kink shows where a sidebar's rounded join meets the outline.
+- A sidebar's blur moves with it as it slides, so it looks the same coming out as at rest.
 
 ## [0.7.0] — 2026-11-29
 
