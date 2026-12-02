@@ -17,6 +17,28 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-12-02 — session 38, part 3 (machine A): the top and bottom sidebars are the side sidebar turned (K183)
+**State.** `feat/s38` (0.8.0, PR #67 stacked on `feat/s37c`): `gate: passed on 73e649ea at 2026-12-02T12:40Z: check, no
+suites, hm-eval, nix build` plus the suites this change touches, all 0 (sidebar-sheet, sidebars, sidebar-panel, frame,
+bars, dock, card-edges, bar-hover, colour-blend, motion, stage, webdock test-sidebar). **The merge set was not run on this
+head**: twice the disk ran full mid-run (another project's release builds, `~/Projects/gamedev/siedler4-decomp/remake`,
+97 GB and growing, ate it with ours; the user's niri session logged ENOSPC) — run `just gate` before the merge, with free
+space checked first. Clones rs 745 / qml 1086 / sh 1536. 18G free on `/` at the end (target 54G).
+**Done.**
+- K183: `Sidebar.qml` serves top and bottom (`SidebarSheet.qml` gone): every visibility, the pin, kept space (its own
+  window holds the zone, after the side holders; remapped if one turns up later), draw modes, joins across the whole edge,
+  slide and motion forms, the grip (% per output). Layout `sidebars.top|bottom` (+ `joins.outer`, `height`, `length`,
+  `zone`), fixture and PROTOCOL updated; schema `sidebar.<edge>.mode|pinned|reserve|draw`, `visibility` the shared enum.
+- Hover-opened cards away from their module wait 1.5 s for the pointer (`Peeks.hoverReachMs`, docs/ux/bar-hover.md).
+- Fixed: ColorFade crashed the shell on a window hidden mid-fade (main too: unpin + style change); the frame's corner fill
+  under a joined column (FramePieces `shownFillets`).
+- `window_rect`/`close_window` moved into test-lib (test-frame, test-bars, test-sidebar-sheet).
+- Note: the user's home-manager git config no longer sets user.name/email (since 1 Dec); commits used
+  `git -c user.name=MaySeikatsu -c user.email=mayseikatsu@proton.me`.
+**Next steps.** 1. `just gate` (merge set) on `feat/s38` once the disk has room; update PR #67's gate line. 2. The user's
+live check of K183 and the hover reach. 3. I692 (pinned sheet beside a pinned side column), I693 (cards over a pinned top
+sheet), then part 2's list.
+
 ## 2026-11-30 — session 38, part 2 (machine A): the user's live findings on 0.7.0 — time family redone, per-mod widgets, automations everywhere
 **State.** `main` = 0.5.0; PR #65 (`feat/s37`, 0.6.0) and PR #66 (`feat/s37c`, 0.7.0) open. **`feat/s38`** (0.8.0) is
 stacked on `feat/s37c`: `gate: passed on 51ce073f at 2026-11-30T18:14Z: check, suites (merge set, the 17:51Z run: 1 known failing as on main; test-handwriting flaked, passed alone on rerun — B165), hm-eval, nix build`. Clones rs 745 / qml 1086 / sh 1538. 141G free on `/`. The user switches with
