@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../core"
@@ -754,6 +755,38 @@ Scope {
                                 y: bar.vertical ? modelData[0] : (bar.edge === "top" ? bg.height - height : 0)
                                 width: bar.vertical ? Theme.frameOutlineW : Math.max(0, modelData[1] - modelData[0])
                                 height: bar.vertical ? Math.max(0, modelData[1] - modelData[0]) : Theme.frameOutlineW
+                            }
+                        }
+                        // Session 38 (the user: "the contact angles also look really bad … weird bits sticking over"): where a
+                        // column joins this bar with a fillet, the fillet's line runs on into the rule's row, which only this
+                        // window can draw — its tail on the fillet's own circle (SidebarGeom's `fillets`), as the frame's band
+                        // draws it (FramePieces), so the rule turns into the column's outline without a kink.
+                        readonly property var tailArcs: {
+                            var out = [], ow = Theme.frameOutlineW
+                            if (bar.drawFloating || !Theme.frameOutline || ow <= 0 || win.bandShows) return out
+                            var L = bar.edge === "top" ? bg.height : bar.edge === "bottom" ? 0 : bar.edge === "left" ? bg.width : 0
+                            for (var s = 0; s < sideOpen.length; s++) {
+                                var f = sideOpen[s].fillets
+                                if (!f) continue
+                                if (f.cFrom !== null && f.rFrom > 0.5 && sideOpen[s].from > 0.5) out.push(FG.tail(bar.edge, L, f.cFrom, f.rFrom, 1, ow))
+                                if (f.cTo !== null && f.rTo > 0.5 && sideOpen[s].to < ruleLen - 0.5) out.push(FG.tail(bar.edge, L, f.cTo, f.rTo, -1, ow))
+                            }
+                            return out
+                        }
+                        Repeater {
+                            model: !rulePen.active ? bg.tailArcs : []
+                            Shape {
+                                required property var modelData
+                                width: bg.width
+                                height: bg.height
+                                preferredRendererType: Shape.CurveRenderer
+                                ShapePath {
+                                    fillColor: "transparent"
+                                    strokeColor: Theme.frameOutlineColor
+                                    strokeWidth: Theme.frameOutlineW
+                                    capStyle: ShapePath.FlatCap
+                                    PathPolyline { path: modelData.map(function (p) { return Qt.point(p.x, p.y) }) }
+                                }
                             }
                         }
                         // (the pieces going and coming, session 29: see `fadeOut`)

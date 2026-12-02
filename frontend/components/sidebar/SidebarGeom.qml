@@ -31,13 +31,17 @@ Singleton {
         var s = (ShellLayout.of(output).sidebars || {})[edge]
         return s ? Math.max(0, Math.round(s.reserve_open || 0)) : 0
     }
-    function set(output, side, edge, from, to) {
+    // `fillets` (optional, session 38): where the neighbour's fillets are — `cFrom` / `cTo`, the centre along the edge of the
+    // fillet at the opening's `from` / `to` end (null: none there), `rFrom` / `rTo` their radii — so the rule's owner turns
+    // each fillet's tail on its own circle (FramePieces `tailArcs`). Without it, a fillet of the frame's radius at the cut.
+    function set(output, side, edge, from, to, fillets) {
         if (output === "" || side === "" || edge === "") return
         var k = side + "/" + edge, o = (openings[output] || {})[k]
-        if (o && o.from === from && o.to === to) return
+        var f = fillets || null
+        if (o && o.from === from && o.to === to && JSON.stringify(o.fillets || null) === JSON.stringify(f)) return
         var n = Object.assign({}, openings)
         n[output] = Object.assign({}, openings[output] || {})
-        n[output][k] = { side: side, edge: edge, from: from, to: to }
+        n[output][k] = { side: side, edge: edge, from: from, to: to, fillets: f }
         openings = n
     }
     // I435: the boxes of the cards standing on this output's bars while the look is translucent (CardJoin), output px: the
@@ -81,7 +85,10 @@ Singleton {
     // `band + gap` in from the output's ends (its `start`), a docked one at 0, where the two agree. [{ side, from, to }].
     function openingsIn(output, edge, start) {
         return openingsOf(output).filter(function (o) { return o.edge === edge }).map(function (o) {
-            return { side: o.side, from: o.from - start, to: o.to - start }
+            var f = o.fillets || null
+            return { side: o.side, from: o.from - start, to: o.to - start, fillets: !f ? null : {
+                cFrom: f.cFrom === null || f.cFrom === undefined ? null : f.cFrom - start,
+                cTo: f.cTo === null || f.cTo === undefined ? null : f.cTo - start, rFrom: f.rFrom, rTo: f.rTo } }
         })
     }
 }

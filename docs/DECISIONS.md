@@ -2225,6 +2225,16 @@ the windows of its edge were placed before it and their origins must not count i
 here): a hidden window takes no fade and lets its layer go as it hides. The frame's corner fill lay under a column that
 covers its corner (a darker quarter under a translucent look): it goes where the column's opening reaches the corner, as
 the corner's arc already did.
+**Joins (amended, same session; the user with four screenshots: "that merge is still wrong on part of the edge, centered
+… the contact angles also look really bad, even on the vertical sidebars … weird bits sticking over").** A centred part
+meeting the frame's band (no bar on its edge) had no fillets at its ends: its outline ran straight up into the band's rule.
+Its outer side's ends now turn into the band as into a bar (`outerNeck`). And every joined fillet's tail — the part of its
+line that lies in the neighbour's rule row, which only the neighbour can draw — was drawn by the frame on a circle of the
+frame's radius centred at the rule's cut, which is the fillet's tail (≈ 10 px) away from the fillet's own centre: a second
+arc beside the real one. The column now says where each fillet's circle is (SidebarGeom `fillets`: the centre along the edge
+and the radius at each end of its opening), and the frame's band and the bar (which drew no tail at all: a kink where its
+rule stopped) draw that tail on the fillet's own circle (`framegeom.js` `tail`, one routine for both). Openings without it
+(the dock, edge groups, cards) keep the old tail.
 **Rejected.** Growing the edge holder's zone by the sheet's (as I301's `reserve_open`): every side holder mapped after it
 is placed below it — the frame's side bands vanished beside a pinned sheet across the whole edge (seen on nested niri).
 A reach in px: `height` is a share of the output since K165 (released); the frontend turns it into px.

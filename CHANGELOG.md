@@ -69,6 +69,8 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 - The shell no longer crashes when a sidebar is unpinned in the same change as the look's colours (the colour fade).
 - A column joined to the frame across its corner no longer shows the frame's corner fill through it (a darker quarter
   under a translucent look).
+- Sidebars meet the frame and the bars seamlessly: a top or bottom sidebar on a part of the edge turns into the frame's
+  band with fillets at both ends, and no stray arc or kink shows where a sidebar's rounded join meets the outline.
 
 ## [0.7.0] — 2026-11-29
 

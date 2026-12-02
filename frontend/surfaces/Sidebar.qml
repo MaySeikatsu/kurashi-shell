@@ -147,6 +147,10 @@ Scope {
             readonly property string joinOuter: sb.horiz ? (!floating && sl.joins ? free(sl.joins.outer) : "") : (floating ? "" : "edge")
             readonly property bool sideBar: sb.horiz ? joinOuter.indexOf("bar:") === 0
                 : !floating && sideEdge.bar === true && sideEdge.draw !== "floating"
+            // Fillets where the outer side meets its neighbour (they need a free end along it to show): a side column's at a
+            // docked bar on its side; a top or bottom sidebar's at its bar or the frame's band — a centred part's ends turn
+            // into the band as into a bar (session 38, the user: "that merge is still wrong on part of the edge, centered").
+            readonly property bool outerNeck: sb.horiz ? (joinOuter === "frame" || joinOuter.indexOf("bar:") === 0) : sideBar
             // (a top or bottom sidebar is never its edge's holder in the layout: its zone rides on the holder's, K183)
             readonly property bool holder: !sb.horiz && sideEdge.holder === "sidebar"
             readonly property int reserve: holder ? sb.num(sideEdge.reserve, 0) : 0
@@ -781,9 +785,17 @@ Scope {
                         var ox = sb.horiz ? origin.y : (sb.side === "left" ? 0 : col.sw - width)
                         var oa = sb.horiz ? origin.x : offTop
                         var out = []
-                        function across(edge, f) {
-                            var a = ox + realX(rx0 - f, rx1)
-                            out.push([edge, Math.round(a), Math.round(a + col.colW + f)])
+                        // (session 38, the user: "the contact angles also look really bad … weird bits sticking over"): each
+                        // opening also says where its fillets' circles are — the centre along the edge and the radius, at
+                        // its `from` end and at its `to` end (null: no fillet there) — so the neighbour turns the fillet's
+                        // tail in its rule's row on the fillet's own circle, not on one centred at the cut)
+                        function at(xc) { return ox + realX(xc, xc) }
+                        function across(edge, reach, f) {
+                            var a = ox + realX(rx0 - reach, rx1)
+                            // (the inner side's fillet: the `from` end unless the frame is mirrored onto the window)
+                            var c = f > 0.5 ? Math.round(at(rx0 - f)) : null
+                            out.push([edge, Math.round(a), Math.round(a + col.colW + reach),
+                                      sb.mirror ? null : c, sb.mirror ? c : null, sb.mirror ? 0 : f, sb.mirror ? f : 0])
                         }
                         // (A join with the frame's band opens the band's rule the same way: Frame.qml, FramePieces.)
                         // (the fillets at their rest size: a form grows the drawn ones over its last frames, and an
@@ -791,18 +803,28 @@ Scope {
                         // (and less each fillet's tail, `ruleReach`: the neighbour's rule runs on under the last pixels of
                         // the fillet's line, which lie in the rule's own row where this window cannot draw)
                         var nT = col.joinStart === "edge" ? 0 : col.aR, nB = col.joinEnd === "edge" ? 0 : col.aR
-                        var nO = col.sideBar ? col.aR : 0
-                        if (col.joinStart === "bar:" + col.startEdge || col.joinStart === "frame") across(col.startEdge, shape.ruleReach(shape.restTi(nT)))
-                        if (col.joinEnd === "bar:" + col.endEdge || col.joinEnd === "frame") across(col.endEdge, shape.ruleReach(shape.restBi(nB)))
-                        if (col.sideBar || (win.openO && ShellLayout.bandOf(col.out, sb.side) > 0))
-                            out.push([sb.side, Math.round(oa + y0 - shape.ruleReach(shape.restOt(nO))),
-                                      Math.round(oa + y1 + shape.ruleReach(shape.restOb(nO)))])
+                        var nO = col.outerNeck ? col.aR : 0
+                        if (col.joinStart === "bar:" + col.startEdge || col.joinStart === "frame") {
+                            var fT = shape.restTi(nT)
+                            across(col.startEdge, shape.ruleReach(fT), fT)
+                        }
+                        if (col.joinEnd === "bar:" + col.endEdge || col.joinEnd === "frame") {
+                            var fB = shape.restBi(nB)
+                            across(col.endEdge, shape.ruleReach(fB), fB)
+                        }
+                        if (col.sideBar || (win.openO && ShellLayout.bandOf(col.out, sb.side) > 0)) {
+                            var fO0 = shape.restOt(nO), fO1 = shape.restOb(nO)
+                            out.push([sb.side, Math.round(oa + y0 - shape.ruleReach(fO0)), Math.round(oa + y1 + shape.ruleReach(fO1)),
+                                      fO0 > 0.5 ? Math.round(oa + y0 - fO0) : null, fO1 > 0.5 ? Math.round(oa + y1 + fO1) : null, fO0, fO1])
+                        }
                         return JSON.stringify(out)
                     }
                     onOpeningsKeyChanged: {
                         SidebarGeom.clear(outName, sb.side)
                         var list = openingsKey !== "" ? JSON.parse(openingsKey) : []
-                        for (var i = 0; i < list.length; i++) SidebarGeom.set(outName, sb.side, list[i][0], list[i][1], list[i][2])
+                        for (var i = 0; i < list.length; i++)
+                            SidebarGeom.set(outName, sb.side, list[i][0], list[i][1], list[i][2],
+                                            { cFrom: list[i][3], cTo: list[i][4], rFrom: list[i][5], rTo: list[i][6] })
                         if (sb.geometryLog) console.log("sidebar-opening " + sb.side + " " + (list.length > 0
                             ? list.map(function (o) { return o[0] + ":" + o[1] + "," + o[2] }).join(" ") : "none"))
                     }
@@ -979,7 +1001,7 @@ Scope {
                                     // layout's radius (0 = connected, a straight join).
                                     neckT: col.joinStart === "edge" ? 0 : col.aR * sbHost.sheetFillets
                                     neckB: col.joinEnd === "edge" ? 0 : col.aR * sbHost.sheetFillets
-                                    neckO: col.sideBar ? col.aR * sbHost.sheetFillets : 0
+                                    neckO: col.outerNeck ? col.aR * sbHost.sheetFillets : 0
                                     squareOuter: !col.floating
                                     // K74: a joined column's free corners are corners of the window cut into the sheet: the
                                     // layout's one radius, as its fillets (0 = connected, straight)

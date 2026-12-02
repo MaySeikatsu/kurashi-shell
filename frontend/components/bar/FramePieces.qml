@@ -3,6 +3,7 @@ import QtQuick.Shapes
 import "../../core"
 import ".."
 import "../../core/corner.js" as Corner
+import "framegeom.js" as FG
 
 // The drawn part of one frame strip (K71, docs/ux/frame.md): its band fills (in the bar's material, K59), the inner fillets,
 // the rule (line chrome: rectangles and arcs, or the pen's line, K62) and the screen's rounded outer corners over it. Laid
@@ -119,18 +120,16 @@ Item {
                 r0 = s0; r1 = s1
             }
             if (isNaN(L)) continue
-            var nx = o.edge === "left" ? 1 : o.edge === "right" ? -1 : 0, ny = o.edge === "top" ? 1 : o.edge === "bottom" ? -1 : 0
-            var a = Math.min(r, (o.to - o.from) / 2), rho = a + ow / 2
-            var ends = [[o.from, 1, o.from > r0 + 0.5], [o.to, -1, o.to < r1 - 0.5]]
+            // (an opening that says where its fillets are — SidebarGeom `fillets`: the tail on each fillet's own circle, none
+            // at an end without one; else a fillet of this frame's radius centred at the cut)
+            var fl = o.fillets || null
+            var ends = [[o.from, 1, o.from > r0 + 0.5, fl ? fl.cFrom : o.from, fl ? fl.rFrom : NaN],
+                        [o.to, -1, o.to < r1 - 0.5, fl ? fl.cTo : o.to, fl ? fl.rTo : NaN]]
             for (var k = 0; k < 2; k++) {
-                if (!ends[k][2]) continue
-                var at = ends[k][0], sg = ends[k][1], pts = []
-                var cx = (side ? L : at) + nx * a, cy = (side ? at : L) + ny * a
-                for (var q = 0; q <= 8; q++) {
-                    var th = Math.PI / 4 * q / 8, c = Math.cos(th), sn = Math.sin(th) * sg
-                    pts.push({ x: cx + rho * (-nx * c + (side ? 0 : sn)), y: cy + rho * (-ny * c + (side ? sn : 0)) })
-                }
-                out.push(pts)
+                if (!ends[k][2] || ends[k][3] === null || ends[k][3] === undefined) continue
+                var a = fl ? ends[k][4] : Math.min(r, (o.to - o.from) / 2)
+                if (!(a > 0.5)) continue
+                out.push(FG.tail(o.edge, L, ends[k][3], a, ends[k][1], ow))
             }
         }
         return out

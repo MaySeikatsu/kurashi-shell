@@ -33,8 +33,6 @@ space checked first. Clones rs 745 / qml 1086 / sh 1536. 18G free on `/` at the 
 - Fixed: ColorFade crashed the shell on a window hidden mid-fade (main too: unpin + style change); the frame's corner fill
   under a joined column (FramePieces `shownFillets`).
 - `window_rect`/`close_window` moved into test-lib (test-frame, test-bars, test-sidebar-sheet).
-- Note: the user's home-manager git config no longer sets user.name/email (since 1 Dec); commits used
-  `git -c user.name=MaySeikatsu -c user.email=mayseikatsu@proton.me`.
 **Next steps.** 1. `just gate` (merge set) on `feat/s38` once the disk has room; update PR #67's gate line. 2. The user's
 live check of K183 and the hover reach. 3. I692 (pinned sheet beside a pinned side column), I693 (cards over a pinned top
 sheet), then part 2's list.

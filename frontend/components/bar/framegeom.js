@@ -183,3 +183,20 @@ function shadowOwn(g, room) {
         right: Qt.rect(Math.floor(W / 2), t, W - Math.floor(W / 2), Math.max(0, b - t))
     }
 }
+
+// The tail of a neighbour's fillet in a rule's row (I302; session 38: the bar's too): the fillet's circle — centre `a`
+// inside the rule's line `L` on edge `edge` ("top": the line is the rule's lower side, the circle below it …), at `at`
+// along the edge, radius `a` to the line's middle plus half the rule `ow` — from where it touches the rule's row to 45°,
+// turning toward the opening (`sg` +1 from its `from` end, -1 from its `to` end). Points in the rule owner's frame.
+function tail(edge, L, at, a, sg, ow) {
+    var side = edge === "left" || edge === "right"
+    var nx = edge === "left" ? 1 : edge === "right" ? -1 : 0, ny = edge === "top" ? 1 : edge === "bottom" ? -1 : 0
+    var rho = a + ow / 2, pts = []
+    var cx = (side ? L : at) + nx * a, cy = (side ? at : L) + ny * a
+    for (var q = 0; q <= 8; q++) {
+        var th = Math.PI / 4 * q / 8, c = Math.cos(th), sn = Math.sin(th) * sg
+        pts.push({ x: cx + rho * (-nx * c + (side ? 0 : sn)), y: cy + rho * (-ny * c + (side ? sn : 0)) })
+    }
+    return pts
+}
+
