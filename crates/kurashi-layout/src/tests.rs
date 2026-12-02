@@ -910,7 +910,10 @@ fn a_top_sidebar_stands_under_its_bar_and_meets_the_sides_across_the_whole_edge(
     // The bottom one stands on the band (no bottom bar).
     let b = &l.sidebars.bottom;
     assert_eq!(b.inset, 8);
-    assert_eq!(b.joins.as_ref().and_then(|j| j.outer.as_deref()), Some("frame"));
+    assert_eq!(
+        b.joins.as_ref().and_then(|j| j.outer.as_deref()),
+        Some("frame")
+    );
 }
 
 #[test]
@@ -945,7 +948,10 @@ fn a_pinned_top_sidebar_keeps_its_zone_through_the_edges_holder() {
         c.sidebar_top.reserve = res;
         let l = lay(&c, &[]);
         assert_eq!(l.sidebars.top.zone, zone, "{vis:?} {res:?}");
-        assert_eq!((l.sidebars.top.reserve, l.sidebars.top.reserve_open), (0, 0));
+        assert_eq!(
+            (l.sidebars.top.reserve, l.sidebars.top.reserve_open),
+            (0, 0)
+        );
         // The edge's own reserve is the bar's: the frontend adds the sidebar's share on top of it.
         assert_eq!(l.edges.top.reserve, lay(&defaults(), &[]).edges.top.reserve);
     }

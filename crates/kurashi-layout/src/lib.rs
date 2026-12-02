@@ -882,7 +882,11 @@ pub fn output(g: &Globals, mods: &[ModWidgets], cfg: &OutputConfig) -> OutputLay
             },
             joins: (draw != Draw::Floating).then(|| Joins {
                 start: if s.part.is_some() { free() } else { left_meets },
-                end: if s.part.is_some() { free() } else { right_meets },
+                end: if s.part.is_some() {
+                    free()
+                } else {
+                    right_meets
+                },
                 outer: Some(outer),
             }),
             radius: join_radius(draw, g),

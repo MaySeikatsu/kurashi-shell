@@ -3312,8 +3312,18 @@ macro_rules! sidebar_edge {
         }
     };
 }
-sidebar_edge!(SidebarTop, "top_sidebar", "sidebar_top", "sidebar.top.visibility != hidden");
-sidebar_edge!(SidebarBottom, "bottom_sidebar", "sidebar_bottom", "sidebar.bottom.visibility != hidden");
+sidebar_edge!(
+    SidebarTop,
+    "top_sidebar",
+    "sidebar_top",
+    "sidebar.top.visibility != hidden"
+);
+sidebar_edge!(
+    SidebarBottom,
+    "bottom_sidebar",
+    "sidebar_bottom",
+    "sidebar.bottom.visibility != hidden"
+);
 
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 #[kurashi(page = "sidebar", section = "sidebar")]
