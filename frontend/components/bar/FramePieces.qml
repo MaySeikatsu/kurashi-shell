@@ -3,6 +3,7 @@ import QtQuick.Shapes
 import "../../core"
 import ".."
 import "../../core/corner.js" as Corner
+import "framegeom.js" as FG
 
 // The drawn part of one frame strip (K71, docs/ux/frame.md): its band fills (in the bar's material, K59), the inner fillets,
 // the rule (line chrome: rectangles and arcs, or the pen's line, K62) and the screen's rounded outer corners over it. Laid
@@ -74,6 +75,16 @@ Item {
             x0 = Math.min(x0, a.p[i].x + dx); x1 = Math.max(x1, a.p[i].x + dx)
             y0 = Math.min(y0, a.p[i].y + dy); y1 = Math.max(y1, a.p[i].y + dy)
         }
+        return coveredBox(a.c, x0, x1, y0, y1)
+    }
+    // Session 38 (K183): and so is the corner's fill — the neighbour fills that corner itself, and over a translucent
+    // look the two fills lay twice there (a darker quarter under a top sidebar across the whole edge).
+    readonly property var shownFillets: fillets.filter(function (f) {
+        var x = gx(f), y = gy(f)
+        return !(f.c && coveredBox(f.c, x, x + r, y, y + r))
+    })
+    function coveredBox(c, x0, x1, y0, y1) {
+        var a = { c: c }
         for (var j = 0; j < openings.length; j++) {
             var o = openings[j], e = o.edge
             if (e === "top" && a.c.charAt(0) === "t" || e === "bottom" && a.c.charAt(0) === "b") {
@@ -109,18 +120,16 @@ Item {
                 r0 = s0; r1 = s1
             }
             if (isNaN(L)) continue
-            var nx = o.edge === "left" ? 1 : o.edge === "right" ? -1 : 0, ny = o.edge === "top" ? 1 : o.edge === "bottom" ? -1 : 0
-            var a = Math.min(r, (o.to - o.from) / 2), rho = a + ow / 2
-            var ends = [[o.from, 1, o.from > r0 + 0.5], [o.to, -1, o.to < r1 - 0.5]]
+            // (an opening that says where its fillets are — SidebarGeom `fillets`: the tail on each fillet's own circle, none
+            // at an end without one; else a fillet of this frame's radius centred at the cut)
+            var fl = o.fillets || null
+            var ends = [[o.from, 1, o.from > r0 + 0.5, fl ? fl.cFrom : o.from, fl ? fl.rFrom : NaN],
+                        [o.to, -1, o.to < r1 - 0.5, fl ? fl.cTo : o.to, fl ? fl.rTo : NaN]]
             for (var k = 0; k < 2; k++) {
-                if (!ends[k][2]) continue
-                var at = ends[k][0], sg = ends[k][1], pts = []
-                var cx = (side ? L : at) + nx * a, cy = (side ? at : L) + ny * a
-                for (var q = 0; q <= 8; q++) {
-                    var th = Math.PI / 4 * q / 8, c = Math.cos(th), sn = Math.sin(th) * sg
-                    pts.push({ x: cx + rho * (-nx * c + (side ? 0 : sn)), y: cy + rho * (-ny * c + (side ? sn : 0)) })
-                }
-                out.push(pts)
+                if (!ends[k][2] || ends[k][3] === null || ends[k][3] === undefined) continue
+                var a = fl ? ends[k][4] : Math.min(r, (o.to - o.from) / 2)
+                if (!(a > 0.5)) continue
+                out.push({ p: FG.tail(o.edge, L, ends[k][3], a, ends[k][1], ow), edge: o.edge, L: L })
             }
         }
         return out
@@ -211,7 +220,7 @@ Item {
         }
     }
     Repeater {
-        model: fp.drawSheet ? fp.fillets : []
+        model: fp.drawSheet ? fp.shownFillets : []
         Fillet {
             required property var modelData
             r: fp.r
@@ -255,18 +264,12 @@ Item {
     }
     Repeater {
         model: fp.ow > 0 && !Theme.penOutline ? fp.tailArcs : []
-        Shape {
+        TailArc {
             required property var modelData
-            width: fp.width
-            height: fp.height
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: Theme.frameOutlineColor
-                strokeWidth: fp.ow
-                capStyle: ShapePath.FlatCap
-                PathPolyline { path: modelData.map(function (p) { return Qt.point(p.x, p.y) }) }
-            }
+            arc: modelData
+            areaW: fp.width
+            areaH: fp.height
+            lineW: fp.ow
         }
     }
     // The pen's lines. While a neighbour opens or closes, the rule's cut under it moves every frame for a moment: the pen
@@ -288,7 +291,7 @@ Item {
             l.push({ points: a.p.map(function (p) { return { x: p.x + dx - ox, y: p.y + dy - oy } }), closed: false })
         })
         fp.tailArcs.forEach(function (t) {
-            l.push({ points: t.map(function (p) { return { x: p.x - ox, y: p.y - oy } }), closed: false })
+            l.push({ points: t.p.map(function (p) { return { x: p.x - ox, y: p.y - oy } }), closed: false })
         })
         return l
     }

@@ -58,7 +58,9 @@ pub enum Cost {
 
 /// Capabilities are declared and shown in Settings; unknown ones are an error, not ignored. A
 /// program a mod runs is declared as `exec:<binary>` (its name, not a path; see [`capability_known`]).
-/// `fs:read` reads system files for the figures, `proc:signal` signals a process of the user (I28).
+/// `fs:read` reads system files for the figures, `proc:signal` signals a process of the user (I28). `automate` (K175)
+/// reaches the documents and actions the user's own rules name, under the daemon's reach policy
+/// ([`crate::contract::reach_class`]); Settings asks before the first enable.
 pub const KNOWN_CAPABILITIES: &[&str] = &[
     "dbus:session",
     "dbus:system",
@@ -70,6 +72,7 @@ pub const KNOWN_CAPABILITIES: &[&str] = &[
     "proc:signal",
     "exec",
     "secrets",
+    "automate",
 ];
 
 /// Whether `c` is a capability this daemon knows: one of [`KNOWN_CAPABILITIES`], or `exec:<binary>`
@@ -117,6 +120,12 @@ pub enum Provide {
     Desk(String),
     /// A place the mod knows, for the shell's `svc.location` (W92, `ModCtx::location`).
     Location(String),
+    /// State of the mod's own that a saved profile carries (K167, `ModCtx::profile`).
+    Profile(String),
+    /// W103: what the shell's frame and bars show of the mod (`ModCtx::ambient`, `svc.ambient`).
+    Ambient(String),
+    /// W103: a do-not-disturb hold (`ModCtx::quiet`, `svc.notifications` `held_by`).
+    Quiet(String),
     I18n,
 }
 
@@ -162,6 +171,9 @@ impl Provide {
             "surface" => Self::Surface(id),
             "desk" => Self::Desk(id),
             "location" => Self::Location(id),
+            "profile" => Self::Profile(id),
+            "ambient" => Self::Ambient(id),
+            "quiet" => Self::Quiet(id),
             _ => return Err("provide_unknown_kind"),
         })
     }
@@ -186,6 +198,9 @@ impl Provide {
             | (Self::Job(_), Self::Job(_))
             | (Self::Host(_), Self::Host(_))
             | (Self::Location(_), Self::Location(_))
+            | (Self::Profile(_), Self::Profile(_))
+            | (Self::Ambient(_), Self::Ambient(_))
+            | (Self::Quiet(_), Self::Quiet(_))
             | (Self::I18n, Self::I18n)
             | (Self::Launcher(_), Self::Launcher(_)) => false,
             _ => self == other,
@@ -212,6 +227,9 @@ impl fmt::Display for Provide {
             Self::Surface(i) => write!(f, "surface:{i}"),
             Self::Desk(i) => write!(f, "desk:{i}"),
             Self::Location(i) => write!(f, "location:{i}"),
+            Self::Profile(i) => write!(f, "profile:{i}"),
+            Self::Ambient(i) => write!(f, "ambient:{i}"),
+            Self::Quiet(i) => write!(f, "quiet:{i}"),
             Self::I18n => write!(f, "i18n"),
         }
     }
@@ -280,6 +298,10 @@ pub struct Manifest {
     /// Material Symbols name (K154): the mod's Settings page, its Mods row, its launcher and menu rows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// Work in progress (K170): it runs, but a part is not finished or not checked yet; the Mods page and the mod's
+    /// Settings page say so, and its description says what.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preview: bool,
     /// What it uses, the points it opens, its declared actions, its menu rows, the variants it skips (K154).
     #[serde(flatten)]
     pub contract: crate::contract::Contract,
@@ -322,6 +344,20 @@ pub struct HostProgram {
 }
 
 impl Manifest {
+    /// The provides a mod's `ModCtx` is handed: the manifest's, and for each `[[host]]` (K155) its `host:<name>`, with
+    /// the job `host-<name>` that keeps a program started with the mod running. The daemon's enable and the mods'
+    /// behaviour tests (`kurashi-testkit`) build it here.
+    pub fn ctx_provides(&self) -> Vec<String> {
+        let mut provides: Vec<String> = self.provides.iter().map(ToString::to_string).collect();
+        for h in &self.hosts {
+            provides.push(format!("host:{}", h.name));
+            if h.start == HostStart::Enabled {
+                provides.push(format!("job:host-{}", h.name));
+            }
+        }
+        provides
+    }
+
     /// Config key for one of this mod's settings: `mods.<id>.<key>` (K22).
     pub fn config_key(&self, key: &str) -> String {
         format!("mods.{}.{key}", self.id)
@@ -352,6 +388,8 @@ struct Raw {
     #[serde(default = "default_cost")]
     cost: String,
     icon: Option<String>,
+    #[serde(default)]
+    preview: bool,
     #[serde(default)]
     uses: Vec<String>,
     #[serde(default)]
@@ -408,6 +446,8 @@ struct RawSetting {
     fields: Vec<RawField>,
     unique: Option<String>,
     item_label: Option<String>,
+    /// A records setting's own editor: an action of the mod (`<id>.<verb>`) that opens it.
+    editor: Option<String>,
     /// The launcher provider (`launcher:<name>`) whose prefix this string setting holds (K162).
     launcher: Option<String>,
     /// Shown only in Settings' Advanced view (K166).
@@ -495,6 +535,7 @@ fn records_options_on_other_type(i: usize, s: &RawSetting, errs: &mut Vec<Valida
     for (name, given) in [
         ("unique", s.unique.is_some()),
         ("item_label", s.item_label.is_some()),
+        ("editor", s.editor.is_some()),
     ] {
         if given {
             fail(errs, "setting_option_not_records", at(name), &s.ty);
@@ -691,6 +732,12 @@ fn records_setting(
             None
         }
     };
+    // The editor is an action (`<mod>.<verb>`), and names its row by the unique field.
+    if let Some(e) = &s.editor
+        && (!e.contains('.') || e.starts_with('.') || e.ends_with('.') || unique.is_none())
+    {
+        fail(errs, "setting_editor_invalid", at("editor"), e.as_str());
+    }
     if errs.len() != before {
         // The declaration is wrong; checking the default against it would only repeat the trouble.
         return None;
@@ -699,6 +746,7 @@ fn records_setting(
         fields,
         unique,
         item_label,
+        editor: s.editor.clone(),
     };
     let items = match &s.default {
         toml::Value::Array(items) => items,
@@ -1035,6 +1083,24 @@ pub fn parse(
         }
     }
 
+    // K175: a host program's scope is its `uses`; reaching what the user's rules name is for linked code only (for now).
+    if !raw.hosts.is_empty()
+        && raw
+            .capabilities
+            .iter()
+            .any(|c| c == crate::contract::AUTOMATE)
+    {
+        let i = raw
+            .capabilities
+            .iter()
+            .position(|c| c == crate::contract::AUTOMATE)
+            .unwrap_or(0);
+        errs.push(ValidationError::new(
+            "automate_host",
+            format!("capabilities[{i}]"),
+            crate::contract::AUTOMATE,
+        ));
+    }
     // K155 (W93): the mod's own programs.
     let mut hosts: Vec<HostProgram> = Vec::new();
     for (i, h) in raw.hosts.iter().enumerate() {
@@ -1110,6 +1176,7 @@ pub fn parse(
             capabilities: raw.capabilities,
             cost,
             icon: raw.icon,
+            preview: raw.preview,
             contract,
             settings,
             records: record_specs,
@@ -1325,6 +1392,12 @@ mod tests {
         let t = "id = \"demo\"\nname = \"Demo\"\nversion = \"0.1.0\"\ntier = \"native\"\n\
                  kurashi = \">=0.0.1\"\ncapabilities = [\"fs:read\", \"exec:/bin/sh\"]\n";
         assert_eq!(codes(t), ["capability_unknown"]);
+        // K175: `automate` is known, and not for a host program.
+        assert!(capability_known("automate"));
+        let host = "id = \"demo\"\nname = \"Demo\"\nversion = \"0.1.0\"\ntier = \"native\"\n\
+                    kurashi = \">=0.0.1\"\ncapabilities = [\"automate\"]\n\
+                    [[host]]\nname = \"main\"\nexec = \"demo-host\"\n";
+        assert_eq!(codes(host), ["automate_host"]);
     }
 
     #[test]

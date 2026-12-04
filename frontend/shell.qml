@@ -219,8 +219,8 @@ ShellRoot {
     Sidebar { side: "right"; focusedScreen: root.focusedScreen() }
     Sidebar { side: "left"; focusedScreen: root.focusedScreen() }
     // K165: sidebars on the top and bottom edges (a window only while one is open).
-    SidebarSheet { side: "top"; focusedScreen: root.focusedScreen() }
-    SidebarSheet { side: "bottom"; focusedScreen: root.focusedScreen() }
+    Sidebar { side: "top"; focusedScreen: root.focusedScreen() }
+    Sidebar { side: "bottom"; focusedScreen: root.focusedScreen() }
     Lock {}
     // The material's relief over every output, apps included (K59, scope everything): a window only while that scope is on
     // (made then, not kept hidden: B35).
@@ -244,8 +244,7 @@ ShellRoot {
     Launcher {}
     // The polkit agent (K47 (5)): its dialog exists only while a request is up.
     PolkitDialog {}
-    // The pointer decoration (W53.0b, I317): a sheet only while the pointer moves with a decoration on.
-    Effects {}
+    // (The pointer decoration, W53.0b/I317, is the pointer effects mod's own surface since W108: mods/pointer.)
     Stage {
         screen: root.stageScreen
         want: root.stageOpen

@@ -1,0 +1,203 @@
+id = "screentime"
+name = "Screen time"
+description = "mods.screentime.description"
+version = "0.2.0"
+tier = "native"
+kurashi = ">=0.0.1"
+# Screen time (W104, docs/ux/screen-time.md): how long the screen was in use today and on which apps, pickups, first and
+# last use, the week against the last, uptime, and gentle limits. The crate (`kurashi-mod-screentime`) registers the
+# document `mod.screentime`, the actions `screentime.*`, the job `count` (event-driven from idle, lock and focus) and the
+# launcher provider; the QML is the glance, the peek, the panel (Stage card and sidebar section), the desk card and the
+# clock's day marks. Off by default. Work in progress (`preview`) until it has been used for a few days.
+provides = [
+    "service:screentime",
+    "action:screentime.*",
+    "job:count",
+    "widget:screentime",
+    "peek:screentime",
+    "panel:screentime",
+    "desk:screentime",
+    "slot:clock.expanded.daymark",
+    "launcher:screentime",
+]
+# Use = the idle stage active and the session unlocked; the focused window's app and screen sharing (K169) from
+# `svc.workspaces`; the idle timeouts from `config` (base set) to take the time without input back.
+uses = [
+    "doc:svc.idle",
+    "doc:runtime.lock",
+    "doc:svc.workspaces",
+]
+# The reminders are notifications on the session bus; uptime is read from /proc; the history is in the mod's own folders.
+capabilities = ["dbus:session", "fs:read", "fs:scoped"]
+cost = "low"
+icon = "hourglass_top"
+preview = true
+
+[skips]
+island-face = "a limit's reminder is a notification with its buttons, and a count has no live activity"
+quick-tile = "nothing anyone switches daily; pausing is in the module's menu and the panel"
+
+[[setting]]
+key = "glance"
+type = "enum"
+default = "total"
+choices = ["total", "app"]
+label = "mods.screentime.glance"
+help = "mods.screentime.glance.help"
+
+[[setting]]
+key = "daily_limit"
+type = "int"
+default = 0
+range = [0, 1440]
+unit = "min"
+label = "mods.screentime.daily_limit"
+help = "mods.screentime.daily_limit.help"
+
+[[setting]]
+key = "limits"
+type = "records"
+default = []
+unique = "app"
+item_label = "app"
+label = "mods.screentime.limits"
+help = "mods.screentime.limits.help"
+  [[setting.field]]
+  key = "app"
+  type = "string"
+  required = true
+  label = "mods.screentime.limits.app"
+  [[setting.field]]
+  key = "minutes"
+  type = "int"
+  range = [5, 1440]
+  default = 60
+  label = "mods.screentime.limits.minutes"
+
+[[setting]]
+key = "private"
+type = "list"
+default = []
+label = "mods.screentime.private"
+help = "mods.screentime.private.help"
+
+[[setting]]
+key = "hide_when_sharing"
+type = "bool"
+default = true
+label = "mods.screentime.hide_when_sharing"
+help = "mods.screentime.hide_when_sharing.help"
+
+[[setting]]
+key = "daymarks"
+type = "bool"
+default = false
+label = "mods.screentime.daymarks"
+help = "mods.screentime.daymarks.help"
+
+[[setting]]
+key = "keep_days"
+type = "int"
+default = 365
+range = [0, 3650]
+unit = "d"
+label = "mods.screentime.keep_days"
+help = "mods.screentime.keep_days.help"
+advanced = true
+
+# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[action]]
+id = "screentime.show"
+label = "mod-screentime.action.show"
+icon = "hourglass_top"
+command = "screen time"
+  [[action.arg]]
+  name = "tab"
+  type = "enum"
+  choices = ["day", "week"]
+  optional = true
+  [[action.arg]]
+  name = "date"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "screentime.pause"
+label = "mod-screentime.action.pause"
+icon = "pause_circle"
+command = "pause screen time"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "screentime.privacy"
+label = "mod-screentime.action.privacy"
+icon = "visibility_off"
+command = "hide screen time"
+  [[action.arg]]
+  name = "on"
+  type = "bool"
+  optional = true
+
+[[action]]
+id = "screentime.day"
+label = "mod-screentime.action.day"
+  [[action.arg]]
+  name = "date"
+  type = "string"
+
+[[action]]
+id = "screentime.week"
+label = "mod-screentime.action.week"
+  [[action.arg]]
+  name = "offset"
+  type = "int"
+  range = [-520, 0]
+  optional = true
+
+[[action]]
+id = "screentime.export"
+label = "mod-screentime.action.export"
+icon = "download"
+  [[action.arg]]
+  name = "format"
+  type = "enum"
+  choices = ["csv", "json"]
+  optional = true
+
+[[action]]
+id = "screentime.forget"
+label = "mod-screentime.action.forget"
+icon = "delete"
+  [[action.arg]]
+  name = "app"
+  type = "string"
+  optional = true
+
+[[action]]
+id = "screentime.limit"
+label = "mod-screentime.action.limit"
+icon = "timer"
+  [[action.arg]]
+  name = "minutes"
+  type = "int"
+  range = [0, 1440]
+  [[action.arg]]
+  name = "app"
+  type = "string"
+  optional = true
+
+[[menu]]
+at = "module"
+action = "screentime.pause"
+
+[[menu]]
+at = "module"
+action = "screentime.privacy"
+
+[[menu]]
+at = "module"
+action = "screentime.export"

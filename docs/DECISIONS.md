@@ -1893,3 +1893,354 @@ choice (the user pins a site to the bar, not a position).
 **Contract.** Manifest: `advanced` on a setting. `mod.webdock`: a pin's `bar: true` (absent otherwise),
 `bar_sites_max` while a site is on the bar. Action `webdock.bar`.
 
+
+## K167 — A saved profile is a snapshot of the whole shell (session 37, the user's report; K7, K32, K36)
+**Problem.** The user saved a profile on one machine and loaded it on another: "the restore was very inconsistent".
+Causes found: (1) a load was an overlay (K36) — a key the profile left at its default kept the other machine's value,
+and earlier profiles' entries stayed; (2) export left out every per-output value and every place (K32), so the bars of
+an output and the wallpaper folders reset; (3) the wallpaper shown is the mod's state (`wallpaper.json`), not a
+setting, so no profile held it; (4) a palette, style, look or motion pack of the user's own is a file
+(`~/.config/kurashi/<folder>/`), so a profile naming it found nothing on the other machine. The user's wish: a profile
+saves every set option — theme, layout, texture, mod settings, the wallpaper — and recovers them.
+**Decision.** (1) Two kinds, in a reserved `_profile` table: `snapshot` and `overlay`. `profile.save` writes a
+snapshot with the sections it covers; a load of a snapshot treats every key of those sections as set by it (user
+overrides and earlier profile entries go; a key it does not name shows what lies beneath: the look, Nix, the default).
+Bundled profiles stay overlays (K36's story: "roomy" must not wipe a History size). A file without the table is a
+snapshot in the user's profiles folder (only `profile.save` writes there) and an overlay elsewhere. Forced keys keep
+the user's value under them, as before. (2) Export carries every entry and the table; a place under the home folder is
+written `~/…` (every consumer of a path reads `~`). (3) A new feed point `profile:<name>` (`ModCtx::profile(name,
+capture, restore)`): the daemon asks each enabled mod's capture at save and keeps the answer under
+`_profile.state."<mod>:<name>"`; at the load it hands it back — at once while the mod is on, else at the enable the
+load brings (the store keeps it pending). The core names no mod (rule 12). The wallpaper fills it with its pictures and
+pause. (4) `_profile.files` carries the user's own packs the saved theme names (style, look, palette, motion profile)
+and the packs they name; a load writes them before the settings take effect, keeps a different file beside as
+`<file>.bak-<date>`, and refuses a path outside the four pack folders. What did not come back is answered
+(`not_restored`) and shown by Settings and the CLI.
+**Rejected.** Saving every key with its default value (a profile would pin today's defaults forever and hide schema
+changes). Making the wallpaper a setting (every rotation would be an undo step and a config write). Keeping export's
+omissions (the other machine would reset those keys under a snapshot — the inconsistency the user saw). Overwriting a
+user's pack without a backup.
+**Contract.** Profile files: `_profile {kind, sections?, files?, state?}`. `profile.preview`, `profile.load`,
+`profile.import` answer `kind`; the load and the import's apply `not_restored: [{file | state, reason}]`.
+`profile.export`'s `left_out` is always `[]`. Mods: `profile:<name>` (`Provide::Profile`, the points registry).
+`mods/wallpaper/mod.toml` provides `profile:wallpaper`. PROTOCOL §6, MODS.md "Integration contract" and the wallpaper
+section.
+## K168 — Health: a first-party mod with a demo source, a private local history, and nudges that wait (session 37)
+**Context.** The user (2026-11-26): show a Garmin watch's data in the shell (live heart rate, sleep, VO2 max, runs,
+stress, break reminders), the figures chosen per widget; then "build and finish all three tiers" of
+`docs/ux/health.md` with mock data while the watch is away, the integration later; "improve on the timer and weather
+mods … come up with your own improvements and style". Feasibility (the brief, cited): Garmin's Personal API (official,
+Oct 2026, pull only, a key per user) for the day's figures; Bluetooth "Broadcast Heart Rate" (standard GATT 0x180D) or
+ANT+ for live heart rate; stress is not live anywhere.
+**Decision.**
+1. **A first-party native mod, off by default** (`mods/health`, crate `kurashi-mod-health`), the user's rule for new
+   features. Named Health, not Garmin: sources sit behind one trait (`Source::fetch(day)`), so a strap or another
+   vendor's API is a source, not a fork.
+2. **A demo source until the watch is connected**: a made-up year, deterministic per date, with true patterns built in
+   (late evenings cost sleep, long meeting days raise stress). Shōjiki: `demo: true` in both documents, every view and
+   the launcher say so; its history lives apart (`history-demo/`), so made-up data never mixes with real.
+   `source = "garmin"` answers `mod-health.source.pending` until it is built.
+3. **The history is one JSON file per month, not SQLite** (the brief said SQLite): a year is ~1 MB of daily records
+   with quarter-hour series, the patterns need daily aggregates only, and no native dependency enters the build. The
+   folder is 0700 and the files 0600; written only after a fetch changed something (Ma). Export (CSV/JSON) to the
+   user's Downloads; "Forget all data" removes both folders.
+4. **Two documents**: `mod.health` (the figures, `notes`/`patterns` as i18n keys with arguments — the daemon computes,
+   the views translate) changes after a fetch; `mod.health.live` (live heart rate, the nudges, the breath, privacy,
+   the view's tab) up to once a second while live heart rate runs, so a beat never resends the year.
+5. **Nudges are pure decisions** (`nudges.rs`, tested on a clock of their own): the break (synced stress younger than
+   20 min, or live heart rate over resting + margin, for the whole window), the walk, the wind-down, the morning brief.
+   Each is opt-in except the brief, rare (once a day or per cooldown), silent under do not disturb, the lock, away, a
+   video; a break owed during a meeting waits and comes when the meeting ends. Buttons act through other mods' actions
+   (`timer.start`, `nightlight.toggle`), each optional in `uses`.
+6. **Patterns count honestly**: two groups of days over 90 days, said only with n ≥ 5 on each side and a minimum
+   difference, always with the counts, never as a cause. What the shell observes (calendar minutes, use after 23:30)
+   is recorded by the mod into the history only for real data.
+7. **Ask about my week** hands the week's figures (no raw series) to the AI mod only when its provider is local
+   (`mod.ai.provider.local`); otherwise it refuses and says why.
+8. **K153**: the timer's notification client and daemon-side string catalogue moved to `kurashi-mod-kit` (health is
+   their second user); `DbusNotifier::new(icon)`, `Texts::load(root, locale, file)`.
+**Rejected.** The unofficial Connect login (breaks with Garmin's SSO; garth dead since 2026-03); pairing the watch to
+the PC over GFDI (experimental, takes the watch from the phone); SQLite (above); a core "health service" (rule 12: the
+core never names a mod); automatic theme or DND changes from stress (surprising, acts on old data).
+**Contract.** Documents `mod.health`, `mod.health.live` (fixtures `snap_mod_health.json`, `snap_mod_health_live.json`,
+held by `crates/kurashi-mod-health/tests/documents.rs`); actions `health.*` (manifest); points `profile`-free (health
+data never travels in profiles).
+
+## K169 — `svc.workspaces` says whether the screen is shared (session 37, K168 Tier 1)
+**Context.** The health mod hides its figures while the screen is shared (a call, a recording). The shell had no
+signal for it.
+**Decision.** niri's IPC reports screencasts (`CastsChanged`, `CastStartedOrChanged`, `CastStopped`; niri-ipc 26.4):
+the niri adapter keeps the casts by stream id and projects `sharing = any cast is active` (a paused OBS scene is not
+sharing). `CompositorState.sharing: Option<bool>`, `Event::Sharing`; `svc.workspaces` carries `sharing` when the
+compositor reports it and **omits it** where it cannot (sway, Hyprland) — a reader says it cannot tell instead of
+claiming nothing is shared (Shōjiki). The health mod follows `svc.workspaces` and wakes only when `sharing` changes.
+**Rejected.** A document of its own with a second compositor connection (one stream suffices); watching PipeWire for
+video nodes (needs a PipeWire client in the daemon; niri says it directly).
+**Contract.** `svc.workspaces.sharing` (PROTOCOL §"Documents").
+
+## K170 — Garmin's Personal API as health's source, built before an account could check it; a mod can say it is work in progress (session 37, I618, the user's ask)
+**Context.** The user asked for the Garmin integration to be built as far as possible while the watch is away, so that
+only the real data is left, and for the mod to be listed as unfinished. Garmin's Personal API (Oct 2026) publishes its
+paths and its token exchange ([FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/), the
+official [Python client](https://github.com/garmin/connect-personal-api-python): `client.py`, `auth.py`), not the
+shapes of its answers; the paths are Garmin Connect's own web app's.
+**Decision.**
+- **One source behind the existing trait** (`crates/kurashi-mod-health/src/garmin/`): the key from the keyring
+  (`secret-tool`, attributes `service kurashi-health account garmin-personal-api`; given once by `health.garmin.key`,
+  on standard input, never on a command line or in the config, never back to a view), exchanged for the access token
+  (a JWT; its `exp` read without verification, reused while over an hour is left, kept in memory only); nine parts a
+  day (summary, sleep, HRV, heart rate, Body Battery, stress, SpO2, VO2 max, activities); a 401 on a held token asks
+  for a new one once; 404 is "nothing that day"; 429 pauses the source (its `Retry-After`, else 1 min doubling to an
+  hour) so neither a refresh nor the backfill (one day every 20 s) hammers it; every refusal is an i18n key.
+- **The mapping is one file** (`garmin/map.rs`) that reads the field names Garmin Connect's answers are known by, with
+  likely alternatives, and leaves out what it does not find (Shōjiki: no figure is guessed). `health.garmin.sample`
+  keeps a day's raw answers (0600, the mod's folder) to check it against. Training status and recovery have no
+  published path and stay empty.
+- **Shared pieces moved to `kurashi-mod-kit` first (K153):** the AI mod's key store (`secret`, with `store`/`clear`)
+  and HTTP transport (`http`, with an empty POST and `Retry-After`); the AI mod re-exports them.
+- **Work in progress is a manifest field**, `preview = true`: the `mods` document carries `preview: true` (absent
+  otherwise), the Mods page shows a chip and the mod's page a line; the description says what is unfinished. Health
+  declares it.
+**Rejected.** Waiting for the watch (the user asked otherwise); reading the unofficial Connect login (`garth`, K168);
+a `stage` enum (`alpha`, `beta`, …): one honest flag is what the Mods page needs now.
+**Contract.** `mods` entries' `preview` (PROTOCOL, `fixtures/ipc/server/snap_mods.json`); the manifest's `preview`
+(MODS.md); `mod.health.source.garmin` (`key`, `key_page`, `unverified`, `test`), documented in docs/ux/health.md.
+
+## K171 — A view opened by a bind takes the keyboard (session 37, the user)
+**Context.** The user: text fields of notes, AI, the terminal, tasks … opened by a key bind were not focused — "I was
+typing on my normal window still although I opened a shell window and typed wrong stuff there". Cause: the Stage card
+and the sidebars asked niri for the keyboard *on demand* (`WlrKeyboardFocus.OnDemand`), which niri gives a layer surface
+only when it is clicked; the panels' own `forceActiveFocus()` ran in a window without the keyboard, and only on the first
+open of a kept view. The launcher and the terminal's drop-down, which grab it (`Exclusive`), never had the problem.
+**Decision.** A view's root may declare `property Item focusTarget` (MODS.md). The Stage card takes the keyboard
+outright while it shows such a view — unless a hover opened it (I458) — and focuses the target on every open and when an
+asynchronous view arrives; its click-away closes it and gives the keys back. A sidebar toggled out by a bind or an
+action (not pinned, not hover) takes the keyboard and focuses the first section that names a target. The terminal's
+host takes the keys in a card opened fresh, as in the drop-down. Tasks (the note or the add field), AI (the prompt) and
+the timer (its minutes) name theirs; new views (W101, W102) do.
+**Rejected.** A short exclusive "pulse" that turns back to on demand (niri drops a layer's keyboard on that change: the
+terminal host's note); focusing through niri IPC (layer surfaces are not windows).
+
+## K172 — Anki: AnkiConnect, a queue the daemon orders, cards drawn as blocks, Anki as the user's app (session 37, W101)
+**Context.** The user asked for an Anki mod that is everywhere (bar, sidebar, a card, its own place), mainly for
+reviewing vocab with correct card formatting (Japanese ruby), with streaks, browsing, adding and editing, and Anki
+started and synced so the reviews land in the real collection; with flake options to ship Anki and to run it as a
+service. Brief and research: `docs/ux/anki.md`.
+**Decision.** (1) The data route is AnkiConnect's API 6 over
+`127.0.0.1` (no `Origin` header, so no permission dialog; an `apiKey` goes to the keyring). AnkiConnect has no "next
+card" outside Anki's own reviewer window, so the daemon builds the queue as Anki's v3 scheduler orders it (learning due
+now, reviews with the new cards spread among them within `getDeckStats`' limits, learning cards back when due or up to
+the learn-ahead limit early) and answers through `answerCards`; the intervals are Anki's `nextReviews`; Undo is Anki's
+own (`guiUndo`), checked against the card's `reps`. Rejected: driving Anki's reviewer window (takes over a window the
+user may use, errors are dialogs on a screen they may not see), reading `collection.anki2` (writes behind Anki's back),
+a second scheduler (anki-connect-server). (2) Anki is the user's app: with `start = auto` (default) the mod starts it
+like the launcher starts an app (`systemd-run --user --scope`, own process group), hidden (`QT_QPA_PLATFORM=offscreen`)
+by default, and closes only the Anki it started — synced, through Anki's own close — `close_after` minutes after its last
+use (the `keeper` job); `ask` never starts it; `service` leaves it to Home-Manager's user service. Not a K38 host: a
+host is restarted when it exits unasked, and the user closing their Anki must not bring it back. (3) Cards are HTML +
+CSS that Qt's RichText cannot draw (no `<ruby>`): the daemon turns them into blocks (paragraphs of styled runs with
+readings, images from the media folder, rules, sounds, the type-in box), sanitised (no script, no frame, no remote
+load); the note type's own colours give way to the theme, a field's colour is kept as a data colour by hue. (4) Two
+documents, `mod.anki` (state, decks, streak, browse, add, view) and `mod.anki.review` (the session), so an answer never
+resends the decks.
+Home-Manager: `programs.kurashi.anki.enable` (Anki with AnkiConnect, mpv), `package`, `service.enable` (a `kurashi-anki`
+user unit, hidden unless `service.hidden = false`); evaluated by `nix/tests/anki-eval.nix`. `preview = true` until a
+real collection has been used (open points in the brief's "Built").
+
+## K173 — Settings sorted: a page catalogue in the schema, groups, Advanced per card (session 37, W102, I595 I596 I598 I573)
+**Settings has a page catalogue in the schema** (W102). Groups, the pages' order, names, icons, related pages and the
+action a page opens, and the sections' order, names and icons live in `kurashi_schema::v1::CATALOGUE`, checked against
+the keys at build (a key may only name a listed page and section; a listed one must be used). Keys keep their place in
+their own `#[kurashi(page, section, advanced)]`. `schema.settings` publishes `groups`, a page's `group`, `icon`,
+`related`, `open`, a section's `icon`. Settings draws its sidebar, icons and related links from it and keeps no map of its
+own. The tree: Look (Appearance, Effects, Fonts, Motion), Shell (Bars and layout, Island, Quick settings, Sidebars,
+Dock, Desktop, Launcher, Notifications), System (Windows and apps, Power, Accessibility, Keys), Mods. A tuning knob is
+Advanced; a card opens its own Advanced rows ("More settings (n)"); search shows Advanced hits and tags them.
+Evidence: KDE System Settings' headed categories, macOS's per-pane "Advanced…", Windows/COSMIC "related settings"
+(§2); the inbox lines I595, I596, I598.
+**Contract.** `schema.settings` gains `groups`, pages' `group`/`icon`/`related`/`open`, sections' `icon` (PROTOCOL, golden fixture). Every old page id still opens.
+
+## K174 — Screen time: counted from the shell's own documents, idle back-dated, suspend left out (session 37, W104)
+**Context.** The user: a mod to track display time, app usage and uptime, like Screen Time on iOS/Android; Noctalia's integration as a reference. Brief: `docs/ux/screen-time.md`.
+**Decision.** Screen time is a first-party native mod `screentime` (off by default, `preview`), counting use event-driven from the
+shell's own documents (`svc.idle`, `runtime.lock`, `svc.workspaces`, `config`), never by polling or a compositor
+protocol of its own. Use = active and unlocked; idle is back-dated by the idle policy's own timeout; suspend is excluded
+by the monotonic clock; time held awake is counted and said apart. A private monthly JSON history shared with the health
+mod through `kurashi_mod_kit::history`. Evidence: Noctalia's service (no idle handling, 14 days), ActivityWatch's AFK
+back-dating, GNOME 48's "active and not idle".
+
+## K176 — Time and weather as one family: ambient time and do-not-disturb holds are core points a mod feeds (session 37, W103)
+**Context.** The user asked for the timer, Pomodoro, clock, calendar, DND and weather to be redesigned together — time that fills the frame's outline and flashes on the alarm, DND that reacts to a Pomodoro or an event. Brief: `docs/ux/time-and-weather.md`.
+**Decision.** Two feed points:
+`ambient:<name>` (`ModCtx::ambient` → `svc.ambient`: one claim shown, chosen by the daemon — level `alert` > `session` >
+`schedule` > `sky`, then the newest; roles are theme tokens; alerts are cut to 60 s; claims and holds leave with their
+mod) and `quiet:<name>` (`ModCtx::quiet` → `svc.notifications` `held_by`, `dnd` = the value in effect, `dnd_own` = the
+user's switch; "Let through" waives the holds there are now until they change; a forced `notifications.dnd` holds alone).
+The frame's strips and the carrying bars draw the claim as a ring round the window cut (from 12 o'clock, on the band),
+bars without a frame as a line along their inner edge, or the bar's ground fills (`clock.ambient` = `edge` | `fill` |
+`off`, `clock.ambient_width`); the clock's peek is its text twin. Why: the user asked for time that "fills the outline of
+the frame … and flashes on alarm" and for DND that reacts to a Pomodoro or an event; the arbitration must be the
+daemon's (Shōjiki, one truth), the drawing the shell's (rule 4), and a mod's own switch decides whether it takes part
+(K154). Rejected: mods calling `notify.dnd` (it would turn the user's own DND off at the end), a mod-chosen priority
+number (every mod would shout), a full-screen overlay surface (a 4K buffer for a 2 px line; the strips and bars already
+cover the band).
+
+## K175 — A mod that reaches what the user's rules name: the capability `automate` and the daemon's reach policy (session 37, W105)
+**A mod's reach can be the user's rules** (W105, docs/ux/automations.md "The contract question"). A mod that declares
+the capability `automate` is handed a `Reach` (`ModCtx::reach`): it follows any document, read-only and counted as a
+subscriber while held (Ma), and calls any registered action with its declared arguments checked — except the
+daemon's `never` class (the mods' own switches and authoring, `profile.import`, the test hooks, the frontend's
+reports), which the daemon refuses (`mods.reach.never`) whatever the mod says. The `ask` class (power off, log out,
+reboot, suspend, close a window, clear the clipboard, record the screen, export a profile) is the mod's to confirm
+with the user before every call; the catalogue (`Reach::catalogue`) carries each action's class, so an editor offers
+only what exists and draws what cannot run with its reason. The policy is one list in `kurashi_mods::contract`
+(`reach_class`), tested. Settings asks before the first enable of a mod with `automate` (as for a host program, K155).
+A host program cannot hold `automate` in this version (`automate_host`). Rejected: a wildcard `uses = ["action:*"]`
+(it would make "declared" mean nothing and tell the user nothing) and rules' targets in the manifest (the user's config
+would edit the mod). Evidence: Apple Shortcuts' personal automations ask per automation ("Run After Confirmation") and
+list a fixed set of triggers; Home Assistant's automation modes and its `max_exceeded` guard; Android routines'
+per-routine undo.
+**Contract.** `kurashi-mod-api`: `ModCtx::reach`, `Reach`, `Reachable`, `ReachClass`, `AUTOMATE`, `REACH_NEVER`, the
+`Hooks` methods `reach_follow`, `reach_call`, `reach_catalogue` (defaults reach nothing). `kurashi-mods`: the
+capability `automate`, `contract::{AUTOMATE, ReachClass, REACH_NEVER, REACH_ASK, reach_class}`, the manifest error
+`automate_host`. kurashid `native.rs`: `Link` implements the reach for a manifest with `automate`. No wire message
+changes (PROTOCOL §6 names the new documents and the refusal; MODS.md "Reach", "Automations").
+
+## K177 — The core stays light by Ma, lighter on demand by one mode; heavy features move into bundled mods by weight (session 37, W108, I608 I640)
+**Context.** The user: "everything that just bloats and adds weight … should be togglable as a mod, to be able to opt
+out/in." Measured first (docs/BENCH.md "W108", docs/ux/light-core.md): with each candidate off, what stays loaded is near
+nothing — Ma holds, except TextFx's object per titled Text (I485); the weight is in the *on* state: the default style's
+texture (+34 MiB PSS, popup latency ×2.3), the pen (+35 MiB, ×4.5), text effects (frames at rest), the colour flow
+(29 commits/s), the pointer trail (76 % of a core while it moves).
+**Decision.** (1) A **Lightweight mode**, a core mode like the a11y modes: `lightweight.on` and `lightweight.auto`
+(never · on battery); the keys it holds declare it in the schema (`overridden_by = "lightweight.on => …"`, rule 3) and
+are forced in `forced:lightweight` naming the mode; the battery hold is `forced:power` on the switch, following
+`svc.power` only while chosen; Settings lists what it turned off (Shōjiki). (2) The **pointer effects** are the first
+moved feature: `mods/pointer`, schema 9 migrates `cursor.decoration` into `mods.pointer.decoration` and switches the mod on.
+(3) Next, in the order of weight saved per effort: TextFx made lazy (core), texture and light (a crate mod with a
+`theme-tokens` feed; looks declare the mods they `want`), pen and font mix, living colour, apps that follow; then the
+recorder, season and sounds, the desktop cards and lock faces, for structure (I673). Rejected: moving everything first
+— the measurements show the off state already costs almost nothing, so the mode is what saves the weight now.
+
+## K178 — Voice: the audio runs as child programs, one turn at a time (session 37, W109, I655)
+**Context.** The user asked for a voice mod "similar to how Wispr Flow works": dictation everywhere, talking to the AI,
+commands, a recorder. Brief: `docs/ux/voice.md`.
+**Decision.** Capture is `pw-record` (raw PCM on its stdout), the recognizer `whisper-cli` on the turn's WAV, speech
+`piper` into `pw-cat`, typing `wtype` (or `wl-copy`), each started for one turn and ended with it. Why: (1) Ma — nothing
+is resident, the microphone's life is the child's, and ending it closes the mic for certain; (2) whisper.cpp linked
+into the daemon would bring a C++/CUDA/Vulkan build into every kurashid build for one mod, and a model held in the daemon
+is hundreds of MB while idle; (3) a K155 host program would speak the protocol for no gain — each program has one input
+and one output; (4) the user's Nix chooses the GPU build (`programs.kurashi.voice.acceleration`) without the shell
+knowing. Commands go through the action catalogue with the daemon's ask class (anything risky waits for a yes); the AI
+mod gained a one-shot `ai.complete` (kept nowhere) for cleanup and the command fallback. Models and voices are
+downloaded only after a yes, into private folders. Cost: a model loads per turn (~0.2 s for `base`, ~1 s for
+`large-v3-turbo` from the page cache); a resident `whisper-server` for the big models is a later row. Rejected: the mic
+through `svc.audio` (it carries devices, not streams).
+
+## K179 — Each mod's bar widget is an entry of its own; the `mods` catch-all is retired (session 38)
+**Context.** The user, live on 0.7.0 with every bundled mod on: "there shouldn't be an 'Other mods' widget, but instead each
+mod should get their own pinnable widget." K71's pseudo module `mods` drew every enabled mod widget no list named, as one
+entry the user could only move as a whole.
+**Decision.** Each widget is an entry `mod:<id>:<widget>` like a core module (the layout already resolved those). The
+daemon (`kurashid::mod_widgets`) places an enabled mod's widgets **once** — after the last mod widget on a bar, else after
+the volume, else before the clock, else at the end of the first bar — and records each placed widget in
+`$XDG_STATE_HOME/kurashi/mod-widgets.json`; from then on the lists are the user's (a widget taken out stays out, and
+Settings lists it as not placed, to pin again). Where a list still holds `mods`, it is replaced at its place by the
+widgets it showed. On the first start with the rule, a user whose top end list is their own and holds no `mods` (they
+had taken the catch-all out) keeps their bar as it is. `mods` stays resolvable (a Nix-managed list that names it) and is
+offered as unavailable with its reason; today's default no longer lists it, v3's migration keeps its frozen default. The
+user chose "added once, then yours" over "pinned only" (session 38). Why a state record, not a setting: which widgets
+were offered a place is history, not a preference; Settings shows the lists themselves (Shōjiki).
+
+## K180 — `runtime.automatic`: the rules the settings make, listed where the automations are (session 38)
+**Context.** The user: "such automations as the battery saving settings on low charge should work via the automations
+tab and if the setting is active it should show in the automations tab but with an indicator where it comes from and
+that it's autogenerated by that setting." Several settings are rules in all but name: Lightweight's battery and low
+battery (`lightweight.auto`, `lightweight.low_at`), the night light's schedule, the idle steps.
+**Decision.** The daemon runs them itself (they keep working with no mod on: the core never depends on a mod, K154) and
+publishes them as `runtime.automatic`: per rule its `id`, the `setting` that makes it, `icon`, `on`, `holding` (where the
+daemon knows it: Lightweight's hold), and its words as i18n keys with values — `when`, `then` or `steps`, `until`,
+`unless` (`i18n/<locale>/automatic.toml`). The automations mod (`uses = ["doc:runtime.automatic"]`, its `automate`
+capability) lists the rules whose setting is on under "Made by your settings", each with "Made by your setting …",
+"Holding now", and a button to its row in Settings; they have no switch there, the setting is where they change.
+Rejected: the automations engine running them (Lightweight on low battery would stop when the mod is off); copying them
+into the user's rules (two places to change one thing). Fixture: `fixtures/ipc/server/snap_automatic.json`.
+
+## K181 — Each bundled mod carries its own version, bumped when it changes (session 38)
+**Context.** The user, on Settings › Mods where every mod read v0.1.0 after weeks of changes: "currently I think the kurashi
+version changes instead of the mod version if a mod gets edited, please make sure to adjust the workflow in that regard in
+the future to actually bump the version of what's been touched." K151 versioned the shell only.
+**Decision.** A PR to `main` bumps the `version` of every bundled mod whose shipped files changed since `main` (its
+folder, its crate, its i18n files; tests, suites and review shots excluded), SemVer 0.x like the shell (features → MINOR,
+fixes → PATCH); a mod `main` does not have yet keeps the version it was made with. `tools/mod-versions.py --check` is part
+of `just check` (so of the gate) and fails on a touched mod whose version did not move; `--bump` does the edit, `--list`
+shows the table. Shared crates (`kurashi-mod-api`, `-kit`, `-hello`) are not mods: a change there moves the shell's
+version, not every mod's. Applied first on `feat/s38`: ai, calendar, timer, wallpaper, weather 0.2.0; lyrics, sysmon,
+tasks, terminal, webdock 0.1.1 (the changes of #65 and #66 included, which reached `main` without their bumps).
+
+
+## K182 — The top and bottom sidebars open the ways the side ones do: a key, a bar button, `layout.toggle`, hover (session 38)
+**Context.** The user, after setting a top sidebar up on 0.8.0: "top/bottom sidebar doesn't seem to work yet … I was unable
+to call them. Are they already wired the same as the left/right sidebars?" — then "please integrate it". K165 had left
+them reachable only by `sidebar.toggle` and the `>` commands: no key field, no bar module, `layout.toggle` refused
+`sidebar:top`, and no hover (the brief's v1 rejected it: the edge already reveals a hidden bar).
+**Decision.** Everything the side sidebars open by, except pinning: `keys.sidebar_top` / `keys.sidebar_bottom` (no
+default combo, as the user binds them), the bar modules `sidebar_top` / `sidebar_bottom` (one `SidebarToggle`, present
+while the sidebar has sections; Settings' "Its button in the bar" switch on each page puts it in the bar's end zone,
+before the right sidebar's button), `layout.toggle {target: "sidebar:top" | "sidebar:bottom"}`, and
+`sidebar.<edge>.visibility = hidden | hover` (default hidden). Hover uses the one reveal model (EdgeReveal on the shared
+strip, the dwell, 400 ms after leaving, held while the sheet has the keyboard) over the **part of the edge the sheet
+spans**, so a part-width sheet leaves the bar's ends (its workspaces, its tray) to the pointer; it opens on the output
+whose edge was touched and takes no click elsewhere (only a toggled sheet has the click-away layer). The K165 reason
+against hover stays true as a default, which is why it is opt-in.
+**Rejected.** `always` / `empty_desktop` and pinning (a pinned sheet would reserve half the screen; K165's "strip size
+first" stands); a default key (every free Mod+arrow is a compositor's).
+**Contract.** New config keys (schema v9, no migration: defaults); `layout.toggle`'s targets grow (PROTOCOL §6); new
+core module ids in the layout's zones.
+
+## K183 — The top and bottom sidebars are the side sidebar turned: every option, mode, join and motion (session 38)
+**Context.** The user, after K182 on their own session: "top/bottom sidebar should behave the same as side ones and offer
+the same options, option to pin it, to reserve space and so on … same goes for its behavior and animations", with four
+screenshots: the sheet did not come out of the frame as a side column does (the band's rule ran on between band and
+sheet), it had none of the side sidebars' motion forms, across the whole edge its ends stood as rounded corners instead of
+joining the side bands, and the web dock's page reached past its bottom edge. K165 had built them as a surface of their
+own (`SidebarSheet.qml`, the terminal sheet's geometry and frame): a second sidebar beside `Sidebar.qml` that had each of
+those things to grow again.
+**Decision.** One sidebar, four edges: `Sidebar.qml` serves `top` and `bottom` too, and `SidebarSheet.qml` goes (rule 10).
+Its column is drawn in the one canonical frame (outer side on the screen's edge, start at the edge's start) turned to the
+window by one matrix (`canon`: mirrored for left, turned for top, turned and mirrored for bottom), so the shape, its
+fillets and joins, the wash, the relief (registered by the window: it samples by fragment position), the slide, the
+spring, the motion forms, the openings in the neighbours' rules, the pin, the grip and the hover reveal are the side
+sidebar's own. The layout lays them out as the side ones with the axes turned (`sidebars.top|bottom`: their ends meet the
+side bars or the band across the whole edge, free on a centred part; `joins.outer` frees the side along the edge under a
+floating bar). Schema: `sidebar.<edge>` gains `mode`, `pinned`, `reserve`, `draw`, and `visibility` takes the side
+sidebars' four values (the K182 two-value enum goes, unreleased); `height` stays a share of the output (per output, a
+whole percent), as the grip writes it. Space kept: its own window holds the zone (`inset + reach` less what its edge's
+holders keep), placed after its edge's and the side edges' holders — they keep their whole length (the frame's side
+strips, side bars, a pinned side column) and it stands between them, as the layout joins it. A side holder that turns up
+later has it unmapped a moment and mapped anew (a new layer surface: placed after it). Its zone is not told to `Light`:
+the windows of its edge were placed before it and their origins must not count it.
+**Found on the way (fixed).** The colour cross-fade (`ColorFade`) switched a layer on or off in a window hidden mid-fade
+— a sidebar unpinned in the same change as the colours — and took the shell down (both on the left sidebar of `main` and
+here): a hidden window takes no fade and lets its layer go as it hides. The frame's corner fill lay under a column that
+covers its corner (a darker quarter under a translucent look): it goes where the column's opening reaches the corner, as
+the corner's arc already did.
+**Joins (amended, same session; the user with four screenshots: "that merge is still wrong on part of the edge, centered
+… the contact angles also look really bad, even on the vertical sidebars … weird bits sticking over").** A centred part
+meeting the frame's band (no bar on its edge) had no fillets at its ends: its outline ran straight up into the band's rule.
+Its outer side's ends now turn into the band as into a bar (`outerNeck`). And every joined fillet's tail — the part of its
+line that lies in the neighbour's rule row, which only the neighbour can draw — was drawn by the frame on a circle of the
+frame's radius centred at the rule's cut, which is the fillet's tail (≈ 10 px) away from the fillet's own centre: a second
+arc beside the real one. The column now says where each fillet's circle is (SidebarGeom `fillets`: the centre along the edge
+and the radius at each end of its opening), and the frame's band and the bar (which drew no tail at all: a kink where its
+rule stopped) draw that tail on the fillet's own circle (`framegeom.js` `tail`, one routine for both). Openings without it
+(the dock, edge groups, cards) keep the old tail. Second look (the user: "the overlap on the edges … is still there a little.
+the curves should look as smooth as the normal frame curves"): the tail is drawn only on the rule's side of the line the
+column's own drawing starts at (`TailArc`, clipped), and the cut starts where the fillet starts — the rule no longer runs
+on under the tail (`ruleReach` for these openings): two strokes of the same curve had laid twice there.
+**Rejected.** Growing the edge holder's zone by the sheet's (as I301's `reserve_open`): every side holder mapped after it
+is placed below it — the frame's side bands vanished beside a pinned sheet across the whole edge (seen on nested niri).
+A reach in px: `height` is a share of the output since K165 (released); the frontend turns it into px.
+**Contract.** `runtime.layout` gains `sidebars.top|bottom` (+ `joins.outer`, `height`, `length`, `zone` there; PROTOCOL
+§3.1, fixture `snap_runtime_layout.json`); new config keys (schema v9, defaults, no migration).
+

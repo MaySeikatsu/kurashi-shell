@@ -56,7 +56,11 @@ Read `docs/VISION.md` once, then the doc for the area you touch (map below).
   built against that fixture → the mock gives way to the real daemon.
 - **Versioning (K151):** every PR to `main` bumps `[workspace.package] version` in `Cargo.toml` (SemVer 0.x: features →
   MINOR, fixes only → PATCH) and moves `CHANGELOG.md`'s Unreleased into that version (Breaking called out). After the user
-  merges, tag `vX.Y.Z` on `main` and push the tag.
+  merges, tag `vX.Y.Z` on `main` and push the tag. **Mods are versioned on their own (K181, user rule session 38):** the
+  same PR bumps `version` in `mods/<id>/mod.toml` of every bundled mod whose shipped files changed (its `mods/<id>/`, its
+  `crates/kurashi-mod-<id>/`, its `i18n/*/mod-<id>*.toml`; tests and shots do not count) — features → MINOR, fixes →
+  PATCH. `just check` holds it (`tools/mod-versions.py --check`; `--bump minor|patch <id…>` does it). An agent's card
+  names the mods it touches; the lead bumps them at the merge.
 - Commit messages: conventional (`feat:`, `fix:`, `perf:`, `docs:`, `refactor:`, `test:`).
   **No AI attribution / Co-Authored-By lines.**
 - New architectural choices → `docs/DECISIONS.md` (K-ids, cite the lesson/evidence + URLs).

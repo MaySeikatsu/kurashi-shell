@@ -67,15 +67,62 @@ Flickable {
 
     // Settings › Layout: the edge whose section shows under the screen (K71; LayoutScreen picks it, the page keeps it).
     property string layoutEdge: "top"
-    // Related pages (UX brief, settings 7): the pages whose settings act on this one's, when they exist.
+    // The open page as the schema has it (W102: its group, icon, related pages and `open`), or null.
+    readonly property var pageInfo: {
+        var ps = Store.schema.pages || []
+        for (var i = 0; i < ps.length; i++) if (ps[i].id === p.pageId) return ps[i]
+        return null
+    }
+    // Related pages (UX brief, settings 7): the pages whose settings act on this one's, as the schema's catalogue names
+    // them (W102), when they exist.
     readonly property var relatedPages: {
-        var m = { island: ["notifications"], notifications: ["island"], appearance: ["accessibility", "motion", "fonts"], fonts: ["appearance", "accessibility"],
-                  accessibility: ["appearance", "motion"], layout: ["dock", "sidebar"], dock: ["layout"], sidebar: ["layout"],
-                  motion: ["appearance", "accessibility"] }
         var ps = p.structure
-        return (m[p.pageId] || []).filter(function (id) {
+        var rel = p.pageInfo && Array.isArray(p.pageInfo.related) ? p.pageInfo.related : []
+        return rel.filter(function (id) {
             return ps.some(function (x) { return x.id === id })
         })
+    }
+    // W102: what the page configures, on screen ("Open"): the catalogue's action, sent as it is. A refusal shows under
+    // the title; done, the window's host may step aside (a sheet closes: it is modal over what it opened).
+    signal surfaceOpened()
+    property string openError: ""
+    function openSurface() {
+        var o = p.pageInfo ? p.pageInfo.open : undefined
+        if (!o || !Store.live) return
+        p.openError = ""
+        Store.act(o.action, o.args || {}, function (m) {
+            if (m.t === "done") p.surfaceOpened()
+            else p.openError = Store.actError(m, "settings.ui.open_failed")
+        })
+    }
+    // W102 (docs/ux/settings-rework.md "Advanced"): the sections whose Advanced rows are shown on their own ("<page>.<section>"
+    // → true), by the card's "More settings" line. The header's switch shows every one; a search shows its hits whatever
+    // this says. Not remembered: a section opens closed.
+    property var advOpen: ({})
+    function openAdvanced(pageId, sectionId, on, refocus) {
+        var m = Object.assign({}, p.advOpen)
+        if (on) m[pageId + "." + sectionId] = true
+        else delete m[pageId + "." + sectionId]
+        p.advOpen = m
+        // (the cards are made anew: the keyboard goes back to the line it pressed)
+        if (refocus) Qt.callLater(function () {
+            var l = p.findNamed(col, "more:" + pageId + "." + sectionId)
+            if (l) l.forceActiveFocus()
+        })
+    }
+    // The section a key is in on its page, "" when no page has it.
+    function sectionOfKey(key) {
+        var ps = p.structure
+        for (var i = 0; i < ps.length; i++)
+            for (var j = 0; j < ps[i].sections.length; j++)
+                if (ps[i].sections[j].rows.some(function (r) { return r.key === key }))
+                    return { pageId: ps[i].id, sectionId: ps[i].sections[j].id }
+        return null
+    }
+    // A search hit or a link to an Advanced row: its section shows its Advanced rows, so the row is there to land on.
+    function revealAdvanced(key) {
+        var s = p.sectionOfKey(key)
+        if (s) p.openAdvanced(s.pageId, s.sectionId, true)
     }
     // The reset ops for every setting the user set on this page (one change when confirmed); none while searching.
     readonly property var userOps: {
@@ -84,32 +131,23 @@ Flickable {
         return Store.userSetEntries(p.pageId).map(function (e) { return Store.resetOp(e.key, e.output) })
     }
 
-    // Each section is a card with its icon (K48 (5), I104): by section id, or `page.section` where a page's section
-    // needs its own; a mod's section gets the puzzle piece, any other the sliders. Display only: no key is named here.
-    readonly property var sectionIcons: ({
-        layout: "view_quilt", colors: "palette", shape: "rounded_corner", material: "blur_on", motion: "animation",
-        typography: "text_fields", modes: "accessibility_new", main: "toggle_on", clock: "schedule",
-        server: "notifications", apps: "apps", widgets: "widgets", idle: "bedtime", night_light: "nightlight",
-        recorder: "screen_record", dock: "dock_to_bottom", texture: "texture", light: "light_mode",
-        pen: "ink_pen", settings_app: "web_asset", shortcuts: "keyboard",
-        "motion.profiles": "animation", "motion.timing": "speed", "motion.animation_style": "category",
-        "motion.advanced_curves": "tune", "motion.choreography": "stack",
-        "motion.windows": "web_asset", typography: "text_fields", font_mix: "draw"
-    })
+    // Each section is a card with its icon (K48 (5), I104): the schema's catalogue names it (W102); a mod's section shows
+    // the mod's icon, any other the sliders.
     // K154: a mod's page shows the icon its manifest names (`icon`), the puzzle piece while it names none.
     function modIcon(pageId) {
         var id = pageId.slice(5), list = (Store.mods && Store.mods.mods) || []
         for (var i = 0; i < list.length; i++) if (list[i].id === id && list[i].icon) return list[i].icon
         return "extension"
     }
-    function sectionIcon(pageId, id) {
-        return sectionIcons[pageId + "." + id] || sectionIcons[id] || (pageId.indexOf("mods.") === 0 ? modIcon(pageId) : "tune")
+    function sectionIcon(pageId, icon) {
+        return pageId.indexOf("mods.") === 0 ? modIcon(pageId) : (icon || "tune")
     }
     // A document a row shows beside it (the one place Settings does): row key -> component. The theme export says where
     // each app's file went and what the app still needs (K49).
     readonly property var extras: ({ "theme.export": cThemeExport, "theme.colors.scheme": cSchemeStatus,
-                                       "theme.colors.season": cSeasonStatus, "location.manual": cLocationStatus,
-                                       "sidebar.from_bar": cSidebarOpen, "theme.texture.kind": cTextureCards,
+                                       "theme.colors.season": cSeasonStatus, "location.manual": cLocationStatus, "lightweight.on": cLightweightStatus,
+                                       "sidebar.right.visibility": cSidebarOpenRight, "sidebar.left.visibility": cSidebarOpenLeft, "theme.texture.kind": cTextureCards,
+                                       "sidebar.top.visibility": cSidebarOpenTop, "sidebar.bottom.visibility": cSidebarOpenBottom,
                                        "theme.light.mode": cLightDial, "theme.colors.ink": cInkSwatches,
                                        "theme.light.color": cLightSwatches, "theme.material.shadow": cShadowPreview,
                                        "theme.material.elevation": cElevationPreview,
@@ -157,7 +195,11 @@ Flickable {
     Component { id: cSchemeStatus; SchemeStatus {} }
     Component { id: cSeasonStatus; SeasonStatus {} }
     Component { id: cLocationStatus; LocationStatus {} }
-    Component { id: cSidebarOpen; SidebarOpen {} }
+    Component { id: cLightweightStatus; LightweightStatus {} }
+    Component { id: cSidebarOpenRight; SidebarOpen { side: "right" } }
+    Component { id: cSidebarOpenLeft; SidebarOpen { side: "left" } }
+    Component { id: cSidebarOpenTop; SidebarOpen { side: "top" } }
+    Component { id: cSidebarOpenBottom; SidebarOpen { side: "bottom" } }
     Component { id: cTextureCards; TextureCards {} }
     Component { id: cLightDial; LightDial {} }
     Component { id: cInkSwatches; InkSwatches {} }
@@ -268,8 +310,11 @@ Flickable {
             for (var j = 0; j < sections.length; j++) {
                 var s = sections[j]
                 var shown = p.shownHits
+                // W102: a section's Advanced rows show with the header's switch, or by the card's own "More settings".
+                var advShown = p.showAdvanced || p.advOpen[pages[i].id + "." + s.id] === true
+                var advCount = q === "" ? s.rows.filter(function (r) { return r.advanced && !Store.isPackRow(r) }).length : 0
                 var rows = s.rows.filter(function (r) {
-                    return q === "" ? (p.showAdvanced || !r.advanced) : shown[r.key] === true
+                    return q === "" ? (advShown || !r.advanced) : shown[r.key] === true
                 })
                 if (q === "") {
                     rows.filter(function (r) { return Store.isPackRow(r) }).forEach(function (r) {
@@ -279,7 +324,10 @@ Flickable {
                     })
                     rows = rows.filter(function (r) { return !Store.isPackRow(r) && !taken[r.key] })
                 }
-                if (rows.length) secs.push({ id: s.id, label: s.label, rows: rows.map(function (r) {
+                // (a section of Advanced rows alone still shows its card, with the line that opens them)
+                if (rows.length || advCount) secs.push({ id: s.id, label: s.label, icon: s.icon || "", pageId: pages[i].id,
+                                                        advanced: advCount, advOpen: advShown && !p.showAdvanced,
+                                                        rows: rows.map(function (r) {
                     return { row: r, pageId: pages[i].id,
                              crumb: I18n.pageTitle(pages[i].id, pages[i].label) + " › " + I18n.tr(s.label) + " › " + I18n.tr(r.label) }
                 }) })
@@ -302,10 +350,10 @@ Flickable {
     function motionSections(list) {
         return list.map(function (s) {
             // S21: the speed lives in the preview stage (where it is tried), not under the profiles.
-            if (s.id === "profiles") return { id: s.id, label: s.label, rows: s.rows.filter(function (r) {
+            if (s.id === "profiles") return { id: s.id, label: s.label, icon: s.icon, rows: s.rows.filter(function (r) {
                 return r.key !== "theme.motion.speed" }) }
             if (s.id !== "animation_style") return s
-            return { id: s.id, label: s.label, rows: s.rows.filter(function (r) {
+            return { id: s.id, label: s.label, icon: s.icon, rows: s.rows.filter(function (r) {
                 return r.key === "theme.motion.form.open" || r.key === "theme.motion.form.close" }) }
         })
     }
@@ -374,7 +422,7 @@ Flickable {
     onWidthChanged: replace()
     onHeightChanged: replace()
     onMovementStarted: pinKey = ""
-    onPageIdChanged: pinKey = ""
+    onPageIdChanged: { pinKey = ""; openError = "" }
     onQueryChanged: pinKey = ""
     PointHandler {
         grabPermissions: PointerHandler.ApprovesTakeOverByAnything
@@ -553,6 +601,9 @@ Flickable {
     }
     // (its own objects: the view already has handlers of these names)
     Connections { target: p; function onViewChanged() { Qt.callLater(p.refreshNav) } }
+    // The titles are copied: Settings opened on a setting (`kurashi settings <key>`) built them before the strings came,
+    // and the header showed the section's key (session 38).
+    Connections { target: I18n; function onStringsChanged() { Qt.callLater(p.refreshNav); Qt.callLater(p.findSection) } }
     Timer { interval: 0; running: true; onTriggered: p.refreshNav() }
     // I479 (scroll resistance; the user: "showing just the setting when clicked, but when scrolled a bit more it pops
     // out"): while one section is shown alone, scrolling on past its end (or back past its start) for a few notches opens
@@ -688,11 +739,37 @@ Flickable {
         width: p.width - 2 * Theme.pad
         spacing: Theme.pad
 
-        PageHeader {
+        // The page's title, and (W102) the button that opens what it configures on screen, when the catalogue names one.
+        Item {
             id: pageHead
             visible: !p.searching
             width: col.width
-            text: p.heading
+            height: Math.max(pageTitle.implicitHeight, openButton.visible ? openButton.height : 0)
+            PageHeader {
+                id: pageTitle
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - (openButton.visible ? openButton.width + Theme.gap : 0)
+                text: p.heading
+            }
+            Button {
+                id: openButton
+                objectName: "page-open"
+                visible: p.pageInfo !== null && p.pageInfo.open !== undefined
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                label: I18n.tr("settings.page_open." + p.pageId)
+                enabled: Store.live
+                onClicked: p.openSurface()
+            }
+        }
+        Label {
+            objectName: "page-open-error"
+            visible: !p.searching && p.openError !== ""
+            width: col.width
+            wrapMode: Text.WordWrap
+            color: Theme.error
+            font.pixelSize: Theme.fs - 2
+            text: "✕ " + p.openError
         }
         // A page's own reset: every setting the user set here, previewed as a diff and then made one change.
         ResetFlow {
@@ -843,12 +920,12 @@ Flickable {
                     delegate: SectionCard {
                         id: sec
                         required property var modelData
-                        readonly property string pageOf: modelData.rows.length ? modelData.rows[0].pageId : ""
+                        readonly property string pageOf: modelData.pageId
                         objectName: "section:" + pageOf + "." + modelData.id
                         width: col.width
                         header: !p.searching
                         title: I18n.tr(modelData.label)
-                        icon: p.sectionIcon(pageOf, modelData.id)
+                        icon: p.sectionIcon(pageOf, modelData.icon)
                         // I464: a section chosen in the sidebar is shown alone.
                         visible: p.searching || p.solo === "" || modelData.id === p.solo
                         // Settings › Layout: the selected edge's bar with no modules says so, under the section's header (UX brief,
@@ -879,15 +956,37 @@ Flickable {
                                     Keys.onEnterPressed: event => { p.jumpRequested(modelData.pageId, modelData.row, true); event.accepted = true }
                                     Keys.onSpacePressed: event => { p.jumpRequested(modelData.pageId, modelData.row, true); event.accepted = true }
                                     Accessible.role: Accessible.Link
-                                    Accessible.name: modelData.crumb
+                                    Accessible.name: modelData.crumb + (modelData.row.advanced ? " · " + I18n.tr("settings.ui.advanced") : "")
                                     Label {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width
+                                        width: parent.width - (advTag.visible ? advTag.width + Theme.gap : 0)
                                         elide: Text.ElideRight
                                         font.pixelSize: Theme.fs - 2
                                         font.underline: hover.hovered || crumb.activeFocus
                                         textFormat: Text.StyledText
                                         text: p.marked(modelData.crumb)
+                                    }
+                                    // W102: a hit that is Advanced says so (in words: a tag, not a colour), whatever the
+                                    // header's switch: the search shows it either way.
+                                    Rectangle {
+                                        id: advTag
+                                        objectName: "adv-tag:" + modelData.row.key
+                                        visible: modelData.row.advanced === true
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: advTagText.implicitWidth + Theme.pad
+                                        height: advTagText.implicitHeight + 4
+                                        radius: height / 2
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: Theme.outline
+                                        Label {
+                                            id: advTagText
+                                            anchors.centerIn: parent
+                                            dim: true
+                                            font.pixelSize: Theme.fs - 3
+                                            text: I18n.tr("settings.ui.advanced")
+                                        }
                                     }
                                     HoverHandler { id: hover }
                                     MouseArea {
@@ -938,6 +1037,29 @@ Flickable {
                             active: pageOf === "motion" && !p.searching && sec.modelData.id === "animation_style"
                             visible: active
                             sourceComponent: cFormsTable
+                        }
+                        // W102: the card's Advanced rows, on demand — "More settings (n)" opens them here, "Fewer
+                        // settings" folds them away. Gone while the header's switch shows every Advanced row.
+                        Item {
+                            visible: !p.searching && !p.showAdvanced && sec.modelData.advanced > 0
+                            width: sec.width - 2 * Theme.pad
+                            height: visible ? moreLink.implicitHeight + Theme.gap : 0
+                            Rectangle {
+                                visible: sec.modelData.rows.length > 0
+                                width: parent.width
+                                height: 1
+                                color: Theme.containerHigh
+                            }
+                            LinkText {
+                                id: moreLink
+                                objectName: "more:" + sec.pageOf + "." + sec.modelData.id
+                                y: Theme.gap
+                                text: sec.modelData.advOpen ? I18n.tr("settings.ui.adv_fewer")
+                                    : I18n.fmt("settings.ui.adv_more", { n: sec.modelData.advanced })
+                                Accessible.role: Accessible.Button
+                                Accessible.name: text + " — " + sec.title
+                                onActivated: p.openAdvanced(sec.pageOf, sec.modelData.id, !sec.modelData.advOpen, moreLink.activeFocus)
+                            }
                         }
                     }
                 }

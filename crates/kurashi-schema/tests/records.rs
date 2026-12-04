@@ -51,6 +51,7 @@ fn spec() -> RecordSpec {
         fields: vec![id, target, view, keep, size],
         unique: Some("id".into()),
         item_label: Some("target".into()),
+        editor: None,
     }
 }
 

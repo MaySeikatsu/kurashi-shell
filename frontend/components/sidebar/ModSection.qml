@@ -13,6 +13,9 @@ Card {
     shown: loader.resolved !== "" && (!asDesk || (loader.item !== null && loader.item.implicitHeight > 0))
     // Session 30 (I501): a mod's desk card stands in where it has no panel of that name (notes, lyrics).
     Watch { doc: "mods" }
+    // K171: the panel's field that takes the keys when the sidebar is toggled out (the column looks for it).
+    readonly property Item focusTarget: loader.item && loader.item.focusTarget ? loader.item.focusTarget : null
+    readonly property bool takesKeys: focusTarget !== null
     readonly property bool asDesk: ms.panel !== "" && Mods.qmlOf(Store.docs["mods"], "panel:" + ms.panel, ms.mod) === ""
         && Mods.qmlOf(Store.docs["mods"], "desk:" + ms.panel, ms.mod) !== ""
     ModLoader {

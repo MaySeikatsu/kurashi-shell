@@ -193,13 +193,13 @@ ShellRoot {
 
         // The keyboard. Out as the drop-down it is the terminal's while it shows (Yakuake): exclusive, so no click on a
         // window steals the shell's keys (`keys`), until a click elsewhere (the sheet's click-away) hides it (`hide_on_blur`)
-        // or gives the keyboard back (kept open): then on demand, a click in the terminal takes it again. In the card and the
-        // sidebar it is on demand. (niri drops a layer's keyboard when it turns from exclusive to on demand: no pulse.)
+        // or gives the keyboard back (kept open): then on demand, a click in the terminal takes it again. A card opened
+        // from a bind takes it too (K171: `keys` while the card is on top); in the sidebar it is on demand. (niri drops a layer's keyboard when it turns from exclusive to on demand: no pulse.)
         readonly property bool dropdown: root.shownIn === "dropdown"
         property bool winActive: false
         // (the shell's chrome holds it now — a menu out of the tab row, a tab's name edited: `held`)
         WlrLayershell.keyboardFocus: root.doc.held === true ? WlrKeyboardFocus.None
-            : visible && dropdown && root.doc.keys === true ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            : visible && root.doc.keys === true ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
         function viewOf(id) {
             for (var i = 0; i < views.count; i++) {

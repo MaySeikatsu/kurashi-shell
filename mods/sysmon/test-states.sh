@@ -5,11 +5,11 @@
 # fixture (signals.log), so End and Force quit can be pressed on a fixture process without touching a real one.
 #
 # The states (screenshots in mods/sysmon/shots/states-<name>.png): the bar at normal, activity, critical and paused, with no
-# sensor, and with the sparkline on; the panel at card widths 360, 440 and 720 px (a copy of the checkout with the one
+# sensor, and with the sparkline on; the panel at card widths 360, 460 and 720 px (a copy of the checkout with the one
 # constant changed, so the Stage clamps the width exactly as it does for the shipped panel); the End and Force quit
 # confirmations; the shell's own processes with their reasons; the GPU tile with the sleeping dGPU listed as asleep; the
 # trouble face after a sustained critical load, and its expanded view. And the states of the fixes (I65): a virtual
-# machine's host line; 24 cores (the strip collapsed to the average); a process the system refuses (EPERM) and its row;
+# machine's host line; 24 cores (a bar each); a process the system refuses (EPERM) and its row;
 # the counters going backwards after a suspend (no spike); the Japanese copy with the Japanese desktop names and a
 # versioned program (`2.1.302` shown as `claude`).
 # Checks: no QML error in qs.log, no panic in the daemon's log, the End on the culprit is recorded as SIGTERM, and no part
@@ -23,9 +23,10 @@ BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/mods/sysmon/shots
 # Machine B's iGPU when it exists; elsewhere sandbox.sh picks the display GPU (boot_vga).
 [ -e /dev/dri/renderD129 ] && export KURASHI_RENDER_NODE=${KURASHI_RENDER_NODE:-/dev/dri/renderD129}
-# Where the pointer clicks to give the card the keyboard: the panel's title, left of its Pause control (layout px).
-FOCUS_X=${FOCUS_X:-1090}
-FOCUS_Y=${FOCUS_Y:-88}
+# Where the pointer clicks to give the card the keyboard: the panel's title, left of its Pause control (layout px), found
+# where the card stands once it is open (open_panel); these only when it cannot be found.
+FOCUS_X=1090
+FOCUS_Y=88
 # The fixture's CPU count (the writer and the /proc/stat lines follow it); set for one state, then back to 4.
 CORES=4
 mkdir -p "$OUT"
@@ -39,7 +40,7 @@ W=$R/work
 DATA=$R/data
 FIX=$R/fixture
 # The runtime dir is reused by a later run of the same sandbox: nothing of an earlier run is kept.
-rm -rf "$DATA" "$FIX" "$R/xdg" "$R/qs.log" "$R/kurashid.log" "$R/keys.log"
+rm -rf "$DATA" "$FIX" "$R/xdg" "$R/qs.log" "$R/kurashid.log" "$R/keys.log" "$R/kurashi/locked"
 mkdir -p "$W" "$R/kurashi" "$DATA" "$R/xdg/config" "$R/xdg/state" "$R/xdg/data" "$R/xdg/cache"
 cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
 for _ in $(seq 150); do timeout 5 swaymsg -t get_outputs >/dev/null 2>&1 && break; sleep 0.2; done
@@ -64,14 +65,14 @@ UIDV=$(id -u)
 K() { "$W/kurashi" "$@"; }
 
 # The checkout's frontend, mods, i18n and palettes, copied: the daemon and the shell both read the copy. A width other
-# than the shipped 440 px changes the one constant the panel asks for (its `cardWidth`) in the copy.
+# than the shipped 460 px changes the one constant the panel asks for (its `cardWidth`) in the copy.
 prep_data() {  # width
   rm -rf "$DATA"
   mkdir -p "$DATA"
   tar -C "$ROOT" --exclude=frontend/shots --exclude=settings/shots --exclude=mods/sysmon/shots \
     -cf - frontend i18n mods palettes | tar -C "$DATA" -xf -
-  if [ "$1" != 440 ]; then
-    sed -i "s/property int cardWidth: 440/property int cardWidth: $1/" "$DATA/mods/sysmon/qml/Panel.qml"
+  if [ "$1" != 460 ]; then
+    sed -i "s/property int cardWidth: 460/property int cardWidth: $1/" "$DATA/mods/sysmon/qml/Panel.qml"
     grep -q "property int cardWidth: $1" "$DATA/mods/sysmon/qml/Panel.qml" || fail "the card width of the copy did not change"
   fi
 }
@@ -183,9 +184,14 @@ start_writer() {
 write_config() {  # the [mods.sysmon] settings, one line each
   mkdir -p "$XDG_CONFIG_HOME/kurashi"
   {
+    # (I241: no idle dim or lock — a run of twenty states outlasts the idle timeout, and a locked screen hid the panel)
+    echo "idle.enabled = false"
     echo "[mods.sysmon]"
     for line in "$@"; do echo "$line"; done
   } > "$XDG_CONFIG_HOME/kurashi/config.toml"
+  # A fresh config goes with a fresh record of the widgets placed (K179): the record kept from the step before would
+  # say the widget was offered its place already, and the bar of this config would stay without it.
+  rm -f "$XDG_STATE_HOME/kurashi/mod-widgets.json"
 }
 
 start_daemon() {
@@ -220,6 +226,9 @@ start_all() {  # width load settings...
   local width=$1 load=$2
   shift 2
   stop_all
+  # (each state from a clean session state: no lock or idle step left by the one before)
+  rm -rf "$XDG_STATE_HOME" && mkdir -p "$XDG_STATE_HOME"
+  rm -f "$R/kurashi/locked"
   prep_data "$width"
   rm -rf "$FIX"
   mkdir -p "$FIX"
@@ -258,9 +267,35 @@ focus_card() {
   sleep 0.5
 }
 
+# Since K102 a panel stands at its bar module, not in the middle (W107: the fixed click landed beside the card, which
+# closed it, and every key walk after it went nowhere). The card is what changed on the screen when it opened: its left
+# edge below the bar (its shadow may be in it), its top in that column below the bar (the bar's figures change); the
+# title's text is 50 px in and 33 px down.
+card_title_at() {
+  local x y
+  x=$(magick "$R/bare.png" "$R/open.png" -compose difference -composite -crop 2560x1400+0+40 +repage -threshold 3% -trim \
+    -format '%X' info: 2>/dev/null | tr -d '+')
+  [ -n "$x" ] && [ "$x" -gt 0 ] || return 1
+  y=$(magick "$R/bare.png" "$R/open.png" -compose difference -composite -crop "1x300+$((x + 50))+28" +repage -threshold 3% -trim \
+    -format '%Y' info: 2>/dev/null | tr -d '+')
+  [ -n "$y" ] || return 1
+  echo "$((x + 50)) $((y + 28 + 33))"
+}
+
 open_panel() {
+  local at="" was="" i
+  grim -o HEADLESS-1 "$R/bare.png"
   K act mod.panel.open '{"id": "sysmon", "panel": "sysmon"}' >/dev/null
-  sleep 3
+  # (until the card stands: found at the same place twice, half a second apart)
+  for i in $(seq 20); do
+    sleep 0.5
+    grim -o HEADLESS-1 "$R/open.png"
+    was=$at
+    at=$(card_title_at || true)
+    [ -n "$at" ] && [ "$at" = "$was" ] && break
+  done
+  if [ -n "$at" ] && [ "$at" = "$was" ]; then read -r FOCUS_X FOCUS_Y <<< "$at"; echo "the card's title at $FOCUS_X,$FOCUS_Y"
+  else finding "the open panel was not found on the screen"; fi
   focus_card
 }
 
@@ -274,25 +309,25 @@ signals() { cat "$FIX/signals.log" 2>/dev/null || true; }
 
 # ---- the states ---------------------------------------------------------------------------------------
 echo "== bar: normal"
-start_all 440 0 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 0 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 sleep 4
 shot bar-normal
 stop_all
 
 echo "== bar: activity (CPU 60 %, the activity level is 50 %)"
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 sleep 4
 shot bar-activity
 stop_all
 
 echo "== bar: critical (CPU 95 %; a long sustain, so the face waits)"
-start_all 440 95 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 95 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 sleep 4
 shot bar-critical
 stop_all
 
 echo "== bar: paused from the panel's action"
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 sleep 4
 K act sysmon.pause '{"paused": true}' >/dev/null
 sleep 2
@@ -300,69 +335,123 @@ shot bar-paused
 stop_all
 
 echo "== bar: no sensor (temperature shown, no hwmon sensor on this machine)"
-start_all 440 60 'show = ["cpu", "mem", "temp"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem", "temp"]' 'glance = "rings"' 'sustain = 600'
 sleep 4
 shot bar-no-sensor
 stop_all
 
 echo "== bar: sparkline on (the last 30 samples)"
-start_all 440 40 'show = ["cpu", "mem"]' 'bar_spark = true' 'sustain = 600' 'interval = 1'
+start_all 460 40 'show = ["cpu", "mem"]' 'glance = "sparks"' 'sustain = 600' 'interval = 1'
 sleep 25
 shot bar-sparkline
 stop_all
 
-echo "== panel at 440 px: tiles, the GPU tile with the dGPU asleep, the processes, End and Force quit"
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+echo "== panel at 460 px: the verdict, the gauges (the dGPU asleep), the apps, End and Force quit"
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 open_panel
 sleep 2
-shot panel-440
-# The card's focus order: Pause, Show cores, By CPU, By memory, then the first row (the culprit): its End, then its Force.
-press tab tab tab tab tab
-press return
+shot panel-460
+# W111: the card's focus order — Pause, Settings, the sort pills (CPU, Memory), then the first app (Firefox, its two
+# processes grouped by their program): Return opens it; its processes' End buttons come first, then End Firefox, Force quit.
+press tab tab tab tab tab return
 sleep 1
-shot panel-440-end-confirm
+shot panel-460-app-open
 press tab return
 sleep 1
-shot panel-440-force-confirm
-# End on the culprit, then Confirm (the End question's Confirm comes after Force): SIGTERM is what the list offered.
+shot panel-460-end-confirm
 close_panel
 open_panel
-press tab tab tab tab tab return tab tab return
+press tab tab tab tab tab return tab tab tab tab return
+sleep 1
+shot panel-460-force-confirm
+# End on one program of an app (`> kill isolated`: Firefox's content process, not Firefox), answered with Return — the
+# question holds the keyboard on its answer: SIGTERM to 4102 only. (The row's own End is the refused state's walk below.)
+close_panel
+# (no click: the panel hands the question's answer the keyboard when it opens on it — its focusTarget, K171)
+K act sysmon.app.ask '{"app": "isolated"}' >/dev/null
+sleep 3
+shot panel-460-kill-program
+press return
 sleep 2
-if signals | grep -q '^4101 TERM$'; then
-  echo "signal: 4101 TERM recorded (End on the culprit)"
+if signals | grep -q '^4102 TERM$' && ! signals | grep -q '^4101 '; then
+  echo "signal: 4102 TERM recorded (End on one program of the app), 4101 untouched"
 else
-  finding "End on the culprit recorded no TERM: $(signals | tr '\n' ' ')"
+  finding "End on the program recorded no TERM for 4102 alone: $(signals | tr '\n' ' ')"
 fi
 close_panel
 stop_all
 
 echo "== panel at 360 px"
-start_all 360 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 360 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 open_panel
 sleep 2
 shot panel-360
 stop_all
 
-echo "== panel at 720 px, the per-core strip open"
-start_all 720 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+echo "== panel at 720 px: the cores under the CPU history"
+start_all 720 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 open_panel
-press tab tab return
+sleep 2
 sleep 1
 shot panel-720-cores
 stop_all
 
 echo "== trouble face: CPU 95 % past the sustain window, then its expanded view"
-start_all 440 95 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 5'
-sleep 20
+# (the watch on too: the trouble is measured whether or not the bar's widget is drawn yet)
+start_all 460 95 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 5' 'watch = true'
+sleep 30
 shot trouble-face
+# W111: the trouble is told everywhere at once — the frame's edge (a sky mark of the mod), the cheap document the face,
+# the tile and the rules read (the kind and the culprit), and one notification.
+if timeout 10 "$W/kurashi" --json sub svc.ambient --count 0 2>/dev/null | grep -q '"mod":"sysmon"'; then
+  echo "ok: the trouble marks the frame's edge (svc.ambient names sysmon)"
+else
+  finding "the trouble did not mark the frame's edge: $(timeout 10 "$W/kurashi" --json sub svc.ambient --count 0 2>/dev/null | head -c 300)"
+fi
+report=$(timeout 15 "$W/kurashi" --json sub mod.sysmon.trouble --count 1 2>/dev/null | tr -d "\n")
+if echo "$report" | grep -q '"kind":"cpu"' && echo "$report" | grep -qi '"program":"firefox"'; then
+  echo "ok: mod.sysmon.trouble names the kind and the culprit"
+else
+  finding "mod.sysmon.trouble lacks the kind or the culprit: $(echo "$report" | head -c 300)"
+fi
+if timeout 10 "$W/kurashi" --json sub svc.notifications --count 0 2>/dev/null | grep -q 'CPU critical'; then
+  echo "ok: one notification for the trouble"
+else
+  finding "no notification for the trouble"
+fi
 K act island.expand '{}' >/dev/null
 sleep 2
 shot trouble-face-expanded
 stop_all
 
+echo "== the launcher's > top and > kill: the panel opens (never toggles shut), the question names the app, Return ends it"
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
+K act sysmon.show '{}' >/dev/null
+sleep 2
+K act sysmon.show '{"sort": "mem"}' >/dev/null
+sleep 2
+if timeout 10 "$W/kurashi" --json sub runtime.ui --count 0 2>/dev/null | grep -q '"panel":"mod:sysmon:sysmon"'; then
+  echo "ok: > top opened the panel and a second > top left it open"
+else
+  finding "> top did not leave the panel open"
+fi
+close_panel
+K act sysmon.app.ask '{"app": "fire"}' >/dev/null
+sleep 3
+shot panel-460-kill-ask
+# The question holds the keyboard on its answer: Return ends the app.
+press return
+sleep 2
+if signals | grep -q '^4101 TERM$' && signals | grep -q '^4102 TERM$'; then
+  echo "signal: > kill fire ended Firefox as one app (4101 and 4102 TERM)"
+else
+  finding "> kill fire did not end both Firefox processes: $(signals | tr '\n' ' ')"
+fi
+close_panel
+stop_all
+
 echo "== counters that went backwards after a suspend: the sparkline has no spike, the figures return at once"
-start_all 440 40 'show = ["cpu", "mem"]' 'bar_spark = true' 'sustain = 600' 'interval = 1'
+start_all 460 40 'show = ["cpu", "mem"]' 'glance = "sparks"' 'sustain = 600' 'interval = 1'
 sleep 12
 touch "$FIX/suspend"
 sleep 8
@@ -385,32 +474,32 @@ stop_all
 
 echo "== a virtual machine: the host line says the figures and the sensors are the hypervisor's"
 HYPERVISOR=1
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 unset HYPERVISOR
 open_panel
 sleep 2
-shot panel-440-vm
+shot panel-460-vm
 stop_all
 
-echo "== 24 cores: the per-core strip is collapsed to the average above 16 cores"
+echo "== 24 cores: a bar each under the CPU history (up to 64; the average above)"
 CORES=24
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 open_panel
-press tab tab return
+sleep 2
 sleep 1
-shot panel-440-cores-24
+shot panel-460-cores-24
 stop_all
 CORES=4
 
 echo "== a process the system refuses (EPERM): the row says so, and nothing is recorded as ended"
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 echo 4101 > "$FIX/refuse"
 open_panel
 press tab tab tab tab tab return
 sleep 1
-press tab tab return
+press tab return return
 sleep 2
-shot panel-440-refused
+shot panel-460-refused
 if signals | grep -q '^4101 TERM refused$'; then
   echo "signal: 4101 TERM refused by the system, as the fixture says, and nothing was ended"
 else
@@ -421,19 +510,19 @@ stop_all
 
 echo "== the Japanese copy: the panel and an End in Japanese, the Japanese desktop name, the versioned program as claude"
 DAEMON_LOCALE=ja_JP.UTF-8
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 unset DAEMON_LOCALE
 open_panel
 sleep 2
-shot panel-440-ja
-press tab tab tab tab tab return
+shot panel-460-ja
+press tab tab tab tab tab return tab return
 sleep 1
-shot panel-440-ja-end-confirm
+shot panel-460-ja-end-confirm
 close_panel
 stop_all
 
 # ---- B24, live: the shell's own processes are refused by the daemon, whatever a request names --------------
-start_all 440 60 'show = ["cpu", "mem"]' 'bar_spark = false' 'sustain = 600'
+start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 sleep 3
 while read -r pid start; do
   K act sysmon.process.kill "{\"pid\": $pid, \"start\": $start}" >/dev/null 2>&1 || true

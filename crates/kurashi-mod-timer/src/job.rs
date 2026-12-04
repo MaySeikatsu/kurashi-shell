@@ -23,7 +23,7 @@ pub async fn run(shared: Arc<Shared>, job: JobCtx) {
         let cfg = Cfg::read(&settings);
         shared.tick(&cfg);
         shared.announce(&cfg).await;
-        let (next, running) = shared.schedule();
+        let (next, running) = shared.schedule(&cfg);
         // "Running now" lists this job only while a timer runs (I48): an idle engine is not a running one.
         job.set_active(running > 0);
         let now = shared.now();

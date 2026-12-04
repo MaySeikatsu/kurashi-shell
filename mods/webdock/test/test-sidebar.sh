@@ -8,7 +8,8 @@
 #   2. a click on the second pin's key switches the page (the daemon's sidebar pin, the host's window, the colour);
 #   3. closing the sidebar unmaps the host's window (no frame afterwards), the page is frozen and stays loaded (kept);
 #   4. shots mods/webdock/shots/sidebar-washi.png and sidebar-sekai.png;
-#   5. the dock as a right-sidebar section (`sidebar.right.sections`): the page is placed from the right edge, on screen.
+#   5. the dock as a right-sidebar section (`sidebar.right.sections`): the page is placed from the right edge, on screen;
+#      (5b, K183) as a section of the top sidebar across the whole edge: the page lies inside the sheet, on screen.
 #   nix develop -c mods/webdock/test/test-sidebar.sh [sandbox-name]
 # Binaries: kurashid and kurashi from $KURASHI_BIN_DIR (default $CARGO_TARGET_DIR/debug or target/debug); build them with
 # `cargo build --workspace --features kurashid/test-mods` first (a plain `cargo test` replaces that kurashid).
@@ -295,6 +296,27 @@ ok "a right-sidebar section shows the page in its area (${WW}x$WH, $IN px from t
 K act sidebar.close >/dev/null
 wait_window down
 qml_errors
+
+# ---- 5b. K183 (session 38, the user: the YouTube page "does reach over the edge with its own bottom bar"): a section of
+# the top sidebar across the whole edge — the page lies inside the sheet and shows ----
+K set sidebar.top.sections '["mod:webdock:webdock"]' >/dev/null || fail "sidebar.top.sections with the dock's section was refused"
+K set sidebar.top.span '"full"' >/dev/null
+p0=$(count 'webdock-panel place HEADLESS-1 ' "$R/qs.log")
+K act sidebar.toggle '{"side":"top","output":"HEADLESS-1"}' >/dev/null
+wait_window up
+for _ in $(seq 40); do [ "$(count 'webdock-panel place HEADLESS-1 ' "$R/qs.log")" -gt "$p0" ] && break; sleep 0.25; done
+[ "$(count 'webdock-panel place HEADLESS-1 ' "$R/qs.log")" -gt "$p0" ] || fail "the top section never placed its page"
+read -r _ _ IN TOP WW WH _ <<< "$(panel_place)"
+IFS=, read -r FX FY FW FH <<< "$(grep 'sidebar-geom HEADLESS-1 top ' "$R/qs.log" | tail -1 | grep -oE 'frame [0-9,-]+' | cut -d' ' -f2)"
+[ "$IN" -ge "$FX" ] && [ "$TOP" -ge "$FY" ] && [ $(( IN + WW )) -le $(( FX + FW )) ] && [ $(( TOP + WH )) -le $(( FY + FH )) ] \
+  || fail "the top section's page ${WW}x$WH at $IN,$TOP is not inside the sheet ${FW}x$FH at $FX,$FY"
+# (a top or bottom sidebar's page is placed as a left one's: from the left edge and the top — the host's anchoring)
+wait_doc "d['sidebar'].get('place', {}).get('top') == $TOP" 5 || fail "the daemon did not take the top sheet's placement"
+wait_px $(( IN + WW / 2 )) $(( TOP + WH / 2 )) '#3a2b45' 15
+ok "a top-sidebar section shows the page inside the sheet (${WW}x$WH at $IN,$TOP; the sheet ${FW}x$FH at $FX,$FY)"
+K act sidebar.close >/dev/null
+wait_window down
+K set sidebar.top.sections '[]' >/dev/null
 
 # ---- 6. pinned (session 32, the user: "pinned in web dock mode it loads forever"): the page shows in a pinned column ----
 p0=$(count 'webdock-panel place HEADLESS-1 right ' "$R/qs.log")

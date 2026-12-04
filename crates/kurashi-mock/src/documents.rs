@@ -812,9 +812,9 @@ mod tests {
         assert_eq!(on["state"], "written");
         assert_eq!(on["include"]["present"], false);
         assert_eq!(on["binds"][0]["state"], "ok");
-        assert_eq!(on["binds"][4]["key"], "keys.quick");
-        assert_eq!(on["binds"][4]["state"], "conflict");
-        assert_eq!(on["binds"][4]["reason"], "keys.conflict.taken");
+        assert_eq!(on["binds"][6]["key"], "keys.quick");
+        assert_eq!(on["binds"][6]["state"], "conflict");
+        assert_eq!(on["binds"][6]["reason"], "keys.conflict.taken");
     }
 
     #[test]

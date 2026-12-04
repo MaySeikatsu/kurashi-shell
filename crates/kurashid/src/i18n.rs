@@ -17,20 +17,8 @@ pub fn data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// `ja_JP.UTF-8` → `ja`; empty, `C` and `POSIX` → the fallback.
-pub fn locale_from_env() -> String {
-    let raw = ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .find(|v| !v.is_empty())
-        .unwrap_or_default();
-    let lang = raw.split(['_', '.', '@']).next().unwrap_or("");
-    if lang.is_empty() || lang == "C" || lang == "POSIX" {
-        FALLBACK.into()
-    } else {
-        lang.to_ascii_lowercase()
-    }
-}
+/// `ja_JP.UTF-8` → `ja`; empty, `C` and `POSIX` → the fallback (one reading for the daemon and its mods).
+pub use kurashi_mod_kit::texts::locale_from_env;
 
 /// All strings of one locale; later domains win on duplicate keys (sorted file order).
 pub fn load_locale(root: &Path, locale: &str) -> BTreeMap<String, String> {

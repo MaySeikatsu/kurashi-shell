@@ -78,6 +78,9 @@
 # profile.export: what an export leaves out, and why (K-export, I35).
 "config.export.per_output" = "This value is for one output, so it stays on this machine."
 "config.export.path" = "This value names a file or folder on this machine, so it stays here."
+# K167: what a profile load did not bring back (`not_restored`).
+"config.profile.file_refused" = "a palette or style file in the profile names a place outside its folder, so it was not written"
+"config.profile.file_unwritable" = "a palette or style file in the profile could not be written"
 "config.error.profile_path" = "The profile path must be an absolute path."
 # Row 101 (I64 (1)): an imported file named like a saved profile.
 "config.error.profile_name_taken" = "a saved profile already has this name; rename the file to import it"

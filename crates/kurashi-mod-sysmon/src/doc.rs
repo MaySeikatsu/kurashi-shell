@@ -43,14 +43,29 @@ impl History {
     }
 }
 
-/// The process the trouble names.
+/// The process the trouble names, and the app it belongs to (W111: End names both).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Culprit {
     pub pid: i32,
+    pub start: u64,
     pub name: String,
     pub cpu: Option<f64>,
     pub mem_pct: f64,
+    /// The group key (`app:firefox`), its name and the id its icon is looked up by.
+    pub app: String,
+    pub app_name: String,
+    pub app_id: String,
+    /// How many processes the app has.
+    pub app_n: usize,
+    /// The program (the kernel's command name) the culprit is, and how many of the app's processes run it: End ends
+    /// those (`sysmon.app.end {app, program}`).
+    pub program: String,
+    pub n: usize,
+    /// Whether End is offered (B24: never for the shell or another user's process), else why not.
+    pub end_reason: Option<&'static str>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
 pub struct TroubleDoc {
     pub kind: Kind,
     pub since: Duration,
@@ -67,8 +82,10 @@ pub struct View<'a> {
     pub watching: bool,
     pub trouble: Option<TroubleDoc>,
     pub host: Host,
-    /// The panel shows its action menu (set by the bar's right click, see `sysmon.menu`).
-    pub menu: bool,
+    /// The Lightweight mode is on: the interval is stretched (W111).
+    pub light: bool,
+    /// What a sample of this summary costs (ms, a running average) and the process scan's while it runs.
+    pub cost: (f64, Option<f64>),
 }
 
 /// The thresholds as the view shows them: "activity from", "critical from" (0 = off, shown as null).
@@ -95,7 +112,7 @@ pub fn loading() -> Value {
 
 pub fn loading_procs() -> Value {
     json!({"available": false, "loading": true, "paused": false, "stale": false,
-        "sort": "cpu", "total": 0, "procs": []})
+        "sort": "cpu", "total": 0, "procs": [], "apps": [], "ask": null})
 }
 
 fn psi(p: &Psi) -> Value {
@@ -158,11 +175,153 @@ fn gpu(g: &Gpu, primary: bool) -> Value {
 fn culprit(c: &Culprit) -> Value {
     let mut m = Map::new();
     m.insert("pid".into(), json!(c.pid));
+    m.insert("start".into(), json!(c.start));
     m.insert("name".into(), json!(c.name));
     if let Some(cpu) = c.cpu {
         m.insert("cpu".into(), json!(r1(cpu)));
     }
     m.insert("mem".into(), json!(r1(c.mem_pct)));
+    m.insert("app".into(), json!(c.app));
+    m.insert("app_name".into(), json!(c.app_name));
+    m.insert("app_id".into(), json!(c.app_id));
+    m.insert("app_n".into(), json!(c.app_n));
+    m.insert("program".into(), json!(c.program));
+    m.insert("n".into(), json!(c.n));
+    m.insert("can_end".into(), json!(c.end_reason.is_none()));
+    if let Some(reason) = c.end_reason {
+        m.insert("end_reason".into(), json!(reason));
+    }
+    Value::Object(m)
+}
+
+/// A trouble as the documents carry it: its kind, how long it has lasted, the reading now and the culprit.
+pub fn trouble(t: &TroubleDoc, value: Option<f64>) -> Value {
+    let mut tr = Map::new();
+    tr.insert("kind".into(), json!(t.kind.name()));
+    tr.insert("since".into(), json!(t.since.as_secs()));
+    if let Some(v) = value {
+        tr.insert("value".into(), json!(r1(v)));
+    }
+    if let Some(c) = &t.culprit {
+        tr.insert("culprit".into(), culprit(c));
+    }
+    Value::Object(tr)
+}
+
+/// What sampling costs, honestly (W111, docs/ux/sysmon.md "Budgets"): the milliseconds a sample takes (and the process
+/// scan's, while a list is open), and their share of one core at the interval in effect.
+fn cost((sample_ms, scan_ms): (f64, Option<f64>), interval: Duration) -> Value {
+    let total = sample_ms + scan_ms.unwrap_or(0.0);
+    let share = 100.0 * total / (interval.as_secs_f64() * 1000.0).max(1.0);
+    let mut m = Map::new();
+    m.insert("sample_ms".into(), json!(r2(sample_ms)));
+    if let Some(s) = scan_ms {
+        m.insert("scan_ms".into(), json!(r2(s)));
+    }
+    m.insert("share".into(), json!(r2(share)));
+    Value::Object(m)
+}
+
+/// `mod.sysmon.trouble` (W111): the watch's view, cheap enough for a face, a rule or a tile to hold — sampled every
+/// 10 s while subscribed, the trouble (or null) and the three readings it judges.
+pub fn report(s: &Sample, trouble: Option<&TroubleDoc>, paused: bool, watching: bool) -> Value {
+    let mem = s
+        .mem
+        .as_ref()
+        .map(|m| r1(100.0 * m.used as f64 / m.total as f64));
+    let value = trouble.and_then(|t| match t.kind {
+        Kind::Cpu => s.cpu,
+        Kind::Mem => mem,
+        Kind::Temp => s.temp.as_ref().map(|t| t.c),
+    });
+    json!({
+        "available": s.available,
+        "loading": false,
+        "paused": paused,
+        "watching": watching,
+        "trouble": trouble.map(|t| self::trouble(t, value)),
+        "cpu": s.cpu.map(r1),
+        "mem": mem,
+        "temp": s.temp.as_ref().map(|t| r1(t.c)),
+    })
+}
+
+pub fn loading_report() -> Value {
+    json!({"available": false, "loading": true, "paused": false, "watching": false, "trouble": null})
+}
+
+/// One app in the list (W111): its processes summed, End offered only when every one of them may be ended.
+pub struct Group {
+    pub key: String,
+    pub name: String,
+    pub icon: String,
+    pub cpu: Option<f64>,
+    pub mem_bytes: u64,
+    pub mem_pct: f64,
+    pub n: usize,
+    pub end_reason: Option<&'static str>,
+    /// The hottest processes, named, with their own End.
+    pub members: Vec<Row>,
+}
+
+fn row(r: &Row, own_uid: u32, me: Me) -> Value {
+    let own = r.uid == Some(own_uid);
+    let mut m = Map::new();
+    m.insert("pid".into(), json!(r.pid));
+    m.insert("name".into(), json!(r.name));
+    if let Some(cpu) = r.cpu {
+        m.insert("cpu".into(), json!(r1(cpu)));
+    }
+    m.insert("mem".into(), json!(r1(r.mem_pct)));
+    m.insert("mem_bytes".into(), json!(r.mem_bytes));
+    m.insert("start".into(), json!(r.start));
+    m.insert("own".into(), json!(own));
+    if let Some(cmd) = &r.cmd {
+        m.insert("cmd".into(), json!(cmd));
+    }
+    match end_refusal(r, own, me) {
+        None => {
+            m.insert("can_end".into(), json!(true));
+        }
+        Some(reason) => {
+            m.insert("can_end".into(), json!(false));
+            m.insert("end_reason".into(), json!(reason));
+        }
+    }
+    Value::Object(m)
+}
+
+/// Why a whole group may not be ended, from its members: the first refusal, else None.
+pub fn group_refusal(members: &[Row], own_uid: u32, me: Me) -> Option<&'static str> {
+    members
+        .iter()
+        .find_map(|r| end_refusal(r, r.uid == Some(own_uid), me))
+}
+
+fn group(g: &Group, own_uid: u32, me: Me) -> Value {
+    let mut m = Map::new();
+    m.insert("id".into(), json!(g.key));
+    m.insert("name".into(), json!(g.name));
+    m.insert("icon".into(), json!(g.icon));
+    if let Some(cpu) = g.cpu {
+        m.insert("cpu".into(), json!(r1(cpu)));
+    }
+    m.insert("mem".into(), json!(r1(g.mem_pct)));
+    m.insert("mem_bytes".into(), json!(g.mem_bytes));
+    m.insert("n".into(), json!(g.n));
+    m.insert("can_end".into(), json!(g.end_reason.is_none()));
+    if let Some(reason) = g.end_reason {
+        m.insert("end_reason".into(), json!(reason));
+    }
+    m.insert(
+        "members".into(),
+        json!(
+            g.members
+                .iter()
+                .map(|r| row(r, own_uid, me))
+                .collect::<Vec<_>>()
+        ),
+    );
     Value::Object(m)
 }
 
@@ -176,10 +335,11 @@ pub fn summary(s: &Sample, hist: &History, v: &View) -> Value {
     out.insert("watching".into(), json!(v.watching));
     out.insert("interval_s".into(), json!(v.cfg.interval.as_secs()));
     out.insert("bar".into(), json!(v.cfg.bar));
-    out.insert("bar_spark".into(), json!(v.cfg.bar_spark));
+    out.insert("glance".into(), json!(v.cfg.glance));
+    out.insert("light".into(), json!(v.light));
+    out.insert("cost".into(), cost(v.cost, v.cfg.interval));
     out.insert("sensor".into(), json!(v.cfg.sensor));
     out.insert("host".into(), json!(v.host.name()));
-    out.insert("menu".into(), json!(v.menu));
     let shown = gpu::primary(&s.gpus);
     out.insert(
         "gpus".into(),
@@ -282,13 +442,15 @@ pub fn summary(s: &Sample, hist: &History, v: &View) -> Value {
         out.insert("load1".into(), json!(r2(load)));
     }
     if let Some(t) = &v.trouble {
-        let mut tr = Map::new();
-        tr.insert("kind".into(), json!(t.kind.name()));
-        tr.insert("since".into(), json!(t.since.as_secs()));
-        if let Some(c) = &t.culprit {
-            tr.insert("culprit".into(), culprit(c));
-        }
-        out.insert("trouble".into(), Value::Object(tr));
+        let value = match t.kind {
+            Kind::Cpu => s.cpu,
+            Kind::Mem => s
+                .mem
+                .as_ref()
+                .map(|m| 100.0 * m.used as f64 / m.total as f64),
+            Kind::Temp => s.temp.as_ref().map(|t| t.c),
+        };
+        out.insert("trouble".into(), trouble(t, value));
     }
     Value::Object(out)
 }
@@ -328,36 +490,7 @@ pub fn procs(
         m.insert("cpu".into(), json!(r1(r.cpu.unwrap_or(0.0))));
         Value::Object(m)
     });
-    let list: Vec<Value> = rows
-        .iter()
-        .map(|r| {
-            let own = r.uid == Some(own_uid);
-            let mut m = Map::new();
-            m.insert("pid".into(), json!(r.pid));
-            m.insert("name".into(), json!(r.name));
-            if let Some(cpu) = r.cpu {
-                m.insert("cpu".into(), json!(r1(cpu)));
-            }
-            m.insert("mem".into(), json!(r1(r.mem_pct)));
-            m.insert("mem_bytes".into(), json!(r.mem_bytes));
-            m.insert("start".into(), json!(r.start));
-            m.insert("own".into(), json!(own));
-            // The full command line: the accessible description says what the name abbreviates (I61).
-            if let Some(cmd) = &r.cmd {
-                m.insert("cmd".into(), json!(cmd));
-            }
-            match end_refusal(r, own, me) {
-                None => {
-                    m.insert("can_end".into(), json!(true));
-                }
-                Some(reason) => {
-                    m.insert("can_end".into(), json!(false));
-                    m.insert("end_reason".into(), json!(reason));
-                }
-            }
-            Value::Object(m)
-        })
-        .collect();
+    let list: Vec<Value> = rows.iter().map(|r| row(r, own_uid, me)).collect();
     json!({
         "available": true,
         "loading": false,
@@ -368,4 +501,16 @@ pub fn procs(
         "procs": list,
         "hottest": top,
     })
+}
+
+/// The apps (W111) and the End the launcher asked about (`sysmon.app.ask`), added to a `mod.sysmon.procs` document. `ask`
+/// is `{query, id?, name?, n?}`: `id` absent when no app of that name runs.
+pub fn with_groups(doc: &mut Value, groups: &[Group], own_uid: u32, me: Me, ask: Option<Value>) {
+    doc["apps"] = json!(
+        groups
+            .iter()
+            .map(|g| group(g, own_uid, me))
+            .collect::<Vec<_>>()
+    );
+    doc["ask"] = ask.unwrap_or(Value::Null);
 }

@@ -8,6 +8,9 @@
 //           texture units along the axis, w 1 for a horizontal view
 //   uLook   x the blur's largest radius in texture units along the axis, y the other axis' factor (aspect),
 //           z 1 = blur and fade, 0 = fade only, w how far the fade goes at the very edge (0 … 1)
+//   uInset  x how much of the view's start is not scrolling content (a sticky header drawn in the view), y the same at its
+//           end, in texture units along the axis: the zone starts after it, and the inset itself is drawn as it is
+//           (session 38: Settings' sticky header was blurred instead of the rows passing under it)
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 layout(std140, binding = 0) uniform buf {
@@ -15,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec4 uEdge;
     vec4 uLook;
+    vec4 uInset;
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -24,12 +28,15 @@ vec4 tap(vec2 uv, vec2 d, vec2 k) { return texture(source, uv + d * k); }
 void main() {
     vec2 uv = qt_TexCoord0;
     float a = uEdge.w > 0.5 ? uv.x : uv.y;
+    vec4 c0 = texture(source, uv);
+    if (a < uInset.x || a > 1.0 - uInset.y) { fragColor = c0 * qt_Opacity; return; }
+    a = (a - uInset.x) / max(1.0 - uInset.x - uInset.y, 1e-4);
     // Depth into each zone, 0 at its inner end, 1 at the edge; times the edge's amount (how much is cut there).
     float zone = max(uEdge.z, 1e-4);
     float ts = clamp(1.0 - a / zone, 0.0, 1.0) * uEdge.x;
     float te = clamp(1.0 - (1.0 - a) / zone, 0.0, 1.0) * uEdge.y;
     float t = max(ts, te);
-    vec4 c = texture(source, uv);
+    vec4 c = c0;
     if (t <= 0.0) { fragColor = c * qt_Opacity; return; }
     float e = t * t * (3.0 - 2.0 * t);
     if (uLook.z > 0.5) {

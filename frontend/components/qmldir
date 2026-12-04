@@ -56,3 +56,14 @@ ColorFade 1.0 ColorFade.qml
 TextFx 1.0 TextFx.qml
 TextSpawnAll 1.0 TextSpawnAll.qml
 MenuCard 1.0 MenuCard.qml
+SettingsLink 1.0 SettingsLink.qml
+AmbientEdge 1.0 AmbientEdge.qml
+AmbientFill 1.0 AmbientFill.qml
+TextField 1.0 TextField.qml
+Tabs 1.0 Tabs.qml
+Pill 1.0 Pill.qml
+Note 1.0 Note.qml
+Ring 1.0 Ring.qml
+Fact 1.0 Fact.qml
+PanelColumn 1.0 PanelColumn.qml
+ModWidget 1.0 ModWidget.qml

@@ -592,7 +592,8 @@ fn save_profile_snapshots_non_defaults_and_shadows_bundled() {
     let p = cfg.save_profile("kanso", Some(&["bar", "theme"])).unwrap();
     assert_eq!(
         std::fs::read_to_string(&p).unwrap(),
-        "schema_version = 1\n\n[bar]\nheight = 50\n\n[outputs.DP-1.bar]\nheight = 32\n"
+        "schema_version = 1\n\n[_profile]\nkind = \"snapshot\"\nsections = [\"bar\", \"theme\"]\n\n\
+         [bar]\nheight = 50\n\n[outputs.DP-1.bar]\nheight = 32\n"
     );
     let list = cfg.list_profiles();
     assert_eq!(list.len(), 1);
@@ -619,7 +620,8 @@ fn save_profile_keeps_a_user_value_that_equals_the_default() {
     let p = cfg.save_profile("mine", Some(&["island"])).unwrap();
     assert_eq!(
         std::fs::read_to_string(&p).unwrap(),
-        "schema_version = 1\n\n[island]\nfaces = [\"media\", \"clock\"]\n"
+        "schema_version = 1\n\n[_profile]\nkind = \"snapshot\"\nsections = [\"island\"]\n\n\
+         [island]\nfaces = [\"media\", \"clock\"]\n"
     );
     cfg.apply(&[Op::reset("island.faces")]).unwrap();
     let bare = cfg.save_profile("bare", Some(&["island"])).unwrap();
@@ -976,9 +978,15 @@ fn a_load_replaces_an_earlier_profiles_entries_only_for_the_keys_it_sets() {
     write(
         &dir,
         "profiles/a.toml",
-        "[bar]\nheight = 40\n[outputs.\"DP-1\".bar]\nheight = 30\n[theme]\npalette = \"sumi\"\n",
+        "[_profile]\nkind = \"overlay\"\n[bar]\nheight = 40\n[outputs.\"DP-1\".bar]\nheight = 30\n\
+         [theme]\npalette = \"sumi\"\n",
     );
-    write(&dir, "profiles/b.toml", "[bar]\nheight = 44\n");
+    // K167: a file in the user's folder is a snapshot unless it says otherwise; these two are overlays (K36).
+    write(
+        &dir,
+        "profiles/b.toml",
+        "[_profile]\nkind = \"overlay\"\n[bar]\nheight = 44\n",
+    );
     let mut cfg = open(&dir);
     cfg.load_profile("a", None).unwrap();
     cfg.load_profile("b", None).unwrap();
@@ -996,6 +1004,135 @@ fn a_load_replaces_an_earlier_profiles_entries_only_for_the_keys_it_sets() {
         val(&cfg, "theme.palette", None),
         (json!("sumi"), Source::Profile("a".into()))
     );
+}
+
+// --- snapshots (K167): a saved profile restores the whole state of its sections ---------------
+
+/// The user's complaint (session 37): a profile saved on one machine and loaded on another kept the other machine's
+/// changes wherever the saved state was the default. A snapshot sets every key of its sections.
+#[test]
+fn a_snapshot_load_restores_every_key_of_its_sections() {
+    let dir = TempDir::new().unwrap();
+    let mut cfg = open(&dir);
+    cfg.apply(&[Op::set("bar.height", json!(40))]).unwrap();
+    cfg.save_profile("mine", None).unwrap();
+    // Afterwards (or on another machine): other changes, a per-output one included, and an earlier overlay's entry.
+    write(
+        &dir,
+        "profiles/story.toml",
+        "[_profile]\nkind = \"overlay\"\n[theme.motion]\nspeed = 2.0\n",
+    );
+    cfg.load_profile("story", None).unwrap();
+    cfg.apply(&[
+        Op::set("bar.height", json!(60)),
+        Op::set("theme.palette", json!("kiri")),
+        Op::set_on("bar.height", "DP-1", json!(80)),
+    ])
+    .unwrap();
+    let review = cfg.preview_profile("mine", None).unwrap();
+    assert_eq!(review.kind, ProfileKind::Snapshot);
+    assert_eq!(
+        review.kept_user, 0,
+        "a snapshot of every section keeps none of the later changes"
+    );
+    let loaded = cfg.load_profile("mine", None).unwrap();
+    assert_eq!(loaded.meta.kind, ProfileKind::Snapshot);
+    assert_eq!(
+        val(&cfg, "bar.height", None),
+        (json!(40), Source::Profile("mine".into()))
+    );
+    assert_eq!(val(&cfg, "bar.height", Some("DP-1")).0, json!(40));
+    assert_eq!(val(&cfg, "theme.palette", None).1, Source::Default);
+    assert_eq!(val(&cfg, "theme.motion.speed", None).1, Source::Default);
+    // One transaction: undo gives every later change back.
+    cfg.undo().unwrap().unwrap();
+    assert_eq!(val(&cfg, "theme.palette", None).0, json!("kiri"));
+    assert_eq!(val(&cfg, "bar.height", Some("DP-1")).0, json!(80));
+}
+
+/// A snapshot of some sections restores those and leaves the others alone, also when loaded whole.
+#[test]
+fn a_snapshot_of_some_sections_leaves_the_others() {
+    let dir = TempDir::new().unwrap();
+    let mut cfg = open(&dir);
+    cfg.apply(&[Op::set("bar.height", json!(40))]).unwrap();
+    cfg.save_profile("bars", Some(&["bar"])).unwrap();
+    cfg.apply(&[
+        Op::set("theme.palette", json!("kiri")),
+        Op::set("bar.main.edge", json!("left")),
+    ])
+    .unwrap();
+    cfg.load_profile("bars", None).unwrap();
+    assert_eq!(val(&cfg, "bar.main.edge", None).1, Source::Default);
+    assert_eq!(
+        val(&cfg, "theme.palette", None),
+        (json!("kiri"), Source::User)
+    );
+}
+
+/// What `profile.save` keeps beside the settings travels with an export and comes back from a load; a forced key
+/// keeps the user's value under it.
+#[test]
+fn a_snapshot_carries_its_extras_and_spares_a_forced_key() {
+    let dir = TempDir::new().unwrap();
+    let cfg = open(&dir);
+    let mut extras = serde_json::Map::new();
+    extras.insert(
+        "files".into(),
+        json!({"palettes/mine.toml": "name = \"mine\"\n"}),
+    );
+    cfg.save_profile_with("mine", None, extras.clone()).unwrap();
+    let out = dir.path().join("export/mine.toml");
+    cfg.export_profile("mine", &out).unwrap();
+
+    let other = TempDir::new().unwrap();
+    let mut cfg = open(&other);
+    cfg.apply(&[
+        Op::set("theme.palette", json!("kiri")),
+        Op::set("island.enabled", json!(false)),
+    ])
+    .unwrap();
+    cfg.set_forced(
+        "a11y",
+        slot("island.enabled", None),
+        Forced {
+            value: json!(true),
+            forced_by: None,
+            reason: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(cfg.profile_file_meta(&out).unwrap().extras, extras);
+    let loaded = cfg.load_profile_file(&out, None).unwrap();
+    assert_eq!(loaded.meta.kind, ProfileKind::Snapshot);
+    assert_eq!(loaded.meta.extras, extras);
+    assert_eq!(
+        loaded.kept_user, 1,
+        "the forced key keeps the user's value under it"
+    );
+    assert_eq!(val(&cfg, "theme.palette", None).1, Source::Default);
+    cfg.clear_forced("a11y", None);
+    assert_eq!(
+        val(&cfg, "island.enabled", None),
+        (json!(false), Source::User)
+    );
+}
+
+/// An export writes a place in the home folder as `~/…`, so another user name finds it.
+#[test]
+fn an_export_writes_home_places_as_tilde() {
+    let dir = TempDir::new().unwrap();
+    let home = std::env::var("HOME").unwrap();
+    write(
+        &dir,
+        "profiles/mine.toml",
+        &format!("[theme]\npalette = \"{home}/pics\"\n"),
+    );
+    let cfg = open(&dir);
+    let out = dir.path().join("export/mine.toml");
+    cfg.export_profile("mine", &out).unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.contains("palette = \"~/pics\""), "{text}");
 }
 
 // --- properties -----------------------------------------------------------------------------
@@ -1232,7 +1369,7 @@ proptest! {
 // --- profile files: export, import review, held entries (I35) -----------------------------------
 
 #[test]
-fn export_leaves_out_per_output_and_places_then_import_reviews_first() {
+fn export_carries_every_entry_and_the_kind_then_import_reviews_first() {
     let dir = TempDir::new().unwrap();
     write(
         &dir,
@@ -1244,31 +1381,17 @@ fn export_leaves_out_per_output_and_places_then_import_reviews_first() {
     let out = dir.path().join("export").join("mine.toml");
     let exported = cfg.export_profile("mine", &out).unwrap();
     assert_eq!(exported.path, out);
-    let mut left: Vec<Skipped> = exported.left_out;
-    left.sort_by(|a, b| a.key.cmp(&b.key));
-    assert_eq!(
-        left,
-        vec![
-            Skipped {
-                key: "bar.height".into(),
-                output: Some("DP-1".into()),
-                reason: REASON_EXPORT_PER_OUTPUT.into(),
-                forced_by: None,
-            },
-            Skipped {
-                key: "island.faces".into(),
-                output: None,
-                reason: REASON_EXPORT_PATH.into(),
-                forced_by: None,
-            },
-        ]
-    );
+    // K167: nothing is left out — an output's own value and a place travel, so the other machine restores the same.
+    assert!(exported.left_out.is_empty(), "{:?}", exported.left_out);
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.contains("DP-1") && text.contains("~/faces"), "{text}");
+    // A file the user saved is a snapshot, and the export says so: the other machine loads it as one.
+    assert!(text.contains("kind = \"snapshot\""), "{text}");
     let text = std::fs::read_to_string(&out).unwrap();
     assert!(
         text.contains("height = 40") && text.contains("palette = \"sumi\""),
         "{text}"
     );
-    assert!(!text.contains("DP-1") && !text.contains("faces"), "{text}");
 
     // Another machine: the review changes nothing; the load is one undoable transaction.
     let other = TempDir::new().unwrap();

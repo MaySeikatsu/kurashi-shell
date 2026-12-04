@@ -69,16 +69,31 @@ QtObject {
     function hoverModeOf(mid) { return hoverOwn(mid) || hoverBar }
     readonly property int hoverIntentMs: 220
     readonly property int hoverGraceMs: 380
+    // Session 38 (the user: a card that opens "somewhere else … it's almost impossible to hover over it in time before it
+    // closes"): a card that does not hang under its module — at the bar's centre (`bar.popups`), a large card — waits
+    // this long for the pointer to get there after it left the module. Once the pointer has been on it, leaving it
+    // closes it after the usual grace; a click elsewhere, Esc or another module's hover close it as before.
+    readonly property int hoverReachMs: 1500
+    // Said by the Stage: the open card stands away from the module that opened it.
+    property bool hoverAway: false
+    // The pointer has been on what the hover opened.
+    property bool hoverReached: false
     // The module whose card or menu a hover opened ("" when none, or when a click opened what is open).
     property string hoverOwner: ""
     readonly property bool cardOpen: (ui.panel || "") !== "" || (ui.tray || "") !== "" || ui.launcher === true
     onCardOpenChanged: if (!cardOpen) { hoverOwner = ""; hoverGrace.stop(); onCard = false; overlayHolds = [] }
-    function hoverOpened(mid) { hoverOwner = mid; hoverGrace.stop() }
-    function hoverLeft(mid) { if (hoverOwner === mid) hoverGrace.restart() }
+    function hoverOpened(mid) { hoverOwner = mid; hoverReached = false; hoverGrace.stop() }
+    function hoverLeft(mid) { if (hoverOwner === mid) graceFor(hoverAway && !hoverReached ? hoverReachMs : hoverGraceMs) }
+    function graceFor(ms) { hoverGrace.interval = ms; hoverGrace.restart() }
     // The pointer is on what the hover opened: it stays. It left: it goes after the grace. A press in it keeps it: the
     // user is using it, so it is theirs now, as if a click had opened it.
     function hoverHold() { hoverGrace.stop() }
-    function hoverLeave() { if (hoverOwner !== "" && overlayHolds.length === 0) hoverGrace.restart() }
+    function hoverLeave() { if (hoverOwner !== "" && overlayHolds.length === 0) graceFor(hoverGraceMs) }
+    // The card's own hover (Stage): on it, it counts as reached.
+    function hoverOnCard(on) {
+        onCard = on
+        if (on) { hoverReached = true; hoverHold() } else hoverLeave()
+    }
     function hoverKeep() { hoverOwner = ""; hoverGrace.stop() }
     // W72: a window of another process over the card (a mod's overlay: the web dock's page, which its panel reports) holds
     // it as the card does: `hoverOverlay(key, on)`. The card says when the pointer is on it (`onCard`, Stage), so the
@@ -87,14 +102,13 @@ QtObject {
     property var overlayHolds: []
     function hoverOverlay(key, on) {
         var i = overlayHolds.indexOf(key)
-        if (on && i < 0) { overlayHolds = overlayHolds.concat([key]); hoverGrace.stop() }
+        if (on && i < 0) { overlayHolds = overlayHolds.concat([key]); hoverReached = true; hoverGrace.stop() }
         else if (!on && i >= 0) {
             overlayHolds = overlayHolds.filter(function (k) { return k !== key })
             if (!onCard) hoverLeave()
         }
     }
     property Timer hoverGrace: Timer {
-        interval: peeks.hoverGraceMs
         onTriggered: if (peeks.hoverOwner !== "") { peeks.hoverOwner = ""; Store.act("ui.close") }
     }
 }

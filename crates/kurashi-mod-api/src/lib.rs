@@ -276,6 +276,14 @@ pub struct FaceSpec {
     pub ttl_s: u32,
 }
 
+impl FaceSpec {
+    /// A face shown while its relevance is above zero (most mods' faces).
+    pub const RELEVANCE: FaceSpec = FaceSpec {
+        transient: false,
+        ttl_s: 0,
+    };
+}
+
 /// What a face handle asks of the daemon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaceUpdate {
@@ -308,6 +316,12 @@ pub trait Hooks: Send + Sync {
     fn slot_reason(&self, _slot: &str, _reason: Option<&str>) {}
     /// W92: the place a mod's `location:<name>` reads changed; the daemon asks its function again.
     fn location_changed(&self, _name: &str) {}
+    /// W103: the mod's ambient claim `name` (`ambient:<name>`) is now `claim`, or taken back (`None`). The daemon
+    /// arbitrates the claims of every mod and publishes the winner in `svc.ambient`.
+    fn ambient(&self, _name: &str, _claim: Option<Ambient>) {}
+    /// W103: the mod's do-not-disturb hold `name` (`quiet:<name>`) is now `hold`, or released (`None`). The
+    /// notification server keeps do-not-disturb on while a hold that is not waived lasts.
+    fn quiet(&self, _name: &str, _hold: Option<QuietHold>) {}
     /// A read-only feed of document `doc` (K154 step 5, W91): its data now, then every change. The daemon counts the
     /// receiver as a subscriber of the document until it and its clones are dropped (the document's service runs for
     /// it, Ma). A document that is not there answers [`unavailable`]. A `Hooks` without a hub answers that always.
@@ -317,6 +331,94 @@ pub trait Hooks: Send + Sync {
     /// Invokes action `action` with `args` (K154 step 5, W91). A `Hooks` without a registry answers `Unavailable`.
     fn call(&self, _action: &str, _args: Value) -> BoxFuture<Result<Option<Value>, ActionError>> {
         Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
+    }
+    /// K175: a feed of any document, for a mod that holds `automate` (the daemon answers [`unavailable`] for any other).
+    fn reach_follow(&self, _doc: &str) -> watch::Receiver<Value> {
+        unavailable_feed()
+    }
+    /// K175: invokes any registered action outside the `never` class, for a mod that holds `automate`.
+    fn reach_call(
+        &self,
+        _action: &str,
+        _args: Value,
+    ) -> BoxFuture<Result<Option<Value>, ActionError>> {
+        Box::pin(async { Err(ActionError::Unavailable(USE_UNAVAILABLE.into())) })
+    }
+    /// K175: every registered action with its class, for a mod that holds `automate`.
+    fn reach_catalogue(&self) -> Vec<Reachable> {
+        Vec::new()
+    }
+}
+
+/// The capability a mod declares to be handed a [`Reach`] (K175).
+pub const AUTOMATE: &str = "automate";
+/// The answer to a call of a `never`-class action through a [`Reach`] (an i18n key).
+pub const REACH_NEVER: &str = "mods.reach.never";
+
+/// What a mod with `automate` may do with an action (K175; the daemon's policy, `kurashi_mods::reach_class`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReachClass {
+    Free,
+    /// The mod asks the user before every call.
+    Ask,
+    /// Refused by the daemon ([`REACH_NEVER`]).
+    Never,
+}
+
+impl ReachClass {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Ask => "ask",
+            Self::Never => "never",
+        }
+    }
+}
+
+/// An action as the catalogue of a [`Reach`] lists it (K175).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reachable {
+    pub id: String,
+    /// i18n key.
+    pub label: String,
+    /// The display form of its arguments (`{on?, until?}`); empty for none or not described.
+    pub args: String,
+    /// The declared arguments (`[{name, type, default?, optional?, range?, choices?}]`), where a mod declares them.
+    pub schema: Option<Value>,
+    /// The mod it belongs to; `None` for the shell's own.
+    pub module: Option<String>,
+    pub class: ReachClass,
+}
+
+/// What a mod that holds the capability `automate` reaches (K175, MODS.md "Reach"): the documents and actions the
+/// user's own rules name, which no manifest can list. From [`ModCtx::reach`]. Cheap to clone.
+#[derive(Clone)]
+pub struct Reach {
+    hooks: Arc<dyn Hooks>,
+}
+
+impl Reach {
+    /// Any document's data now and every change after it; held, it counts as a subscriber (as [`Follow::watch`]).
+    pub fn follow(&self, doc: &str) -> watch::Receiver<Value> {
+        self.hooks.reach_follow(doc)
+    }
+
+    /// Invokes `action` (its declared arguments checked as always). A `never` action answers `Invalid` with
+    /// [`REACH_NEVER`]; one that is not registered `Unavailable` with [`USE_UNAVAILABLE`]. An `ask` action is the mod's
+    /// to confirm with the user first.
+    pub async fn call(&self, action: &str, args: Value) -> Result<Option<Value>, ActionError> {
+        self.hooks.reach_call(action, args).await
+    }
+
+    /// Every action registered now, with its class.
+    pub fn catalogue(&self) -> Vec<Reachable> {
+        self.hooks.reach_catalogue()
+    }
+}
+
+impl std::fmt::Debug for Reach {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reach").finish()
     }
 }
 
@@ -428,6 +530,15 @@ pub struct Location {
 /// What the daemon calls for a mod's place: now, after each change of the mod's settings, and when the handle says so.
 pub type LocationFn = Arc<dyn Fn() -> Option<Location> + Send + Sync>;
 
+/// K167: what a saved profile carries of a mod's own state (`profile:<name>`), beside its settings: the pictures the
+/// wallpaper shows. `None` = nothing to keep now. Called when a profile is saved; it must not block.
+pub type CaptureFn = Arc<dyn Fn() -> Option<Value> + Send + Sync>;
+
+/// K167: hands a loaded profile's state back to the mod (`profile:<name>`). `Err` is an i18n key: why it was not
+/// restored (a picture that is not on this machine). Called after the load, or at the enable the load brought; it must
+/// not block.
+pub type RestoreFn = Arc<dyn Fn(Value) -> Result<(), String> + Send + Sync>;
+
 /// Tells the daemon that the place a mod's `location:<name>` reads changed. Cheap to clone.
 #[derive(Clone)]
 pub struct LocationHandle {
@@ -438,6 +549,181 @@ pub struct LocationHandle {
 impl LocationHandle {
     pub fn changed(&self) {
         self.hooks.location_changed(&self.name);
+    }
+}
+
+/// W103 (docs/ux/time-and-weather.md "Ambient time"): how much an ambient claim matters. The daemon shows one claim at a
+/// time: the highest level, then the newest. A mod picks the level that says what the claim is, never a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AmbientLevel {
+    /// A background condition: the sky, the workday's arc.
+    Sky,
+    /// From the user's schedule: an event soon or now.
+    Schedule,
+    /// A session the user started: a focus, a timer.
+    Session,
+    /// Something ended or needs the user now. Short: it must carry `until_ms`, and the daemon cuts it to
+    /// [`AMBIENT_ALERT_MAX_MS`] from its raise.
+    Alert,
+}
+
+impl AmbientLevel {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Sky => "sky",
+            Self::Schedule => "schedule",
+            Self::Session => "session",
+            Self::Alert => "alert",
+        }
+    }
+}
+
+/// The colour role an ambient claim is drawn in: a theme token, never a colour (rule 4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AmbientRole {
+    Accent,
+    Secondary,
+    Tertiary,
+    Warning,
+    Error,
+}
+
+impl AmbientRole {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Accent => "accent",
+            Self::Secondary => "secondary",
+            Self::Tertiary => "tertiary",
+            Self::Warning => "warning",
+            Self::Error => "error",
+        }
+    }
+}
+
+/// The longest an [`AmbientLevel::Alert`] claim stays, from its raise (ms).
+pub const AMBIENT_ALERT_MAX_MS: u64 = 60_000;
+
+/// W103: what a mod asks the shell's frame and bars to show (`ambient:<name>`, [`ModCtx::ambient`]). Times are Unix
+/// milliseconds. With `start_ms` and `end_ms` the edge fills with the share of the span that has passed (the views
+/// interpolate); with `value` it holds that share (0..1); with neither it is a mark (the whole edge, faint).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ambient {
+    pub level: AmbientLevel,
+    pub role: AmbientRole,
+    /// What the edge shows, in the user's language ("Focus · Write the report"). Required: the shell names it.
+    pub label: String,
+    /// A Material Symbols name for the line that names it; may be empty.
+    pub icon: String,
+    pub start_ms: Option<u64>,
+    pub end_ms: Option<u64>,
+    pub value: Option<f64>,
+    /// Flash it (an alert); a steady highlight under reduced motion.
+    pub pulse: bool,
+    /// The claim ends by itself then.
+    pub until_ms: Option<u64>,
+}
+
+impl Ambient {
+    /// A claim without a span or a value (a mark); set the fields that apply.
+    pub fn new(level: AmbientLevel, role: AmbientRole, label: impl Into<String>) -> Self {
+        Self {
+            level,
+            role,
+            label: label.into(),
+            icon: String::new(),
+            start_ms: None,
+            end_ms: None,
+            value: None,
+            pulse: false,
+            until_ms: None,
+        }
+    }
+
+    pub fn icon(mut self, icon: &str) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    /// The edge fills from `start_ms` to `end_ms` (at least a millisecond apart).
+    pub fn span(mut self, start_ms: u64, end_ms: u64) -> Self {
+        self.start_ms = Some(start_ms);
+        self.end_ms = Some(end_ms.max(start_ms + 1));
+        self
+    }
+
+    pub fn value(mut self, share: f64) -> Self {
+        self.value = Some(share.clamp(0.0, 1.0));
+        self
+    }
+
+    pub fn pulse(mut self) -> Self {
+        self.pulse = true;
+        self
+    }
+
+    pub fn until(mut self, until_ms: u64) -> Self {
+        self.until_ms = Some(until_ms);
+        self
+    }
+}
+
+/// W103: a do-not-disturb hold a mod asks for (`quiet:<name>`, [`ModCtx::quiet`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuietHold {
+    /// Why, in the user's language ("Focus · Write the report"): the Focus tile and page name it.
+    pub label: String,
+    /// When the hold ends by itself (Unix ms); `None` = until released.
+    pub until_ms: Option<u64>,
+}
+
+/// Shows and clears one ambient claim of a mod (W103). Cheap to clone; a claim while the mod is off does nothing,
+/// and the mod's claims go when it is switched off.
+#[derive(Clone)]
+pub struct AmbientHandle {
+    hooks: Arc<dyn Hooks>,
+    name: String,
+}
+
+impl AmbientHandle {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The claim is now `claim` (it replaces the one before).
+    pub fn show(&self, claim: Ambient) {
+        self.hooks.ambient(&self.name, Some(claim));
+    }
+
+    pub fn clear(&self) {
+        self.hooks.ambient(&self.name, None);
+    }
+}
+
+/// Holds and releases one do-not-disturb hold of a mod (W103). Cheap to clone; released when the mod goes off.
+#[derive(Clone)]
+pub struct QuietHandle {
+    hooks: Arc<dyn Hooks>,
+    name: String,
+}
+
+impl QuietHandle {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Holds do-not-disturb for `label` until `until_ms` (Unix ms) or until released.
+    pub fn hold(&self, label: impl Into<String>, until_ms: Option<u64>) {
+        self.hooks.quiet(
+            &self.name,
+            Some(QuietHold {
+                label: label.into(),
+                until_ms,
+            }),
+        );
+    }
+
+    pub fn release(&self) {
+        self.hooks.quiet(&self.name, None);
     }
 }
 
@@ -540,6 +826,30 @@ pub enum Registration {
     Launcher { name: String, spec: LauncherSpec },
     /// W92: a place for the shell's `svc.location` (`location:<name>`).
     Location { name: String, read: LocationFn },
+    /// K167: state a saved profile carries (`profile:<name>`).
+    Profile {
+        name: String,
+        capture: CaptureFn,
+        restore: RestoreFn,
+    },
+}
+
+impl Registration {
+    /// The handler `regs` registered for action `id` (a mod's behaviour tests call it as the daemon would).
+    pub fn action(regs: &[Registration], id: &str) -> Option<ActionFn> {
+        regs.iter().find_map(|r| match r {
+            Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
+            _ => None,
+        })
+    }
+
+    /// The service `regs` registered for document `id` (without its `mod.` prefix).
+    pub fn service(regs: &[Registration], id: &str) -> Option<ServiceFn> {
+        regs.iter().find_map(|r| match r {
+            Registration::Service { id: i, run, .. } if i == id => Some(run.clone()),
+            _ => None,
+        })
+    }
 }
 
 /// A host process a mod declared (K38): taken with [`ModCtx::take_hosts`], like a background job. The daemon runs
@@ -621,6 +931,25 @@ impl Settings {
 
     pub fn get(&self, key: &str) -> Option<Value> {
         self.rx.borrow().get(key).cloned()
+    }
+
+    /// A switch, or `default` when unset or not a bool.
+    pub fn flag(&self, key: &str, default: bool) -> bool {
+        self.get(key).and_then(|v| v.as_bool()).unwrap_or(default)
+    }
+
+    /// A whole number inside `range`, or `default` when unset or outside it (Settings refuses such a value, so only a
+    /// hand-edited file gets one here).
+    pub fn int(&self, key: &str, default: u64, range: std::ops::RangeInclusive<u64>) -> u64 {
+        self.get(key)
+            .and_then(|v| v.as_u64())
+            .filter(|n| range.contains(n))
+            .unwrap_or(default)
+    }
+
+    /// A text setting, `None` when unset or not a string.
+    pub fn text(&self, key: &str) -> Option<String> {
+        self.get(key).and_then(|v| v.as_str().map(String::from))
     }
 
     /// The source that forces `key`, or `None` when the configuration does not force it. Read from the feed now;
@@ -751,6 +1080,16 @@ impl ModCtx {
             Some(optional) => Ok(optional),
             None => Err(self.refuse(ModError::NotUsed(key))),
         }
+    }
+
+    /// K175: the reach of a mod that declares the capability `automate`; refused (and the enable with it) otherwise.
+    pub fn reach(&mut self) -> Result<Reach, ModError> {
+        if !self.capabilities.iter().any(|c| c == AUTOMATE) {
+            return Err(self.refuse(ModError::NotGranted(AUTOMATE.into())));
+        }
+        Ok(Reach {
+            hooks: self.hooks.clone(),
+        })
     }
 
     /// The manifest's capabilities, which a host process checks its `exec:<binary>` against (K38).
@@ -913,6 +1252,23 @@ impl ModCtx {
         })
     }
 
+    /// State of the mod's own that a saved profile carries (declared as `profile:<name>`, K167): `capture` answers it
+    /// when a profile is saved, `restore` gets it back when that profile is loaded (at once while the mod is on, else at
+    /// the enable the load brings). Neither may block.
+    pub fn profile<C, R>(&mut self, name: &str, capture: C, restore: R) -> Result<(), ModError>
+    where
+        C: Fn() -> Option<Value> + Send + Sync + 'static,
+        R: Fn(Value) -> Result<(), String> + Send + Sync + 'static,
+    {
+        self.claim("profile", name)?;
+        self.regs.push(Registration::Profile {
+            name: name.into(),
+            capture: Arc::new(capture),
+            restore: Arc::new(restore),
+        });
+        Ok(())
+    }
+
     /// Launcher provider `name` (declared as `launcher:<name>`, K150): see [`LauncherSpec`].
     pub fn launcher(&mut self, name: &str, spec: LauncherSpec) -> Result<(), ModError> {
         self.claim("launcher", name)?;
@@ -929,6 +1285,25 @@ impl ModCtx {
         Ok(SlotHandle {
             hooks: self.hooks.clone(),
             slot: name.into(),
+        })
+    }
+
+    /// W103: ambient claim `name` (declared as `ambient:<name>`): what the shell's frame and bars show of the mod
+    /// (docs/ux/time-and-weather.md). The daemon shows one claim of all mods at a time.
+    pub fn ambient(&mut self, name: &str) -> Result<AmbientHandle, ModError> {
+        self.claim("ambient", name)?;
+        Ok(AmbientHandle {
+            hooks: self.hooks.clone(),
+            name: name.into(),
+        })
+    }
+
+    /// W103: do-not-disturb hold `name` (declared as `quiet:<name>`): notifications wait while it is held.
+    pub fn quiet(&mut self, name: &str) -> Result<QuietHandle, ModError> {
+        self.claim("quiet", name)?;
+        Ok(QuietHandle {
+            hooks: self.hooks.clone(),
+            name: name.into(),
         })
     }
 
@@ -1012,6 +1387,20 @@ mod tests {
                 .lock()
                 .unwrap()
                 .push(format!("slot {slot} {reason:?}"));
+        }
+
+        fn ambient(&self, name: &str, claim: Option<Ambient>) {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("ambient {name} {claim:?}"));
+        }
+
+        fn quiet(&self, name: &str, hold: Option<QuietHold>) {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("quiet {name} {hold:?}"));
         }
     }
 
@@ -1106,6 +1495,29 @@ mod tests {
         let term = c.follow("mod.terminal").unwrap();
         assert!(term.optional());
         assert_eq!(*term.watch().borrow(), unavailable());
+        assert!(c.finish().is_ok());
+    }
+
+    /// K175: the reach is the capability's, and without a daemon behind it it reaches nothing.
+    #[tokio::test]
+    async fn a_reach_needs_the_automate_capability() {
+        let (mut c, _) = uses_ctx(&[]);
+        assert_eq!(
+            c.reach().unwrap_err(),
+            ModError::NotGranted(AUTOMATE.into())
+        );
+        assert!(c.finish().is_err());
+
+        let (c, _) = uses_ctx(&[]);
+        let mut c = c.with_capabilities(&[AUTOMATE.to_string()]);
+        let reach = c.reach().unwrap();
+        assert_eq!(*reach.follow("svc.media").borrow(), unavailable());
+        assert!(reach.catalogue().is_empty());
+        assert_eq!(
+            reach.call("notify.dnd", json!({})).await,
+            Err(ActionError::Unavailable(USE_UNAVAILABLE.into()))
+        );
+        assert_eq!(ReachClass::Ask.name(), "ask");
         assert!(c.finish().is_ok());
     }
 
@@ -1337,6 +1749,38 @@ mod tests {
             ]
         );
         assert!(c.slot("quick.tiles").is_err(), "not declared");
+    }
+
+    #[test]
+    fn ambient_and_quiet_handles_need_their_provide_and_reach_the_hooks() {
+        let rec = Arc::new(Record::default());
+        let provides = ["ambient:focus".to_string(), "quiet:focus".to_string()];
+        let (_, rx) = watch::channel(Values::new());
+        let mut c = ModCtx::new(&provides, Settings::new(rx), rec.clone());
+        let amb = c.ambient("focus").unwrap();
+        let quiet = c.quiet("focus").unwrap();
+        amb.show(
+            Ambient::new(AmbientLevel::Session, AmbientRole::Accent, "Focus")
+                .span(10, 5)
+                .icon("timer"),
+        );
+        amb.clear();
+        quiet.hold("Focus", Some(99));
+        quiet.release();
+        let calls = rec.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), 4, "{calls:?}");
+        assert!(
+            calls[0].contains("end_ms: Some(11)"),
+            "a span is at least a ms long: {}",
+            calls[0]
+        );
+        assert_eq!(calls[1], "ambient focus None");
+        assert!(calls[2].starts_with("quiet focus Some"));
+        assert_eq!(calls[3], "quiet focus None");
+        assert!(c.ambient("other").is_err(), "not declared");
+        assert!(c.quiet("focus").is_err(), "once each");
+        assert!(AmbientLevel::Alert > AmbientLevel::Session);
+        assert!(AmbientLevel::Schedule > AmbientLevel::Sky);
     }
 
     /// Records what a host handle and a settings writer ask of the daemon.

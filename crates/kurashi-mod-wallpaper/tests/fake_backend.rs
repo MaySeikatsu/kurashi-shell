@@ -2,6 +2,8 @@
 //! that log their argv and keep a marker for "the daemon runs". The awww and awww-daemon on the
 //! user's session are never run by a test.
 
+mod common;
+
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -69,16 +71,8 @@ fn enable(exec: Arc<dyn Exec>, dirs: Dirs, folder: &Path) -> Live {
         values.insert(k.into(), v);
     }
     let (settings_tx, settings_rx) = watch::channel(values);
-    let provides: Vec<String> = [
-        "service:wallpaper",
-        "action:wallpaper.*",
-        "panel:wallpaper",
-        "choices:wallpaper.backends",
-        "slot:quick.tiles",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
+    // The manifest's list, kept in one place (K153).
+    let provides: Vec<String> = common::PROVIDES.iter().map(|s| s.to_string()).collect();
     struct Quiet;
     impl kurashi_mod_api::Hooks for Quiet {
         fn face(&self, _: &str, _: kurashi_mod_api::FaceUpdate) {}

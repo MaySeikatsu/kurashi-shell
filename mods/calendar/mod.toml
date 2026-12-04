@@ -1,7 +1,7 @@
 id = "calendar"
 name = "Calendar"
 description = "mods.calendar.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Events from .ics files and folders (vdirsyncer/khal storage), feed addresses and khal (W27, docs/ux/calendar.md): the
@@ -16,6 +16,11 @@ provides = [
     "slot:clock.expanded.daymark",
     "desk:agenda",
     "widget:calendar",
+    # W103 (docs/ux/time-and-weather.md): the next or running event on the frame's edge, a meeting's do-not-disturb hold,
+    # and the job that wakes at their boundaries only.
+    "ambient:moments",
+    "quiet:events",
+    "job:moments",
 ]
 # Feeds need the network; the feeds' copies live in the shell's cache (`fs:scoped`); files and folders anywhere the
 # settings point (as the tasks mod, `fs:scoped` is the nearest capability); `khal list` when khal is on.
@@ -87,6 +92,30 @@ range = [1, 60]
 unit = "min"
 label = "mods.calendar.peek_minutes"
 
+[[setting]]
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.calendar.ambient"
+help = "mods.calendar.ambient.help"
+
+[[setting]]
+key = "ambient_minutes"
+type = "int"
+default = 10
+range = [1, 60]
+unit = "min"
+label = "mods.calendar.ambient_minutes"
+advanced = true
+
+[[setting]]
+key = "quiet"
+type = "enum"
+default = "off"
+choices = ["off", "busy", "all"]
+label = "mods.calendar.quiet"
+help = "mods.calendar.quiet.help"
+
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
 
 [[action]]
@@ -94,6 +123,14 @@ id = "calendar.refresh"
 label = "mod-calendar.action.refresh"
 icon = "sync"
 command = "calendar"
+no_args = true
+
+# W110 (K154): the day's agenda from the launcher (`> agenda`), a key bind, `kurashi act` and a spoken command.
+[[action]]
+id = "calendar.open"
+label = "mod-calendar.action.open"
+icon = "calendar_month"
+command = "agenda"
 no_args = true
 
 [[menu]]

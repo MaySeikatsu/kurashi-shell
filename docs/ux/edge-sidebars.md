@@ -1,5 +1,9 @@
 # Sidebars on the top and bottom edges — UX brief (I607, K165)
-Status: v1 built in session 36 (`frontend/surfaces/SidebarSheet.qml`); the definition of done below says what is met.
+Status: v1 built in session 36 (a surface of its own, `SidebarSheet.qml`); session 38 (K182) added the key, the bar button,
+`layout.toggle` and hover; session 38 (K183) made it the side sidebar turned (`frontend/surfaces/Sidebar.qml`, `side` top
+or bottom): every option, mode, join and motion of the side ones. The definition of done below says what is met.
+Source, K183: the user — "top/bottom sidebar should behave the same as side ones and offer the same options, option to pin
+it, to reserve space and so on … same goes for its behavior and animations".
 Source: the user, session 36 — "I also want to add sidebars on the top and bottom of the screen, they could maybe
 have different size options, but the shown one from the terminal could be one option, so that it has a full width
 option and an option that shows it just over 2/3 of the screen or however large that surface is."
@@ -48,26 +52,36 @@ sheet that changes height with its page moves under the pointer.
 ## Design
 - **Where.** `sidebar.top` and `sidebar.bottom`. Each exists only while it has sections (`sidebar.<edge>.sections`,
   empty by default): a shell that does not use them has no window, no key and no command for them.
-- **What it holds.** The sections the side sidebars offer and the mods' panels, **one page each with tabs** (the left
-  sidebar's layout). A wide sheet with every section stacked in one column would be a narrow column in a wide box; pages
-  use the width. Side-by-side columns are "Later".
+- **What it holds.** The sections the side sidebars offer and the mods' panels, **one page each with tabs** by default (the
+  left sidebar's layout; `sidebar.<edge>.mode = stack` stacks them in one column, as the right sidebar's). A wide sheet
+  with every section stacked in one column is a narrow column in a wide box; pages use the width. Side-by-side columns are
+  "Later".
 - **Size.** *Width* (`sidebar.<edge>.span`): **a part of the edge, centred** (default) or **the whole edge**. A part is
   66 % of the screen's width (`sidebar.<edge>.length`, 30–100, Advanced). The whole edge stops at what stands on the
   left and right edges (a side bar, the frame's band). *Height* (`sidebar.<edge>.height`, 20–95 % of the screen, default
-  45, Advanced): the terminal sheet's default, so the two look alike. A panel that can fill a height is handed it
-  (`fillHeight`, as in the left sidebar).
-- **How it meets the bar.** On an edge with a bar or the frame's band the sheet hangs from it and is one sheet with it
-  (JoinedCard: the fillets of the bar's cards, in the bar's material). On a bare edge it is the look's card, flush to
-  the edge. It never covers its bar: it starts where the bar ends.
-- **Opening.** `sidebar.toggle {side: "top" | "bottom", output?}`, `sidebar.open`, and the commands `> Top sidebar` /
-  `> Bottom sidebar` (`sidebar.top.toggle`, `sidebar.bottom.toggle`). No default key: the user binds one (Settings ›
-  Keys lists the actions). Without sections the action is refused with the reason the left sidebar gives
+  45, Advanced; per output): the terminal sheet's default, so the two look alike. Its inner edge's grip resizes it (a
+  whole percent; double-click resets it; Ctrl+Up/Down while it has the keyboard), as the side ones' width. A panel that
+  can fill a height is handed it (`fillHeight`, as in the left sidebar).
+- **How it meets the bar.** As a side column meets its neighbours (`sidebar.<edge>.draw`, K71): dynamic — one sheet with
+  the bar or the frame's band it hangs from, fillets into it, and across the whole edge its ends joined to the side bars
+  or the band (no corners there); connected — the same with straight joins; floating — a gap off every edge, every corner
+  rounded, the look's shadow. Under a floating bar it stands a gap off it. It never covers its bar: it starts where the
+  bar ends. The neighbours leave their rule out where it joins them, so it comes out of the frame as one sheet.
+- **Opening.** `sidebar.toggle {side: "top" | "bottom", output?}`, `sidebar.open`, the commands `> Top sidebar` /
+  `> Bottom sidebar` (`sidebar.top.toggle`, `sidebar.bottom.toggle`), `layout.toggle {target: "sidebar:top"}`, the keys
+  `keys.sidebar_top` / `keys.sidebar_bottom` (no default combo: the user picks one in Settings › Keys), the bar modules
+  `sidebar_top` / `sidebar_bottom` (the page's "Its button in the bar") and, with `sidebar.<edge>.visibility = hover`,
+  resting the pointer on the part of the edge the sheet spans (K182: the side sidebars' dwell; it goes 400 ms after the
+  pointer left it, never while it holds the keyboard; no click-away layer, as it was not toggled). K183: `visibility`
+  takes the side sidebars' four values — `always` and `empty_desktop` too — and the pin in its tab row pins it on that
+  output (`sidebar.<edge>.pinned`). Pinned (or always shown), it keeps its space (`sidebar.<edge>.reserve`: automatic
+  keeps it while pinned, on also while it is out on hover): windows tile under (over) it. Without sections the action is refused with the reason the left sidebar gives
   ("no sections"). One at a time with the Stage's cards, the launcher and the other sidebars; it opens on the output
   that asked, else the focused one, and stays there while open.
 - **Closing.** Esc, the same toggle, a click outside it, `sidebar.close`, `ui.close`, anything else that opens.
-- **Not in v1** (and why): pinning with reserved space (a pinned top sheet would push every window down by half the
-  screen: it needs a "narrow strip" size first); hover at the edge (the edge already reveals a hidden bar and the edge
-  modules there); a bar button (the bar's ends belong to the side sidebars; a module for it is a small follow-up).
+- **Defaults** (and why): hidden — hover is opt-in: the edge also reveals a hidden bar and the edge modules there (K165's
+  reason, kept for the default). Pinning a sheet of 45 % keeps that much space: the user's choice, with the height to
+  make it a strip.
 
 ## States
 closed (no window) · opening / closing (the slide out of the edge; cut when motion is off) · open · no sections (no
@@ -83,29 +97,37 @@ switch pages (the left sidebar's keys); Esc closes. Every tab is a Tab stop with
 their own names. State is never colour alone (the chosen tab carries the tab bar's mark).
 
 ## Motion
-The sheet slides out of its edge over the standard duration on the enter curve and back on the continuous one — the
-terminal sheet's motion. Motion off (profile none, reduce motion): a cut. Idle open: 0 frames.
+The side sidebar's (K183): it slides out of its edge on the theme's spring (or the expressive curves), its fillets and
+content with it, interruptible; the motion forms the look gives a sidebar (`theme.motion.form.sidebar`: roll, fold, crt,
+expand, iris …) open and close it. Motion off: a cut. Idle open: 0 frames.
 
 ## Multi-output
 One window, on the asking output. A per-output bar edge is honoured (the sheet reads `runtime.layout` for its output).
 
 ## Fit and budget
-Island / Stage: exclusive with the Stage's cards and the launcher (the daemon's `runtime.ui.sidebar`). Sidebars: the
-same sections, the same tab column (`LeftColumn`), the same open-on-output rule (`OpenOn`). Terminal: the same geometry
-and frame (`SheetGeom`, `SheetFrame`) — the terminal's sheet stays the terminal mod's own surface. Settings: page
-Sidebar, sections "Top sidebar" and "Bottom sidebar"; the share and the height are Advanced.
-Budget: closed = no window and no subscription; open = one layer window plus a click-away window; its sections watch
-their documents only while it is open.
+Island / Stage: exclusive with the Stage's cards and the launcher (the daemon's `runtime.ui.sidebar`). Sidebars: one
+surface (`Sidebar.qml`), the same sections, tab column (`LeftColumn`), open-on-output rule (`OpenOn`), pin, grip and
+kept window (B102). Its space: its own window holds the zone, placed after its edge's and the side edges' holders, so they
+keep their length (K183). Settings: page Sidebar, sections "Top sidebar" and "Bottom sidebar"; the share, the height,
+the pin, the space and the draw mode are Advanced.
+Budget: closed = no window and no subscription (a kept window for a minute, unmapped, as the side ones); open = one
+layer window; its sections watch their documents only while it is open.
 
 ## Definition of done
 - [x] a top sheet under a top bar joins it; on a bare edge (the bottom, with the bar on top) it is the look's card. Not seen: a bottom sheet under a bottom bar
 - [x] part (66 %) and full widths, at the default height (other heights not looked at)
 - [x] a mod panel (Tasks) and core sections (Calendar, Notifications) show as pages; a panel that fills the height is not checked
-- [ ] Esc, the toggle and a click outside close it; closed = no window
-- [ ] refused without sections, with the reason
+- [x] Esc, the toggle and a click outside close it; closed = no window (`frontend/test-sidebar-sheet.sh`)
+- [x] refused without sections, with the reason
 - [x] seen on nested niri in light and dark (the default look)
-- [ ] a suite: opens, the page is drawn, closes, no window after (not built yet if unticked)
+- [x] a suite: opens, the page is drawn, closes, no window after; the key, the bar button, `layout.toggle` and hover
+  (`frontend/test-sidebar-sheet.sh`, K182)
+- [x] K183: pinned, a window tiles under it and has the space again when unpinned; the grip deepens it; floating stands a
+  gap off the bar (the suite); seen on nested niri: across the whole edge joined to the frame's side bands with no corners
+  and no rule between them (washi, and kanso with the line chrome's outline), pinned with the side bands whole beside it,
+  its slide out of the bar, a look's motion form (terminal: crt), the bottom one
+- [x] the web dock's page inside a top sheet across the whole edge (`mods/webdock/test/test-sidebar.sh` step 5b)
 
 ## Later
-Side-by-side columns in a wide sheet · a strip size that can be pinned and reserves space · "as wide as what it holds"
-(a panel's own width) · a bar module that opens it · a swipe from the edge · the terminal's sheet as a section of it.
+Side-by-side columns in a wide sheet · "as wide as what it holds"
+(a panel's own width) · a swipe from the edge · the terminal's sheet as a section of it.

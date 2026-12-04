@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../core"
 
 // The change of colour as a cross-fade (I472, K117 as amended in session 27): put one in a window, filling it. When the
@@ -15,6 +16,12 @@ Item {
     z: 1000000
     property real t: 1
     readonly property Item host: parent
+    // Session 38 (K183; a crash seen on nested niri): a window that is hidden mid-fade — a sidebar unpinned in the same
+    // change as the colours, sliding out and kept unmapped (B102) — has its layer let go at once, while the window is still
+    // there; a hidden window takes no fade. A layer switched on or off in a window already gone took the shell down.
+    readonly property var qw: f.QsWindow.window
+    readonly property bool shown: !!qw && qw.visible === true
+    onShownChanged: if (!shown) { anim.stop(); f.done() }
     // The picture of the window as it was. (Drawn at next to nothing rather than not at all: an item at opacity 0 is
     // left out of the scene, and its picture would never be taken.)
     ShaderEffectSource {
@@ -38,14 +45,14 @@ Item {
         }
     }
     function done(): void {
-        if (f.host) { f.host.layer.enabled = false; f.host.layer.effect = null }
+        if (f.host && f.host.layer.enabled) { f.host.layer.enabled = false; f.host.layer.effect = null }
         was.sourceItem = null
         f.t = 1
     }
     Connections {
         target: Theme
         function onFadeCaptureChanged() {
-            if (!f.host || f.width < 1 || f.height < 1) return
+            if (!f.host || f.width < 1 || f.height < 1 || !f.shown) return
             // (mid-fade: finish it; the picture is then of the window as it is)
             anim.stop()
             f.done()
@@ -53,7 +60,7 @@ Item {
             was.scheduleUpdate()
         }
         function onFadeShowChanged() {
-            if (was.sourceItem === null || !f.host) return
+            if (was.sourceItem === null || !f.host || !f.shown) return
             f.t = 0
             f.host.layer.effect = mixer
             f.host.layer.enabled = true

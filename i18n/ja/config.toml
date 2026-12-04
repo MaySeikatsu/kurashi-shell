@@ -78,6 +78,9 @@
 # profile.export: 書き出しから外す値と理由 (I35)。
 "config.export.per_output" = "この値は出力ごとのものなので、この機器に残します。"
 "config.export.path" = "この値はこの機器のファイルやフォルダーを指すため、この機器に残します。"
+# K167: what a profile load did not bring back (`not_restored`).
+"config.profile.file_refused" = "プロファイル内のパレットまたはスタイルのファイルが、決められたフォルダーの外を指していたため、書き込みませんでした"
+"config.profile.file_unwritable" = "プロファイル内のパレットまたはスタイルのファイルを書き込めませんでした"
 "config.error.profile_path" = "プロファイルのパスは絶対パスで指定してください。"
 # 行 101 (I64 (1)): 保存済みのプロファイルと同じ名前のファイルの読み込み。
 "config.error.profile_name_taken" = "同じ名前のプロファイルが保存されています。読み込むにはファイル名を変えてください"

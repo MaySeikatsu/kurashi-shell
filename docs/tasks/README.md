@@ -57,6 +57,11 @@ merges, and records progress; agents only build what their card says.
 12. **Inbox.** Your card lists the lines of `docs/INBOX.md` for your area. Do the ones it marks as yours; if you see that
    another fits your change (the same files, small), do it too and say so; report on the rest under "not done /
    deviations". You do not edit `docs/INBOX.md`: the lead ticks the lines from your report.
+13. **One pattern, one place (K153, W106).** A mod's crate tests on `kurashi_testkit::mods` (the daemon's enable, a
+   fake shell, the fixture shape), its real-shell suite on `frontend/test-lib.sh`'s `real_*` starter, its views on the
+   kit's `TextField`, `Tabs` and `Pill` (docs/MODS.md "Feeling native"). Nested niri (`tools/bench/niri-sandbox.sh`) is
+   named after your checkout by default (`niri-<dir>`, with its own out dir), so parallel agents never stop each
+   other's; set `KURASHI_NIRI_SB_NAME` for a second one of your own.
 
 ## Wave 1 (2026-10-09, session 2)
 | Card | Owner paths | Model |

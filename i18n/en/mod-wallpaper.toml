@@ -78,6 +78,8 @@
 "mod-wallpaper.state.set_aside" = "The saved wallpaper state could not be read; it was set aside and the mod starts empty."
 "mod-wallpaper.state.write" = "The wallpaper state could not be saved."
 "mod-wallpaper.image.unreadable" = "This file cannot be read as an image."
+# K167: a loaded profile names a picture this machine does not have.
+"mod-wallpaper.profile.missing" = "a wallpaper picture of the profile is not on this machine (the ones that are show; with none, the wallpaper stays as it was)"
 
 # Picker (mods/wallpaper/qml/Panel.qml)
 "mod-wallpaper.title" = "Wallpaper"

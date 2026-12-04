@@ -22,6 +22,8 @@ pub struct Occ {
     pub start: i64,
     pub end: i64,
     pub all_day: bool,
+    /// W103: marked free (`TRANSP:TRANSPARENT`): it never holds do-not-disturb under `quiet = busy`.
+    pub free: bool,
 }
 
 /// The days the document covers, `[from_day, to_day)`, and their bounds as instants in the session's zone.
@@ -220,6 +222,7 @@ pub fn expand(cal: &Calendar, local: &TimeZone, win: &Window) -> Vec<Occ> {
                     start: at,
                     end,
                     all_day,
+                    free: e.free,
                 });
             }
         }
@@ -245,6 +248,7 @@ fn push_single(cx: &mut Ctx<'_>, e: &Event, win: &Window, out: &mut Vec<Occ>) {
             start,
             end,
             all_day,
+            free: e.free,
         });
     }
 }

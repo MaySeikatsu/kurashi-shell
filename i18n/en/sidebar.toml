@@ -8,6 +8,8 @@
 "action.sidebar.bottom.toggle" = "Bottom sidebar"
 "sidebar.bar.right" = "Open the right sidebar"
 "sidebar.bar.left" = "Open the left sidebar"
+"sidebar.bar.top" = "Open the top sidebar"
+"sidebar.bar.bottom" = "Open the bottom sidebar"
 "sidebar.open_now" = "Open now"
 "sidebar.keys" = "Keys: {right} for the right sidebar, {left} for the left one — with programs.kurashi.niri.binds.enable and include \"kurashi-binds.kdl\" in your niri config."
 "sidebar.error.no_tabs" = "The left sidebar has no tabs: add one in Settings › Sidebar."
@@ -22,6 +24,8 @@
 
 "sidebar.a11y.right" = "Right sidebar"
 "sidebar.a11y.left" = "Left sidebar"
+"sidebar.a11y.top" = "Top sidebar"
+"sidebar.a11y.bottom" = "Bottom sidebar"
 "sidebar.header.user" = "You"
 "sidebar.header.settings" = "Settings"
 "sidebar.header.failed" = "That did not work."

@@ -7,7 +7,7 @@
 mod image;
 mod markup;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -95,9 +95,42 @@ struct State {
     /// deadline the timer sleeps to. Both absent for an indefinite (or no) do-not-disturb.
     dnd_until_ms: Option<u64>,
     dnd_deadline: Option<Instant>,
+    /// W103: do-not-disturb holds of the shell's mods (`quiet:`), by `<mod>:<name>`. Do-not-disturb is in effect while
+    /// the user's switch is on or a hold lasts that is not waived.
+    holds: BTreeMap<String, HoldState>,
     /// Newest first.
     items: Vec<Item>,
     last_doc: Option<Json>,
+}
+
+/// W103: a hold of do-not-disturb on behalf of a mod (a focus session, a meeting).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hold {
+    /// Why, in the user's language: the Focus tile and page name it.
+    pub label: String,
+    /// When it ends by itself (ms since the epoch); `None` = until released.
+    pub until_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct HoldState {
+    hold: Hold,
+    /// "Let notifications through": switched off by the user while it lasts; a hold that comes back changed counts
+    /// again.
+    waived: bool,
+}
+
+impl State {
+    /// Whether do-not-disturb is in effect at `now`: the user's switch, or a hold that lasts and is not waived.
+    fn quiet(&self, now: u64) -> bool {
+        self.dnd || self.holds_live(now).any(|(_, h)| !h.waived)
+    }
+
+    fn holds_live(&self, now: u64) -> impl Iterator<Item = (&String, &HoldState)> {
+        self.holds
+            .iter()
+            .filter(move |(_, h)| h.hold.until_ms.is_none_or(|u| u > now))
+    }
 }
 
 struct Core {
@@ -237,7 +270,7 @@ impl Core {
         let resident = hint_bool("resident");
 
         let mut st = self.lock();
-        let show = urgency == 2 || !st.dnd;
+        let show = urgency == 2 || !st.quiet(now_ms());
         let timeout_ms = match expire_timeout {
             0 => 0,
             t if t > 0 => t as u32,
@@ -350,6 +383,12 @@ impl Core {
             st.dnd_deadline = None;
             changed = true;
         }
+        // W103: a hold that ran out goes (its mod releases it too; this keeps the document honest meanwhile).
+        let wall = now_ms();
+        let before = st.holds.len();
+        st.holds
+            .retain(|_, h| h.hold.until_ms.is_none_or(|u| u > wall));
+        changed |= st.holds.len() != before;
         if changed {
             st.items.retain(|i| !gone.contains(&i.id));
             self.publish(&mut st);
@@ -357,8 +396,8 @@ impl Core {
         sigs
     }
 
-    /// The earliest moment the timer must wake: a toast running out, or timed do-not-disturb ending.
-    /// None while neither is pending, so an idle daemon sleeps (Ma).
+    /// The earliest moment the timer must wake: a toast running out, timed do-not-disturb ending, or a hold ending.
+    /// None while none is pending, so an idle daemon sleeps (Ma).
     fn next_deadline(&self) -> Option<Instant> {
         let st = self.lock();
         let toasts = st
@@ -367,7 +406,14 @@ impl Core {
             .filter(|i| i.showing)
             .filter_map(|i| i.deadline)
             .min();
-        [toasts, st.dnd_deadline].into_iter().flatten().min()
+        let wall = now_ms();
+        let holds = st
+            .holds
+            .values()
+            .filter_map(|h| h.hold.until_ms)
+            .min()
+            .map(|u| Instant::now() + Duration::from_millis(u.saturating_sub(wall)));
+        [toasts, st.dnd_deadline, holds].into_iter().flatten().min()
     }
 }
 
@@ -406,8 +452,10 @@ fn doc(st: &State) -> Json {
             o
         })
         .collect();
+    let now = now_ms();
+    // W103: `dnd` is the value in effect (the switch or a hold that is not waived): what every reader means.
     let mut d = json!({
-        "dnd": st.dnd,
+        "dnd": st.quiet(now),
         "unread": st.items.iter().filter(|i| !i.read).count(),
         "toasts": st.items.iter().filter(|i| i.showing).map(|i| i.id).collect::<Vec<_>>(),
         "items": items,
@@ -415,6 +463,24 @@ fn doc(st: &State) -> Json {
     // Absent unless timed do-not-disturb is on (PROTOCOL §8): ms since the epoch.
     if let Some(until) = st.dnd_until_ms {
         d["dnd_until"] = json!(until);
+    }
+    // W103: absent unless a mod holds do-not-disturb: who holds it, until when, and the user's own switch beside it.
+    let held: Vec<Json> = st
+        .holds_live(now)
+        .map(|(by, h)| {
+            let mut o = json!({"by": by, "label": h.hold.label});
+            if let Some(u) = h.hold.until_ms {
+                o["until"] = json!(u);
+            }
+            if h.waived {
+                o["waived"] = json!(true);
+            }
+            o
+        })
+        .collect();
+    if !held.is_empty() {
+        d["held_by"] = Json::Array(held);
+        d["dnd_own"] = json!(st.dnd);
     }
     d
 }
@@ -560,6 +626,34 @@ impl Commands {
         }
         self.0.publish(&mut st);
     }
+
+    /// W103: the mods' holds are now `holds` (by `<mod>:<name>`). A hold that stays as it was keeps its waiver; a new
+    /// or changed one counts (the next focus round holds again after a "Let through").
+    pub fn set_holds(&self, holds: &BTreeMap<String, Hold>) {
+        let mut st = self.0.lock();
+        let old = std::mem::take(&mut st.holds);
+        st.holds = holds
+            .iter()
+            .map(|(by, h)| {
+                let waived = old.get(by).is_some_and(|o| o.hold == *h && o.waived);
+                (
+                    by.clone(),
+                    HoldState {
+                        hold: h.clone(),
+                        waived,
+                    },
+                )
+            })
+            .collect();
+        self.0.publish(&mut st);
+    }
+
+    /// W103: "Let notifications through": every hold there is now is waived until it changes or goes.
+    pub fn waive_holds(&self) {
+        let mut st = self.0.lock();
+        st.holds.values_mut().for_each(|h| h.waived = true);
+        self.0.publish(&mut st);
+    }
 }
 
 /// Drop = stop: aborts the expiry timer, unexports the interface and releases the name.
@@ -603,6 +697,7 @@ impl Server {
                 dnd: cfg.dnd,
                 dnd_until_ms: None,
                 dnd_deadline: None,
+                holds: BTreeMap::new(),
                 items: vec![],
                 last_doc: None,
             }),

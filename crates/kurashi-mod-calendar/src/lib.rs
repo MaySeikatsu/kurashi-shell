@@ -11,6 +11,7 @@ pub mod expand;
 pub mod http;
 pub mod ics;
 pub mod khal;
+pub mod moments;
 pub mod rrule;
 pub mod service;
 pub mod sources;
@@ -111,6 +112,20 @@ impl NativeMod for CalendarMod {
             },
         )?;
 
+        // W110 (K154: every feature an action): the day's agenda — the clock card on its month and agenda — from the
+        // launcher (`> agenda`), a key bind, `kurashi act` or a spoken command. A shell whose island leaves the clock out
+        // refuses the face (K68): the card then opens on the island's own face, as the bar widget does.
+        let expand = ctx.calls("island.expand")?;
+        ctx.action("calendar.open", "mod-calendar.action.open", move |_args| {
+            let expand = expand.clone();
+            async move {
+                if expand.call(json!({"face": "clock"})).await.is_err() {
+                    expand.call(json!({})).await?;
+                }
+                Ok(None)
+            }
+        })?;
+
         let face = ctx.face(
             "calendar",
             FaceSpec {
@@ -123,6 +138,17 @@ impl NativeMod for CalendarMod {
         let s = shared.clone();
         ctx.background("peek", "mods.running.calendar_peek", "peek", move |job| {
             service::peek_job(s.clone(), job)
+        })?;
+
+        // W103 (docs/ux/time-and-weather.md): the next or running event on the frame's edge, and a meeting's quiet.
+        let ends = Arc::new(moments::Ends {
+            ambient: ctx.ambient("moments")?,
+            quiet: ctx.quiet("events")?,
+            texts: kurashi_mod_kit::texts::Texts::from_env(moments::TEXTS),
+        });
+        let s = shared.clone();
+        ctx.background("moments", "mods.running.calendar_moments", "", move |job| {
+            moments::job(s.clone(), ends.clone(), job)
         })?;
         Ok(())
     }

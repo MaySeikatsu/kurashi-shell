@@ -1,0 +1,8 @@
+# w108 "fontmix": no texture; the handwriting font mix.
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[theme.typography.mix]
+preset = "handwriting"

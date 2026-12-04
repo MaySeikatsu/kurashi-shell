@@ -126,6 +126,18 @@ async fn the_layout_follows_the_config_the_theme_and_the_outputs() {
         None,
     )
     .unwrap();
+    // K179: no list names it, so it is not placed (Settings offers it); listed, it shows where it stands.
+    eventually(&hub, "the mod widget, not placed", |d| {
+        d["outputs"]["*"]["unplaced"][0]["id"] == "mod:sysmon:sysmon"
+    })
+    .await;
+    store
+        .apply(&[set(
+            "edges.top.end",
+            json!(["volume", "mod:sysmon:sysmon", "clock"]),
+            None,
+        )])
+        .unwrap();
     eventually(&hub, "the mod widget", |d| {
         d["outputs"]["*"]["edges"]["top"]["zones"]["end"][1]["id"] == "mod:sysmon:sysmon"
     })

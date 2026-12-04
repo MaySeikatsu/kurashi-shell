@@ -15,6 +15,7 @@ kurashi = ">=0.1"
 provides = ["widget:media", "island-face:media", "panel:media", "service:mpris", "action:media.*"]
 capabilities = ["dbus:session", "network"]   # declared, shown in Settings
 cost = "low"                                   # resource hint shown in the Mods page
+preview = true                                 # optional (K170): work in progress — a chip on the Mods page; the description says what
 
 [[setting]]
 key = "show_art"
@@ -61,7 +62,10 @@ otherwise). Each `[[setting.field]]` has `key`, `type` (`string` · `url` · `en
 The value is a TOML array of tables in the config and a JSON array of objects in documents and `cfg.*`, every field
 present (absent optional fields take their defaults; unknown fields are refused). Errors name the row and field:
 `mods.<id>.<key>[<n>].<field>`. Settings shows a records editor (rows with `item_label`; add, edit in a form of the
-fields' controls, move up/down, remove), and every change is one `apply set` of the whole list. Nix sets the list like
+fields' controls, move up/down, remove), and every change is one `apply set` of the whole list. A mod with an editor of
+its own (pickers, a sentence) names it with `editor = "<id>.<verb>"` (an action of the mod; the list needs `unique`):
+Settings' Add calls it with `{new: true}`, a row's Edit with `{rule: <the unique field's value>}`, and the field form
+stays as "Edit as text" (session 38; the automations mod's `automations.open`). Nix sets the list like
 any key (the `nix` layer, K15). Example (the web dock's pins):
 ```toml
 [[setting]]
@@ -90,8 +94,9 @@ item_label = "title"
 **Capabilities** (declared, shown in Settings, checked by the validator): `dbus:session`, `dbus:system`,
 `network`, `audio`, `notifications`, `fs:scoped` (the mod's own state folders), `fs:read` (system files,
 e.g. `/proc` and `/sys` for the figures), `proc:signal` (signals a process of the user), `exec:<binary>`
-(runs one program, named by its file name: `exec:awww`), `secrets`. The bare `exec` predates the named
-form and stays valid until the manifests move to `exec:<binary>`. Anything else is `capability_unknown`.
+(runs one program, named by its file name: `exec:awww`), `secrets`, `automate` (K175: reaches the documents and
+actions the user's own rules name, below "Reach"). The bare `exec` predates the named form and stays valid until the
+manifests move to `exec:<binary>`. Anything else is `capability_unknown`.
 
 ## Integration contract (K154)
 A mod is a guest. Its manifest says three things, and nothing about it works outside them.
@@ -121,7 +126,7 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 |---|---|---|---|
 | `glance` · | variant | `widget:<name>` | A module in a bar or an edge zone (`qml/Widget.qml`): its short form; `vertical`, `compact`, `room` are set by the bar |
 | `peek` · | variant | `peek:<name>` | The card under the module on hover or focus (`qml/Peek.qml`, K35) |
-| `panel` · | variant | `panel:<name>` | The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge` |
+| `panel` · | variant | `panel:<name>` | The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`, `focusTarget` (K171) |
 | `desk` · | variant | `desk:<name>` | A card on the desktop's widget column (`qml/desk/<name>.qml`, K46); it takes the column's width |
 | `island-face` · | variant | `island-face:<name>` | A face of the Island with its expanded view (`qml/Face.qml`, `qml/FaceExpanded.qml`); raised through `ModCtx::face` |
 | `quick-tile` · | variant | `slot:quick.tiles` | A tile in quick settings (`qml/slots/quick.tiles.qml`) |
@@ -130,6 +135,9 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 | `settings` | reach | `[[setting]]` | A page of its own in Settings, generated from its settings: labels, controls, defaults, provenance |
 | `launcher` | reach | `launcher:<name>` | A launcher provider with an optional prefix (K150): rows that run the mod's own actions |
 | `location` | feed | `location:<name>` | A place the mod knows (`ModCtx::location`): the shell's `svc.location` carries it while no place is set by hand — the night light's sun schedule and the light's daytime read it |
+| `profile` | feed | `profile:<name>` | State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures |
+| `ambient` | feed | `ambient:<name>` | What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock card names it |
+| `quiet` | feed | `quiet:<name>` | A do-not-disturb hold (`ModCtx::quiet`, W103): notifications wait while it lasts; `svc.notifications` names it in `held_by`, and the Focus tile and page say who holds it |
 | `surface` | variant | `surface:<name>` | A layer-shell surface of the mod's own, one per output (`qml/surfaces/<name>.qml`) |
 | `clock.expanded.aside` | slot | `slot:clock.expanded.aside` | Beside the clock view's month, 140 px wide |
 | `clock.expanded.day` | slot | `slot:clock.expanded.day` | Under the month: the chosen day (`extra.date`) |
@@ -146,6 +154,9 @@ test holds the shell's `SlotHost { slot: … }` names to it.
 
 `·` = a mod that provides a placeable module ships it or names it in `[skips]`.
 <!-- points:end -->
+
+A `widget:` is an entry of its own in the edge lists (`mod:<id>:<name>`): the daemon places it on a bar once when the mod is
+switched on, and from then on the lists are the user's (K179).
 
 ### Actions (`[[action]]`)
 Every action the mod registers is declared, with its arguments typed. The declaration is what makes a feature reachable
@@ -195,13 +206,35 @@ reason — for the next reader, not for the user:
 island-face = "a wallpaper has no live activity to show"
 ```
 
+### Day marks (`slot:clock.expanded.daymark`, W110)
+The clock card's month marks its days with what the mods contribute; a month where five mods mark every day says
+nothing (the user, session 38). So **a mod's marks are off by default and its own setting decides** — the core names no
+mod and keeps no list (K28, K154); only marks the user asked for are drawn, and the legend under the grid names each.
+The user's rule: a calendar's events are always marked; every other mod's marks are off until switched on.
+A contribution (`qml/slots/clock.expanded.daymark.qml`) declares, besides `date` (set by the host per cell, row 108):
+- `marksOn: bool` — whether its marks are on now; read from the mod's own bool setting (by convention `daymarks`,
+  default `false`, from the `config` document the host keeps watched). A contribution without the property counts as on.
+- `setting: string` — that setting's config key (`"mods.<id>.daymarks"`), or `""` for marks that are always on (the
+  calendar's events). The card's tune key lists a switch (an on/off pill) for every contribution that names one; the
+  mod's own Settings page has the same switch (the generated row). A forced setting (K66) is inert there and says so.
+- `label: string` — what its mark means, in the user's language ("Events", "Anki reviews"): the legend's words.
+- `legend: bool` (set by the host) — the legend's instance: draw one sample mark, whatever the date, and subscribe to
+  nothing.
+The host makes one legend instance per contribution (it reads `marksOn`, `label`, `setting` from it) and day-cell
+instances only for the contributions that are on, three at most per cell in contribution order. A mark is at most
+14 × 14 px and draws nothing for a date it has no mark for. While its marks are off a contribution subscribes to nothing.
+
 ### Feeling native (the ruleset `kurashi mod check` holds)
 1. **Manifest:** `icon` (Material Symbols; its Settings page, its Mods row, its launcher and menu rows), `name` and
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
-   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile); they are the
-   shell's own components, drawn by every look, so a mod never restyles. The bundled mods still import
-   `qs.components` (the check notes it, BACKLOG I557).
+   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
+   Tabs, Pill, Note, PanelColumn, Ring, Fact); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
+   import `qs.components` (the check notes it, BACKLOG I557). W106 (I629, I631): **TextField** is the one-line field (the
+   look's `field.form` — box, filled or FieldLine's underline — and caret; `label`, `placeholder`, `secret`, `bad`;
+   Return `accepted`, Ctrl+Return `acceptedHard`, `downKey` for a list under it); **Tabs** `{model; current; label(id);
+   count(id); form: pill | line}` is a view's tab row (Tab reaches it, Left/Right move and open, Return/Space open,
+   `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few; **Note** is the caption line under a view (`error: true` for what went wrong); **PanelColumn** `{ready; loadingWords}` is a panel's body with the loading line until the document is served. W111 (K153): **Ring** `{share; stroke; track; lineWidth; cap}` is a share of a circle from 12 o'clock (the timer's ring, the system monitor's gauges); **Fact** `{icon; name; value; word; share; ink}` is a quiet figure with a hairline meter (the weather card's, the monitor's).
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,
@@ -210,6 +243,19 @@ island-face = "a wallpaper has no live activity to show"
 7. **Ma:** no `Process`, no polling; a timer or animation is gated on visibility; a service starts on its first
    subscriber.
 8. **Reach:** each feature is an action; the mod's settings open from its menu.
+
+A native mod's crate takes the shared blocks from `kurashi-mod-kit` (K153, W106) instead of its own copy: `launch`
+(`on_path`, `spawn_app`: a user's app in a scope of its own, I630), `clock::Clock` (the wall and monotonic clocks; the
+tests' fixed or tokio-run clock, I653), `serve` (`Actions::new(ctx, &shared, &uses, Cfg::read).on(id, body)`: each body
+gets the state, the settings in effect, the uses and the arguments; `publish_new` publishes a document only when it
+changed, I671), beside `texts`, `notify`, `secret`, `http`, `history`, `rng`. Its behaviour tests use
+`kurashi_testkit::mods` (feature `mods`, I626): `Enable::new().values(..).shell(&shell).start_jobs().run(&module)` enables
+it the way the daemon does (the shipped manifest's provides, uses and capabilities, read by `kurashi-mods`), a `Shell`
+stands in for the daemon (documents fed by the test, calls and settings writes recorded, faces, slot reasons, ambient
+claims and quiet holds kept), `Enabled` reaches its actions, documents (`doc`, `subscribe` → `until`), jobs and
+launcher rows, and `fixture_shape` holds a document to its golden fixture. Its real-shell suite starts from
+`frontend/test-lib.sh` (`real_sandbox`, `real_daemon <mod>`, `real_frontend`, `real_verdict <mod>`, I646).
+
 `kurashi mod new <id> --name … --icon … --with widget,peek,panel,desk,tile,menu,settings` writes a mod that passes all of it (templates
 in `crates/kurashi-mods/templates/`); the Mod Editor in Settings (docs/ux/mod-editor.md) drives the same generator. A new mod without
 daemon code is frontend-only (it draws core documents it `uses`) or runs a host process; Luau comes with the portable tier.
@@ -302,6 +348,15 @@ A native mod is first-party code shipped with kurashi: Rust linked into `kurashi
   `reason` (an i18n key) in `running_reasons` while it runs. A job with nothing to do says so with `JobCtx::set_active(false)` (I48): it keeps running, but its reason leaves `running_reasons` until it calls `set_active(true)` (sysmon's paused watch, weather's rain watch without a saved place). A job whose body returns or panics stops
   running; a `wanted_by` that is not a bool setting of the mod refuses the enable. An empty `wanted_by` has no gate: the job runs while the mod is on (row 500, done: the timer's deadline). Weather's rain alerts and sysmon's trouble watch are jobs; a poll the user can see is never a
   bare task.
+- **Ambient time and quiet (W103, docs/ux/time-and-weather.md):** `ctx.ambient(name)` for manifest `ambient:<name>` gives
+  an `AmbientHandle`: `show(Ambient::new(level, role, label).span(start_ms, end_ms) | .value(share) | (a mark), .icon(),
+  .pulse(), .until(ms))` and `clear()`. The daemon shows one claim of all mods in `svc.ambient` — `Alert` > `Session` >
+  `Schedule` > `Sky`, then the newest; an alert is cut to a minute — and the frame's edge and the bars draw it where
+  `clock.ambient` says; the clock's peek names it. `ctx.quiet(name)` for `quiet:<name>` gives a `QuietHandle`:
+  `hold(label, until_ms?)` keeps do-not-disturb on (named in `svc.notifications` `held_by`, the Focus tile and page) and
+  `release()` lets it go; the user's "Let through" waives it until it changes. Both go with the mod when it is switched
+  off. The timer (focus, sessions, the workday's arc), the calendar (events soon and now, meetings' quiet) and the weather
+  (rain soon, storms ahead) use them.
 - **Not offered without code (B15, I281):** a native mod whose manifest declares daemon code (`service:`,
   `action:`, `island-face:`, `choices:`, `job:`, `host:`) is not offered when this build links no `NativeMod` for it:
   the daemon drops it from the registry at start (no `mods` entry, no settings page, no switch that cannot work;
@@ -319,6 +374,10 @@ A native mod is first-party code shipped with kurashi: Rust linked into `kurashi
   (a mod file loads from `file://`, the shell from `qs:@/qs/`, so a relative import would make a second, disconnected
   Store/Theme/I18n; found in the session-5 live check). The loader also hands `store`, `theme`, `i18n` as required
   properties. Mods talk to the daemon only through their own documents/actions. A panel may declare
+  `property Item focusTarget` (K171): the item that takes the keyboard when the panel opens from a key bind, an action
+  or a click (a field, an editor, a list). The Stage card then takes the keyboard outright (not only on a click) and gives
+  that item focus on every open; a sidebar toggled out does the same for its first section that names one. A panel
+  opened by hover never takes the keys. Without it the card takes them for Esc and the arrows only. A panel may declare
   `property bool cardLarge: true` (K164): the Stage gives the panel a large card — `bar.card_large_width` ×
   `bar.card_large_height` of the screen, at the bar's centre — and hands its height as `fillHeight`.
   `property real fillHeight: 0`: a host that offers a fixed height (the left sidebar, K54/row 238) sets it, and the
@@ -407,6 +466,26 @@ label = "mod-tea.action.start"
 - **Templates.** `kurashi mod new --host python|rust|go` writes a host that says hello, publishes one document and
   answers one action, and passes `kurashi mod check`. No client library is shipped: the protocol is ten lines of NDJSON.
 
+### Reach (K175): what the user's rules name
+`uses` declares what a mod reaches; a mod that runs the user's own rules (Automations, docs/ux/automations.md) reaches
+what those rules name, which no manifest can list. Such a mod declares the capability **`automate`**; Settings asks
+before its first enable, as for a host program ("<name> can run any of the shell's actions your rules name, and read
+the state they watch"), and the Mods page lists it.
+- **API** (`kurashi-mod-api`): `ctx.reach() -> Reach` (refused with `mods.error.not_declared` without `automate`).
+  `reach.follow(doc)` — any document, read-only; while held it counts as a subscriber, exactly as `Follow::watch` (Ma).
+  `reach.call(action, args)` — any registered action, its declared arguments checked as always, except the `never`
+  class. `reach.catalogue()` — every action registered now as `Reachable {id, label, args, schema?, module?, class}`.
+- **The policy is the daemon's** (`kurashi_mods::contract::reach_class`, one list, tested): `never` — `mod.enable`,
+  `mod.disable`, `mod.load`, `mod.unload`, `mod.new`, `mod.check`, `mod.rescan`, `profile.import`, `test.*`, and the
+  frontend's reports `ui.polkit`, `ui.title`, `ui.peek`: the daemon refuses them through a reach whatever the mod says
+  (`invalid`, `mods.reach.never`). `ask` — `session.logout`, `session.poweroff`, `session.reboot`, `session.suspend`,
+  `session.hibernate`, `window.close`, `launcher.clip.clear`, `launcher.clip.delete`, `recorder.toggle`,
+  `profile.export`: the mod asks the user before every such call (the daemon cannot see the answer; the first-party mod
+  does, and a reviewer reads any other mod with `automate`). `free` — everything else.
+- **Not for a host program** in this version (`automate_host`): a program's scope stays its `uses`.
+- `uses` still declares a mod's fixed needs; a mod with `automate` reads its own documents from its views and nothing
+  else (`kurashi mod check` holds the QML to that as for any mod).
+
 ### First native mod: wallpaper (K26)
 Rendering by an external daemon — **awww** (or **swww**), chosen by `mods.wallpaper.backend`
 (`choices_from = "wallpaper.backends"`: each installed backend enabled, a missing one disabled with its
@@ -438,6 +517,11 @@ size, scale) -> file` (blocking) and `changes()` (a watch that ticks when the re
 shows the backend each output's filtered file — the material texture baked in when `theme.texture.scope` includes the
 wallpaper (`kurashid/src/texture.rs`, cached under `$XDG_CACHE_HOME/kurashi/texture/wallpaper/`) — and keeps the
 picture's own path in its state, its document and `theme.image`; on a tick it shows every picture again with a fade.
+
+**Profiles (K167).** `provides = ["profile:wallpaper"]`: a saved profile carries the pictures shown (`all`, each
+output's own, `theme_image`) and the rotation's pause, read from the state file; a load hands them back
+(`Cmd::Adopt`), shown at once with the mod's transition. A picture that is not on the machine is left out and the load
+says so (`mod-wallpaper.profile.missing` in `not_restored`); the others are shown.
 
 ### Web dock (K38, `docs/ux/webdock.md`)
 Mod `webdock` (native, off by default): pins at a screen edge, sites shown by the **web host** (`host:web`: the patched
@@ -563,6 +647,45 @@ the page 412 × 760, 768 × 900 or 1024 × 720, W73), `width` (360..720 px, 412)
 `hover` (true), `hover_takes_page` (true: a hover reveal takes a page another place shows, W74), `reopen_last` (true), `pinned` (false), `reserve` (false: a pinned strip claims its width as an
 exclusive zone; the card always overlays), `indicator` (true), `strip` (40..64 px, 56), `new_tabs` (dock|browser, dock).
 
+### Anki (K172, `docs/ux/anki.md`)
+A native mod over AnkiConnect (API 6, `127.0.0.1:8765`). Documents: `mod.anki` (Anki's state and how it runs, sync,
+due counts, decks, today, the streak and the days, browse, add, the view the panel opens on) and `mod.anki.review` (the
+session: the card as blocks — paragraphs of styled runs with readings, images, rules, sounds, the type-in box — the
+answer, the four buttons with Anki's intervals, what is left); their meaning is at the top of
+`crates/kurashi-mod-anki/src/doc.rs`, pinned by `fixtures/ipc/server/snap_mod_anki*.json`. Anki runs as the user's app
+(`start = auto | ask | service`), never as a K38 host.
+
+### Screen time (K174, `docs/ux/screen-time.md`)
+A native mod that counts use from the shell's own documents (`svc.idle`, `runtime.lock`, `svc.workspaces`, `config`):
+use is active and unlocked, credited to the focused window's app; idle is back-dated by the idle policy's timeout,
+suspend is left out by the monotonic clock, time held awake is counted and said apart. Document `mod.screentime`
+(`crates/kurashi-mod-screentime/src/doc.rs`, `fixtures/ipc/server/snap_mod_screentime.json`); the history is
+`kurashi_mod_kit::history::Months`, shared with the health mod.
+### Automations (K175, `docs/ux/automations.md`)
+A native mod with the capability `automate` (above, "Reach"): rules over the shell's documents and actions. A rule is
+When (a state that becomes true) · Only if · Do · When it ends · Ask first; the rules are the records setting
+`mods.automations.rules` (`id`, `name`, `enabled`, `when`, `only_if`, `then`, `else`, `ask`), whose parts are the text
+forms the brief defines (`app steam`, `time 22:00-07:00`, `doc svc.media:state = playing`; `launch discord.desktop on
+HDMI-A-1; notify.dnd {"on":true}`), parsed and printed by `crates/kurashi-mod-automations/src/model.rs`. Its job
+`engine` runs while the mod is on and follows exactly the documents its rules read. Documents `mod.automations` (the
+rules as the engine knows them, the questions waiting, the log, the presets) and `mod.automations.editor` (the
+catalogue and the picks, only while the editor is open); their meaning is at the top of `src/doc.rs`, pinned by
+`fixtures/ipc/server/snap_mod_automations*.json`. Actions `automations.*` (run, toggle, save, preview, delete, preset,
+pause, resume, answer, clear_log, open).
+
+### Voice (K178, `docs/ux/voice.md`)
+A native mod: dictation, spoken commands, a voice turn with the AI and a recorder. Its programs run one turn at a time
+(`pw-record`, `whisper-cli`, `piper` → `pw-cat`, `wtype`/`wl-copy`), found on the daemon's PATH
+(`programs.kurashi.voice`). Commands are matched by its grammar (en, ja) to the action catalogue and run with the
+daemon's ask class; the AI mod's `ai.complete` cleans up and catches what the grammar does not. Document `mod.voice`
+(the phase, the mic, the turns, the library, setup and downloads; meaning at the top of `src/doc.rs`); actions `voice.*`
+(dictate, command, ask, listen, stop, cancel, confirm, say, speak, record, play, rename, trim, transcribe, share, fetch,
+model, forget, open). Recordings live in `$XDG_DATA_HOME/kurashi/voice` (0700, files 0600).
+
+### Pointer effects (K177)
+The trail, sparkles and ring round the pointer, moved out of the core: `mods/pointer` draws from `svc.pointer` while it
+is on and the Lightweight mode does not hold it; `mods.pointer.decoration` (schema 9 migrates `cursor.decoration`).
+
 ## Lifecycle
 - **Enable/disable is live.** Enabling: daemon validates manifest → registers services
   (refcounted, start on first subscriber), actions, island faces, background jobs (started when their
@@ -603,6 +726,7 @@ full table; the other modules' gaps are BACKLOG rows, one per module.
 |---|---|---|---|---|---|---|---|
 | `clock` (core; I223, W45) | `components/modules/Clock.qml`: hh:mm (two lines on a side edge); a click or Enter opens the expanded view | `components/modules/ClockPeek.qml`: the day, the ISO week, the next timed agenda item (calendar mod) and the nearest timer's end (timer mod); a second time zone once `svc.clock` carries it (row 551); asked as the core source `clock:main` (row 550) | the island's clock card (`island.expand {face: "clock"}`; ClockView, with the calendar's agenda slots) | the desk's clock card (core desk card) | the calendar section (`sidebar.<side>.sections`, the clock view's month and agenda) | the island's `clock` face | none — a clock has no state to switch, and quick settings holds toggles and levels (COMPOSITION §5) |
 | `mod:timer:timer` (K73) | `widget:timer` | `peek:timer` | `panel:timer` | `desk:timer` | `panel:timer` | `island-face:timer` (+ `:expanded`) | `slot:quick.tiles` |
+| `mod:sysmon:sysmon` (W111, I228) | `widget:sysmon`: rings (sparks, text), compact, vertical | `peek:sysmon` | `panel:sysmon` | `desk:sysmon` | `panel:sysmon` | `island-face:sysmon` (the sustained trouble; + `:expanded` with End) | `slot:quick.tiles` (the trouble watch) |
 
 **Icon names.** A mod names icons by Material Symbols ligature. The shell draws them from its subset
 (`nix/icon-names.txt`, the names the bundled code uses; `tools/check-icon-names.sh` in `just check` keeps it current);

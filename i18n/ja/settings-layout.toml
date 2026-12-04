@@ -23,3 +23,6 @@
 "settings.layout.auto_none" = "自動（場所を空けない）"
 "settings.layout.draw_modes" = "フローティング：全体から離れて浮く。ダイナミック：辺にぴたりと付き、丸いつなぎでつながる。コネクテッド：辺にぴたりと付き、直線でつながる。"
 "settings.layout.empty_bar" = "このバーにはモジュールがありません。空の帯として表示されます。モジュールを追加するか、バーをオフにしてください。"
+
+# W102 (I598): the strips pick the edge; its section has the Bar switch.
+"settings.layout.pick_edge" = "辺を選ぶと、その辺のバー、表示のしかた、モジュールを下で設定できます。"

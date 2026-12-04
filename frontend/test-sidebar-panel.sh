@@ -96,19 +96,6 @@ start_frontend() {  # start_frontend [VAR=value …]
   wait_frontend "$R/qs.log" 0 3 0.6 "$bare" || fail "the frontend did not load (see $R/qs.log)"
   start_pointer
 }
-start_pointer() {
-  rm -f "$W/ptr"; mkfifo "$W/ptr"
-  python3 -I "$ROOT/tools/bench/wl_pointer.py" --serve < "$W/ptr" >> "$W/ptr.log" 2>&1 &
-  PTR_PID=$!
-  exec 7> "$W/ptr"
-}
-stop_pointer() {
-  [ -n "$PTR_PID" ] || return 0
-  exec 7>&-
-  wait "$PTR_PID" 2>/dev/null || true
-  PTR_PID=""
-}
-ptr() { echo "$*" >&7; sleep 0.5; }
 keys() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@"; }
 # A shot of the region the sidebar can be in (the right or left 560 px, full height), once its slide has settled.
 shot() {  # shot <name> <right|left>

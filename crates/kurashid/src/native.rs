@@ -21,7 +21,6 @@ use kurashi_mod_api::{
     ActiveFn, Choice, ChoicesFn, FaceUpdate, Forced, Hooks, JobCtx, JobFn, ModCtx, ModError,
     NativeMod, Publish, Registration, ServiceFn, Settings, SettingsError, Values,
 };
-use kurashi_mods::contract::{BASE_ACTIONS, BASE_DOCS};
 use kurashi_mods::{
     Manifest, ModEntry, ModState, Provide, Registry, SettingType, SettingValue, Tier, UseKind,
 };
@@ -51,6 +50,11 @@ pub fn linked() -> Vec<Box<dyn NativeMod>> {
         Box::new(kurashi_mod_handwriting::HandwritingMod::new()),
         Box::new(kurashi_mod_terminal::TerminalMod::new()),
         Box::new(kurashi_mod_sessions::SessionsMod::new()),
+        Box::new(kurashi_mod_health::HealthMod::new()),
+        Box::new(kurashi_mod_anki::AnkiMod::new()),
+        Box::new(kurashi_mod_screentime::ScreentimeMod::new()),
+        Box::new(kurashi_mod_automations::AutomationsMod::new()),
+        Box::new(kurashi_mod_voice::VoiceMod::new()),
     ];
     #[cfg(feature = "test-mods")]
     let mods = mods
@@ -425,6 +429,8 @@ struct Link {
     actions: ActionRegistry,
     /// Where a feed's forwarder runs.
     runtime: Option<Handle>,
+    /// K175: the manifest declares `automate`, so the mod's `Reach` reaches what the user's rules name.
+    automate: bool,
     /// Slot contributions that need setup, with their reason (row 72). A lock of their own, never held while the
     /// hub is touched: `slots()` reads it under the slots document's lock, and `state` is held across hub calls
     /// (a choice source's change), so sharing `state` here deadlocked (found by the live all-mods test).
@@ -494,6 +500,26 @@ impl Hooks for Link {
         self.sync_location(name);
     }
 
+    /// W103: the claim goes to the hub's board, which shows one of all mods' claims in `svc.ambient`.
+    fn ambient(&self, name: &str, claim: Option<kurashi_mod_api::Ambient>) {
+        if !self.state.lock().expect("link lock").live {
+            return;
+        }
+        if let Some(hub) = self.hub.upgrade() {
+            hub.ambient.set(&hub, &self.mod_id, name, claim);
+        }
+    }
+
+    /// W103: the hold goes to the hub's holds, which the notification server follows.
+    fn quiet(&self, name: &str, hold: Option<kurashi_mod_api::QuietHold>) {
+        if !self.state.lock().expect("link lock").live {
+            return;
+        }
+        if let Some(hub) = self.hub.upgrade() {
+            hub.quiet.set(&self.mod_id, name, hold);
+        }
+    }
+
     fn slot_reason(&self, slot: &str, reason: Option<&str>) {
         if !self.state.lock().expect("link lock").live {
             return;
@@ -554,6 +580,60 @@ impl Hooks for Link {
                 ActionError::Internal(m) => E::Internal(m),
             })
         })
+    }
+
+    /// K175: any document, for a mod with `automate` (the same feed as `follow`).
+    fn reach_follow(&self, doc: &str) -> watch::Receiver<Value> {
+        if !self.automate {
+            return kurashi_mod_api::unavailable_feed();
+        }
+        self.follow(doc)
+    }
+
+    /// K175: any registered action outside the `never` class (`kurashi_mods::reach_class`), for a mod with `automate`.
+    fn reach_call(
+        &self,
+        action: &str,
+        args: Value,
+    ) -> kurashi_mod_api::BoxFuture<Result<Option<Value>, kurashi_mod_api::ActionError>> {
+        use kurashi_mod_api::ActionError as E;
+        if !self.automate {
+            return Box::pin(async {
+                Err(E::Unavailable(kurashi_mod_api::USE_UNAVAILABLE.into()))
+            });
+        }
+        if kurashi_mods::reach_class(action) == kurashi_mods::ReachClass::Never {
+            tracing::warn!(mod_id = %self.mod_id, action, "a reach call of a never-class action is refused");
+            return Box::pin(async { Err(E::Invalid(kurashi_mod_api::REACH_NEVER.into())) });
+        }
+        self.call(action, args)
+    }
+
+    /// K175: the action registry as the mod's editor offers it, each action with its class.
+    fn reach_catalogue(&self) -> Vec<kurashi_mod_api::Reachable> {
+        if !self.automate || !self.state.lock().expect("link").live {
+            return Vec::new();
+        }
+        let mut list = self.actions.list();
+        list.sort_by(|a, b| a.id.cmp(&b.id));
+        list.into_iter()
+            .map(|m| kurashi_mod_api::Reachable {
+                class: match kurashi_mods::reach_class(&m.id) {
+                    kurashi_mods::ReachClass::Free => kurashi_mod_api::ReachClass::Free,
+                    kurashi_mods::ReachClass::Ask => kurashi_mod_api::ReachClass::Ask,
+                    kurashi_mods::ReachClass::Never => kurashi_mod_api::ReachClass::Never,
+                },
+                schema: m
+                    .decl
+                    .as_ref()
+                    .and_then(|d| d.args.as_ref())
+                    .map(|a| json!(a)),
+                id: m.id,
+                label: m.label,
+                args: m.args,
+                module: m.module,
+            })
+            .collect()
     }
 
     fn set_setting(&self, key: &str, value: Value) -> Result<(), SettingsError> {
@@ -826,19 +906,15 @@ impl Native {
             values: watch::channel(values).0,
             forced: watch::channel(forced_of(store, &keys)).0,
         });
-        let mut provides: Vec<String> = manifest.provides.iter().map(ToString::to_string).collect();
-        let mut capabilities = manifest.capabilities.clone();
         // K155 (W93): `[[host]]` declares the program: it stands for `host:<name>` (and the job that keeps a program
         // started with the mod running), and a file in the mod's own `bin/` needs no `exec:` capability.
+        let provides = manifest.ctx_provides();
+        let mut capabilities = manifest.capabilities.clone();
         let bin_dir = reg
             .get(module.id())
             .map(|e| e.dir.join("bin"))
             .unwrap_or_default();
         for h in &manifest.hosts {
-            provides.push(format!("host:{}", h.name));
-            if h.start == kurashi_mods::HostStart::Enabled {
-                provides.push(format!("job:host-{}", h.name));
-            }
             if hosts::is_executable(&bin_dir.join(&h.exec)) {
                 capabilities.push(format!("exec:{}", h.exec));
             }
@@ -851,6 +927,9 @@ impl Native {
             hub: Arc::downgrade(&self.hub),
             actions: self.actions.clone(),
             runtime: self.runtime.clone(),
+            automate: capabilities
+                .iter()
+                .any(|c| c == kurashi_mods::contract::AUTOMATE),
             slot_reasons: Mutex::default(),
             state: Mutex::default(),
         });
@@ -858,25 +937,7 @@ impl Native {
         if let Some(missing) = self.missing_use(&manifest.contract) {
             return Err(ModError::MissingUse(missing));
         }
-        let uses: Vec<String> = manifest
-            .contract
-            .uses
-            .iter()
-            .filter_map(|u| {
-                let kind = match u.kind {
-                    UseKind::Doc => "doc",
-                    UseKind::Action => "action",
-                    UseKind::Intent => return None,
-                };
-                Some(format!(
-                    "{kind}:{}{}",
-                    u.id,
-                    if u.optional { "?" } else { "" }
-                ))
-            })
-            .chain(BASE_DOCS.iter().map(|d| format!("doc:{d}")))
-            .chain(BASE_ACTIONS.iter().map(|a| format!("action:{a}")))
-            .collect();
+        let uses = manifest.contract.ctx_uses();
         let mut ctx = ModCtx::new(&provides, settings.settings(), link.clone())
             .with_uses(&uses)
             .with_capabilities(&capabilities)
@@ -932,6 +993,8 @@ impl Native {
                 Registration::Launcher { name, .. } => (false, format!("launcher:{name}")),
                 // W92: several mods may know a place; the first in order is the one in effect.
                 Registration::Location { name, .. } => (false, format!("location:{name}")),
+                // K167: a mod's state is keyed by its own id; two mods never share one.
+                Registration::Profile { name, .. } => (false, format!("profile:{name}")),
             };
             if taken {
                 return Err(ModError::Duplicate(id));
@@ -1050,6 +1113,15 @@ impl Native {
                         .insert(name.clone(), read);
                     link.sync_location(&name);
                 }
+                Registration::Profile {
+                    name,
+                    capture,
+                    restore,
+                } => {
+                    if let Some(store) = self.config.as_ref().and_then(Weak::upgrade) {
+                        store.set_keeper(&format!("{}:{name}", module.id()), capture, restore);
+                    }
+                }
             }
         }
         // K38: the mod's host processes, made once its registrations are in effect. A host belongs to its mod
@@ -1100,10 +1172,15 @@ impl Native {
         // W92: its places leave `svc.location` with it.
         if let Some(store) = ledger.link.config.as_ref().and_then(Weak::upgrade) {
             store.drop_place_feeds(id);
+            // K167: a mod that is off keeps no state a profile could save.
+            store.drop_keepers(id);
         }
         for job in &ledger.jobs {
             job.stop();
         }
+        // W103: its ambient claims and do-not-disturb holds go with it.
+        self.hub.ambient.drop_mod(&self.hub, id);
+        self.hub.quiet.drop_mod(id);
         // K38: a disabled mod's host processes end with it (MODS.md "Host processes").
         for host in &ledger.hosts {
             host.stop();

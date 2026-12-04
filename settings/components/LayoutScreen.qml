@@ -31,8 +31,12 @@ SectionCard {
         if (!Store.live) return
         Store.setValue("edges." + e + ".bar", !screen.barOn(e), screen.output)
     }
-    // The radio group and a move both name the edge the page shows below.
+    // The strips and a move both name the edge the page shows below.
     function pick(e) { screen.edgePicked(e) }
+    function stripOf(e) {
+        for (var i = 0; i < stripRep.count; i++) if (stripRep.itemAt(i).e === e) return stripRep.itemAt(i)
+        return null
+    }
     // Moves the selected edge's bar to a free edge. On success the page follows the bar to its new edge.
     function moveBar(to) {
         const args = { from: screen.edge, to: to }
@@ -90,6 +94,7 @@ SectionCard {
                 border.color: Theme.outline
             }
             Repeater {
+                id: stripRep
                 model: screen.edges
                 delegate: Rectangle {
                     id: strip
@@ -108,16 +113,29 @@ SectionCard {
                     border.width: selected ? 2 : 1
                     border.color: selected ? Theme.fg : Theme.outline
                     opacity: Store.live ? 1 : 0.5
-                    activeFocusOnTab: Store.live
+                    // W102 (I598): the strips are the radio group that picks the edge shown below (one tab stop, the
+                    // selected strip; arrows move along the edges, Space or Return picks); the edge's own "Bar" switch,
+                    // in its section, puts a bar there or takes it away. Each strip still says whether a bar stands there.
+                    activeFocusOnTab: Store.live && strip.selected
 
-                    Accessible.role: Accessible.CheckBox
+                    Accessible.role: Accessible.RadioButton
                     Accessible.checkable: true
-                    Accessible.checked: strip.on
-                    Accessible.name: I18n.tr("settings.layout.edge_name." + e)
+                    Accessible.checked: strip.selected
+                    Accessible.name: I18n.tr("settings.layout.edge_name." + e) + ", "
+                        + I18n.tr(strip.on ? "settings.layout.bar_on" : "settings.layout.bar_off")
 
-                    Keys.onSpacePressed: event => { screen.toggleBar(strip.e); event.accepted = true }
-                    Keys.onReturnPressed: event => { screen.toggleBar(strip.e); event.accepted = true }
-                    Keys.onEnterPressed: event => { screen.toggleBar(strip.e); event.accepted = true }
+                    function step(d) {
+                        const i = (screen.edges.indexOf(strip.e) + d + screen.edges.length) % screen.edges.length
+                        screen.pick(screen.edges[i])
+                        Qt.callLater(function () { const n = screen.stripOf(screen.edges[i]); if (n) n.forceActiveFocus() })
+                    }
+                    Keys.onSpacePressed: event => { screen.pick(strip.e); event.accepted = true }
+                    Keys.onReturnPressed: event => { screen.pick(strip.e); event.accepted = true }
+                    Keys.onEnterPressed: event => { screen.pick(strip.e); event.accepted = true }
+                    Keys.onLeftPressed: event => { strip.step(-1); event.accepted = true }
+                    Keys.onUpPressed: event => { strip.step(-1); event.accepted = true }
+                    Keys.onRightPressed: event => { strip.step(1); event.accepted = true }
+                    Keys.onDownPressed: event => { strip.step(1); event.accepted = true }
 
                     Column {
                         anchors.centerIn: parent
@@ -139,7 +157,7 @@ SectionCard {
                     MouseArea {
                         anchors.fill: parent
                         enabled: Store.live
-                        onClicked: screen.toggleBar(strip.e)
+                        onClicked: { screen.pick(strip.e); strip.forceActiveFocus() }
                     }
                     FocusRing {
                         anchors.fill: parent
@@ -150,17 +168,12 @@ SectionCard {
             }
         }
 
-        // --- the radio group: which edge's section shows below. Arrows move it (Segmented), Space picks it. -------------
-        Segmented {
-            id: picker
-            objectName: "edge-radio"
-            width: Math.min(screen.width, 480)
-            choices: screen.edges.map(function (e) { return { value: e, label: "settings.layout.edge_name." + e } })
-            current: screen.edge
-            enabled: Store.live
-            cancellable: false
-            onPicked: v => screen.pick(v)
-            onPreviewed: v => screen.pick(v)
+        Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            dim: true
+            font.pixelSize: Theme.fs - 2
+            text: I18n.tr("settings.layout.pick_edge")
         }
 
         // --- the selected edge's bar, moved to a free edge (where a bar stands) -----------------------------------------

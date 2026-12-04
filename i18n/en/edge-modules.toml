@@ -12,3 +12,10 @@
 "edge-modules.clock.a11y" = "{time}, {weekday} {date}"
 "edge-modules.clock.no_time" = "The time is not known yet"
 "edge-modules.clock.week" = "Week {n}"
+"edge-modules.clock.ambient" = "On the edge: {label} ({by})"
+"edge-modules.clock.ambient.hidden" = "{label} ({by}) · not shown: Ambient time is off"
+"edge-modules.clock.ambient.then" = "Then: {label}"
+# W110: the clock card's day marks — the legend's switches.
+"edge-modules.clock.marks" = "Day marks"
+"edge-modules.clock.marks.help" = "What the month marks under its days. Your events are always marked; each other mark is its mod's own setting."
+"edge-modules.clock.marks.forced" = "set by your config"

@@ -1,7 +1,7 @@
 id = "ai"
 name = "AI"
 description = "mods.ai.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # A chat with a language model, local first (card W28-ai, docs/ux/ai.md): the service and its actions (the Rust crate
@@ -135,6 +135,12 @@ command = "ask"
 [[action]]
 id = "ai.copy"
 label = "mod-ai.action.copy"
+
+# W109: one answer to one prompt, kept nowhere (`{prompt, system?}` -> `{text, model}`): the voice mod's cleanup pass and
+# its reading of a command.
+[[action]]
+id = "ai.complete"
+label = "mod-ai.action.complete"
 
 [[action]]
 id = "ai.delete"

@@ -17,6 +17,226 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-12-02 — session 38, part 3 (machine A): the top and bottom sidebars are the side sidebar turned (K183)
+**State.** `feat/s38` (0.8.0, PR #67 stacked on `feat/s37c`): `gate: passed on 73e649ea at 2026-12-02T12:40Z: check, no
+suites, hm-eval, nix build` plus the suites this change touches, all 0 (sidebar-sheet, sidebars, sidebar-panel, frame,
+bars, dock, card-edges, bar-hover, colour-blend, motion, stage, webdock test-sidebar). **The merge set was not run on this
+head**: twice the disk ran full mid-run (another project's release builds, `~/Projects/gamedev/siedler4-decomp/remake`,
+97 GB and growing, ate it with ours; the user's niri session logged ENOSPC) — run `just gate` before the merge, with free
+space checked first. Clones rs 745 / qml 1086 / sh 1536. 18G free on `/` at the end (target 54G).
+**Done.**
+- K183: `Sidebar.qml` serves top and bottom (`SidebarSheet.qml` gone): every visibility, the pin, kept space (its own
+  window holds the zone, after the side holders; remapped if one turns up later), draw modes, joins across the whole edge,
+  slide and motion forms, the grip (% per output). Layout `sidebars.top|bottom` (+ `joins.outer`, `height`, `length`,
+  `zone`), fixture and PROTOCOL updated; schema `sidebar.<edge>.mode|pinned|reserve|draw`, `visibility` the shared enum.
+- Hover-opened cards away from their module wait 1.5 s for the pointer (`Peeks.hoverReachMs`, docs/ux/bar-hover.md).
+- Fixed: ColorFade crashed the shell on a window hidden mid-fade (main too: unpin + style change); the frame's corner fill
+  under a joined column (FramePieces `shownFillets`).
+- `window_rect`/`close_window` moved into test-lib (test-frame, test-bars, test-sidebar-sheet).
+**Next steps.** 1. `just gate` (merge set) on `feat/s38` once the disk has room; update PR #67's gate line. 2. The user's
+live check of K183 and the hover reach. 3. I692 (pinned sheet beside a pinned side column), I693 (cards over a pinned top
+sheet), then part 2's list.
+
+## 2026-11-30 — session 38, part 2 (machine A): the user's live findings on 0.7.0 — time family redone, per-mod widgets, automations everywhere
+**State.** `main` = 0.5.0; PR #65 (`feat/s37`, 0.6.0) and PR #66 (`feat/s37c`, 0.7.0) open. **`feat/s38`** (0.8.0) is
+stacked on `feat/s37c`: `gate: passed on 51ce073f at 2026-11-30T18:14Z: check, suites (merge set, the 17:51Z run: 1 known failing as on main; test-handwriting flaked, passed alone on rerun — B165), hm-eval, nix build`. Clones rs 745 / qml 1086 / sh 1538. 141G free on `/`. The user switches with
+`sudo nixos-rebuild switch --flake ~/.config/nixos --override-input kurashi-shell github:MaySeikatsu/kurashi-shell/feat/s38`.
+**Done on `feat/s38`.**
+- W110 (time family): weather card and clock card redesigned; day marks with a legend (calendar's on, the rest opt-in via
+  `mods.<id>.daymarks`); widgets recolour; `calendar.open`; a Pomodoro break counts as health's break (I654).
+- K179: each mod widget is its own bar entry, placed once (record `$XDG_STATE_HOME/kurashi/mod-widgets.json`); the `mods`
+  catch-all is retired and converted in place. Suites that rewrite config per step must drop that record (sysmon did).
+- K180 `runtime.automatic`: rules made by settings (Lightweight, night light, idle) shown in Automations with their source
+  setting. Lightweight `auto = "low"` + `low_at` (hold until plugged in). Automations bar glance; Settings' Rules row opens
+  the panel's editor (records `editor` option).
+- K181: each bundled mod's version moves with its changes (`tools/mod-versions.py --check` in `just check`).
+- Kit `ModWidget` base (I680, partly: automations, screen time, tasks); screen time's thick bars; Settings' scroll edge
+  below the sticky header; the suite runner reaps its sandboxes per suite (B163, after a disk-full).
+- W111 merged: the system monitor redone (rings on the bar, apps by scope with End / Force quit, sustained-trouble face,
+  desk card, tile, frame edge, `> top`, `> kill`); `Ring` and `Fact` moved into the kit. Its worktree, branch and build dir
+  are gone. Version 0.8.0; Anki, Automations, Health, Screen time and System monitor 0.2.0.
+- K182 (the user: "top/bottom sidebar … I was unable to call them"): the top and bottom sidebars open the ways the side
+  ones do — `keys.sidebar_top`/`_bottom`, bar buttons `sidebar_top`/`_bottom` (optional modules), `layout.toggle
+  sidebar:top|bottom`, `sidebar.<edge>.visibility = "hover"` over the part of the edge they span. Pinning stays out.
+  Suite `frontend/test-sidebar-sheet.sh` (merge set); `pixel` and the suite pointer moved into test-lib (sh 1538).
+**Running / half-done.** Nothing. Only the main checkout remains.
+**Next steps (in order).**
+1. The user's test of the `feat/s38` switch; findings into INBOX/BACKLOG.
+2. PRs: `feat/s38` (0.8.0) has its own PR stacked on `feat/s37c`; after #65 and #66 merge, retarget it to `main`; tag after each merge.
+3. Backlog from this session: I683, I685–I688 (I687: panels whose first-row key target is read before their Repeater
+   is filled), the rest of I680, B145 (terminal, the dock), I634; new: I689 (Stage card scroll to focus), B164 (lock
+   marker in reused sandboxes), B165 (handwriting suite flake), I690 (sysmon later), I691 (CONTRACT-CHANGE 892/893).
+4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** I640, I568, I611 (unchanged).
+
+---
+
+
+## 2026-11-29 — session 38 (machine A): session 37's agents finished and merged — gate fixes, kit, red suites, light core, voice
+**State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0) still open. **`feat/s37c`** (0.7.0) carries everything since,
+PR **#66** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
+ratchet at its baseline (rs 745 / qml 1110 / sh 1566). The agents' worktrees, branches and build dirs are gone; only the
+main checkout is left; 89G free. The user's live shell: their `kurashi.nix` got `firstPartyMods.enable = true;` (every
+bundled mod loaded and on, whisper on CPU); they switch with the `--override-input … feat/s37c` rebuild themselves.
+Tea wait (a sandbox mod from an earlier test, in their `~/.local/share/kurashi/mods`) is switched off on their machine,
+its folder kept.
+**Merged into `feat/s37c`** (all five agents were cut off by the usage limit; the lead finished and checked each).
+- Gate fixes from `feat/s37b-gate` (Settings window shown, context menus, motion, launcher).
+- W106 kit consolidation; the lead added kit `Note` and `PanelColumn` and voice's `ModeRow` to keep the clone ratchet.
+- W107 red suites (B145): calendar and sysmon fixed and in the merge set. **Terminal and the web dock's `test-dock` went
+  back out**: terminal fails at a different check each run, the dock's growth check reads 8–56 MiB per 20 cycles (B156).
+- W108 light core (K177, schema 9): the Lightweight mode and its first moves; I673–I675 hold the rest.
+- W109 voice mod (K178): whisper.cpp + piper, dictate / command / ask / record, HM `programs.kurashi.voice`
+  (`acceleration` cpu/vulkan/cuda/rocm, keybinds Mod+Alt+Space/C/A/R), eval test `nix/tests/voice-eval.nix`. Fixed on
+  the way: native mods now start after every core action is registered (a mod enabled from config whose `uses` named
+  `launcher.open` was refused at start); Settings' sticky header showed a raw section key until the strings loaded.
+**Next steps (in order).**
+1. The user's test of the live switch (voice, Anki, the light core): their findings into `docs/INBOX.md` / BACKLOG.
+2. After #65 merges: retarget #66 to `main`; after the user merges it, tag `v0.7.0` on `main` and push the tag.
+3. Small links: Anki's due count in health's morning brief (I634), a Pomodoro break counting as health's break (I654);
+   voice's follow-ups I676–I679, the `ModWidget` base (I680).
+4. B145's two suites (terminal: wait on conditions; the dock's growth judged as a trend or fixed with B156).
+5. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** I640 (which built-in features become mods); the backlog triage (I568); I611 (the
+program question). I655 (the voice mod) is answered: built as W109.
+
+---
+
+## 2026-11-29 — session 37, part 4 (machine A): a run of agents — Anki, Settings, focus, screen time, time & weather, automations
+**State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0: profiles as snapshots K167, the health mod K168–K170) is open,
+gate passed on `ba35b0e6`. Everything after it is on **`feat/s37c`** (stacked on `feat/s37b` → `feat/s37`, 0.7.0, no PR
+yet): `just check` green there (1757 tests, clones rs 787 / qml 1110 / sh 1568). The user allowed several agents at once
+for this session (memory note).
+**Merged into `feat/s37c`.**
+- Anki mod (W101, K172; W101b checked against a real Anki 26.09 + AnkiConnect, 41 checks; `preview` stays for AnkiWeb
+  and a large collection), HM `programs.kurashi.anki`.
+- Settings sorted (W102, K173): groups, the page catalogue in the schema, "More settings (n)", Open/Settings links.
+- K171: a card or a toggled sidebar opened by a bind takes the keyboard; panels name a `focusTarget`.
+- Timer suite fixed (B145, its own bar end zone).
+- Screen time mod (W104, K174); history store in `kurashi_mod_kit::history`.
+- Time & weather (W103, K176): `ambient:`/`quiet:` points (`svc.ambient`, DND holds), Pomodoro and focus redone,
+  calendar moments, the sky.
+- Automations mod (W105, K175): the `automate` capability and the daemon's reach policy; Settings asks first.
+**Running when this was written.** The gate-fix agent on `feat/s37b-gate` (five suites failed alone in the gate of
+`feat/s37b`: settings/test, settings/test-dock — Settings window not shown —, context-menus, motion, launcher); W106
+(kit consolidation, `feat/w106-kit`); W107 (B145 red suites, `feat/w107-red`). Their worktrees are under
+`.claude/worktrees/`, build dirs under `~/.cache/kurashi-agents-target/`.
+**Next steps (in order).**
+1. Merge the gate fixes into `feat/s37c`, then W106 and W107; regenerate `nix/icon-names.txt` and `config.toml.example`
+   (do not resolve their conflicts by hand); move the CHANGELOG's Unreleased into 0.7.0; `just gate`; open the PR (base
+   `feat/s37` until #65 merges).
+2. The user's live switch (they asked to test Anki): push `feat/s37c`; they add `programs.kurashi.anki.enable = true;` in
+   `~/.config/nixos/modules/home-manager/desktop/kurashi.nix` (their file has uncommitted changes: do not edit it) and run
+   `sudo nixos-rebuild switch --flake ~/.config/nixos --override-input kurashi-shell github:MaySeikatsu/kurashi-shell/feat/s37c`
+   (a plain rebuild returns to the lock's `main`).
+3. Small links held back for W106's merge: Anki's due count in health's morning brief (I634), a Pomodoro break counting
+   as health's break (I654).
+4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** The mod candidates of the Settings rework (I640: which built-in features become mods);
+the voice mod (I655); the backlog triage (I568). Earlier ones stand (I611, the program question).
+
+---
+
+## 2026-11-28 — session 37, part 3 (machine A): Garmin's Personal API, work in progress (K170) — on a branch, no PR
+**State.** Unchanged from part 2 below, plus this on **`feat/s37-health`**: the user asked to build the Garmin source
+"as far as possible, so that we just have the API data open", and to list the mod as work in progress.
+**Done.** K170: the Garmin source (`crates/kurashi-mod-health/src/garmin/`: key in the keyring, token exchange, nine
+parts a day, 401/403/404/429/5xx/offline, a rate-limit pause, the mapping in `map.rs` by best guess, `health.garmin.sample`
+for raw answers), actions `health.garmin.key|test|forget_key|sample`, the panel's connect card (`Connect.qml`, `Field.qml`
+shared with the week's question), `mod.health.source.garmin`; the key store and HTTP transport moved from the AI mod to
+`kurashi-mod-kit`; the manifest's `preview = true` → `mods[].preview` → a chip on the Mods page and a line on the mod's
+page; health declares it. Strings en/ja.
+**Verified.** `just check` green (1622 tests); suites health (22 checks, a Garmin step added), AI, Settings, mod
+editor green; seen on nested niri (kami light): the connect card, the Mods page chip, the mod page's line. The merge
+set was not run again after part 2's run (the change since is the health mod, the kit, the AI mod's imports and two
+Settings rows; their suites ran).
+**Next steps (in order).** 1. With the watch and a key: `kurashi act health.garmin.key '{"key":"…"}'` (or the panel),
+then `kurashi act health.garmin.sample` and correct `garmin/map.rs` against `~/.local/share/kurashi/health/garmin-sample/<date>/`
+(I618). 2. I619 (live heart rate: Bluetooth or ANT+). 3. Part 2's steps 3–4. New rows: I628 (weather/lyrics/calendar onto
+the kit's HTTP), I629 (one shared text field).
+
+---
+
+## 2026-11-26 — session 37, part 2 (machine A): the health mod (K168, K169) — on a branch, no PR
+**State.** `main` = 0.5.0 (`v0.5.0` tagged). Two branches of this session, both **without a PR** (none was asked for);
+each branches from `main` and they do not depend on each other:
+- **`feat/s37-profiles`**: profiles as snapshots (K167); its own handover entry is on that branch (part 1).
+- **`feat/s37-health`** (this entry): the health mod, its views, K169's screen-sharing signal, and a clone clean-up.
+No version bump (K151: at the PR; the changelog's Unreleased holds it). `just gate` was **not** run (no PR).
+**What was done.** The user asked whether a Garmin watch's data could live in the shell (live heart rate, sleep,
+VO2max, runs, stress, break reminders, a configurable widget), then, with the watch away, to "build it as far as you
+can with mock data" and finish all three tiers of `docs/ux/health.md`; their choices: Venu 4, live HR on demand with
+desk hours, breaks opt-in, local history. Mid-run: health should not copy the timer's or the weather's style (both are
+due a redesign). Built, all on a deterministic demo source that marks itself everywhere (Shōjiki):
+- `crates/kurashi-mod-health` (K168): sources (`demo`; `garmin` answers "pending"), history as private JSON month files
+  with export (CSV/JSON), forget and retention, insights (zones, notes, 28-day trends, the week with verdicts, patterns
+  from n ≥ 5 a side), nudges (break when stress stays high, owed through a meeting and given when it ends; walk;
+  wind-down; morning brief on unlock), breathing exercise, figures hidden while the screen is shared, `health.ask`
+  through a local AI provider only, launcher rows. Two documents: `mod.health` and `mod.health.live`.
+- `kurashi-mod-kit` (new crate): texts from i18n, notifications with buttons, now also the xorshift generator and a
+  recording notifier for tests. The timer uses it.
+- Views (W100, an Opus agent, reviewed and fixed by the lead): glance, peek, panel (Today, Sleep, Training, Trends,
+  Week), Island face and card, desk card, quick tile, day marks on the clock.
+- K169: `svc.workspaces.sharing` from niri's casts; `null` on sway and Hyprland (I620).
+- kurashid starts the mods after the core's documents (a race left a mod's `uses` unmet).
+- The clone ratchet had risen by 26: shared now are `Settings::flag/int/text`, `FaceSpec::RELEVANCE`,
+  `Registration::action/service`, `notify::Recorder`, `rng::Rng`, `locale_from_env` (daemon, sysmon, kit) and
+  `CompositorState::without_casts`; 787 windows, baseline lowered.
+**Verified.** `just check` green (1613 tests). The health crate: 29 behaviour and document tests on a paused clock.
+`just suites --changed main` (76 suites): `mods/health/test-health.sh` green (19 checks); red alone and known on `main`:
+B92 (quick-modules), B145 (timer glance clicks, sysmon, calendar Escape, terminal, webdock dock), I579 (mods-live);
+`test-pen` and `webdock/test-card` failed once and passed when run again (I185/I308, I578). Views seen in the agent's nested-niri shots
+(kami and sekai, light and dark, ja); 87 shots kept locally in `mods/health/shots/review/` (gitignored).
+**Left in the workspace.** The two branches above; stale branches deleted, the four with unique commits kept
+(feat/s20-webdock-adblock, perf/s26-pen, proto/s27-edges, proto/s29-block-corners); remote branches untouched. W100's
+worktree and build dir removed; `just sweep` ran (target 134 G); 61 G free (the disk is at 97 %).
+**Next steps (in order).**
+1. The user tries the health mod (Mods → Health on; demo data) and says what to change.
+2. When the watch is back: I619 first (does the Venu 4 broadcast heart rate over Bluetooth, or ANT+ only?), then I618
+   (the Personal API source: key in libsecret, 24 h token, paced backfill), then I621 (check the observed patterns).
+3. When the user wants them merged: one PR per branch or one together, MINOR bump (0.6.0), `just gate`.
+4. Then session 36's next steps 2–3 (the parked structure session first), unchanged.
+**Open decisions for the user.** Whether profiles and health go to `main` as one PR or two. I624 (the glance's own
+"Show…" menu). The earlier ones stand (I611, the program question, the unread `docs/ux/mod-catalogue.md`).
+New rows: I618–I626, B161 (niri sandbox writes to the real `~/Downloads`), B162 (a view never re-asks a document whose
+subscription failed).
+
+---
+
+## 2026-11-26 — session 37 (machine A): profiles as snapshots (K167) — on a branch, no PR
+**State.** `main` = 0.5.0 (PR #64 merged, `v0.5.0` tagged). This session's work is on **`feat/s37-profiles`**
+(commit `2b477af1` + this entry), **no PR**: the user asked for the fix first and said it "doesn't deserve its own PR
+yet". No version bump (K151 bumps at a PR to `main`; the changelog's Unreleased holds it, Breaking noted).
+**What was done.** The user found profile restores "very inconsistent" on another machine and asked that a profile
+keep and restore every option: theme, layout, texture, mod settings and the wallpaper. Causes found: a load set only
+the keys the file named (anything the profile left at its default kept the current value), the user's own palettes
+and styles stayed behind, the export dropped per-output and path keys, and the wallpaper's state is not config at all.
+K167 (docs/DECISIONS.md): a `_profile` table (`kind = "snapshot" | "overlay"`, `sections`, `files`, `state`); a
+snapshot load treats every key of its sections as set by it; `files` carries the user's packs the saved values name
+(and the packs those name), written back before the load with a `.bak-<date>` of a different file; a new mod point
+`profile:<name>` (`ModCtx::profile(name, capture, restore)`, kind Feed) gives a mod's state to the profile, staged
+before the load commits and handed to the mod after it, or at its enable; the wallpaper mod fills it (a profile whose
+pictures are all missing keeps the current ones). Export carries everything, home paths as `~/`. Replies, the CLI
+and Settings list `not_restored`.
+**Verified.** `just check` green (1592 tests, clones at baseline). `just suites --changed`: `settings/test.sh` green;
+red ones are known on `main` (B92, B145 calendar, B154 toasts, B158, I584 controls, I579 shadows) and
+`frontend/test-real.sh`, checked red on `main` alone → B160. On nested niri: save with sekai light and picture A,
+change to kami dark and picture B, Settings Profiles preview ("7 settings differ"), Revert → sekai light and picture A
+back; then picture A deleted → B stays, "Not restored: …" shown. Shots were in the session's scratchpad (not kept).
+**Left in the workspace.** The branch only; the `main` worktree and its build dir used for the B160 check are
+removed; `just sweep` ran; 58 G free (the disk is at 97 %: sweep older sandboxes before the next suites run).
+**Next steps (in order).**
+1. The user tries the branch on the other machine: re-save each profile (Kami-fck, material-splat,
+   red-wood-splatting, default-v1) so it carries the wallpaper and the packs (I614), export, import there.
+2. When the user wants it merged: PR with a MINOR bump (0.6.0), `just gate`.
+3. Then session 36's next steps 2–3 (the parked structure session first), unchanged.
+**Open decisions for the user.** Delete the 9 merged stale branches (and keep feat/s20-webdock-adblock, perf/s26-pen,
+proto/s27-edges, proto/s29-block-corners, which hold unique commits)? I611, the program question, the unread
+`docs/ux/mod-catalogue.md`, all from session 36. New rows: I613–I617 (host/portable mods and `profile:`, old profiles,
+per-output names, `settings.open` to Profiles, the preview not listing the wallpaper and packs).
+
+---
+
 ## 2026-11-17 — session 36 (machine A): quick polish — 0.5.0, one PR open
 **State.** `main` = 0.4.0 (`v0.4.0` tagged and pushed, PR #63 merged). Everything of this session is on
 **`feat/s36-polish`** = 0.5.0, **one PR to `main`, not merged** (the user merges; then `git tag v0.5.0` on `main` and

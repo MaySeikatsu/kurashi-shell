@@ -181,27 +181,6 @@ shoot() { # shoot <decor> <name>: the screen (half size) and the top-left corner
   [ "$2" = floating ] && g="0,$((SH - 90)) 120x90"
   grim -s 4 -g "$g" "$OUT/$1/$2-corner.png"
 }
-# A pixel of the screen: "r g b".
-pixel() { grim -t ppm -g "$1,$2 1x1" - | tail -c 3 | od -An -tu1 | xargs; }
-# The test window (an xdg toplevel sway tiles); its rect "x y w h".
-window_rect() {
-  cat > "$W/win.qml" <<'QML'
-import QtQuick
-import Quickshell
-ShellRoot { FloatingWindow { color: "#c03030"; implicitWidth: 400; implicitHeight: 300 } }
-QML
-  env -u KURASHI_SOCKET qs -p "$W/win.qml" >> "$R/win.log" 2>&1 &
-  WIN=$!
-  rect=""
-  for _ in $(seq 50); do
-    rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
-    [ -n "$rect" ] && break; sleep 0.1
-  done
-  sleep 0.8
-  rect=$(swaymsg -t get_tree -r | jq -r --argjson p "$WIN" '.. | select(.pid? == $p) | .rect | "\(.x) \(.y) \(.width) \(.height)"' | head -1)
-  return 0
-}
-close_window() { [ -n "$WIN" ] && { kill "$WIN" 2>/dev/null || true; wait "$WIN" 2>/dev/null || true; }; WIN=""; }
 surfaces() { # surfaces <log offset>: kurashi-frame layer surfaces the frontend asked for since then
   tail -c +"$(( $1 + 1 ))" "$R/qs.log" | grep -c 'get_layer_surface(.*"kurashi-frame")' || true
 }

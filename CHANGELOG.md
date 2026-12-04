@@ -8,6 +8,177 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-11-30
+
+### Changed
+- **The weather card, redesigned.** The sky and the temperature large, today's range and how it feels beside them; an
+  alert line only when rain comes within the hour or a storm is ahead; the hours as one readable row (time, sky,
+  temperature, the chance of rain where it matters) that scrolls whole hours; the week's range bars on one scale with a
+  dot for now; wind, humidity, UV and the sun as quiet facts. Two columns where there is room, one where there is not.
+  The bar widget, the clock's weather, the desk card and the rain face speak the same icons.
+- **The clock card, redesigned.** The date never wraps into the weather beside it; the agenda says "Today"; nothing is
+  cut at the bottom.
+- **Day marks with a legend.** The month's days carry your calendar's events by default; the other mods' marks (weather,
+  Anki, health, screen time) are off until you switch them on in the card's tune menu, and a legend under the month says
+  what each mark means.
+- **The bar recolours when it matters**: an event's colour fills the calendar widget as it comes and while it runs; rain
+  near or a storm ahead tints the weather widget.
+- **Each mod's widget is its own bar entry.** "Other mods' widgets" is gone: switching a mod on puts its widget on the
+  bar once (after the last mod widget, else after the volume), and from then on you move it, remove it or pin it again
+  in Settings › Bars and layout like any module. A bar that had "Other mods' widgets" gets the widgets it showed, in its
+  place.
+- **The top and bottom sidebars open the ways the side ones do**: a shortcut of their own (Settings › Keys, none by
+  default), a button in the bar (each sidebar's page: "Its button in the bar"), `layout.toggle {target: "sidebar:top"}`,
+  and — when you set their Visibility to "Show on hover" — resting the pointer on the middle of their edge.
+- **The top and bottom sidebars behave as the side ones**: you can pin them (the pin in their tab row) or set them always
+  shown, and they keep their space so windows tile under them; on hover or on an empty desktop as the side ones; drawn
+  dynamic, connected or floating; across the whole edge they join the frame's side bands or side bars as one sheet; they
+  slide out of the bar (or open with your look's motion form) as the side sidebars do; their inner edge resizes them;
+  one column or pages with tabs. A web page in one stays inside it.
+- A bar module's card that opens away from the module (at the bar's centre, a large card) waits 1.5 s for the pointer to
+  reach it after a hover opened it, instead of closing on the way.
+- The scroll edge in Settings fades the rows under the sticky header, not the header.
+- Screen time draws each app's time as a thick bar with the app's name inside it.
+- **Mods have versions of their own**, bumped when they change (Settings › Mods shows them): AI, Anki, Automations,
+  Calendar, Health, Screen time, System monitor, Timer, Wallpaper and Weather 0.2.0; Lyrics, Tasks, Terminal and Web
+  dock 0.1.1.
+- **The system monitor, redone.** On the bar a ring per figure (CPU, memory, temperature; sparklines or plain text if
+  you prefer), coloured only when a level is passed. The panel says first whether all is calm, then gauges for CPU,
+  memory, temperature and the GPU (a sleeping GPU is never woken), the apps grouped as the system groups them — each
+  opens to its processes, with End and Force quit naming the signal —, the history with its levels and a bar per core,
+  and what the monitor itself costs. A sustained load gets one face on the Island naming the program behind it with End
+  in place, a warning mark on the frame's edge and one notification (each can be switched off). New: a desk card, a
+  Quick settings tile (the trouble watch, saying what is busy), `> top` and `> kill <app>` in the launcher, and the
+  right-click menu is the shell's. Nothing is read while nothing shows; the trouble watch, when you switch it on, looks
+  every 10 s, and Lightweight mode slows it further.
+- A mod that is on but has nothing to do reads "On — resting until there is something to do" instead of "Not running".
+
+### Added
+- **`calendar.open`**: the day's agenda from the launcher (`> agenda`), a key bind, `kurashi act` or your voice.
+- A Pomodoro break counts as the break the health mod asks you to take.
+- **Lightweight mode on low battery.** Settings › Power › Lightweight › Automatically has *On low battery*: the mode comes
+  on when the charge falls to the level you set (20% by default) on battery, and lasts until the computer is plugged in.
+- **Automations lists what your settings automate.** Lightweight's battery rules, the night light's schedule and the
+  idle steps show under "Made by your settings", each saying which setting made it, whether it holds now, and with a
+  button to that setting.
+- **Automations on the bar**: a bolt with the number of rules on; a question waiting turns it into a warning mark.
+- **Automations in Settings use the panel's editor**: Add and Edit on the Rules row open the rule editor with its
+  pickers; "Edit as text" keeps the plain fields.
+
+### Fixed
+- The shell no longer crashes when a sidebar is unpinned in the same change as the look's colours (the colour fade).
+- A column joined to the frame across its corner no longer shows the frame's corner fill through it (a darker quarter
+  under a translucent look).
+- Sidebars meet the frame and the bars seamlessly: a top or bottom sidebar on a part of the edge turns into the frame's
+  band with fillets at both ends, and no stray arc or kink shows where a sidebar's rounded join meets the outline.
+- A sidebar's blur moves with it as it slides, so it looks the same coming out as at rest.
+
+## [0.7.0] — 2026-11-29
+
+### Breaking
+- `cursor.decoration` is gone: the pointer decoration is the setting `mods.pointer.decoration` of the *Pointer effects*
+  mod. A config that drew one is migrated (schema 9): the mod is switched on with the same decoration. `svc.cursor` no
+  longer carries `decoration` and `decoration_reason`.
+
+### Added
+- **Voice, a new mod (work in progress).** Dictate into any window with a key (filler words cleaned up, optionally
+  polished by your local AI), say a command ("set a timer for five minutes"; anything risky asks first), ask the AI and
+  hear its answer read out, and record voice memos — a library with waveforms, rename, trim, transcribe, share to the
+  AI. Speech is recognised on this machine with whisper.cpp; a model is downloaded only after you say yes. A mic dot
+  shows whenever the microphone is open. Island face, bar glance, panel (Talk · Recordings · Setup), quick tile.
+  Home-Manager's `programs.kurashi.voice` ships whisper.cpp (CPU, Vulkan, CUDA or ROCm), Piper and the typing tools and
+  sets the key binds.
+- **`programs.kurashi.firstPartyMods.enable`** (Home-Manager): every bundled mod loaded and on, and the terminal, Anki,
+  the sessions and the web dock with their packages; `firstPartyMods.except` leaves some out. A new bundled mod is on with
+  the next update.
+- **Automations, a new mod (work in progress).** "If this, then that" for the shell: when an app opens or closes, at a
+  time of day or night, when a timer, a Bluetooth device, a network, the battery or any part of the shell changes — only
+  if what you add holds — do any of the shell's actions, launch an app on a screen, and undo it when it ends. Rules read
+  as sentences and are built from pickers; three presets to start from; Ask first; a log of what ran and why; loops and
+  storms are stopped. Settings asks before it is switched on.
+- **Time you can see.** A running timer, a focus block or the next calendar event fills the frame's outline (or a bar's
+  edge, or its ground: `clock.ambient`) and flashes on the alarm; rain within the hour and a storm warning show there too.
+- **Pomodoro and focus, redone.** An intent for each session, the cycle drawn, a big ring with the time inside, "Focus
+  until the next event", today against a goal, the streak and the week; a focus holds Do not disturb (switchable), and
+  calendar events can too. The Focus tile says who holds it, and "Let notifications through" waives it.
+- **Screen time, a new mod (work in progress).** How long you used the computer today and this week, per app, with
+  pickups, first and last use, the longest stretch and the uptime; idle and locked time and suspend are not counted.
+  Daily and per-app limits with a gentle reminder (opt-in), names hidden for private apps, export and forget. Bar,
+  peek, panel (day and week), desk card, launcher (`> screen time`, `uptime`).
+- **Lightweight mode.** One switch (Settings › Power › Lightweight) that makes the shell use as little as it can: no
+  texture or light, no hand-drawn lines, text effects or font mix, no colour flow, gradient or colours from what plays,
+  no wallpaper grade, no blur, short fades for motion, no pointer effects. It lists what it turned off, every held
+  setting says "Controlled by Lightweight mode", and everything comes back when it ends. *Automatically: On battery*
+  turns it on while the computer runs on its battery.
+- **Pointer effects, a mod now.** The trail, sparkles and ring round the pointer are the bundled *Pointer effects* mod
+  (off by default): the shell loads nothing of them unless it is on.
+- **Anki, a new mod (work in progress).** Review your due cards from the bar, the sidebar, a card or the Island by
+  keyboard (Space shows the answer, 1–4 grade, U undoes), drawn as Anki draws them — readings over kanji, cloze, colours,
+  pictures, sounds. Decks with their counts, your streak and a year of review days, Browse with Anki's own search and
+  editing in place, Add with Anki's duplicate check (`> anki add <word>`), the clock's day marks. The mod starts Anki
+  hidden when needed and syncs after a session; Home-Manager's `programs.kurashi.anki` ships Anki with AnkiConnect and
+  can run it as a user service.
+
+### Changed
+- **Settings, sorted.** The pages stand in groups — Look, Shell, System, Mods — with Effects, Quick settings and Windows
+  and apps as pages of their own; tuning knobs are under Advanced, and every section ends with "More settings (n)" for
+  its own Advanced rows. Search finds Advanced settings too and tags them. Pages open what they set up ("Open the
+  island's card"), and cards link to their settings. The Sidebars page is one line per side (its button, Open, its key);
+  Bars and layout picks the edge from the screen's strips. A mod's page shows its icon; mod panels in lists read by
+  name. Old page names still open the right page.
+- **For mod authors: one kit.** Tabs, Pill and TextField are shared components; mods share one clock, one way to
+  launch the user's app, one action registration and one behaviour-test harness, and a real-shell starter for suites
+  (docs/MODS.md).
+
+### Fixed
+- A mod switched on in the config whose features use the launcher (Voice) starts with the shell, instead of only when
+  switched on by hand.
+- Settings opened straight onto a setting shows its section's name in the header, not its key.
+- Settings docked in a sidebar takes the keyboard when a bind opens it.
+- The terminal in a card or sidebar no longer flashes before the daemon says it shows; the Island's morph springs follow
+  the curve of each travel.
+- **A card or sidebar opened by a key bind takes the keyboard.** Notes, tasks, the AI's prompt, the timer's minutes and
+  the terminal in a card are typed into at once, instead of the window behind them.
+
+## [0.6.0] — 2026-11-28
+
+### Breaking
+- **Profiles:** a hand-written profile in `~/.config/kurashi/profiles/` now loads as a snapshot. Add
+  `[_profile]` with `kind = "overlay"` to keep the old behaviour. Profiles saved before this version carry no wallpaper
+  and no packs: save them again.
+
+### Added
+- **Health, a new mod (off by default).** Your watch's figures where you work: heart rate (live when you switch it on,
+  or during desk hours), last night's sleep, stress and Body Battery through the day on one ribbon, HRV, VO2 max and
+  your runs with their route, 28-day trends. Choose the figures for the bar and the cards in Settings or from the
+  module's menu. Every figure says how old it is.
+- Health's gentle side: a **morning brief** on your first return to the PC (last night, your energy, the weather, your
+  first event), **break reminders** that wait for a meeting to end (opt-in), a **guided breath** on the Island,
+  **walk** suggestions on dry afternoons and a **wind-down** with the warm light (both opt-in), sleep dots on the
+  clock's calendar, and launcher answers (`sleep`, `hrv`, `last run`, `breathe`).
+- Health's week: this week against the last, stress by weekday, and **patterns** counted from your own history (always
+  with how many days, never as a cause); **Ask about my week** goes to the AI mod only with a model on this computer.
+- Health keeps a private history (yours only, exportable as CSV or JSON, "Forget all data" removes it) and hides its
+  figures while the screen is shared (niri) or when you hide them.
+- Until a Garmin watch is connected, Health shows a **demo** year, marked as demo everywhere.
+- **Health reads Garmin Connect (work in progress).** Make a Personal API key on Garmin Connect's website, paste it in
+  the health panel ("Use my Garmin…"): the key goes to your keyring, the source switches to Garmin, and the day's
+  figures, sleep, HRV, VO2 max and runs come from your account. Until it has been checked with a real account, a figure
+  it cannot find is left out; `health.garmin.sample` keeps a day of Garmin's raw answers to check against.
+- A mod can say it is **work in progress** (`preview = true` in its manifest): the Mods page and its page say so.
+- `svc.workspaces` says whether the screen is being shared (niri).
+
+### Changed
+- **Profiles restore the whole shell.** A profile you save is a snapshot: loading it — here or on another machine —
+  sets every setting it covers, and a setting it does not name goes back to the look's value or the default instead of
+  keeping what that machine had. It also carries your own palettes, styles, looks and motion packs (written back on
+  load; a different file of the same name is kept beside as `.bak-<date>`), and the wallpaper's pictures (each output's,
+  the one the theme follows, the rotation's pause). Settings › Profiles says what a load restores, and what it could not
+  bring back (a picture that is not on this machine). Bundled profiles still change only what they set.
+- **Export carries everything.** Values for one output and places are no longer left out; a place in your home folder is
+  written as `~/…`.
+- Mods: a new point `profile:<name>` (`ModCtx::profile`) for state of a mod's own that a saved profile carries.
+
 ## [0.5.0] — 2026-11-17
 
 ### Added

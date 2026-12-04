@@ -1,20 +1,15 @@
-//! Shared test helpers: enabling the mod the way the daemon does (a `ModCtx` with a settings feed
-//! and a recording island), reaching its registrations, and forecast fixtures with chosen steps.
+//! Shared test helpers: enabling the mod the way the daemon does (the mods' harness, `kurashi_testkit::mods`), what it
+//! asked of the island, its slot and the frame's edge as lines, and forecast fixtures with chosen steps.
 
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 use chrono::{Duration, NaiveDateTime};
-use kurashi_mod_api::{
-    ActionFn, ChoicesFn, FaceUpdate, Hooks, JobCtx, ModCtx, NativeMod, Registration, ServiceFn,
-    Settings, Values,
-};
+use kurashi_mod_api::{ActionFn, FaceUpdate, Values};
 use kurashi_mod_weather::{Endpoints, WeatherMod, places::Place};
+use kurashi_testkit::mods::{Enabled, values};
 use serde_json::{Value, json};
-use tokio::sync::watch;
 
 pub const FORECAST: &str = include_str!("../fixtures/forecast_tokyo.json");
 pub const GEOCODE_JA: &str = include_str!("../fixtures/geocode_tokyo_ja.json");
@@ -22,137 +17,54 @@ pub const GEOCODE_JA: &str = include_str!("../fixtures/geocode_tokyo_ja.json");
 /// 2026-10-09 14:00 in Tokyo (UTC+9): the fixture's `current` time.
 pub const TOKYO_1400: i64 = 1_791_522_000;
 
-/// Records what the mod asks of the island and of its clock slot: one line per raise, clear or slot reason.
-#[derive(Default)]
-pub struct Recorder {
-    pub faces: Mutex<Vec<String>>,
-    pub slots: Mutex<Vec<String>>,
-    /// W92: how often the mod said its place changed.
-    pub places: Mutex<usize>,
-}
-
-impl Recorder {
-    /// The slot reasons asked so far, oldest first (`clock.expanded.aside Some("…")` or `… None`).
-    pub fn slot_calls(&self) -> Vec<String> {
-        self.slots.lock().expect("slots").clone()
-    }
-}
-
-impl Hooks for Recorder {
-    fn face(&self, face: &str, update: FaceUpdate) {
-        let line = match update {
+/// The island's raises and clears, one line each (`<face> raise <relevance> <ttl s>`, `<face> clear`).
+pub fn faces(e: &Enabled) -> Vec<String> {
+    e.shell
+        .faces()
+        .into_iter()
+        .map(|(face, update)| match update {
             FaceUpdate::Raise { relevance, ttl } => format!(
                 "{face} raise {relevance} {}",
                 ttl.map_or(0, |t| t.as_secs())
             ),
             FaceUpdate::Clear => format!("{face} clear"),
-        };
-        self.faces.lock().expect("faces").push(line);
-    }
-
-    fn choices_changed(&self, _source: &str) {}
-
-    fn slot_reason(&self, slot: &str, reason: Option<&str>) {
-        self.slots
-            .lock()
-            .expect("slots")
-            .push(format!("{slot} {reason:?}"));
-    }
-
-    fn location_changed(&self, _name: &str) {
-        *self.places.lock().expect("places") += 1;
-    }
+        })
+        .collect()
 }
 
-/// One enable of the mod. `tx` is the settings feed: dropping it ends the mod's settings feed
-/// (what the daemon does on disable).
-pub struct Enabled {
-    pub regs: Vec<Registration>,
-    pub tx: watch::Sender<Values>,
-    pub recorder: Arc<Recorder>,
+/// The slot reasons asked so far, oldest first (`clock.expanded.aside Some("…")` or `… None`).
+pub fn slot_calls(e: &Enabled) -> Vec<String> {
+    e.shell
+        .slots()
+        .into_iter()
+        .map(|(slot, reason)| format!("{slot} {reason:?}"))
+        .collect()
+}
+
+/// W103: the sky's claims on the frame's edge, one line each (`show <label>` or `clear`).
+pub fn sky(e: &Enabled) -> Vec<String> {
+    e.shell
+        .ambients()
+        .into_iter()
+        .map(|(_, claim)| claim.map_or("clear".to_owned(), |a| format!("show {}", a.label)))
+        .collect()
 }
 
 pub fn settings(pairs: &[(&str, Value)]) -> Values {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), v.clone()))
-        .collect::<BTreeMap<_, _>>()
+    values(pairs)
 }
 
+/// The mod enabled as the daemon enables it (the harness's, I626). The daemon starts a job while its setting wants
+/// it (I23): the rain job while alerts are on.
 pub fn enable(m: &WeatherMod, values: Values) -> Enabled {
-    let provides: Vec<String> = [
-        "service:weather",
-        "action:weather.*",
-        "island-face:weather",
-        "choices:weather.places",
-        "job:rain",
-        "slot:clock.expanded.aside",
-        "location:weather",
-    ]
-    .iter()
-    .map(|s| (*s).to_owned())
-    .collect();
-    let (tx, rx) = watch::channel(values.clone());
-    let recorder = Arc::new(Recorder::default());
-    let mut ctx = ModCtx::new(&provides, Settings::new(rx.clone()), recorder.clone());
-    m.enable(&mut ctx).expect("the mod enables");
-    // The daemon starts a job while its setting wants it (I23): the rain job while alerts are on.
     let wanted = values.get("rain_alerts") == Some(&json!(true));
-    for job in ctx.take_jobs() {
-        if wanted {
-            tokio::spawn((job.run)(JobCtx::new(Settings::new(rx.clone()))));
+    let e = kurashi_testkit::mods::enable(m, values);
+    if wanted {
+        for i in 0..e.jobs.len() {
+            drop(e.start_job(i));
         }
     }
-    let regs = ctx.finish().expect("no refused registration");
-    Enabled { regs, tx, recorder }
-}
-
-impl Enabled {
-    pub fn service(&self) -> ServiceFn {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Service { run, .. } => Some(run.clone()),
-                _ => None,
-            })
-            .expect("a service is registered")
-    }
-
-    pub fn action(&self, id: &str) -> ActionFn {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Action { id: i, handler, .. } if i == id => Some(handler.clone()),
-                _ => None,
-            })
-            .unwrap_or_else(|| panic!("action {id} is registered"))
-    }
-
-    /// W92: the function the daemon asks for the mod's place.
-    pub fn location(&self) -> kurashi_mod_api::LocationFn {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Location { read, .. } => Some(read.clone()),
-                _ => None,
-            })
-            .expect("a place is offered")
-    }
-
-    pub fn choices(&self) -> ChoicesFn {
-        self.regs
-            .iter()
-            .find_map(|r| match r {
-                Registration::Choices { options, .. } => Some(options.clone()),
-                _ => None,
-            })
-            .expect("a choice source is registered")
-    }
-
-    /// A settings feed as the daemon gives a service at its start.
-    pub fn feed(&self) -> Settings {
-        Settings::new(self.tx.subscribe())
-    }
+    e
 }
 
 pub async fn call(

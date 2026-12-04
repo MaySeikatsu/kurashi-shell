@@ -145,19 +145,6 @@ start_frontend() {  # start_frontend [VAR=value ...]
   start_pointer
 }
 # One virtual pointer per phase (a pointer that goes away ends every hover), made once the frontend is up.
-start_pointer() {
-  rm -f "$W/ptr"; mkfifo "$W/ptr"
-  python3 -I "$ROOT/tools/bench/wl_pointer.py" --serve < "$W/ptr" >> "$W/ptr.log" 2>&1 &
-  PTR_PID=$!
-  exec 7> "$W/ptr"
-}
-stop_pointer() {
-  [ -n "$PTR_PID" ] || return 0
-  exec 7>&-
-  wait "$PTR_PID" 2>/dev/null || true
-  PTR_PID=""
-}
-ptr() { echo "$*" >&7; sleep 0.5; }
 keys() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@"; }
 shot() { timeout 20 grim "$OUT/$1.png" && echo "shot $OUT/$1.png"; }
 # The bottom band without the screen's corners (K74: they follow the radius, up to 48 px): where only the dock draws.

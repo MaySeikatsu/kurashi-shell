@@ -220,6 +220,29 @@ impl Contract {
         self.actions.iter().find(|a| a.id == id)
     }
 
+    /// The uses a mod's `ModCtx` is handed (`kurashi_mod_api::ModCtx::with_uses`): the declared documents and actions
+    /// (`doc:<id>`, `action:<id>`, `?` when optional), then the base set every mod may use. Intents are not the
+    /// crate's to reach. The daemon's enable and the mods' behaviour tests (`kurashi-testkit`) build it here.
+    pub fn ctx_uses(&self) -> Vec<String> {
+        self.uses
+            .iter()
+            .filter_map(|u| {
+                let kind = match u.kind {
+                    UseKind::Doc => "doc",
+                    UseKind::Action => "action",
+                    UseKind::Intent => return None,
+                };
+                Some(format!(
+                    "{kind}:{}{}",
+                    u.id,
+                    if u.optional { "?" } else { "" }
+                ))
+            })
+            .chain(BASE_DOCS.iter().map(|d| format!("doc:{d}")))
+            .chain(BASE_ACTIONS.iter().map(|a| format!("action:{a}")))
+            .collect()
+    }
+
     /// Whether mod `id` may read document `doc`: its own, the base set, or a declared use.
     pub fn may_read(&self, id: &str, doc: &str) -> bool {
         own_doc(id, doc)
@@ -249,6 +272,65 @@ impl Contract {
                 .uses
                 .iter()
                 .any(|u| u.kind == UseKind::Intent && (u.id == key || covers(&u.id, key)))
+    }
+}
+
+/// The capability that lets a mod reach what the user's own rules name (K175, MODS.md "Reach"): any document, read-only,
+/// and any registered action outside the `never` class.
+pub const AUTOMATE: &str = "automate";
+
+/// What a mod holding [`AUTOMATE`] may do with an action (K175): run it, run it only after the user said yes, or never.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReachClass {
+    Free,
+    /// Destructive or private (power off, close a window, record the screen): the mod asks the user first, every time.
+    Ask,
+    /// Refused by the daemon (`mods.reach.never`): the mods' own switches and authoring, the test hooks, a profile
+    /// import, the frontend's reports — what would let an automation switch off what guards it or act for a view.
+    Never,
+}
+
+/// The `never` class, as patterns (`x.*` covers everything under `x`).
+pub const REACH_NEVER: &[&str] = &[
+    "mod.enable",
+    "mod.disable",
+    "mod.load",
+    "mod.unload",
+    "mod.new",
+    "mod.check",
+    "mod.rescan",
+    "profile.import",
+    "test.*",
+    "ui.polkit",
+    "ui.title",
+    "ui.peek",
+];
+
+/// The `ask` class, as patterns.
+pub const REACH_ASK: &[&str] = &[
+    "session.logout",
+    "session.poweroff",
+    "session.reboot",
+    "session.suspend",
+    "session.hibernate",
+    "window.close",
+    "launcher.clip.clear",
+    "launcher.clip.delete",
+    "recorder.toggle",
+    "profile.export",
+];
+
+/// The class of `action` for a mod with [`AUTOMATE`] (K175). One place: the daemon refuses `never`, the catalogue
+/// carries the class, the mod asks for `ask`.
+pub fn reach_class(action: &str) -> ReachClass {
+    let hit = |list: &[&str]| list.iter().any(|p| *p == action || covers(p, action));
+    if hit(REACH_NEVER) {
+        ReachClass::Never
+    } else if hit(REACH_ASK) {
+        ReachClass::Ask
+    } else {
+        ReachClass::Free
     }
 }
 
@@ -625,5 +707,47 @@ pub fn provided_variant(key: &str, provides: &[Provide], c: &Contract) -> bool {
         "command" => c.actions.iter().any(|a| a.command.is_some()),
         "menu" => c.menus.iter().any(|m| m.at == "module"),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod reach_tests {
+    use super::*;
+
+    #[test]
+    fn the_reach_policy_names_never_ask_and_free() {
+        let never = [
+            "mod.enable",
+            "mod.disable",
+            "mod.unload",
+            "test.hit",
+            "profile.import",
+            "ui.polkit",
+        ];
+        for a in never {
+            assert_eq!(reach_class(a), ReachClass::Never, "{a}");
+        }
+        let ask = [
+            "session.poweroff",
+            "session.logout",
+            "window.close",
+            "recorder.toggle",
+        ];
+        for a in ask {
+            assert_eq!(reach_class(a), ReachClass::Ask, "{a}");
+        }
+        let free = [
+            "notify.dnd",
+            "wallpaper.set",
+            "profile.load",
+            "session.lock",
+            "window.move",
+            "test",
+            "modx.enable",
+        ];
+        for a in free {
+            assert_eq!(reach_class(a), ReachClass::Free, "{a}");
+        }
+        assert!(crate::manifest::capability_known(AUTOMATE));
     }
 }

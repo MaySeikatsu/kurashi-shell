@@ -172,7 +172,7 @@ async fn place_search_asks_in_the_ui_language_and_returns_the_results() {
     );
     let on = enable(&m, values("auto"));
     let reply = call(
-        &on.action("weather.place.search"),
+        &on.handler("weather.place.search"),
         json!({"query": "東京", "lang": "ja"}),
     )
     .await
@@ -208,7 +208,7 @@ async fn search_with_no_match_is_an_empty_list_and_an_unreachable_server_says_of
     );
     let on = enable(&m, values("auto"));
     let none = call(
-        &on.action("weather.place.search"),
+        &on.handler("weather.place.search"),
         json!({"query": "zzqx", "lang": "en"}),
     )
     .await
@@ -229,7 +229,7 @@ async fn search_with_no_match_is_an_empty_list_and_an_unreachable_server_says_of
     );
     let on = enable(&m, values("auto"));
     let err = call(
-        &on.action("weather.place.search"),
+        &on.handler("weather.place.search"),
         json!({"query": "Tokyo", "lang": "en"}),
     )
     .await
@@ -238,7 +238,7 @@ async fn search_with_no_match_is_an_empty_list_and_an_unreachable_server_says_of
         err,
         ActionError::Unavailable("mod-weather.error.offline".into())
     );
-    let short = call(&on.action("weather.place.search"), json!({"query": "T"}))
+    let short = call(&on.handler("weather.place.search"), json!({"query": "T"}))
         .await
         .expect_err("one letter is not a search");
     assert_eq!(
@@ -261,7 +261,7 @@ async fn the_forecast_from_the_wire_becomes_the_document() {
     );
     let on = enable(&m, values("auto"));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
 
     let loading = next_doc(&mut out).await;
     assert_eq!(
@@ -321,7 +321,7 @@ async fn imperial_units_convert_the_values_and_say_where_they_come_from() {
     );
     let on = enable(&m, values("imperial"));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
     let doc = next_answer(&mut out).await;
     assert_eq!(doc["units"], json!("imperial"));
     assert_eq!(doc["units_from"], json!("setting"));
@@ -352,12 +352,12 @@ async fn a_failing_server_keeps_the_last_values_and_the_document_ages_them() {
     );
     let on = enable(&m, values("auto"));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
     let first = next_answer(&mut out).await;
     assert_eq!(first["tier"], json!("fresh"));
     assert!(first.get("reason").is_none());
 
-    let refresh = on.action("weather.refresh");
+    let refresh = on.handler("weather.refresh");
     mock.route("/v1/forecast", 503, "maintenance");
     clock.set(NOW + 61);
     call(&refresh, json!({})).await.expect("ok");
@@ -404,7 +404,7 @@ async fn a_rate_limit_is_named_and_waits_a_full_refresh() {
     );
     let on = enable(&m, values("auto"));
     let (publish, mut out) = publisher();
-    let task = tokio::spawn((on.service())(publish, on.feed()));
+    let task = tokio::spawn((on.service("weather"))(publish, on.feed()));
     let doc = next_answer(&mut out).await;
     assert_eq!(doc["available"], json!(false), "no data was ever received");
     assert_eq!(doc["reason"], json!("mod-weather.error.rate_limited"));

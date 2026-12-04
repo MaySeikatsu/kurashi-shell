@@ -453,12 +453,7 @@ impl Config {
                 .and_then(|v| u32::try_from(v).ok())
                 .unwrap_or(default)
         };
-        let flag = |key: &str, default: bool| {
-            settings
-                .get(key)
-                .and_then(|v| v.as_bool())
-                .unwrap_or(default)
-        };
+        let flag = |key: &str, default: bool| settings.flag(key, default);
         Self {
             width: number("width", 412),
             large: number("large", 90),

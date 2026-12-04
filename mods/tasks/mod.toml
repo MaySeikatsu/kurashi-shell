@@ -1,7 +1,7 @@
 id = "tasks"
 name = "Tasks"
 description = "mods.tasks.description"
-version = "0.1.0"
+version = "0.1.1"
 tier = "native"
 kurashi = ">=0.0.1"
 # A Markdown checklist and a note in files the user owns (K46, docs/ux/tasks.md): the service and its actions (the Rust

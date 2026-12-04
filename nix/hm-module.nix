@@ -3,9 +3,15 @@ self:
 
 let
   cfg = config.programs.kurashi;
+  # The bundled mods (`mods/<id>/`), for `firstPartyMods`.
+  bundledMods = lib.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ../mods));
+  firstParty = lib.filter (id: !(lib.elem id cfg.firstPartyMods.except)) bundledMods;
+  wantsMod = id: cfg.firstPartyMods.enable && lib.elem id firstParty;
   wd = cfg.webdock;
   term = cfg.terminal;
   ses = cfg.sessions;
+  anki = cfg.anki;
+  voice = cfg.voice;
   toml = pkgs.formats.toml { };
   envList = lib.mapAttrsToList (k: v: "${k}=${v}") cfg.extraEnvironment;
   exportsTo = app: cfg.themeExport.includes && lib.elem app cfg.themeExport.apps;
@@ -69,8 +75,28 @@ let
   # W83: the terminal's host (`exec:qs-terminal`) likewise.
   # W86: the sessions' noren and the tools it runs (zellij, zoxide, fzf, git, eza) likewise, only with the option on.
   sessionPackages = [ ses.package ] ++ (with pkgs; [ zellij zoxide fzf git eza ]);
+  # W101: Anki with AnkiConnect (the mod starts it by name, `exec:anki`) and mpv for a card's sounds, only with the option on.
+  ankiPackages = [ anki.package pkgs.mpv ];
+  # W109: the voice mod runs its programs by name, one per turn: whisper.cpp (`whisper-cli`), piper, wtype, wl-copy and
+  # pipewire's pw-record and pw-cat. The GPU build of whisper is the user's Nix's choice; the shell never knows.
+  whisperPackage = voice.whisper.package.override (
+    {
+      none = { };
+      vulkan = { vulkanSupport = true; };
+      cuda = { cudaSupport = true; };
+      rocm = { rocmSupport = true; };
+    }.${voice.acceleration}
+  );
+  voicePackages = [ whisperPackage voice.piper.package ] ++ (with pkgs; [ wtype wl-clipboard pipewire ]);
+  voiceBinds = {
+    dictate = "voice.dictate";
+    command = "voice.command";
+    ask = "voice.ask";
+    record = "voice.record";
+  };
   hostPackages = lib.optional wd.enable wd.package ++ lib.optional term.enable term.package
-    ++ lib.optionals ses.enable sessionPackages;
+    ++ lib.optionals ses.enable sessionPackages ++ lib.optionals anki.enable ankiPackages
+    ++ lib.optionals voice.enable voicePackages;
   daemonPackage =
     if hostPackages != [ ] then
       pkgs.runCommand "kurashid-hosts" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
@@ -265,6 +291,19 @@ in
       };
     };
 
+    # Every first-party mod on at once (session 37, the user): the bundled mods' ids are read from the source tree, so a
+    # new mod is on with the next update without a line here. The mods with options of their own (the terminal, Anki,
+    # voice, the sessions, the web dock) get those switched on too, by default: each can still be set to false.
+    firstPartyMods = {
+      enable = lib.mkEnableOption "every first-party mod, loaded and on, and the options of the mods that need a package";
+      except = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "easter-eggs" "webdock" ];
+        description = "Bundled mods left out (their ids, the folder names under `mods/`).";
+      };
+    };
+
     terminal = {
       enable = lib.mkEnableOption "the terminal (W83, docs/ux/terminal.md): its host package (`qs-terminal`) and the mod turned on; its settings are the mod's own keys (`programs.kurashi.settings.mods.terminal`)";
 
@@ -285,6 +324,106 @@ in
           `kurashi act`; Yakuake's F12 without taking F12). Written only while
           {option}`programs.kurashi.niri.binds.enable` is set. `null` adds no bind.
         '';
+      };
+    };
+
+    voice = {
+      enable = lib.mkEnableOption ''
+        the voice mod (W109, docs/ux/voice.md): whisper.cpp, piper, wtype, wl-clipboard and pipewire's tools on the daemon's
+        PATH, and the mod `voice` turned on. Speech is recognised on this machine; a model is downloaded only after you say
+        yes in the mod's Setup (or shipped by {option}`programs.kurashi.voice.model.file`); its other settings are the mod's
+        own keys (`programs.kurashi.settings.mods.voice`)'';
+
+      acceleration = lib.mkOption {
+        type = lib.types.enum [ "none" "vulkan" "cuda" "rocm" ];
+        default = "none";
+        description = ''
+          The whisper.cpp build: on the CPU, or on the GPU through Vulkan, CUDA or ROCm (the package's `vulkanSupport`,
+          `cudaSupport`, `rocmSupport`). CUDA and ROCm build from source unless a binary cache has them.
+        '';
+      };
+
+      whisper.package = lib.mkPackageOption pkgs "whisper-cpp" { };
+      piper.package = lib.mkPackageOption pkgs "piper-tts" { };
+
+      model = {
+        name = lib.mkOption {
+          type = lib.types.nullOr (lib.types.enum [
+            "tiny" "tiny.en" "base" "base.en" "small" "small.en" "medium" "large-v3-turbo-q5_0" "large-v3-turbo"
+          ]);
+          default = null;
+          description = "The recognizer's model (`mods.voice.model`). `null` leaves the mod's default (base) and Settings in charge.";
+        };
+        file = lib.mkOption {
+          type = lib.types.nullOr lib.types.path;
+          default = null;
+          example = lib.literalExpression ''
+            pkgs.fetchurl {
+              url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin";
+              hash = "sha256-…";
+            }'';
+          description = "A ggml model file Nix ships (`mods.voice.model_file`): then nothing is downloaded.";
+        };
+      };
+
+      tts.voice = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "ja_JP-test-medium";
+        description = ''
+          The Piper voice for spoken replies (`mods.voice.voice`): a name from rhasspy/piper-voices (downloaded with
+          consent), or the absolute path of an `.onnx` whose `.onnx.json` lies next to it (e.g. a store path inside a
+          package). `null` leaves the mod's default.
+        '';
+      };
+
+      keybinds = lib.mapAttrs (
+        what: action:
+        lib.mkOption {
+          type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9_+-]+");
+          default = { dictate = "Mod+Alt+Space"; command = "Mod+Alt+C"; ask = "Mod+Alt+A"; record = "Mod+Alt+R"; }.${what};
+          description = ''
+            Niri key for `${action}` (a toggle: niri has no key release). Written only while
+            {option}`programs.kurashi.niri.binds.enable` is set. `null` adds no bind.
+          '';
+        }
+      ) voiceBinds;
+    };
+
+    anki = {
+      enable = lib.mkEnableOption ''
+        the Anki mod (W101, docs/ux/anki.md): Anki with the AnkiConnect add-on and mpv (a card's sounds) on the daemon's
+        PATH and in home.packages, and the mod `anki` turned on. The mod starts Anki when a review, an add or a sync needs it
+        (hidden by default) and closes the one it started; its settings are the mod's own keys
+        (`programs.kurashi.settings.mods.anki`)'';
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = pkgs.anki.withAddons [ pkgs.ankiAddons.anki-connect ];
+        defaultText = lib.literalExpression "pkgs.anki.withAddons [ pkgs.ankiAddons.anki-connect ]";
+        description = ''
+          Anki with AnkiConnect (add-on 2055492159). Another build works if its `bin/anki` has AnkiConnect, e.g.
+          `pkgs.anki.withAddons [ (pkgs.ankiAddons.anki-connect.withConfig { config.apiKey = "…"; }) ]`.
+        '';
+      };
+
+      service = {
+        enable = lib.mkEnableOption ''
+          Anki kept running for the whole session as a systemd user service (`kurashi-anki`), so AnkiConnect always
+          answers and Anki syncs on its own when the session ends. Sets the mod's `start` to `service`: the mod then never
+          starts or closes Anki'';
+
+        hidden = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Run the service's Anki on no screen (`QT_QPA_PLATFORM=offscreen`). A hidden Anki cannot ask anything, and
+            it waits for ever where it would ask (checked with Anki 26.09): its very first start (the language), a
+            profile to choose, a full sync's direction. Start Anki once on a screen first — by hand, or with this false —
+            to choose the language and log in to AnkiWeb. While it runs, Anki started by hand only hands over to it (one
+            Anki per user) and shows no window: stop the service to open Anki's own window.
+          '';
+        };
       };
     };
 
@@ -384,6 +523,18 @@ in
   };
 
   config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && cfg.firstPartyMods.enable) {
+      programs.kurashi.settings.mods = {
+        loaded = firstParty;
+        enabled = firstParty;
+      };
+      programs.kurashi.terminal.enable = lib.mkDefault (wantsMod "terminal");
+      programs.kurashi.anki.enable = lib.mkDefault (wantsMod "anki");
+      programs.kurashi.voice.enable = lib.mkDefault (wantsMod "voice");
+      programs.kurashi.sessions.enable = lib.mkDefault (wantsMod "sessions");
+      programs.kurashi.webdock.enable = lib.mkDefault (wantsMod "webdock");
+    })
+
     # I453: the user's palettes, one file each; the daemon lists them under "Your own" (read-only: links).
     (lib.mkIf (cfg.enable && cfg.palettes != { }) {
       xdg.configFile = lib.mapAttrs' (
@@ -530,6 +681,79 @@ in
         loaded = [ "terminal" ];
         enabled = [ "terminal" ];
       };
+    })
+
+    (lib.mkIf voice.enable (
+      let
+        keys = lib.filterAttrs (_: k: k != null) voice.keybinds;
+        settings = lib.filterAttrs (_: v: v != null) {
+          model = voice.model.name;
+          model_file = if voice.model.file == null then null else "${voice.model.file}";
+          voice = voice.tts.voice;
+        };
+      in
+      {
+        assertions = [
+          {
+            assertion = cfg.enable;
+            message = "programs.kurashi.voice.enable needs programs.kurashi.enable = true.";
+          }
+        ];
+        warnings = lib.optional (keys != { } && !cfg.niri.binds.enable) ''
+          programs.kurashi.voice.keybinds write no bind: binds go to niri/kurashi-binds.kdl, which needs
+          programs.kurashi.niri.binds.enable = true (or set each keybind to null).
+        '';
+        home.packages = voicePackages;
+        programs.kurashi.niri.binds.keys = lib.mapAttrs' (
+          what: key: lib.nameValuePair key (lib.mkDefault voiceBinds.${what})
+        ) keys;
+        programs.kurashi.settings.mods = {
+          loaded = [ "voice" ];
+          enabled = [ "voice" ];
+          voice = lib.mkIf (settings != { }) settings;
+        };
+      }
+    ))
+
+    (lib.mkIf anki.enable {
+      assertions = [
+        {
+          assertion = cfg.enable;
+          message = "programs.kurashi.anki.enable needs programs.kurashi.enable = true.";
+        }
+      ];
+      home.packages = ankiPackages;
+      programs.kurashi.settings.mods = {
+        loaded = [ "anki" ];
+        enabled = [ "anki" ];
+        anki = lib.mkIf anki.service.enable { start = "service"; };
+      };
+      systemd.user.services.kurashi-anki = lib.mkIf anki.service.enable {
+        Unit = {
+          Description = "Anki for the Kurashi shell (AnkiConnect)";
+          PartOf = [ "graphical-session.target" ];
+          After = [ "graphical-session.target" ];
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = "${anki.package}/bin/anki";
+          Environment = lib.optional anki.service.hidden "QT_QPA_PLATFORM=offscreen";
+          Restart = "on-failure";
+          RestartSec = 5;
+          # Anki closes on SIGTERM and syncs on its way out: give it the time.
+          TimeoutStopSec = 60;
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
+      };
+    })
+
+    (lib.mkIf (anki.service.enable && !anki.enable) {
+      assertions = [
+        {
+          assertion = false;
+          message = "programs.kurashi.anki.service.enable needs programs.kurashi.anki.enable = true.";
+        }
+      ];
     })
 
     (lib.mkIf ses.enable {

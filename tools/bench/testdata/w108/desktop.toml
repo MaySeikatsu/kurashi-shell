@@ -1,0 +1,8 @@
+# w108 "desktop": no texture; the desktop widgets on.
+schema_version = 8
+
+[theme.texture]
+kind = "none"
+
+[desktop]
+enabled = true

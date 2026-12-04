@@ -389,7 +389,7 @@ fn load(id: &str, dir: &Path, daemon: &Version) -> ModEntry {
 }
 
 /// `{mods: [{id, name, description?, version, tier, state, running, running_reasons, capabilities,
-/// cost, provides, errors: [{key, path, detail}], shadows_bundled, hosts?: [{name, exec, start}]}]}`; `state` is
+/// cost, provides, errors: [{key, path, detail}], shadows_bundled, preview?: true, hosts?: [{name, exec, start}]}]}`; `state` is
 /// available|enabled|disabled|invalid (`disabled` = loaded, off); `running` is true while
 /// `running_reasons` (i18n keys) is not empty. Documents carry no nulls (PROTOCOL): an invalid entry
 /// has no version/tier/cost and name = id, and `description` (i18n key or text) is present only when
@@ -426,6 +426,10 @@ pub fn mods_doc(r: &Registry) -> Value {
             };
             if let Some(d) = e.manifest.as_ref().and_then(|m| m.description.as_ref()) {
                 entry["description"] = json!(d);
+            }
+            // K170: a mod that is work in progress says so wherever it is listed (Shōjiki); absent otherwise.
+            if e.manifest.as_ref().is_some_and(|m| m.preview) {
+                entry["preview"] = json!(true);
             }
             // K155 (W93): a mod that runs a program of its own says which, wherever it is listed (Shōjiki).
             if let Some(m) = e.manifest.as_ref().filter(|m| !m.hosts.is_empty()) {

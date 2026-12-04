@@ -13,7 +13,6 @@
 "sound.off" = "サウンドはオフです。"
 "sound.no_cue" = "このスタイルのサウンドにその効果音はありません。"
 "cursor.no_set" = "このスタイルには独自のポインタがありません。自分のカーソルテーマのままです。"
-"cursor.no_decoration" = "このスタイルにはポインタの飾りがありません。"
 "cursor.no_pointer" = "コンポジタがポインタの位置を教えないため、飾りは描きません。"
 "cursor.error.write_failed" = "カーソルのファイルを書き込めませんでした。"
 "cursor.error.refused" = "niri がカーソルのファイルを受け付けませんでした。"

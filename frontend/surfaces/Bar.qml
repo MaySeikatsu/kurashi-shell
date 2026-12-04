@@ -103,7 +103,7 @@ Scope {
     readonly property var zones: JSON.parse(zonesKey)
     // The modules whose neighbours stand close (the workspace keys and the sidebar buttons beside them); the others are
     // `Theme.pad` apart.
-    readonly property var tightIds: ["workspaces", "sidebar_left", "sidebar_right"]
+    readonly property var tightIds: ["workspaces", "sidebar_left", "sidebar_right", "sidebar_top", "sidebar_bottom"]
     // A zone as runs, each run one group block (chromes with groups): the island stands alone (its pill is its block), the
     // window list is a group of its own, every other stretch one group; a run's pieces are one module each, or a stretch of
     // tight ones. `key`: the group's origin key (Stage reads these three).
@@ -739,7 +739,7 @@ Scope {
                                 paths: bg.ruleSegs.map(function (g) {
                                     return bar.vertical ? { points: [{ x: cx, y: g[0] }, { x: cx, y: g[1] }], closed: false }
                                                         : { points: [{ x: g[0], y: cy }, { x: g[1], y: cy }], closed: false }
-                                })
+                                }).concat(bg.tailArcs.map(function (a) { return { points: a.p, closed: false } }))
                             }
                         }
                         Repeater {
@@ -754,6 +754,34 @@ Scope {
                                 y: bar.vertical ? modelData[0] : (bar.edge === "top" ? bg.height - height : 0)
                                 width: bar.vertical ? Theme.frameOutlineW : Math.max(0, modelData[1] - modelData[0])
                                 height: bar.vertical ? Math.max(0, modelData[1] - modelData[0]) : Theme.frameOutlineW
+                            }
+                        }
+                        // Session 38 (the user: "the contact angles also look really bad … weird bits sticking over"): where a
+                        // column joins this bar with a fillet, the fillet's line runs on into the rule's row, which only this
+                        // window can draw — its tail on the fillet's own circle (SidebarGeom's `fillets`), as the frame's band
+                        // draws it (FramePieces), so the rule turns into the column's outline without a kink.
+                        readonly property var tailArcs: {
+                            var out = [], ow = Theme.frameOutlineW
+                            if (bar.drawFloating || !Theme.frameOutline || ow <= 0 || win.bandShows) return out
+                            var L = bar.edge === "top" ? bg.height : bar.edge === "bottom" ? 0 : bar.edge === "left" ? bg.width : 0
+                            for (var s = 0; s < sideOpen.length; s++) {
+                                var f = sideOpen[s].fillets
+                                if (!f) continue
+                                if (f.cFrom !== null && f.rFrom > 0.5 && sideOpen[s].from > 0.5)
+                                    out.push({ p: FG.tail(bar.edge, L, f.cFrom, f.rFrom, 1, ow), edge: bar.edge, L: L })
+                                if (f.cTo !== null && f.rTo > 0.5 && sideOpen[s].to < ruleLen - 0.5)
+                                    out.push({ p: FG.tail(bar.edge, L, f.cTo, f.rTo, -1, ow), edge: bar.edge, L: L })
+                            }
+                            return out
+                        }
+                        Repeater {
+                            model: !rulePen.active ? bg.tailArcs : []
+                            TailArc {
+                                required property var modelData
+                                arc: modelData
+                                areaW: bg.width
+                                areaH: bg.height
+                                lineW: Theme.frameOutlineW
                             }
                         }
                         // (the pieces going and coming, session 29: see `fadeOut`)
@@ -813,6 +841,29 @@ Scope {
                         }
                     }
 
+                    // W103 (docs/ux/time-and-weather.md "Ambient time"): the ambient claim on this bar, under its modules — the
+                    // ground filling (`clock.ambient = fill`), or, with no frame on this output, a line along the inner edge
+                    // (`edge`; with the frame the ring round the window cut is the strips' and the carrying bars').
+                    AmbientFill {
+                        anchors.fill: parent
+                        vertical: bar.vertical
+                        radius: bar.drawFloating ? Math.min(width, height) / 2 : 0
+                        // (a clear strip — the groups float — has no ground: the line stands in for the fill)
+                        shown: bb.live && !bb.clearStrip
+                    }
+                    AmbientEdge {
+                        anchors.fill: parent
+                        line: true
+                        forFill: bb.clearStrip
+                        shown: bb.live && (!bar.frameOn || (bb.clearStrip && Ambient.fill))
+                        readonly property real inset: bar.drawFloating ? Math.min(width, height) / 2 : 0
+                        readonly property real h: w / 2
+                        ax: bar.vertical ? (bar.edge === "left" ? width - h : h) : inset
+                        ay: bar.vertical ? inset : (bar.edge === "top" ? height - h : h)
+                        bx: bar.vertical ? ax : width - inset
+                        by: bar.vertical ? height - inset : ay
+                    }
+
                     // One layout is active at a time: a row on top and bottom bars, a column on left and right. Nothing is made while
                     // the bar is out of sight, so its modules hold no subscriptions (Ma).
                     Loader {
@@ -857,6 +908,15 @@ Scope {
                 active: bar.carries
                 readonly property bool rule: true
                 sourceComponent: carriedPieces
+            }
+            // W103: the ambient ring round the window cut, the part on this carrying bar's band (the strips draw the rest).
+            AmbientEdge {
+                anchors.fill: parent
+                shown: bar.carries && bar.shownAmt > 0
+                hole: win.sheetHole
+                origin: win.sheetOrigin
+                sw: bar.scr ? bar.scr.width : 0
+                sh: bar.scr ? bar.scr.height : 0
             }
         }
     }

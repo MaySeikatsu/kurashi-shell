@@ -275,6 +275,78 @@ async fn dnd_until_turns_itself_off_once() {
 }
 
 #[tokio::test]
+async fn a_hold_silences_names_itself_can_be_waived_and_ends_by_itself() {
+    use kurashi_notify::Hold;
+    use std::collections::BTreeMap;
+    fn now_ms() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+    }
+    let f = fixture(|_| {}).await;
+    let focus = |until: u64| {
+        BTreeMap::from([(
+            "timer:focus".to_string(),
+            Hold {
+                label: "Focus · Report".into(),
+                until_ms: Some(until),
+            },
+        )])
+    };
+    let until = now_ms() + 60_000;
+    f.cmds.set_holds(&focus(until));
+    let d = f.rec.wait("held", |d| d["dnd"] == true).await;
+    assert_eq!(d["dnd_own"], false, "the user's switch stays off");
+    assert_eq!(d["held_by"][0]["by"], "timer:focus");
+    assert_eq!(d["held_by"][0]["label"], "Focus · Report");
+    assert_eq!(d["held_by"][0]["until"], until);
+    assert_no_null(&d);
+    // The golden fixture's shape (rule 6): the same keys on the document and on a hold.
+    let golden: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/ipc/server/snap_notifications_held.json"
+    ))
+    .unwrap();
+    let keys = |v: &serde_json::Value| -> Vec<String> {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    };
+    assert_eq!(keys(&d), keys(&golden["data"]));
+    assert_eq!(keys(&d["held_by"][0]), keys(&golden["data"]["held_by"][0]));
+    let quiet = f.notify(0, "q", "", &[], HashMap::new(), 0).await;
+    let d = f
+        .rec
+        .wait("stored", |d| d["items"].as_array().unwrap().len() == 1)
+        .await;
+    assert_eq!(d["toasts"], serde_json::json!([]), "held: no toast");
+    assert_eq!(d["items"][0]["id"], quiet);
+
+    // Let through: the same hold stays waived; a changed one (the next round) holds again.
+    f.cmds.waive_holds();
+    let d = f.rec.wait("waived", |d| d["dnd"] == false).await;
+    assert_eq!(d["held_by"][0]["waived"], true);
+    f.cmds.set_holds(&focus(until));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(
+        f.rec.last().unwrap()["dnd"],
+        false,
+        "unchanged: still waived"
+    );
+    f.cmds.set_holds(&focus(until + 1));
+    f.rec.wait("held again", |d| d["dnd"] == true).await;
+
+    // A short hold ends by itself, and releasing all leaves the document as it was without holds.
+    f.cmds.set_holds(&focus(now_ms() + 300));
+    let d = f
+        .rec
+        .wait("ended", |d| d["dnd"] == false && d.get("held_by").is_none())
+        .await;
+    assert!(d.get("dnd_own").is_none());
+    f.cmds.set_holds(&BTreeMap::new());
+}
+
+#[tokio::test]
 async fn actions_round_trip_with_signals() {
     let mut f = fixture(|_| {}).await;
     let id = f

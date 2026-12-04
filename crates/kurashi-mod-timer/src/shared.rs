@@ -7,11 +7,12 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use chrono::TimeZone;
-use kurashi_mod_api::FaceHandle;
+use chrono::{Datelike, TimeZone};
+use kurashi_mod_api::{AmbientHandle, FaceHandle, QuietHandle};
 use serde_json::Value;
 use tokio::sync::watch;
 
+use crate::family::{self, Want};
 use crate::model::{Kind, MINUTE_MS, Phase, State, Status, Timer, phase_ms};
 use crate::notify::{Notice, Notifier, Signal};
 use crate::settings::Cfg;
@@ -41,6 +42,13 @@ const LATE_MS: u64 = 60_000;
 /// Notifications whose buttons are still wired: the oldest are forgotten past this.
 const MAX_NOTICES: usize = 64;
 
+/// W103: the timer's ends in the time family — its two ambient claims and its do-not-disturb hold.
+pub struct Family {
+    pub session: AmbientHandle,
+    pub day: AmbientHandle,
+    pub quiet: QuietHandle,
+}
+
 pub struct Inner {
     pub state: State,
     /// Notification id → timer id, for the buttons of the notices this mod posted.
@@ -55,6 +63,9 @@ pub struct Shared {
     pub texts: Texts,
     pub notifier: Arc<dyn Notifier>,
     face: Option<FaceHandle>,
+    family: Option<Family>,
+    /// What was last asked of the shell (`family::want`), so an unchanged ask is not sent again.
+    want_last: Mutex<Want>,
     inner: Mutex<Inner>,
     /// The relevance last raised on the face (`None`: cleared), so an unchanged face is not raised again.
     face_last: Mutex<Option<u8>>,
@@ -69,6 +80,7 @@ impl Shared {
         texts: Texts,
         notifier: Arc<dyn Notifier>,
         face: Option<FaceHandle>,
+        family: Option<Family>,
         state: State,
     ) -> Self {
         Self {
@@ -77,6 +89,8 @@ impl Shared {
             texts,
             notifier,
             face,
+            family,
+            want_last: Mutex::new(Want::default()),
             inner: Mutex::new(Inner {
                 state,
                 notices: BTreeMap::new(),
@@ -104,7 +118,7 @@ impl Shared {
     /// tells the waiters; the island face follows the state.
     pub fn with_state<T>(&self, cfg: &Cfg, f: impl FnOnce(&mut Inner, u64) -> T) -> T {
         let now = self.now();
-        let (out, relevance, changed) = {
+        let (out, relevance, changed, want) = {
             let mut inner = self.lock();
             let before = inner.state.clone();
             let ends = inner.state.reconcile(now, &cfg.cycle);
@@ -121,9 +135,19 @@ impl Shared {
                     tracing::warn!(file = %self.path.display(), error = %e, "timer state not saved");
                 }
             }
-            (out, relevance_of(&inner, now), changed)
+            let want = family::want(
+                &inner.state,
+                inner.face_until,
+                cfg,
+                now,
+                &self.texts,
+                workday_span(cfg, now),
+                &clock_text,
+            );
+            (out, relevance_of(&inner, now), changed, want)
         };
         self.apply_face(relevance);
+        self.apply_family(want);
         if changed {
             self.version.send_modify(|v| *v += 1);
         }
@@ -135,18 +159,61 @@ impl Shared {
         self.with_state(cfg, |_, _| ());
     }
 
-    /// The document `mod.timer` in effect now.
+    /// The document `mod.timer` in effect now, with the stats (W103) and whether a focus holds do-not-disturb.
     pub fn document(&self, cfg: &Cfg) -> Value {
-        self.lock().state.document(&cfg.cycle, &cfg.presets)
+        let now = self.now();
+        let mut doc = {
+            let inner = self.lock();
+            let mut doc = inner.state.document(&cfg.cycle, &cfg.presets);
+            doc["stats"] = inner.state.stats(now, cfg.goal, &local_day, &local_date);
+            doc
+        };
+        let quiet = self.want_last.lock().expect("want lock").quiet.is_some();
+        doc["quiet"] = serde_json::json!(quiet);
+        doc["ambient"] = serde_json::json!(cfg.ambient);
+        doc
     }
 
-    /// The next moment the job must wake (the earliest end, or the end face's time), and how many timers run now.
-    pub fn schedule(&self) -> (Option<u64>, usize) {
+    /// W103: sends what changed of the family's ask: the ambient claims and the hold.
+    fn apply_family(&self, want: Want) {
+        let Some(f) = &self.family else {
+            return;
+        };
+        let mut last = self.want_last.lock().expect("want lock");
+        if last.session != want.session {
+            match &want.session {
+                Some(a) => f.session.show(a.clone()),
+                None => f.session.clear(),
+            }
+        }
+        if last.day != want.day {
+            match &want.day {
+                Some(a) => f.day.show(a.clone()),
+                None => f.day.clear(),
+            }
+        }
+        if last.quiet != want.quiet {
+            match &want.quiet {
+                Some((label, until)) => f.quiet.hold(label.clone(), Some(*until)),
+                None => f.quiet.release(),
+            }
+        }
+        *last = want;
+    }
+
+    /// The next moment the job must wake (the earliest end, the end face's time, or a workday's start or end), and how
+    /// many timers run now.
+    pub fn schedule(&self, cfg: &Cfg) -> (Option<u64>, usize) {
+        let now = self.now();
         let inner = self.lock();
-        let next = [inner.state.next_deadline(), inner.face_until]
-            .into_iter()
-            .flatten()
-            .min();
+        let next = [
+            inner.state.next_deadline(),
+            inner.face_until,
+            workday_wake(cfg, now),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         (next, inner.state.running())
     }
 
@@ -259,6 +326,15 @@ impl Shared {
                 actions.push(("stop".to_owned(), tx.t("mod-timer.action.stop", &[])));
                 (summary, body)
             }
+            Kind::Focus => {
+                let summary = family::name_of(t, tx);
+                let body = tx.t(
+                    "mod-timer.end.focus",
+                    &[("min", minutes(t.duration_ms).as_str())],
+                );
+                actions.push(("stop".to_owned(), tx.t("mod-timer.action.stop", &[])));
+                (summary, body)
+            }
             Kind::Pomodoro => {
                 let summary = if label.is_empty() {
                     tx.t("mod-timer.name.pomodoro", &[])
@@ -337,4 +413,52 @@ fn clock_text(ms: u64) -> String {
         .single()
         .map(|t| t.format("%H:%M").to_string())
         .unwrap_or_default()
+}
+
+/// W103: the local day of a moment, as a day number (the stats' days).
+pub fn local_day(ms: u64) -> i64 {
+    chrono::Local
+        .timestamp_millis_opt(ms as i64)
+        .single()
+        .map_or(0, |t| i64::from(t.date_naive().num_days_from_ce()))
+}
+
+/// W103: a day number's `YYYY-MM-DD`.
+pub fn local_date(day: i64) -> String {
+    i32::try_from(day)
+        .ok()
+        .and_then(chrono::NaiveDate::from_num_days_from_ce_opt)
+        .map(|d| d.format("%Y-%m-%d").to_string())
+        .unwrap_or_default()
+}
+
+/// The moment of local `minutes` past midnight on the local day `day` (Unix ms).
+fn local_at(day: i64, minutes: u32) -> Option<u64> {
+    let date = chrono::NaiveDate::from_num_days_from_ce_opt(i32::try_from(day).ok()?)?;
+    let t = date.and_hms_opt(minutes / 60 % 24, minutes % 60, 0)?
+        + chrono::Duration::days(i64::from(minutes / (24 * 60)));
+    let local = chrono::Local.from_local_datetime(&t).earliest()?;
+    u64::try_from(local.timestamp_millis()).ok()
+}
+
+/// W103: today's workday span (Unix ms), when one is set.
+fn workday_span(cfg: &Cfg, now: u64) -> Option<(u64, u64)> {
+    let (from, to) = cfg.workday?;
+    let day = local_day(now);
+    Some((local_at(day, from)?, local_at(day, to)?))
+}
+
+/// W103: the next start or end of the workday after `now`, for the job to wake at (its arc comes and goes).
+fn workday_wake(cfg: &Cfg, now: u64) -> Option<u64> {
+    if !cfg.ambient {
+        return None;
+    }
+    let (from, to) = workday_span(cfg, now)?;
+    if now < from {
+        Some(from)
+    } else if now < to {
+        Some(to)
+    } else {
+        local_at(local_day(now) + 1, cfg.workday?.0)
+    }
 }

@@ -167,6 +167,8 @@ PanelWindow {
             && IslandGeom.rectOf(outName, "module:" + openedFrom) !== null
     }
     readonly property bool toCentre: openedFrom !== "" && openedFrom !== "island" && (placeOf(openedFrom) === "centre" || large)
+    // (a card that does not hang under its module gives the pointer longer to get there: Peeks.hoverReachMs)
+    Binding { target: Peeks; property: "hoverAway"; value: stage.toCentre || !stage.fromModule }
     Timer {
         id: swap
         interval: 90
@@ -179,7 +181,7 @@ PanelWindow {
     }
     // The card keeps the Stage's one keyboard focus across content changes and reopenings (the menus
     // are driven from it), so it takes focus back whenever the content swaps or the Stage opens.
-    onContentKindChanged: Qt.callLater(function () { card.forceActiveFocus() })
+    onContentKindChanged: Qt.callLater(focusView)
 
     // The card's view per kind, one component each. The Loader makes only the current one, and only
     // while the card is on screen, so a view that is not shown holds no subscription (Ma).
@@ -296,6 +298,18 @@ PanelWindow {
     // takes it within 360..1100 px and the output's width (the handwriting mod's drawing board is the wide one); the panel
     // gets the card's content width.
     readonly property var modPanel: contentKind === "mod" && view.item ? view.item.item : null
+    // K171: the item that takes the keys when the view opens — a mod panel's or a core view's `property Item focusTarget`
+    // (the notes' editor, the AI's prompt, a search field); without one the card itself takes them (Esc, the arrows).
+    readonly property Item focusTarget: {
+        var v = contentKind === "mod" ? modPanel : view.item
+        return v && v.focusTarget ? v.focusTarget : null
+    }
+    function focusView() {
+        if (focusTarget) focusTarget.forceActiveFocus()
+        else card.forceActiveFocus()
+    }
+    // A view made after the open (asynchronous, I493's kept views) is given the keys when it arrives.
+    onFocusTargetChanged: if (open && focusTarget) Qt.callLater(focusView)
     // I606 (K164): a large card — a share of the screen (`bar.card_large_width` × `bar.card_large_height`, the size of
     // the terminal's sheet by default), joined at the bar's centre whatever opened it. A panel asks for it
     // (`property bool cardLarge: true`; it is handed the height as `fillHeight`), or the user names its module
@@ -467,7 +481,12 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     // (W82: a menu at the pointer takes the keyboard at once — its right click landed on another surface, which gives the
     // card no focus on demand — so the arrows and Esc work without a click on it first)
-    WlrLayershell.keyboardFocus: open && !polkit ? (contentKind === "tray" && pointerMenuShown ? WlrKeyboardFocus.Exclusive
+    // K171: a view that takes typing (its root names a `focusTarget`) gets the keyboard at once when a key bind, an action
+    // or a click opened it — on demand, a card opened from a bind had no keys and the typing went to the window behind.
+    // Not while a hover opened it (I458: it is the user's once they press in it), so a pointer passing the bar never
+    // takes the keys. A click elsewhere closes the card (ClickAway) and gives them back.
+    WlrLayershell.keyboardFocus: open && !polkit ? ((contentKind === "tray" && pointerMenuShown)
+        || (focusTarget !== null && Peeks.hoverOwner === "") ? WlrKeyboardFocus.Exclusive
         : WlrKeyboardFocus.OnDemand) : WlrKeyboardFocus.None
     WlrLayershell.namespace: "kurashi-stage"
     color: "transparent"
@@ -535,7 +554,7 @@ PanelWindow {
             // (a kept view opens at its top, as a fresh one does: I493)
             viewFlick.contentY = 0
             pillGeom = IslandGeom.pillOf(outName)
-            Qt.callLater(function () { card.forceActiveFocus() })
+            Qt.callLater(focusView)
             handBack.stop()
             if (morphMode) {
                 // The shape starts as its origin (no spring yet) and grows from the first presented frame on; reopened
@@ -1898,7 +1917,7 @@ PanelWindow {
         onHeightChanged: stage.recordSize()
         // I458: what a hover opened stays while the pointer is on it, and is the user's once they press in it.
         // (W72: and says it is on the card, so an overlay window's leave onto the card does not close it)
-        HoverHandler { onHoveredChanged: { Peeks.onCard = hovered; hovered ? Peeks.hoverHold() : Peeks.hoverLeave() } }
+        HoverHandler { onHoveredChanged: Peeks.hoverOnCard(hovered) }
         PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) Peeks.hoverKeep() }
         // K28: a slot filling or emptying grows or shrinks the card smoothly. Off until the view is in (the reveal is
         // the shape's growth, or the slide), so opening the card does not animate its height from the closed size, nor

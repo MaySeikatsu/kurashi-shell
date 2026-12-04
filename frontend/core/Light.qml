@@ -110,6 +110,14 @@ Singleton {
         if (output !== "" && size > 0) n[output] = (n[output] || []).concat([{ win: win, edge: edge, size: size }])
         zones = n
     }
+    // K183: the zones registered on `edge` of `output` by every window (a top or bottom sidebar that holds its own zone
+    // waits until the side holders have theirs, so it is placed after them).
+    function zoneSum(output, edge) {
+        var list = zones[output] || []
+        var sum = 0
+        for (var i = 0; i < list.length; i++) if (list[i].edge === edge) sum += list[i].size
+        return sum
+    }
     function zoneOf(w, edge) {
         if (!w || !w.screen || w.exclusionMode === ExclusionMode.Ignore) return 0
         var list = zones[w.screen.name] || []

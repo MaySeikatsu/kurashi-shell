@@ -110,6 +110,8 @@ Item {
     // that do not fit scroll sideways (wheel or drag), their cut end blending out as any scroll edge does, and the current
     // tab is always brought into view. Hidden with a single tab and no pin (nothing to switch).
     property string pinSide: ""
+    // (the pin stands at the row's right end on the right, top and bottom sidebars: K183)
+    readonly property bool pinRight: pinSide === "right" || pinSide === "top" || pinSide === "bottom"
     Item {
         id: bar
         visible: true
@@ -121,7 +123,7 @@ Item {
             sidebarSide: lc.pinSide !== "" ? lc.pinSide : "left"
             outName: lc.outName
             anchors.verticalCenter: parent.verticalCenter
-            x: lc.pinSide === "right" ? parent.width - width : 0
+            x: lc.pinRight ? parent.width - width : 0
         }
         // Session 30 (I500 c): "+" — what this sidebar shows, chosen in place (SectionPicker).
         KeyButton {
@@ -132,7 +134,7 @@ Item {
             a11y: I18n.tr("sidebar.sections.add")
             primary: picker.open
             anchors.verticalCenter: parent.verticalCenter
-            x: lc.pinSide === "right" ? tabPin.x - width - Theme.gap : parent.width - width
+            x: lc.pinRight ? tabPin.x - width - Theme.gap : parent.width - width
             onClicked: picker.open = !picker.open
         }
         ScrollEdge { view: tabRow; horizontal: true }
@@ -141,7 +143,7 @@ Item {
             KineticWheel { view: tabRow; horizontal: true }
             orientation: ListView.Horizontal
             visible: lc.shownTabs.length > 1
-            x: tabPin.visible && lc.pinSide !== "right" ? tabPin.width + Theme.gap : 0
+            x: tabPin.visible && !lc.pinRight ? tabPin.width + Theme.gap : 0
             width: parent.width - (tabPin.visible ? tabPin.width + Theme.gap : 0) - addKey.width - Theme.gap
             height: parent.height
             spacing: Theme.gap
@@ -222,6 +224,8 @@ Item {
             win: lc.Window.window
             origin: lc.QsWindow.window && lc.QsWindow.window.placementOrigin !== undefined ? lc.QsWindow.window.placementOrigin : Qt.point(0, 0)
             output: lc.Screen.name
+            // (also for the top and bottom sidebars, K183: their page is anchored from the left edge and the top, as the
+            // web dock's host maps a left one's — the mod's place knows left and right only)
             side: "left"
         }
         Binding {

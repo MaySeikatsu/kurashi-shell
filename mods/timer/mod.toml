@@ -1,7 +1,7 @@
 id = "timer"
 name = "Timer"
 description = "mods.timer.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Countdown timers and a pomodoro cycle (K73, docs/ux/timer.md). The crate registers the document `mod.timer`, the actions
@@ -18,7 +18,14 @@ provides = [
     "panel:timer",
     "desk:timer",
     "slot:quick.tiles",
+    # W103 (docs/ux/time-and-weather.md): the shell's ambient time (a session or an end on the frame's edge; the workday's
+    # arc) and a focus's do-not-disturb hold.
+    "ambient:session",
+    "ambient:day",
+    "quiet:focus",
 ]
+# W103: the panel offers "Focus until <the next event>" when the calendar is on (optional: it works without).
+uses = ["doc:mod.calendar?"]
 # The end goes out as a notification on the session bus (the notification server the daemon serves).
 capabilities = ["dbus:session"]
 cost = "low"
@@ -74,6 +81,36 @@ label = "mods.timer.auto_advance"
 help = "mods.timer.auto_advance.help"
 
 [[setting]]
+key = "focus_quiet"
+type = "bool"
+default = true
+label = "mods.timer.focus_quiet"
+help = "mods.timer.focus_quiet.help"
+
+[[setting]]
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.timer.ambient"
+help = "mods.timer.ambient.help"
+
+[[setting]]
+key = "daily_goal"
+type = "int"
+default = 8
+range = [1, 24]
+label = "mods.timer.daily_goal"
+help = "mods.timer.daily_goal.help"
+
+[[setting]]
+key = "workday"
+type = "string"
+default = ""
+label = "mods.timer.workday"
+help = "mods.timer.workday.help"
+advanced = true
+
+[[setting]]
 key = "sound"
 type = "bool"
 default = true
@@ -95,7 +132,31 @@ id = "timer.pomodoro.start"
 label = "mod-timer.action.pomodoro"
 icon = "self_improvement"
 command = "pomodoro"
-no_args = true
+  [[action.arg]]
+  name = "label"
+  type = "string"
+  optional = true
+  rest = true
+
+[[action]]
+id = "timer.focus"
+label = "mod-timer.action.focus"
+icon = "target"
+command = "focus"
+  [[action.arg]]
+  name = "minutes"
+  type = "int"
+  range = [1, 1440]
+  optional = true
+  rest = true
+  [[action.arg]]
+  name = "until_ms"
+  type = "int"
+  optional = true
+  [[action.arg]]
+  name = "label"
+  type = "string"
+  optional = true
 
 [[action]]
 id = "timer.resume"
@@ -149,6 +210,10 @@ args = { minutes = 5 }
 [[menu]]
 at = "module"
 action = "timer.pomodoro.start"
+
+[[menu]]
+at = "module"
+action = "timer.focus"
 
 [[menu]]
 at = "module"

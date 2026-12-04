@@ -170,7 +170,7 @@ async fn run() -> anyhow::Result<()> {
             kurashid::theme::register(&hub, &store, fonts.clone());
             kurashid::palettes_user::register_actions(&mut actions, &hub, &store, fonts);
             kurashid::keys::register(&hub, &store, compositor.as_ref().map(|t| t.kind));
-            // W53.0b (K80, I317): the style's pointer (a niri include, as the keys) and the pointer decoration.
+            // W53.0b (K80, I317): the style's pointer (a niri include, as the keys); its decoration is a mod since W108.
             kurashid::cursor::register(&hub, &store, compositor.as_ref().map(|t| t.kind));
             Some(store)
         }
@@ -231,17 +231,6 @@ async fn run() -> anyhow::Result<()> {
         facts.clone(),
     );
     kurashid::wiring::session(&mut actions, facts.clone());
-    kurashid::wiring::mods_native(
-        &hub,
-        &mut actions,
-        vec![
-            kurashid::i18n::data_dir().join("mods"),
-            kurashid::xdg_dir("data").join("mods"),
-        ],
-        config.clone(),
-        kurashid::native::linked(),
-        Some(island.clone()),
-    );
     let mut intents = Intents::default();
     kurashid::wiring::audio(&hub, &mut actions, &mut intents, Some(island.clone()));
     kurashid::wiring::brightness(&hub, &mut actions, &mut intents, Some(island.clone()));
@@ -261,6 +250,14 @@ async fn run() -> anyhow::Result<()> {
         },
     );
     kurashid::location::wire(&hub, config.as_ref());
+    // W108 (I608): the Lightweight mode's automatic hold (`lightweight.auto = battery` follows svc.power only then).
+    if let Some(store) = config.clone() {
+        kurashid::lightweight::register(&tokio::runtime::Handle::current(), &hub, &store);
+        // K180: the rules the settings make, for a mod that lists automations.
+        kurashid::automatic::register(&hub, &store);
+    }
+    // W103: what the frame and bars show of the mods (svc.ambient), before the mods that claim it.
+    kurashid::ambient::register(&hub);
     kurashid::wiring::nightlight(&hub, &mut actions, config.clone());
     kurashid::wiring::recorder(
         &hub,
@@ -297,6 +294,29 @@ async fn run() -> anyhow::Result<()> {
     daemon.config = config.clone();
     kurashid::wiring::launcher(&mut daemon, config.as_deref(), kurashid::xdg_dir("state"));
     kurashid::doctor::register(&mut daemon, facts);
+    // The mods start once every core document and action is registered: a mod's `uses` (svc.idle, runtime.lock,
+    // svc.nightlight, nightlight.toggle, launcher.open …) is checked at its enable, and one registered later read as
+    // missing (K168; session 38: the launcher's actions came after the mods, so a voice mod enabled in the config never
+    // started).
+    kurashid::wiring::mods_native(
+        &daemon.hub,
+        &mut daemon.actions,
+        vec![
+            kurashid::i18n::data_dir().join("mods"),
+            kurashid::xdg_dir("data").join("mods"),
+        ],
+        config.clone(),
+        kurashid::native::linked(),
+        Some(island.clone()),
+    );
+    // K179: each enabled mod's bar widget is an entry of its own, added once when the mod is switched on.
+    if let Some(store) = config.clone() {
+        kurashid::mod_widgets::follow(
+            daemon.hub.clone(),
+            store,
+            kurashid::mod_widgets::record_path(),
+        );
+    }
     daemon.caps = vec!["undo".into(), "profiles".into(), "island".into()];
     let daemon = Arc::new(daemon);
     if let Some(b) = &bindings {

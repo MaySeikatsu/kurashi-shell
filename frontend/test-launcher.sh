@@ -131,15 +131,22 @@ put() { # put <id> <file|text> <preview>
   if [ -f "$2" ]; then cp "$2" "$DB/$1"; else printf '%s' "$2" > "$DB/$1"; fi
   printf '%s' "$3" > "$DB/$1.preview"
 }
+# The history's images, made here (the shots under frontend/shots/ are untracked: a fresh worktree has none).
+clip_png() { # clip_png <name> <from colour> <to colour>
+  # (8-bit RGB as a screenshot is: a 16-bit gradient takes the debug daemon too long to decode)
+  # (made once per run: a sandbox of the same name keeps its files from an earlier one)
+  [ -s "$R/clip-$1-$$.png" ] || magick -size 2560x1440 "gradient:$2-$3" -depth 8 "PNG24:$R/clip-$1-$$.png"
+  echo "$R/clip-$1-$$.png"
+}
 fill_history() {
   rm -rf "$DB"; mkdir -p "$DB"
   # Oldest first; the list is newest first. Id 1 is an image far down the list: never on screen, never decoded.
-  put 1 "$ROOT/frontend/shots/look/sekai/island.png" "[[ binary data 61 KiB png 2560x1440 ]]"
+  put 1 "$(clip_png old '#2a6f97' '#f4a261')" "[[ binary data 61 KiB png 2560x1440 ]]"
   for i in $(seq 2 11); do put "$i" "note $i" "note $i"; done
-  put 12 "$ROOT/frontend/shots/look/glass/launcher.png" "[[ binary data 87 KiB png 2560x1440 ]]"
+  put 12 "$(clip_png launcher '#264653' '#e9c46a')" "[[ binary data 87 KiB png 2560x1440 ]]"
   put 13 "a long entry that wraps: the quick brown fox jumps over the lazy dog, again and again, until the row runs out of room and has to end" \
     "a long entry that wraps: the quick brown fox jumps over the lazy dog, again and again, until the row runs out of room and has to end"
-  put 14 "$ROOT/frontend/shots/look/sekai/quick.png" "[[ binary data 84 KiB png 2560x1440 ]]"
+  put 14 "$(clip_png quick '#8ab17d' '#e76f51')" "[[ binary data 84 KiB png 2560x1440 ]]"
   put 15 "https://kurashi.example/暮らし" "https://kurashi.example/暮らし"
 }
 # niri's config: binds of its own, the kurashi snippet, a nested include.
@@ -415,8 +422,9 @@ PY
   K act ui.close >/dev/null; sleep 0.5
   # Row 387, I40: the Settings links in the `>` mode.
   check "$(rows '>' | grep -q '"id": "settings:keys"' && echo 1 || echo 0)" "> lists Shortcut settings (settings:keys)"
-  # (the schema's page for the bars is `layout` since K71; the suite still asked for `bar`, B145)
-  check "$(rows '>settings layout' | python3 -I -c 'import json,sys; print(1 if any(r.get("id") == "settings:layout" and r.get("name") == "Settings: Layout" for r in map(json.loads, filter(str.strip, sys.stdin))) else 0)')" ">settings layout lists Settings: Layout"
+  # (the schema's page for the bars is `layout` since K71; the suite still asked for `bar`, B145; W102 named it "Bars and
+  # layout")
+  check "$(rows '>settings layout' | python3 -I -c 'import json,sys; print(1 if any(r.get("id") == "settings:layout" and r.get("name") == "Settings: Bars and layout" for r in map(json.loads, filter(str.strip, sys.stdin))) else 0)')" ">settings layout lists Settings: Bars and layout"
   check "$(rows '>' | grep -q '"id": "settings:layout"' && echo 0 || echo 1)" "an empty > lists no page rows"
   out=$(K act launcher.launch '{"id":"settings:nope"}' 2>&1) && st=0 || st=$?
   check "$([ "$st" != 0 ] && grep -qi 'page' <<<"$out" && echo 1 || echo 0)" "a link to a page Settings lacks is refused ($out)"

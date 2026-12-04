@@ -282,13 +282,7 @@ impl SwayState {
             .collect();
         windows.sort_by_key(|w| w.id);
 
-        CompositorState {
-            outputs,
-            workspaces,
-            windows,
-            overview_open: false,
-            keyboard: self.keyboard.clone(),
-        }
+        CompositorState::without_casts(outputs, workspaces, windows, self.keyboard.clone())
     }
 }
 

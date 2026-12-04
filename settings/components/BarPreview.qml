@@ -71,14 +71,25 @@ Column {
         text: I18n.tr("settings.groups.preview_help")
     }
     // The bar: three zones, start at the left, centre in the middle, end at the right.
+    // W102 review: zones that do not fit side by side (the centre would run into the start or the end) stand one row each,
+    // start, centre, end, each in its place, so no chip lies over another.
     Rectangle {
         id: strip
+        readonly property real rowH: Theme.controlH + 12
+        // each zone's width, as the zones report it (a binding cannot follow Repeater.itemAt)
+        property var zoneWidths: [0, 0, 0]
+        function setZoneW(i, w) { if (strip.zoneWidths[i] === w) return; const l = strip.zoneWidths.slice(); l[i] = w; strip.zoneWidths = l }
+        readonly property bool stacked: {
+            const s = strip.zoneWidths[0], c = strip.zoneWidths[1], e = strip.zoneWidths[2], w = strip.width
+            return (w - c) / 2 < s + 8 || (w + c) / 2 > w - e - 8
+        }
         width: bp.width
-        height: Theme.controlH + 12
+        height: strip.stacked ? 3 * strip.rowH : strip.rowH
         radius: Theme.rSm
         color: Theme.container
         border.width: 1
         border.color: Theme.outline
+        clip: true
         Repeater {
             model: bp.zoneIds
             delegate: Item {
@@ -87,9 +98,13 @@ Column {
                 required property int index
                 readonly property var list: bp.listOf(zone.modelData)
                 readonly property bool live: bp.editable(zone.modelData)
-                height: strip.height
+                height: strip.rowH
                 width: chips.implicitWidth + 8
-                x: zone.index === 0 ? 4 : (zone.index === 1 ? (strip.width - width) / 2 : strip.width - width - 4)
+                onWidthChanged: strip.setZoneW(zone.index, zone.width)
+                Component.onCompleted: strip.setZoneW(zone.index, zone.width)
+                y: strip.stacked ? zone.index * strip.rowH : 0
+                // (a zone wider than the strip starts at its left and is cut at its right, never beyond its left edge)
+                x: zone.index === 0 ? 4 : Math.max(4, zone.index === 1 ? (strip.width - width) / 2 : strip.width - width - 4)
                 opacity: zone.live ? 1 : 0.5
                 // A member dropped on its zone's ground leaves its group.
                 DropArea {

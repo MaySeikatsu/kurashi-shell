@@ -40,7 +40,7 @@ pub use backend::{BACKENDS, BackendId};
 pub use exec::{Exec, ExecError, ExecFuture, ExecOutput, SystemExec};
 
 use config::Config;
-use supervisor::{Cmd, Reply, Shared, Supervisor};
+use supervisor::{Adopted, Cmd, Reply, Shared, Supervisor};
 
 /// Where the mod keeps its files: the state file, the thumbnail cache and the Wallhaven downloads, under kurashi's
 /// own XDG directories (`$XDG_STATE_HOME/kurashi`, `$XDG_CACHE_HOME/kurashi`, `$XDG_DATA_HOME/kurashi`).
@@ -175,6 +175,7 @@ impl NativeMod for Wallpaper {
         })?;
 
         register_actions(ctx, &shared)?;
+        register_profile(ctx, &shared)?;
 
         // Spawned last: a refused registration returns before anything runs. The task ends on its
         // own when the mod is disabled (the settings feed closes).
@@ -182,6 +183,88 @@ impl NativeMod for Wallpaper {
         let _task = runtime.spawn(supervisor.run());
         Ok(())
     }
+}
+
+/// K167 (`profile:wallpaper`): a saved profile carries the pictures shown now, and a load shows them again. The state
+/// file is the truth for what is shown (the supervisor writes it at every change), so a capture reads it.
+fn register_profile(ctx: &mut ModCtx, shared: &Arc<Shared>) -> Result<(), ModError> {
+    let file = shared.dirs.state_file();
+    let cmd = shared.cmd.clone();
+    ctx.profile(
+        "wallpaper",
+        move || capture(&state::load(&file).state),
+        move |v| {
+            let (adopted, missing) = adopted(&v);
+            let _ = cmd.send(Cmd::Adopt(adopted));
+            if missing {
+                Err("mod-wallpaper.profile.missing".into())
+            } else {
+                Ok(())
+            }
+        },
+    )
+}
+
+/// What a profile keeps of the state: nothing while no picture was ever set.
+fn capture(st: &state::Persisted) -> Option<Value> {
+    if st.all.is_none() && st.outputs.is_empty() && st.theme_image.is_none() {
+        return None;
+    }
+    let outputs: serde_json::Map<String, Value> = st
+        .outputs
+        .iter()
+        .map(|(name, o)| (name.clone(), json!(o.path)))
+        .collect();
+    let mut v = json!({"outputs": outputs, "paused": st.paused});
+    if let Some(all) = &st.all {
+        v["all"] = json!(all);
+    }
+    if let Some(image) = &st.theme_image {
+        v["theme_image"] = json!(image);
+    }
+    Some(v)
+}
+
+/// A profile's state as the supervisor takes it, and whether a picture it names is not on this machine (that one is
+/// left out; the rest is shown; when none is here, the pictures shown now stay).
+fn adopted(v: &Value) -> (Adopted, bool) {
+    /// A named picture: `Some(Some(path))` when it is on this machine, `Some(None)` when it is not, `None` when the
+    /// profile names none.
+    fn here(p: Option<&str>) -> Option<Option<String>> {
+        let p = p.filter(|p| !p.is_empty())?;
+        let path = expand(p);
+        Some(path.is_file().then(|| path.display().to_string()))
+    }
+    let all = here(v["all"].as_str());
+    let theme_image = here(v["theme_image"].as_str());
+    let named: Vec<(String, Option<String>)> = v["outputs"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(name, p)| Some((name.clone(), here(p.as_str())?)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let missing = all.as_ref().is_some_and(Option::is_none)
+        || theme_image.as_ref().is_some_and(Option::is_none)
+        || named.iter().any(|(_, p)| p.is_none());
+    let found_any =
+        all.as_ref().is_some_and(Option::is_some) || named.iter().any(|(_, p)| p.is_some());
+    let named_any = all.is_some() || !named.is_empty();
+    (
+        Adopted {
+            all: all.flatten(),
+            outputs: named
+                .into_iter()
+                .filter_map(|(n, p)| Some((n, p?)))
+                .collect(),
+            keep_pictures: named_any && !found_any,
+            keep_theme_image: theme_image.as_ref().is_some_and(Option::is_none),
+            theme_image: theme_image.flatten(),
+            paused: v["paused"].as_bool(),
+        },
+        missing,
+    )
 }
 
 fn register_actions(ctx: &mut ModCtx, shared: &Arc<Shared>) -> Result<(), ModError> {
@@ -402,6 +485,48 @@ fn initial_doc(cfg: &Config, installed: bool) -> Value {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_profile_keeps_the_pictures_and_leaves_out_one_that_is_not_here() {
+        let dir = tempfile::tempdir().unwrap();
+        let pic = dir.path().join("a.png");
+        std::fs::write(&pic, b"x").unwrap();
+        let mut st = state::Persisted {
+            all: Some(pic.display().to_string()),
+            theme_image: Some(pic.display().to_string()),
+            paused: true,
+            ..Default::default()
+        };
+        st.outputs.insert(
+            "DP-1".into(),
+            state::OutputState {
+                path: "/nowhere/b.png".into(),
+            },
+        );
+        let v = capture(&st).unwrap();
+        let (a, missing) = adopted(&v);
+        assert!(missing, "the picture that is not here is reported");
+        assert_eq!(a.all.as_deref(), Some(pic.to_str().unwrap()));
+        assert_eq!(a.theme_image, a.all);
+        assert!(a.outputs.is_empty());
+        assert!(
+            !a.keep_pictures && !a.keep_theme_image,
+            "a picture is here: the profile's pictures are shown"
+        );
+        assert_eq!(a.paused, Some(true));
+        // Every picture missing: the ones shown now stay.
+        let (a, missing) = adopted(
+            &json!({"all": "/nowhere/a.png", "outputs": {"DP-1": "/nowhere/b.png"}, "theme_image": "/nowhere/a.png"}),
+        );
+        assert!(missing && a.keep_pictures && a.keep_theme_image);
+        // A profile that names no picture (the theme's own) clears them.
+        let (a, missing) = adopted(&json!({"outputs": {}, "paused": false}));
+        assert!(!missing && !a.keep_pictures && !a.keep_theme_image);
+        assert!(
+            capture(&state::Persisted::default()).is_none(),
+            "nothing to keep"
+        );
+    }
+
     use super::*;
 
     #[test]

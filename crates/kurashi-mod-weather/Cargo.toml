@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -16,6 +17,7 @@ tokio.workspace = true
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "platform-verifier"] }
 
 [dev-dependencies]
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

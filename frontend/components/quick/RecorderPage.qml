@@ -180,6 +180,6 @@ Column {
     }
     Button {
         label: I18n.tr("quick.page.settings")
-        onClicked: Store.act("settings.open", { page: "power" }, function () {})
+        onClicked: Store.act("settings.open", { key: "recorder.directory" }, function () {})   // W102: the recorder's own card
     }
 }

@@ -13,6 +13,7 @@ check:
     sh frontend/test-launch.sh
     sh tools/check-icon-names.sh
     python3 tools/clones.py --check
+    python3 -I tools/mod-versions.py --check
     cargo build -q -p kurashi && KURASHI="${CARGO_TARGET_DIR:-target}/debug/kurashi" python3 -I tools/mod-index/test.py
 
 # The merge gate (K153, rule 11): everything a merge to `main` needs, once, at the end of the work — `just check`, the
@@ -86,6 +87,8 @@ nix-check:
 # Home-Manager module evaluation test (impure; see CONTRACT-CHANGE #3)
 nix-eval-test:
     nix build --no-link --impure -f nix/tests/hm-eval.nix
+    nix build --no-link --impure -f nix/tests/anki-eval.nix
+    nix build --no-link --impure -f nix/tests/voice-eval.nix
 
 # Budgets (docs/BENCH.md) on the real stack: kurashid + frontend in a headless sandbox (rule 9)
 bench-gate:

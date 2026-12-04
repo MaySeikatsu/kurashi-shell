@@ -14,8 +14,13 @@ Item {
     property bool horizontal: false
     // Off for a view whose content maps another process's surface over itself (a web page in a panel).
     property bool on: true
+    // What of the view's start (end) is not scrolling content — a sticky header drawn in the view (Settings' page head,
+    // session 38): the edge zone starts after it, and it is drawn as it is.
+    property real startInset: 0
+    property real endInset: 0
     // The zone along each edge, in px: short, so the rest of the view is untouched.
-    readonly property real len: view ? (horizontal ? view.width : view.height) : 0
+    readonly property real fullLen: view ? (horizontal ? view.width : view.height) : 0
+    readonly property real len: Math.max(0, fullLen - startInset - endInset)
     // (session 32: at least 16 px — a short list's cut was a hard line — but never more than a third of the view)
     readonly property real zone: Math.max(Math.min(16, len / 3), Math.min(28, len * 0.14))
     readonly property real blurPx: 6
@@ -48,9 +53,11 @@ Item {
         id: edgeFx
         ShaderEffect {
             property vector4d uEdge: Qt.vector4d(se.a0, se.a1, se.len > 0 ? se.zone / se.len : 0, se.horizontal ? 1 : 0)
-            property vector4d uLook: Qt.vector4d(se.len > 0 ? se.blurPx / se.len : 0,
+            property vector4d uLook: Qt.vector4d(se.fullLen > 0 ? se.blurPx / se.fullLen : 0,
                 !se.view ? 1 : se.horizontal ? se.view.width / Math.max(1, se.view.height) : se.view.height / Math.max(1, se.view.width),
                 se.mode === "blur" ? 1 : 0, 0.94)
+            property vector4d uInset: Qt.vector4d(se.fullLen > 0 ? se.startInset / se.fullLen : 0,
+                se.fullLen > 0 ? se.endInset / se.fullLen : 0, 0, 0)
             fragmentShader: Qt.resolvedUrl("../shaders/scroll_edge.frag.qsb")
         }
     }

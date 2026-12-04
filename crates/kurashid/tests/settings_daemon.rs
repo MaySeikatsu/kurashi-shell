@@ -112,12 +112,19 @@ fn unset_app() -> SettingsApp {
 }
 
 #[tokio::test]
-async fn export_then_import_round_trip_drops_machine_local_keys() {
+async fn export_then_import_round_trip_restores_the_same_state() {
     let here = root("export");
     let fx = open(&here, unset_app());
-    // This machine's look: a per-output bar, a palette, and a terminal command that names a place.
+    // This machine's look: a per-output bar, a palette, a terminal command that names a place, and a style of the
+    // user's own (a file in their config folder).
+    write_config(
+        &here,
+        "styles/mine-style.toml",
+        "name = \"mine-style\"\nlabel = \"Mine\"\ncategory = \"custom\"\nlook = \"kami\"\n",
+    );
     fx.set("bar.height", json!(36), None);
     fx.set("bar.height", json!(40), Some("DP-1"));
+    fx.set("theme.style", json!("mine-style"), None);
     fx.set("theme.colors.palette", json!("kanso"), None);
     fx.set("launcher.terminal", json!(["/usr/bin/foot", "-e"]), None);
     fx.call("profile.save", json!({"name": "mine"}))
@@ -132,24 +139,20 @@ async fn export_then_import_round_trip_drops_machine_local_keys() {
         )
         .await
         .unwrap();
-    assert_eq!(
-        keys_of(&exported["left_out"]),
-        vec![
-            ("bar.height".into(), Some("DP-1".into())),
-            ("launcher.terminal".into(), None),
-        ]
-    );
-    assert!(
-        exported["left_out"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|e| e["reason"] == "config.export.path")
-    );
+    // K167: nothing stays behind — the other machine is to show the same.
+    assert_eq!(exported["left_out"], json!([]));
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.contains("palette = \"kanso\""), "{text}");
-    assert!(text.contains("height = 36"), "{text}");
-    assert!(!text.contains("DP-1") && !text.contains("foot"), "{text}");
+    assert!(
+        text.contains("height = 36") && text.contains("DP-1"),
+        "{text}"
+    );
+    assert!(text.contains("foot"), "{text}");
+    assert!(text.contains("kind = \"snapshot\""), "{text}");
+    assert!(
+        text.contains("styles/mine-style.toml"),
+        "the user's own style travels: {text}"
+    );
 
     // Row 101 (I64 (1)): on this machine "mine" is a saved profile, so a file named mine.toml is refused — its
     // values would carry the saved profile's name — in the review and in the apply, before anything is read.
@@ -193,14 +196,32 @@ async fn export_then_import_round_trip_drops_machine_local_keys() {
             == Source::Theme("style:washi".into())
     );
 
+    // A change of the other machine's own that the profile does not name goes back under it.
+    other.set("clock.week_numbers", json!(true), None);
     let applied = other
         .call("profile.import", json!({"path": path, "apply": true}))
         .await
         .unwrap();
     assert!(applied["rev"].as_u64().is_some(), "{applied}");
+    assert_eq!(applied["kind"], "snapshot", "{applied}");
+    assert_eq!(applied["not_restored"], json!([]), "{applied}");
     let palette = other.store.get("theme.colors.palette", None).unwrap();
     assert_eq!(palette.value, json!("kanso"));
     assert_eq!(palette.source, Source::Profile("mine".into()));
+    assert_eq!(
+        other.store.get("bar.height", Some("DP-1")).unwrap().value,
+        json!(40)
+    );
+    assert_ne!(
+        other.store.get("clock.week_numbers", None).unwrap().source,
+        Source::User
+    );
+    assert!(
+        std::fs::read_to_string(there.join("config/styles/mine-style.toml"))
+            .unwrap()
+            .contains("look = \"kami\""),
+        "the style is written before the settings name it"
+    );
     let _ = std::fs::remove_dir_all(&here);
     let _ = std::fs::remove_dir_all(&there);
 }

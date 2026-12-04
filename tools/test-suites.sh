@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
 done
 
 # The set the lead runs before a merge (session 16–17); the others run with --all or by name.
-MERGE_SET=(mods/handwriting/test-outlines.sh mods/webdock/test/test-real.sh mods/webdock/test/test-card.sh mods/webdock/test/test-background.sh card-edges light-outputs corners sheet-shadow popover-joins window-frame terminals browsers stage quick-sections dock sidebars sidebar-panel bars edge-modules frame polkit island-join settings settings-dock motion recipes dynamic-media wallpaper-grade module-menu context-menus mods/webdock/test/test-page-menu.sh niri-motion previews font-mix bar-fit mods/handwriting/test-handwriting.sh bar-hover colour-blend quick-modules glow edges follow outline media-idle ws-motion settings-groups osd appearance-menu mods/terminal/test/test-terminal-outputs.sh mods/sessions/test/test-sessions.sh mod-contract mod-host launcher media mods/lyrics/test-lyrics.sh settings/test-mod-editor.sh)
+MERGE_SET=(mods/handwriting/test-outlines.sh mods/webdock/test/test-real.sh mods/webdock/test/test-card.sh mods/webdock/test/test-background.sh card-edges light-outputs corners sheet-shadow popover-joins window-frame terminals browsers stage quick-sections dock sidebars sidebar-panel sidebar-sheet bars edge-modules frame polkit island-join settings settings-dock motion recipes dynamic-media wallpaper-grade module-menu context-menus mods/webdock/test/test-page-menu.sh niri-motion previews font-mix bar-fit mods/handwriting/test-handwriting.sh bar-hover colour-blend quick-modules glow edges follow outline media-idle ws-motion settings-groups osd appearance-menu mods/terminal/test/test-terminal-outputs.sh mods/sessions/test/test-sessions.sh mod-contract mod-host launcher media mods/lyrics/test-lyrics.sh settings/test-mod-editor.sh mods/health/test-health.sh mods/anki/test/test-anki.sh mods/screentime/test/test-screentime.sh mods/automations/test/test-automations.sh mods/calendar/test-calendar.sh mods/sysmon/test-states.sh mods/pointer/test/test-pointer.sh mods/voice/test/test-voice.sh)
 path_of() {
   case "$1" in
     */*) echo "$1" ;;
@@ -156,21 +156,41 @@ if [ ${#needs_feature[@]} -gt 0 ]; then
   fi
 fi
 
-run_one() {   # run_one <script> <log> → prints "rc seconds"
-  local s=$1 log=$2 t0=$(date +%s)
+# Session 38 (the disk ran full: 331 sandboxes, 81 GB, some still running): every suite run has a sandbox prefix of its
+# own, so what it leaves is known. After it ends, the processes still running in its sandboxes are stopped (only those
+# whose runtime dir is one of them); a pass removes its sandboxes at once, a failure keeps them for its logs until the
+# run ends — a run removes the sandboxes of every suite that passed in the end, an interrupted run all of its own.
+sb_reap() {   # sb_reap <prefix> <remove: 0|1>
+  local d p
+  for d in /tmp/kurashi-sb-"$1"*; do
+    [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] || continue
+    for p in $(grep -lsaF "XDG_RUNTIME_DIR=$d" /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3); do
+      [ "$p" != "$$" ] && kill "$p" 2>/dev/null
+    done
+    [ "$2" = 1 ] && { sleep 0.2; rm -rf -- "$d" 2>/dev/null || true; }
+  done
+}
+trap 'echo "test-suites: interrupted: its sandboxes go"; sb_reap "r$$-" 1; exit 130' INT TERM
+seq_n=0
+run_one() {   # run_one <script> <log> <prefix> → prints "rc seconds"
+  local s=$1 log=$2 pre=$3 t0=$(date +%s) r
   if [ -n "${needs_feature[$s]:-}" ]; then
-    KURASHI_BIN_DIR=$FEATURE_BIN timeout 1800 "$s" > "$log" 2>&1
+    KURASHI_SB_PREFIX=$pre KURASHI_BIN_DIR=$FEATURE_BIN timeout 1800 "$s" > "$log" 2>&1
   else
-    timeout 1800 "$s" > "$log" 2>&1
+    KURASHI_SB_PREFIX=$pre timeout 1800 "$s" > "$log" 2>&1
   fi
-  echo "$? $(( $(date +%s) - t0 ))"
+  r=$?
+  if [ "$r" = 0 ]; then sb_reap "$pre" 1; else sb_reap "$pre" 0; fi
+  echo "$r $(( $(date +%s) - t0 ))"
 }
 declare -A rc=() secs=()
 running=0
 for s in "${suites[@]}"; do
   [ -x "$s" ] || [ -f "$s" ] || { echo "test-suites: no such suite: $s"; continue; }
   name=$(echo "$s" | sed 's|/|_|g; s|\.sh$||')
-  ( r=$(run_one "$s" "$OUT/$name.log"); echo "$r" > "$OUT/$name.rc" ) &
+  seq_n=$((seq_n + 1))
+  echo "r$$-$seq_n-" > "$OUT/$name.prefix"
+  ( r=$(run_one "$s" "$OUT/$name.log" "r$$-$seq_n-"); echo "$r" > "$OUT/$name.rc" ) &
   running=$((running + 1))
   if [ "$running" -ge "$JOBS" ]; then wait -n; running=$((running - 1)); fi
 done
@@ -186,7 +206,10 @@ done
 # A failure under load runs again alone: only one that repeats counts.
 for s in "${failed[@]}"; do
   name=$(echo "$s" | sed 's|/|_|g; s|\.sh$||')
-  read -r r t <<< "$(run_one "$s" "$OUT/$name.alone.log")"
+  seq_n=$((seq_n + 1))
+  read -r r t <<< "$(run_one "$s" "$OUT/$name.alone.log" "r$$-$seq_n-")"
+  # Passed alone: the sandboxes of its run under load go too.
+  [ "$r" = 0 ] && sb_reap "$(cat "$OUT/$name.prefix" 2>/dev/null || echo none-)" 1
   rc[$s]="$r (alone; ${rc[$s]} under load)"; secs[$s]="${secs[$s]}+$t"
 done
 

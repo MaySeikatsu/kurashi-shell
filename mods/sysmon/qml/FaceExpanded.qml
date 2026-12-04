@@ -1,62 +1,52 @@
 import QtQuick
+import qs.core
+import qs.kit
 import "format.js" as F
 
-// The expanded view of the trouble face (docs/ux/sysmon.md "Island face"): the trouble in words, then the
-// panel's process list, so the culprit can be ended in place. It watches the processes only while it is open.
+// The trouble face opened (W111, docs/ux/sysmon.md "The Island"): the verdict and the culprit with End and Force quit in
+// place (Hero), the reading's last minutes, and the way to the whole monitor. It reads `mod.sysmon.trouble` and, for the
+// history, the summary — both only while it is open (Ma).
 Column {
     id: view
+    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
     required property var store
     required property var theme
     required property var i18n
 
-    readonly property var s: store.docs["mod.sysmon"]
-    readonly property var trouble: s !== undefined ? s.trouble : undefined
-    readonly property var procs: store.docs["mod.sysmon.procs"]
-
-    function tr(key) {
-        return i18n.tr(key)
-    }
+    Watch { doc: "mod.sysmon.trouble" }
+    Watch { doc: "mod.sysmon" }
+    readonly property var r: Store.docs["mod.sysmon.trouble"] || ({})
+    readonly property var s: Store.docs["mod.sysmon"]
+    readonly property var t: r.trouble || null
 
     width: parent ? parent.width : 400
-    spacing: view.theme.gap
+    spacing: Theme.pad
 
-    Component.onCompleted: {
-        store.watch("mod.sysmon")
-        store.watch("mod.sysmon.procs")
-    }
-    Component.onDestruction: {
-        store.unwatch("mod.sysmon")
-        store.unwatch("mod.sysmon.procs")
-    }
-
-    Text {
-        visible: view.trouble !== undefined
+    Hero {
         width: view.width
-        text: view.trouble !== undefined
-            ? F.fill(view.tr("sysmon.face.expanded"), {kind: view.tr("sysmon.face.kind." + view.trouble.kind)})
-            : ""
-        color: view.theme.fg
-        font.pixelSize: view.theme.fsTitle
-        font.family: view.theme.fam(text, view.theme.families)
-        Accessible.role: Accessible.Heading
-        Accessible.name: text
+        verdict: view.t ? "trouble" : "fine"
+        title: view.t ? F.fill(I18n.tr("sysmon.verdict.trouble_line"), {
+            kind: I18n.tr("sysmon.face.kind." + view.t.kind), time: F.since(view.t.since, I18n.tr) }) : I18n.tr("sysmon.verdict.over")
+        detail: !view.t ? I18n.tr("sysmon.verdict.over_detail")
+            : F.fill(I18n.tr("sysmon.face.reading"), { value: view.t.kind === "temp" ? F.temp(view.t.value) : F.pct(view.t.value) })
+        trouble: view.t
     }
-
-    Text {
-        visible: view.trouble !== undefined
+    Spark {
+        visible: !!view.t && view.t.kind !== undefined && view.s !== undefined && view.s.available === true
         width: view.width
-        text: view.trouble !== undefined && view.trouble.culprit !== undefined
-            ? F.fill(view.tr("sysmon.face.culprit"), {name: view.trouble.culprit.name}) : ""
-        color: view.theme.dim
-        font.pixelSize: view.theme.fsLabel
-        font.family: view.theme.fam(text, view.theme.families)
+        height: 44
+        values: !visible ? [] : view.t.kind === "cpu" ? view.s.cpu.history : view.t.kind === "mem" ? view.s.mem.history
+            : (view.s.temp ? view.s.temp.history : [])
+        area: true
+        stroke: Theme.error
+        marks: !visible ? [] : view.t.kind === "cpu" ? [view.s.cpu.levels.activity, view.s.cpu.levels.critical]
+            : view.t.kind === "mem" && view.s.mem ? [view.s.mem.levels.activity, view.s.mem.levels.critical]
+            : view.s.temp ? [view.s.temp.levels.activity, view.s.temp.levels.critical] : []
+        description: view.t ? F.fill(I18n.tr("sysmon.panel.history"), { what: I18n.tr("sysmon.face.kind." + view.t.kind), n: 60 }) : ""
     }
-
-    ProcessList {
-        width: view.width
-        store: view.store
-        theme: view.theme
-        i18n: view.i18n
-        doc: view.procs
+    Button {
+        label: I18n.tr("sysmon.face.open")
+        icon: "monitoring"
+        onClicked: Store.act("mod.panel.open", { id: "sysmon", panel: "sysmon" })
     }
 }

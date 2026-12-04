@@ -88,6 +88,10 @@ let
     programs.kitty.enable = true;
   };
 
+  # Every first-party mod on, one left out.
+  hmAll = evalHmWith (base // { firstPartyMods = { enable = true; except = [ "easter-eggs" ]; }; }) { };
+  allMods = hmAll.config.programs.kurashi.settings.mods;
+
   cfg = hm.config;
   daemon = cfg.systemd.user.services.kurashid;
   front = cfg.systemd.user.services.kurashi-frontend;
@@ -136,6 +140,10 @@ let
     [ "niri binds: media keys work while locked" (lib.hasInfix "allow-when-locked=true {" (lineFor "XF86AudioRaiseVolume")) ]
     [ "niri binds: toggles do not repeat" (lib.hasInfix "Mod+Space repeat=false {" (lineFor "Mod+Space")) ]
     [ "niri binds: no file when disabled" (!(hmOff.config.xdg.configFile ? "niri/kurashi-binds.kdl")) ]
+    [ "first-party mods: health and anki on" (lib.elem "health" allMods.enabled && lib.elem "anki" allMods.enabled) ]
+    [ "first-party mods: loaded as well" (lib.elem "timer" allMods.loaded) ]
+    [ "first-party mods: except leaves one out" (!(lib.elem "easter-eggs" allMods.enabled)) ]
+    [ "first-party mods: the terminal's option follows" hmAll.config.programs.kurashi.terminal.enable ]
     [ "theme export: theme.export in the Nix layer" (hmExport.config.programs.kurashi.settings.theme.export == [ "foot" "kitty" "niri" ]) ]
     [ "theme export: foot includes its colour file" (lib.hasSuffix "/foot/kurashi-colors.ini" (hmExport.config.programs.foot.settings.main.include or "")) ]
     [ "theme export: kitty includes its colour file" (lib.hasInfix "include kurashi-colors.conf" hmExport.config.programs.kitty.extraConfig) ]

@@ -64,6 +64,7 @@
 "mods.error.setting_option_not_records" = "unique と item_label は records の設定だけに書けます"
 "mods.error.setting_unique_unknown_field" = "unique が一覧で宣言されていないフィールドを指しています"
 "mods.error.setting_item_label_unknown_field" = "item_label が一覧で宣言されていないフィールドを指しています"
+"mods.error.setting_editor_invalid" = "editor はモッドのアクション（<id>.<verb>）を指し、一覧には unique のフィールドが要ります"
 "mods.error.setting_field_key_invalid" = "フィールドのキーは英小文字で始まり、英小文字・数字・アンダースコアだけを使います"
 "mods.error.setting_field_key_duplicate" = "同じキーのフィールドが二つあります"
 "mods.error.setting_field_type_invalid" = "フィールドの型は string・url・enum・bool・int のいずれかです"
@@ -106,3 +107,5 @@
 "action.mod.new" = "新しいモッドを作成"
 "action.mod.rescan" = "新しいモッドを探す"
 "action.mod.open_folder" = "モッドのフォルダーを開く"
+"mods.reach.never" = "シェルはこれをオートメーションにさせません。"
+"mods.error.automate_host" = "このバージョンではホストプログラムに automate は使えません。"

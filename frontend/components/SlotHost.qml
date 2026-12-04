@@ -75,7 +75,11 @@ Item {
     readonly property var slotsDoc: Store.docs["runtime.slots"]
     readonly property var entries: {
         var list = (slotsDoc && slotsDoc[slot]) || []
-        return list.filter(function (c) { return c.ready === true && typeof c.qml === "string" && c.qml !== "" })
+        // W110: a contribution that needs setup (row 72: `reason`, its mod's document not available yet) shows too — its
+        // call to action (the weather aside's "Set place") is the point of the reason; hiding it hid the step.
+        return list.filter(function (c) {
+            return (c.ready === true || (typeof c.reason === "string" && c.reason !== "")) && typeof c.qml === "string" && c.qml !== ""
+        })
     }
     visible: entries.length > 0
     implicitWidth: body.implicitWidth

@@ -213,6 +213,8 @@ pub struct Apps {
 struct Index {
     stamp: Vec<Option<SystemTime>>,
     names: HashMap<String, String>,
+    /// By the desktop file's id (its name without `.desktop`, lower case): an app scope names its app by it (W111).
+    ids: HashMap<String, String>,
 }
 
 impl Apps {
@@ -230,21 +232,23 @@ impl Apps {
         let stamp = stamp(roots);
         let mut index = self.index.lock().expect("apps lock");
         if index.as_ref().is_none_or(|i| i.stamp != stamp) {
-            *index = Some(Index {
-                stamp,
-                names: index_of(roots, &self.lang),
-            });
+            let (names, ids) = index_of(roots, &self.lang);
+            *index = Some(Index { stamp, names, ids });
         }
     }
 
     /// The `Name` of the first desktop entry (in directory precedence order) whose program is `program`.
     pub fn name_of(&self, roots: &Roots, program: &str) -> Option<String> {
         let mut index = self.index.lock().expect("apps lock");
-        let index = index.get_or_insert_with(|| Index {
-            stamp: stamp(roots),
-            names: index_of(roots, &self.lang),
-        });
+        let index = index.get_or_insert_with(|| read_index(roots, &self.lang));
         index.names.get(program).cloned()
+    }
+
+    /// The `Name` of the desktop entry whose id is `id` (`firefox`, `org.mozilla.firefox`), any case.
+    pub fn name_of_id(&self, roots: &Roots, id: &str) -> Option<String> {
+        let mut index = self.index.lock().expect("apps lock");
+        let index = index.get_or_insert_with(|| read_index(roots, &self.lang));
+        index.ids.get(&id.to_ascii_lowercase()).cloned()
     }
 }
 
@@ -252,8 +256,20 @@ fn stamp(roots: &Roots) -> Vec<Option<SystemTime>> {
     roots.apps.iter().map(|dir| roots.modified(dir)).collect()
 }
 
-fn index_of(roots: &Roots, lang: &str) -> HashMap<String, String> {
+fn read_index(roots: &Roots, lang: &str) -> Index {
+    let (names, ids) = index_of(roots, lang);
+    Index {
+        stamp: stamp(roots),
+        names,
+        ids,
+    }
+}
+
+type Names = HashMap<String, String>;
+
+fn index_of(roots: &Roots, lang: &str) -> (Names, Names) {
     let mut out = HashMap::new();
+    let mut ids = HashMap::new();
     for dir in &roots.apps {
         for file in roots.list(dir) {
             if file.extension().and_then(|e| e.to_str()) != Some("desktop") {
@@ -263,11 +279,15 @@ fn index_of(roots: &Roots, lang: &str) -> HashMap<String, String> {
                 continue;
             };
             if let Some((program, name)) = parse_entry(&text, lang) {
+                if let Some(id) = file.file_stem().and_then(|s| s.to_str()) {
+                    ids.entry(id.to_ascii_lowercase())
+                        .or_insert_with(|| name.clone());
+                }
                 out.entry(program).or_insert(name);
             }
         }
     }
-    out
+    (out, ids)
 }
 
 /// The program and the name of a desktop entry, from its `[Desktop Entry]` section: the `Name` in the session's

@@ -262,7 +262,7 @@ pub fn ui(hub: &Arc<Hub>, actions: &mut ActionRegistry) {
             Ok(None)
         }
     });
-    // W29 (docs/ux/sidebar.md): the edge sidebars. `{side: "left"|"right", output?}`; `runtime.ui.sidebar` names the open
+    // W29 (docs/ux/sidebar.md): the edge sidebars. `{side: "left"|"right"|"top"|"bottom", output?}` (K165); `runtime.ui.sidebar` names the open
     // side and `sidebar_output` the output it is on (absent: the frontend's focused output). One at a time: opening a
     // sidebar closes the Stage's panel and the launcher, and opening those closes it. A left sidebar with no tab
     // configured (`sidebar.left = []`) is refused.
@@ -1517,6 +1517,45 @@ pub fn notifications_with_facts(
         None => Arc::default(),
     };
     let get = move || slot.lock().expect("notify lock").cmds.clone();
+    // W103: the mods' do-not-disturb holds (`quiet:`) reach the server once it is up, and on every change. A forced
+    // `notifications.dnd` holds the switch alone (K66): the holds wait while the force lasts.
+    {
+        let (get, held, mut rx) = (get.clone(), held.clone(), hub.quiet.watch());
+        if let Ok(rt) = tokio::runtime::Handle::try_current() {
+            rt.spawn(async move {
+                loop {
+                    let holds: std::collections::BTreeMap<String, kurashi_notify::Hold> =
+                        if held.load(Ordering::Relaxed) {
+                            Default::default()
+                        } else {
+                            rx.borrow_and_update()
+                                .iter()
+                                .map(|(k, h)| {
+                                    (
+                                        k.clone(),
+                                        kurashi_notify::Hold {
+                                            label: h.label.clone(),
+                                            until_ms: h.until_ms,
+                                        },
+                                    )
+                                })
+                                .collect()
+                        };
+                    match get() {
+                        Some(c) => c.set_holds(&holds),
+                        // The server is not up yet: look again shortly (it comes up once, early).
+                        None => {
+                            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                            continue;
+                        }
+                    }
+                    if rx.changed().await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    }
     notify_actions_held(actions, get, move || held.load(Ordering::Relaxed));
 }
 
@@ -1671,6 +1710,10 @@ pub fn notify_actions_held(
                 ActionError::Unavailable("notification server not running".into())
             })?;
             let on = v["on"].as_bool().unwrap_or(true);
+            // W103: off is "let notifications through": the mods' holds there are now are waived too.
+            if !on {
+                c.waive_holds();
+            }
             match v.get("until") {
                 None => c.set_dnd(on),
                 Some(until) => {
@@ -3546,6 +3589,14 @@ pub fn layout_config(val: &dyn Fn(&str) -> Value) -> kurashi_layout::OutputConfi
         },
         reserve: res(&format!("sidebar.{side}.reserve")),
         draw: draw(&format!("sidebar.{side}.draw")),
+        part: None,
+    };
+    // K183: the top and bottom sidebars — their reach and their part of the edge in % of the output.
+    let sheet = |side: &str| SidebarConfig {
+        width: num(&format!("sidebar.{side}.height"), 45),
+        part: (text(&format!("sidebar.{side}.span")) != "full")
+            .then(|| num(&format!("sidebar.{side}.length"), 66)),
+        ..sidebar(side)
     };
     // I502 (session 30): the named groups, `[[layout.groups]]` rows with their members comma-separated.
     let groups = val("layout.groups")
@@ -3590,6 +3641,8 @@ pub fn layout_config(val: &dyn Fn(&str) -> Value) -> kurashi_layout::OutputConfi
         },
         sidebar_right: sidebar("right"),
         sidebar_left: sidebar("left"),
+        sidebar_top: sheet("top"),
+        sidebar_bottom: sheet("bottom"),
         island_draw: draw("island.main.draw"),
     }
 }
@@ -3792,7 +3845,7 @@ fn layout_target_ok(l: &kurashi_layout::OutputLayout, target: &str) -> Result<bo
     Ok(match parts.as_slice() {
         ["bar", e] => l.edge(Edge::parse(e).ok_or_else(invalid)?).bar,
         ["dock"] => l.dock.on,
-        ["sidebar", "left" | "right"] => true,
+        ["sidebar", "left" | "right" | "top" | "bottom"] => true,
         ["module", e, z] => {
             let el = l.edge(Edge::parse(e).ok_or_else(invalid)?);
             let i = ZONES.iter().position(|x| x == z).ok_or_else(invalid)?;
@@ -3841,6 +3894,8 @@ pub fn layout_actions(store: &Arc<ConfigStore>, actions: &mut ActionRegistry) {
                     let side = match side {
                         "left" => "left",
                         "right" => "right",
+                        "top" => "top",
+                        "bottom" => "bottom",
                         _ => return Err(ActionError::Invalid(ARGS_INVALID.into())),
                     };
                     return open_sidebar(&hub, side, named, true);

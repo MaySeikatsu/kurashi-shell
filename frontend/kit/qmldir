@@ -12,3 +12,12 @@ ScrollEdge 1.0 ../components/ScrollEdge.qml
 LoadingText 1.0 ../components/LoadingText.qml
 PeekLines 1.0 ../components/PeekLines.qml
 QuickTile 1.0 ../components/quick/QuickTile.qml
+AppIcon 1.0 ../components/bar/AppIcon.qml
+TextField 1.0 ../components/TextField.qml
+Tabs 1.0 ../components/Tabs.qml
+Pill 1.0 ../components/Pill.qml
+Note 1.0 ../components/Note.qml
+PanelColumn 1.0 ../components/PanelColumn.qml
+Ring 1.0 ../components/Ring.qml
+Fact 1.0 ../components/Fact.qml
+ModWidget 1.0 ../components/ModWidget.qml

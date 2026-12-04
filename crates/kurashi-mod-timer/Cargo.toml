@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 chrono.workspace = true
 futures-util = "0.3"
 serde = { version = "1", features = ["derive"] }
@@ -18,6 +19,7 @@ tracing.workspace = true
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 

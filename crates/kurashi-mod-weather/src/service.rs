@@ -9,7 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
-use kurashi_mod_api::{Choice, ChoicesHandle, FaceHandle, JobCtx, Publish, Settings, SlotHandle};
+use kurashi_mod_api::{
+    Ambient, AmbientHandle, Choice, ChoicesHandle, FaceHandle, JobCtx, Publish, Settings,
+    SlotHandle,
+};
+use kurashi_mod_kit::texts::Texts;
 use serde_json::Value;
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 
@@ -46,6 +50,8 @@ pub struct Config {
     pub refresh_s: i64,
     pub rain_alerts: bool,
     pub template: String,
+    /// W103: rain soon and storms ahead show on the frame's edge (with `rain_alerts`, which runs the watch).
+    pub ambient: bool,
 }
 
 impl Config {
@@ -69,6 +75,7 @@ impl Config {
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false),
             template: text("bar_template", "{glyph} {temp}"),
+            ambient: s.flag("ambient", true),
         }
     }
 
@@ -138,6 +145,9 @@ pub struct Shared {
     slot: OnceLock<SlotHandle>,
     /// W92: the shell's `svc.location` reads the place in effect from this mod; told when the places change.
     location: OnceLock<kurashi_mod_api::LocationHandle>,
+    /// W103: the sky's claim on the frame's edge, with the strings it is told in, and the claim sent last.
+    sky: OnceLock<(AmbientHandle, Texts)>,
+    sky_last: Mutex<Option<Ambient>>,
 }
 
 #[derive(Default)]
@@ -188,6 +198,31 @@ impl Shared {
             choices: OnceLock::new(),
             slot: OnceLock::new(),
             location: OnceLock::new(),
+            sky: OnceLock::new(),
+            sky_last: Mutex::new(None),
+        }
+    }
+
+    /// W103: the handle the sky's claim goes through.
+    pub fn set_sky(&self, sky: AmbientHandle, texts: Texts) {
+        let _ = self.sky.set((sky, texts));
+    }
+
+    /// W103: the claim for this forecast (or none), sent when it changed.
+    fn apply_sky(&self, forecast: Option<&api::Forecast>, cfg: &Config, now: i64) {
+        let Some((sky, tx)) = self.sky.get() else {
+            return;
+        };
+        let want = forecast
+            .filter(|_| cfg.rain_alerts && cfg.ambient)
+            .and_then(|f| crate::sky::claim(f, now, tx, &|t| t.format("%H:%M").to_string()));
+        let mut last = self.sky_last.lock().unwrap_or_else(|e| e.into_inner());
+        if *last != want {
+            match &want {
+                Some(a) => sky.show(a.clone()),
+                None => sky.clear(),
+            }
+            *last = want;
         }
     }
 
@@ -364,6 +399,7 @@ impl Shared {
         let _gate = self.gate.lock().await;
         let outcome = self.request(place.lat, place.lon).await;
         let now = (self.clock)();
+        let sky = outcome.as_ref().ok().cloned();
         let edge = self.with(|st| match outcome {
             Ok(forecast) => {
                 let local = doc::local_at(now, forecast.utc_offset_s);
@@ -396,6 +432,9 @@ impl Shared {
             }
         });
         self.apply(edge);
+        if let Some(f) = sky {
+            self.apply_sky(Some(&f), cfg, now);
+        }
     }
 
     fn apply(&self, edge: Edge) {
@@ -413,6 +452,10 @@ impl Shared {
     /// for a place without data is announced first as its loading state: the fetch can hold for the whole
     /// timeout, and the document shown before (another place's) must not stand for this one meanwhile.
     async fn service_pass(&self, cfg: &Config, publish: &Publish) -> (Value, Option<i64>) {
+        // W103: switched off, the sky's claim goes at once (not only when it would have ended).
+        if !(cfg.rain_alerts && cfg.ambient) {
+            self.apply_sky(None, cfg, (self.clock)());
+        }
         let Some(place) = self.resolve(cfg) else {
             return self.document(None, cfg, (self.clock)());
         };
@@ -509,6 +552,9 @@ pub async fn rain_job(shared: Arc<Shared>, job: JobCtx) {
     loop {
         let cfg = Config::read(&settings);
         job.set_active(cfg.rain_alerts && shared.has_place(&cfg));
+        if !cfg.ambient {
+            shared.apply_sky(None, &cfg, (shared.clock)());
+        }
         let mut wake = None;
         if cfg.rain_alerts && !shared.subscribed.load(Ordering::SeqCst) {
             if let Some(place) = shared.resolve(&cfg) {

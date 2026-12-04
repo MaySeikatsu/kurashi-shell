@@ -1,0 +1,183 @@
+//! Starting and closing Anki, and playing a card's sound (docs/ux/anki.md "Running Anki", "Audio"). Anki is the user's
+//! app, not a part of the shell: it is started the way the launcher starts an app — a systemd user scope of its own when
+//! `systemd-run` is there, its own process group, without the daemon's `KURASHI_*` variables — so it outlives a daemon
+//! restart. The Anki started here is remembered by its PID (`systemd-run --scope` executes Anki in its own process, so
+//! the PID is Anki's) and closed by it: SIGTERM is Anki's own close (`AnkiQt.onUnixSignal`: the profile is unloaded and
+//! synced), measured with Anki 26.09; AnkiConnect's `guiExitAnki` never fires there (its `QTimer` is collected before it
+//! runs). An Anki the user opened has another PID and is never signalled. A sound is played by `mpv` from the
+//! collection's media folder, one at a time: a new one stops the last. Behind a trait for the tests. The start itself is
+//! the kit's (`kurashi_mod_kit::launch`, I630), which sysmon's monitor goes through too.
+
+use std::io;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use kurashi_mod_kit::launch;
+
+pub trait Launch: Send + Sync {
+    /// Whether `program` is a file on `PATH` that may be run.
+    fn on_path(&self, program: &str) -> bool;
+    /// Whether Anki has never run for this user: its base folder has no `prefs21.db`. Such a start asks for the
+    /// language in a dialog before it opens a profile, so a hidden one would wait for ever.
+    fn first_run(&self) -> bool;
+    /// Starts Anki, hidden (`QT_QPA_PLATFORM=offscreen`) or on a screen, and remembers it.
+    fn anki(&self, hidden: bool) -> io::Result<()>;
+    /// Whether the Anki started here still runs.
+    fn running(&self) -> bool;
+    /// The PID of the Anki started here while it runs (kept in the mod's state file across a daemon restart).
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+    /// Takes the Anki of `pid` back as the one started here (after a daemon restart), when that process still runs
+    /// and is an Anki; `false` otherwise.
+    fn adopt(&self, _pid: u32) -> bool {
+        false
+    }
+    /// Asks the Anki started here to close (SIGTERM, Anki's own close); `false` when none runs. `force`: SIGKILL, for
+    /// a hidden Anki that never answered (it is waiting on a dialog no one can see, with no collection open).
+    fn close(&self, force: bool) -> bool;
+    /// Plays `files` one after another, stopping whatever plays now; an empty list only stops.
+    fn play(&self, files: Vec<PathBuf>) -> io::Result<()>;
+}
+
+/// The Anki started here: its PID, and whether it still runs (cleared by its reaper thread).
+struct Started {
+    pid: u32,
+    alive: Arc<AtomicBool>,
+    /// Taken back after a daemon restart (not this daemon's child).
+    adopted: bool,
+}
+
+/// Whether `pid` runs Anki (its command line names Anki's program: `.anki-wrapped`, `anki`), so a PID the system gave
+/// to another process since is never signalled.
+fn is_anki(pid: u32) -> bool {
+    std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| {
+        c.split(|b| *b == 0).take(3).any(|arg| {
+            String::from_utf8_lossy(arg)
+                .rsplit('/')
+                .next()
+                .is_some_and(|n| n.contains("anki"))
+        })
+    })
+}
+
+/// The real one.
+#[derive(Default)]
+pub struct System {
+    player: Mutex<Option<tokio::process::Child>>,
+    anki: Mutex<Option<Started>>,
+}
+
+pub const ANKI: &str = "anki";
+pub const PLAYER: &str = "mpv";
+
+/// Anki's base folder as Anki finds it (aqt/profiles.py `_default_base`): `$ANKI_BASE`, else
+/// `$XDG_DATA_HOME/Anki2`, else `~/.local/share/Anki2`.
+pub fn base_folder() -> Option<PathBuf> {
+    let var = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    var("ANKI_BASE")
+        .or_else(|| var("XDG_DATA_HOME").map(|d| d.join("Anki2")))
+        .or_else(|| var("HOME").map(|h| h.join(".local/share/Anki2")))
+}
+
+impl Launch for System {
+    fn on_path(&self, program: &str) -> bool {
+        launch::on_path(program)
+    }
+
+    fn first_run(&self) -> bool {
+        base_folder()
+            .is_some_and(|b| !b.join("prefs21.db").exists() && !b.join("prefs.db").exists())
+    }
+
+    fn anki(&self, hidden: bool) -> io::Result<()> {
+        let app = launch::App {
+            unit: Some(format!("app-kurashi-anki-{}", std::process::id())),
+            env: if hidden {
+                vec![("QT_QPA_PLATFORM".into(), "offscreen".into())]
+            } else {
+                Vec::new()
+            },
+        };
+        let alive = Arc::new(AtomicBool::new(true));
+        let gone = alive.clone();
+        let pid = launch::spawn_app(ANKI, &[], &app, move || gone.store(false, Ordering::SeqCst))?;
+        *self.anki.lock().unwrap() = Some(Started {
+            pid,
+            alive,
+            adopted: false,
+        });
+        Ok(())
+    }
+
+    fn running(&self) -> bool {
+        self.anki.lock().unwrap().as_ref().is_some_and(|s| {
+            // An adopted Anki is not our child: no reaper clears it, so its process is looked at.
+            if s.adopted && !is_anki(s.pid) {
+                s.alive.store(false, Ordering::SeqCst);
+            }
+            s.alive.load(Ordering::SeqCst)
+        })
+    }
+
+    fn pid(&self) -> Option<u32> {
+        self.running()
+            .then(|| self.anki.lock().unwrap().as_ref().map(|s| s.pid))
+            .flatten()
+    }
+
+    fn adopt(&self, pid: u32) -> bool {
+        if self.running() || !is_anki(pid) {
+            return false;
+        }
+        *self.anki.lock().unwrap() = Some(Started {
+            pid,
+            alive: Arc::new(AtomicBool::new(true)),
+            adopted: true,
+        });
+        true
+    }
+
+    fn close(&self, force: bool) -> bool {
+        use rustix::process::{Pid, Signal, kill_process, kill_process_group};
+        let slot = self.anki.lock().unwrap();
+        let Some(s) = slot.as_ref().filter(|s| s.alive.load(Ordering::SeqCst)) else {
+            return false;
+        };
+        let Some(pid) = i32::try_from(s.pid).ok().and_then(Pid::from_raw) else {
+            return false;
+        };
+        if force {
+            // Its whole process group (it leads one): Anki's own idle mpv goes with it instead of staying behind.
+            kill_process_group(pid, Signal::KILL).is_ok()
+        } else {
+            kill_process(pid, Signal::TERM).is_ok()
+        }
+    }
+
+    fn play(&self, files: Vec<PathBuf>) -> io::Result<()> {
+        let mut slot = self.player.lock().unwrap();
+        if let Some(mut old) = slot.take() {
+            let _ = old.start_kill();
+        }
+        if files.is_empty() {
+            return Ok(());
+        }
+        let child = tokio::process::Command::new(PLAYER)
+            .args(["--no-video", "--really-quiet", "--no-config", "--"])
+            .args(files)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()?;
+        *slot = Some(child);
+        Ok(())
+    }
+}

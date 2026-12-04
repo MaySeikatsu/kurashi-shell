@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# The suite's microphone (never the real one): plays the WAV named by $VOICE_TEST_WAV as raw 16 kHz mono s16 on stdout,
+# in real time, then silence until it is killed — as pw-record would while the user stops talking. Each start and end
+# is logged to $VOICE_TEST_LOG, so the suite can tell when the "microphone" was open.
+import os, signal, sys, time
+
+log = os.environ.get("VOICE_TEST_LOG", "/dev/null")
+
+
+def note(word):
+    with open(log, "a") as f:
+        f.write(f"pw-record: {word} {os.getpid()}\n")
+
+
+def stop(*_):
+    note("closed")
+    sys.exit(0)
+
+
+signal.signal(signal.SIGTERM, stop)
+note("opened")
+pcm = b""
+path = os.environ.get("VOICE_TEST_WAV", "")
+if path and os.path.isfile(path):
+    data = open(path, "rb").read()
+    at = data.find(b"data")
+    pcm = data[at + 8:] if at >= 0 else b""
+block = 16000 * 2 // 15
+out = sys.stdout.buffer
+try:
+    for i in range(0, len(pcm), block):
+        out.write(pcm[i:i + block])
+        out.flush()
+        time.sleep(1 / 15)
+    while True:
+        out.write(b"\0" * block)
+        out.flush()
+        time.sleep(1 / 15)
+except BrokenPipeError:
+    note("closed")

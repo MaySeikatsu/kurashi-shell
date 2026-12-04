@@ -110,6 +110,7 @@ fn incremental_events_emit_only_real_changes() {
                     Event::Windows(_) => "windows",
                     Event::Overview(_) => "overview",
                     Event::Keyboard(_) => "keyboard",
+                    Event::Sharing(_) => "sharing",
                     Event::Resync => "resync",
                 })
                 .collect()
@@ -366,4 +367,44 @@ async fn dropped_connection_yields_resync_then_full_state() {
 
     server.abort();
     let _ = std::fs::remove_file(&path);
+}
+
+/// K169: a screencast starting and stopping is one `Sharing` event each; a paused cast does not count as sharing.
+#[test]
+fn casts_say_whether_the_screen_is_shared() {
+    let mut st = replayed_head();
+    assert_eq!(st.state().sharing, Some(false));
+    let cast = |id: u64, active: bool| niri_ipc::Cast {
+        stream_id: id,
+        session_id: 1,
+        kind: niri_ipc::CastKind::PipeWire,
+        target: niri_ipc::CastTarget::Output {
+            name: "DP-1".into(),
+        },
+        is_dynamic_target: false,
+        is_active: active,
+        pid: None,
+        pw_node_id: Some(40),
+    };
+    let ev = st.apply(niri_ipc::Event::CastStartedOrChanged {
+        cast: cast(7, true),
+    });
+    assert_eq!(ev, [Event::Sharing(Some(true))]);
+    let ev = st.apply(niri_ipc::Event::CastStartedOrChanged {
+        cast: cast(7, false),
+    });
+    assert_eq!(ev, [Event::Sharing(Some(false))], "paused");
+    st.apply(niri_ipc::Event::CastsChanged {
+        casts: vec![cast(7, true), cast(8, true)],
+    });
+    assert_eq!(st.state().sharing, Some(true));
+    assert!(
+        st.apply(niri_ipc::Event::CastStopped { stream_id: 7 })
+            .is_empty(),
+        "still one"
+    );
+    assert_eq!(
+        st.apply(niri_ipc::Event::CastStopped { stream_id: 8 }),
+        [Event::Sharing(Some(false))]
+    );
 }

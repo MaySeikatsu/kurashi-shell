@@ -13,6 +13,7 @@ tokio.workspace = true
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip", "platform-verifier"] }
 
 [dev-dependencies]
+kurashi-testkit = { path = "../kurashi-testkit", features = ["mods"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["test-util"] }
 # The fake MPRIS player of mods/lyrics/test-lyrics.sh (examples/fake_mpris.rs).

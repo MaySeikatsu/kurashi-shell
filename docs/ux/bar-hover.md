@@ -25,6 +25,12 @@ click only (a sidebar is not closed by `ui.close`; I465).
 ## Behaviour
 - Intent 220 ms on the module, then it opens. It stays while the pointer is on the module or on what opened; it closes
   380 ms after the pointer has left both (the grace lets the pointer cross the join). Timings judged by the user live.
+  Session 38 (the user: a card that opens "somewhere else … it's almost impossible to hover over it in time before it
+  closes"): a card that does not hang under its module — at the bar's centre (`bar.popups`, `bar.popups_other`), a large
+  card — waits 1.5 s (`Peeks.hoverReachMs`) for the pointer to reach it after it left the module; once the pointer has
+  been on it (or on a mod's overlay over it), leaving closes it after the usual grace. A click elsewhere, Esc or another
+  module's hover still close it at once. Chosen over "open until a click elsewhere": a card a pointer resting on the bar
+  opened by accident still goes by itself.
 - Another module's hover replaces what a hover opened. What a **click** opened is never closed or replaced by a hover.
 - A press in the card or menu, or typing in the launcher, makes it the user's: it then stays until closed as usual.
 - Esc and a click elsewhere close it as before. Under a polkit dialog nothing opens (the daemon refuses).

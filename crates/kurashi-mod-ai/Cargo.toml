@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 kurashi-mod-api = { path = "../kurashi-mod-api" }
+kurashi-mod-kit = { path = "../kurashi-mod-kit" }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["process", "fs"] }

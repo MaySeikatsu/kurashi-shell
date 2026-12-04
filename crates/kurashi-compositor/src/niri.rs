@@ -39,6 +39,8 @@ pub struct NiriState {
     windows: HashMap<u64, niri_ipc::Window>,
     outputs: HashMap<String, niri_ipc::Output>,
     overview: bool,
+    /// Screencasts by stream id, and whether each streams frames now (K169).
+    casts: HashMap<u64, bool>,
     keyboard: Option<niri_ipc::KeyboardLayouts>,
     got_workspaces: bool,
     got_windows: bool,
@@ -128,6 +130,20 @@ impl NiriState {
                 }
             }
             N::OverviewOpenedOrClosed { is_open } => self.overview = is_open,
+            // K169: whether the screen is being shared (a portal's PipeWire cast or a recorder's screencopy). Rare
+            // events, so following them keeps an idle shell silent.
+            N::CastsChanged { casts } => {
+                self.casts = casts
+                    .into_iter()
+                    .map(|c| (c.stream_id, c.is_active))
+                    .collect();
+            }
+            N::CastStartedOrChanged { cast } => {
+                self.casts.insert(cast.stream_id, cast.is_active);
+            }
+            N::CastStopped { stream_id } => {
+                self.casts.remove(&stream_id);
+            }
             // K47 `svc.keyboard`: the configured layouts, then each switch.
             N::KeyboardLayoutsChanged { keyboard_layouts } => {
                 self.keyboard = Some(keyboard_layouts)
@@ -137,7 +153,7 @@ impl NiriState {
                     k.current_idx = idx;
                 }
             }
-            // Layouts, timestamps, casts, config, screenshots: not in our state, and
+            // Layouts, timestamps, config, screenshots: not in our state, and
             // ignoring them is what keeps an idle shell silent.
             _ => return Vec::new(),
         }
@@ -217,6 +233,7 @@ impl NiriState {
             workspaces,
             windows,
             overview_open: self.overview,
+            sharing: Some(self.casts.values().any(|active| *active)),
             keyboard: self.keyboard.as_ref().map(|k| crate::KeyboardLayouts {
                 names: k.names.clone(),
                 current: usize::from(k.current_idx),

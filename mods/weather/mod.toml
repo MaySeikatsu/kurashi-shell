@@ -1,7 +1,7 @@
 id = "weather"
 name = "Weather"
 description = "mods.weather.description"
-version = "0.1.0"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Bar widget, panel, rain-soon face (Island), clock aside and clock day marks (K28 slots), saved-place choices,
@@ -20,6 +20,8 @@ provides = [
     "slot:clock.expanded.daymark",
     "location:weather",
     "desk:weather",
+    # W103 (docs/ux/time-and-weather.md): rain soon and storms ahead on the frame's edge.
+    "ambient:sky",
 ]
 capabilities = ["network", "fs:scoped"]
 cost = "low"
@@ -55,6 +57,21 @@ type = "bool"
 default = false
 label = "mods.weather.rain_alerts"
 help = "mods.weather.rain_alerts.help"
+
+[[setting]]
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.weather.ambient"
+help = "mods.weather.ambient.help"
+
+# W110 (docs/MODS.md "Day marks"): the forecast's icons in the clock's month — off by default, the month shows events.
+[[setting]]
+key = "daymarks"
+type = "bool"
+default = false
+label = "mods.weather.daymarks"
+help = "mods.weather.daymarks.help"
 
 [[setting]]
 key = "bar_template"

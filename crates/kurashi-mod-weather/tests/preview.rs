@@ -87,7 +87,7 @@ async fn a_candidate_gets_its_forecast_for_its_coordinates_in_the_units_of_the_s
         settings(&[("units", json!("metric"))]),
     );
     let reply = call(
-        &on.action("weather.place.preview"),
+        &on.handler("weather.place.preview"),
         at(CHICAGO.0, CHICAGO.1),
     )
     .await
@@ -115,7 +115,7 @@ async fn the_units_setting_converts_the_preview() {
         &mod_with("preview-imperial", &http, &time),
         settings(&[("units", json!("imperial"))]),
     );
-    let reply = call(&on.action("weather.place.preview"), at(35.6895, 139.69171))
+    let reply = call(&on.handler("weather.place.preview"), at(35.6895, 139.69171))
         .await
         .expect("answered")
         .expect("with data");
@@ -129,7 +129,7 @@ async fn a_preview_is_kept_ten_minutes_per_point_and_then_asked_again() {
     let http = Fake::answering(Ok(FORECAST.to_owned()));
     let time = Time::at(TOKYO_1400);
     let on = enable(&mod_with("preview-cache", &http, &time), settings(&[]));
-    let preview = on.action("weather.place.preview");
+    let preview = on.handler("weather.place.preview");
 
     call(&preview, at(CHICAGO.0, CHICAGO.1))
         .await
@@ -171,7 +171,7 @@ async fn a_preview_offline_is_refused_with_its_reason_and_the_refusal_is_not_kep
     let http = Fake::answering(Err(HttpError::Offline("no route".into())));
     let time = Time::at(TOKYO_1400);
     let on = enable(&mod_with("preview-offline", &http, &time), settings(&[]));
-    let preview = on.action("weather.place.preview");
+    let preview = on.handler("weather.place.preview");
 
     let refused = call(&preview, at(CHICAGO.0, CHICAGO.1))
         .await
@@ -201,7 +201,7 @@ async fn a_rate_limit_and_a_server_error_are_named_as_such() {
         let time = Time::at(TOKYO_1400);
         let on = enable(&mod_with(name, &http, &time), settings(&[]));
         let refused = call(
-            &on.action("weather.place.preview"),
+            &on.handler("weather.place.preview"),
             at(CHICAGO.0, CHICAGO.1),
         )
         .await
@@ -218,7 +218,7 @@ async fn a_point_off_the_earth_or_without_coordinates_is_refused_before_any_requ
     let http = Fake::answering(Ok(FORECAST.to_owned()));
     let time = Time::at(TOKYO_1400);
     let on = enable(&mod_with("preview-bad", &http, &time), settings(&[]));
-    let preview = on.action("weather.place.preview");
+    let preview = on.handler("weather.place.preview");
     for args in [at(91.0, 0.0), at(0.0, 181.0), json!({"lat": 1.0})] {
         let refused = call(&preview, args.clone()).await.expect_err("refused");
         assert!(
@@ -235,7 +235,7 @@ async fn an_unreadable_forecast_is_an_internal_error_with_its_key() {
     let time = Time::at(TOKYO_1400);
     let on = enable(&mod_with("preview-garbage", &http, &time), settings(&[]));
     let refused = call(
-        &on.action("weather.place.preview"),
+        &on.handler("weather.place.preview"),
         at(CHICAGO.0, CHICAGO.1),
     )
     .await

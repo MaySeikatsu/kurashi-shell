@@ -3,6 +3,8 @@
 
 pub mod actions;
 pub mod alloc;
+pub mod ambient;
+pub mod automatic;
 pub mod bindings;
 pub mod browsers;
 pub mod cache;
@@ -21,13 +23,16 @@ pub mod intents;
 pub mod island;
 pub mod keys;
 pub mod launcher_mods;
+pub mod lightweight;
 pub mod location;
 pub mod lock;
+pub mod mod_widgets;
 pub mod native;
 pub mod os_scheme;
 pub mod osd;
 pub mod palettes_user;
 pub mod previews;
+pub mod profile_extras;
 pub mod server;
 pub mod services;
 pub mod sound;

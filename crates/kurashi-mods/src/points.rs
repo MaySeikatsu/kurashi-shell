@@ -70,7 +70,7 @@ pub const POINTS: &[Point] = &[
         "panel",
         Variant,
         "panel:<name>",
-        "The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`",
+        "The expanded view: a Stage card, a sidebar section, a web dock view (`qml/Panel.qml`); `fillHeight`, `placement`, `cardPlacement`, `cardLarge`, `focusTarget` (K171)",
         true,
     ),
     point(
@@ -127,6 +127,27 @@ pub const POINTS: &[Point] = &[
         Feed,
         "location:<name>",
         "A place the mod knows (`ModCtx::location`): the shell's `svc.location` carries it while no place is set by hand — the night light's sun schedule and the light's daytime read it",
+        false,
+    ),
+    point(
+        "profile",
+        Feed,
+        "profile:<name>",
+        "State of the mod's own that a saved profile carries beside its settings (`ModCtx::profile`, K167): captured at `profile.save`, handed back at the load — the wallpaper's pictures",
+        false,
+    ),
+    point(
+        "ambient",
+        Feed,
+        "ambient:<name>",
+        "What the shell's frame and bars show of the mod (`ModCtx::ambient`, W103): a span that fills the frame's edge or the bar, a value, a mark or a short alert; `svc.ambient` shows one claim at a time — alert, then session, then schedule, then sky, then the newest — and the clock card names it",
+        false,
+    ),
+    point(
+        "quiet",
+        Feed,
+        "quiet:<name>",
+        "A do-not-disturb hold (`ModCtx::quiet`, W103): notifications wait while it lasts; `svc.notifications` names it in `held_by`, and the Focus tile and page say who holds it",
         false,
     ),
     point(
