@@ -17,6 +17,37 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-12-04 — session 38, part 4 (machine A): seamless joins, 0.6.0–0.8.0 merged to `main`
+**State.** `main` = 5c262883 (PRs #65, #66, #67 merged by the user; tags `v0.6.0` c69aebc9, `v0.7.0` afd3bb02, `v0.8.0`
+5c262883). `gate: passed on 09d58501 at 2026-12-02T14:22Z: check, suites (merge set; 1 known failing as on main: B92),
+hm-eval, nix build`; the head dbd10ff9 (QML and docs only) ran the 12 suites it touches, all 0 — no full gate on it.
+Clones rs 745 / qml 1086 / sh 1536. No sandboxes or worktrees left; 131G free on `/`. Old local branches (`feat/s37*`,
+`feat/s38`, older `feat/*`, `perf/*`, `proto/*`) are still there — ask the user before deleting.
+**Done.**
+- The joins as smooth as the frame's own curves: a centred part of the top/bottom edge turns into the frame's band with
+  fillets; each opening carries its fillets (`SidebarGeom.set(…, {cFrom, cTo, rFrom, rTo})`); the frame (FramePieces)
+  and the bar draw a joined fillet's tail on its own circle (`framegeom.js` `tail()`), clipped to the rule's side
+  (`components/bar/TailArc.qml`), and their rule stops where the fillet starts. Checked at 16× on nested niri with the
+  user's profile (bar bottom, top edge frame only, outline on, frame 10, join radius 23).
+- A sliding sidebar's blur follows its slide (`blurSX0/1` in Sidebar.qml).
+- The git identity: sops-nix had failed at boot on a full disk, so git had none; the identity comes only from the user's
+  sops include (`~/.config/sops-nix/secrets/rendered/git-personal.inc`). Never set one in a commit — on "unable to
+  auto-detect email", check `systemctl --user status sops-nix` and tell the user.
+**Next steps (in order).**
+1. The user's live check of 0.8.0 (K183, the joins, the hover reach); findings into INBOX/BACKLOG.
+2. **I694, the user's choice first**: under a motion form (the user's profile: `splat`) a surface is drawn solid and
+   unblurred until it lands, then blends over 220 ms; the rule is cut on landing. Options: blur a backdrop inside the
+   shell during the form (matches over the desktop, not over windows), or fade the rule cut with the form's progress.
+3. I692 (a pinned top sheet beside a pinned side column), I693 (cards over a pinned top sheet), B166 (ZoneRow `owner`
+   of null), B165 (handwriting suite flake).
+4. Part 2's backlog: I683, I685–I688, the rest of I680, B145, I634, I689, B164, I690, I691.
+5. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
+**Open decisions for the user.** I694 (above); I640, I568, I611 (unchanged).
+**Risks.** The disk: another project's builds (`~/Projects/gamedev/siedler4-decomp/remake`) fill `/` fast; check free
+space before `just gate` or `just suites`.
+
+---
+
 ## 2026-12-02 — session 38, part 3 (machine A): the top and bottom sidebars are the side sidebar turned (K183)
 **State.** `feat/s38` (0.8.0, PR #67 stacked on `feat/s37c`): `gate: passed on 73e649ea at 2026-12-02T12:40Z: check, no
 suites, hm-eval, nix build` plus the suites this change touches, all 0 (sidebar-sheet, sidebars, sidebar-panel, frame,
