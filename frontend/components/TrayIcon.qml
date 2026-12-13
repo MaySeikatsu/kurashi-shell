@@ -73,7 +73,7 @@ Item {
         source: ti.idx < ti.cands.length ? ti.cands[ti.idx] : ""
         onStatusChanged: if (status === Image.Error) ti.idx++
         // Session 26: the app icons' tint (`theme.colors.app_icons`).
-        layer.enabled: Theme.iconTint !== "original" && status === Image.Ready
+        layer.enabled: Theme.iconTint !== "original"
         layer.effect: IconTint { mode: Theme.iconTint }
     }
 

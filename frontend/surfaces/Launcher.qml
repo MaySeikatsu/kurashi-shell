@@ -1174,7 +1174,7 @@ PanelWindow {
                                 asynchronous: true
                                 visible: ico.src !== "" && status === Image.Ready
                                 // The app icons' tint (`theme.colors.app_icons`, K110).
-                                layer.enabled: Theme.iconTint !== "original" && visible
+                                layer.enabled: Theme.iconTint !== "original"
                                 layer.effect: IconTint { mode: Theme.iconTint }
                             }
                             // The app's picture: its relief on its own pixels, masked by its alpha (row 285), so a transparent row's
@@ -1408,7 +1408,7 @@ PanelWindow {
                             asynchronous: true
                             visible: status === Image.Ready
                             // The app icons' tint (`theme.colors.app_icons`, K110).
-                            layer.enabled: Theme.iconTint !== "original" && visible
+                            layer.enabled: Theme.iconTint !== "original"
                             layer.effect: IconTint { mode: Theme.iconTint }
                         }
                         Rectangle {

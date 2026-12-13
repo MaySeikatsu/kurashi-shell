@@ -7,6 +7,10 @@ import "../core"
 // (`sectors`) as four quarters, the PS2 look's sweep, on an app icon each part by its hue, so its drawing stays.
 // The stops: `colors` when given (the console's four), else the accent, secondary and tertiary and the text's colour, as
 // the palette has them (its most used colours), ordered dark to light for "tones" and for the greys of "palette".
+// B167 (session 39): the Image's `layer.enabled` follows the tint setting only — never its `status` or `visible`. A scale
+// change (a window onto an output of another scale) reloads every Image while Qt walks the window's items; a layer
+// switched off then deletes its two helper items, the Image's next siblings, at once, and the walk ran into them: the
+// shell crashed on a workspace switch. A hidden Image's layer draws nothing anyway.
 ShaderEffect {
     id: tint
     property string mode: "ink"

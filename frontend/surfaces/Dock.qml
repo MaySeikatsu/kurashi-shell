@@ -898,7 +898,7 @@ Scope {
                                             asynchronous: true
                                             visible: cell.src !== "" && status === Image.Ready
                                             // Session 26: the app icons' tint (`theme.colors.app_icons`).
-                                            layer.enabled: Theme.iconTint !== "original" && visible
+                                            layer.enabled: Theme.iconTint !== "original"
                                             layer.effect: IconTint { mode: Theme.iconTint }
                                             scale: hover.hovered && Theme.springOn ? 1.15 : 1
                                             Behavior on scale {

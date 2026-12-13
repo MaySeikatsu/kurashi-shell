@@ -8,6 +8,14 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-13
+
+### Fixed
+- **The shell no longer crashes on a workspace switch or an update with tinted app icons on two outputs of different
+  scale (B167).** A window moved to an output of another scale reloads its pictures while Qt walks its items; a tinted
+  icon switched its tint layer off while loading, which deleted two items the walk was about to visit. The tint layer of
+  the dock, launcher, bar, tray and notification icons (and the lock screen's avatar) now follows the tint setting only.
+
 ## [0.8.0] — 2026-11-30
 
 ### Changed

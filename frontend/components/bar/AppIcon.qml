@@ -26,7 +26,7 @@ Item {
         asynchronous: true
         visible: ai.src !== "" && status === Image.Ready
         // Session 26: the app icons' tint (`theme.colors.app_icons`).
-        layer.enabled: Theme.iconTint !== "original" && visible
+        layer.enabled: Theme.iconTint !== "original"
         layer.effect: IconTint { mode: Theme.iconTint }
     }
     Text {
