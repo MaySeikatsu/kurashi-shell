@@ -20,9 +20,7 @@ Row {
     property real barW: 3
     readonly property bool watching: running && moving && visible && Theme.springOn
     Watch { doc: "svc.audio.spectrum"; active: lb.watching }
-    // W75 (B118): `Store.current`, so the document can be one of the Store's quiet ones (a patch 30 times a second that
-    // re-evaluated every binding on `Store.docs` in the shell); it reads `docs` until it is.
-    readonly property var spec: watching ? (Store.current("svc.audio.spectrum") || ({})) : ({})
+    readonly property var spec: watching ? (Store.docs["svc.audio.spectrum"] || ({})) : ({})
     readonly property var levelsIn: spec.available === true && Array.isArray(spec.bars) ? spec.bars : []
     // The bars take every other of cava's frames: 15 a second (each one is a whole frame of the window they are in, and of
     // the compositor's blur under it), smooth enough for a meter a few pixels tall. The first frame, the last (empty) and

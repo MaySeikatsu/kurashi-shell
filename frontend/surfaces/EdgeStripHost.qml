@@ -34,6 +34,8 @@ Scope {
                 WlrLayershell.namespace: "kurashi-edge"
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 mask: Region { item: zone }
+                updatesEnabled: still.draws
+                StillWindow { id: still }
                 Item {
                     id: zone
                     x: st.edge === "right" ? parent.width - 2 : 0

@@ -33,6 +33,8 @@ Scope {
         WlrLayershell.namespace: "kurashi-corners"
         color: "transparent"
         mask: Region {}
+        updatesEnabled: still.draws
+        StillWindow { id: still; shows: sc.radius + " " + Theme.squircle }
         Shape {
             anchors.fill: parent
             rotation: corner.turn

@@ -21,16 +21,16 @@ Singleton {
     // retrying cannot succeed and the reconnect loop stops.
     property string refused: ""
 
-    // Reactive document map: Store.docs["svc.media"]. Reassigned (shallow copy) on every change so
-    // bindings re-evaluate; a doc that is not watched, or that the daemon does not serve, is absent.
-    property var docs: ({})
-    // A document that changes while nothing shows it, kept out of `docs`: reassigning `docs` re-evaluates every binding on it,
-    // and the shell's surfaces each draw a frame. `svc.previews` patches after every focus change (K92), for a peek nobody may open.
-    // (W75, B118: the spectrum's 30 patches a second re-evaluated every binding on `docs`; its one reader, LevelBars,
-    // reads it through `current`)
-    readonly property var quietDocs: ({ "svc.previews": true, "svc.audio.spectrum": true })
-    property var quiet: ({})
-    function current(doc) { return quietDocs[doc] ? quiet[doc] : docs[doc] }
+    // Reactive document map: Store.docs["svc.media"]; a doc that is not watched, or that the daemon does not serve, is
+    // absent. Each document is a cell of its own behind the map, so a change re-evaluates the bindings that read *that*
+    // document and no other (I417: the map used to be one value, reassigned on every change, so the clock's minute, a focus
+    // change or the spectrum's 30 patches a second re-evaluated every binding on any document).
+    // `docChanged` is for the code that waits for a change without a binding.
+    signal docChanged(string doc)
+    readonly property var cells: ({})
+    Component { id: cellType; QtObject { property var value } }
+    function cellOf(doc) { return cells[doc] || (cells[doc] = cellType.createObject(root)) }
+    property var docs: new Proxy({}, { get: (t, doc) => typeof doc === "string" ? root.cellOf(doc).value : undefined })
 
     // Socket is up and welcomed.
     property bool connected: false
@@ -66,17 +66,10 @@ Singleton {
         Qt.callLater(function () { if (!wanted[doc]) setDoc(doc, undefined) })
     }
     function setDoc(doc, v) {
-        if (quietDocs[doc]) {
-            var q = Object.assign({}, quiet)
-            if (v === undefined) delete q[doc]
-            else q[doc] = v
-            quiet = q
-            return
-        }
-        var d = Object.assign({}, docs)
-        if (v === undefined) delete d[doc]
-        else d[doc] = v
-        docs = d
+        var cell = cellOf(doc)
+        if (v === undefined && cell.value === undefined) return
+        cell.value = v
+        docChanged(doc)
     }
 
     // Actions: cb(done, err). `done` is the daemon's reply (done.data may carry a result), `err`
@@ -153,7 +146,7 @@ Singleton {
             link.settled()
             // Revisions restart per daemon instance; after any reconnect every doc is re-subscribed
             // anyway, so a changed instance only matters for dropping what the new one may not serve.
-            if (instance !== "" && m.instance !== instance) docs = ({})
+            if (instance !== "" && m.instance !== instance) for (var had in cells) setDoc(had, undefined)
             instance = m.instance || ""
             revs = ({})
             absent = ({})
@@ -166,13 +159,13 @@ Singleton {
             live = true
             if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "patch") {
-            if (!wanted[m.doc] || current(m.doc) === undefined) return
+            if (!wanted[m.doc] || docs[m.doc] === undefined) return
             if (revs[m.doc] === undefined || m.rev !== revs[m.doc] + 1) {
                 if (revs[m.doc] === undefined || m.rev > revs[m.doc]) send({ t: "resync", doc: m.doc })
                 return
             }
             revs[m.doc] = m.rev
-            setDoc(m.doc, merge(current(m.doc), m.ops))
+            setDoc(m.doc, merge(docs[m.doc], m.ops))
             if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "applied" || m.t === "rejected") {
             var ap = pending[m.id]
@@ -193,7 +186,7 @@ Singleton {
                 var doc = m.id.substring(2)
                 delete revs[doc]
                 if (wanted[doc]) absent[doc] = true
-                if (current(doc) !== undefined) setDoc(doc, undefined)
+                setDoc(doc, undefined)
                 live = true
             } else if (m.id) {
                 fail(m.id, { kind: m.kind, msg: m.msg })

@@ -1000,7 +1000,7 @@ Scope {
     property Connections zoneDocs: Connections {
         target: Store
         enabled: bar.zoneLog
-        function onDocsChanged() { bar.requestZones() }
+        function onDocChanged() { bar.requestZones() }
     }
     property Connections zoneOpenings: Connections {
         target: SidebarGeom
@@ -1306,7 +1306,7 @@ Scope {
             Connections {
                 target: Store
                 enabled: vl.geometryLog
-                function onDocsChanged() { vl.requestGeometry() }
+                function onDocChanged() { vl.requestGeometry() }
             }
             // A box in the bar's body: a rotated item (the slider) is measured by its four corners, as it is drawn.
             function boxOf(it) {
