@@ -307,7 +307,7 @@ Item {
 
     // ---- the shape's geometry, in a top bar's frame (the box is mirrored for a bottom bar), as the Stage's head mode.
     function lerp(a, b, t) { return a + (b - a) * t }
-    function clamp01(v) { return Math.max(0, Math.min(1, v)) }
+    function clamp01(v) { return v > 0 ? Math.min(1, v) : 0 }
     // How far the shape has grown out of the pill, 0..1 (the foot against the card's): corners, tint and ring follow it.
     // (a shape form: its own `grow`, and `tint` for fill, corners and ring)
     // (a sheet form: the card at rest, both ways — W59.9a, see `sheetOn`)

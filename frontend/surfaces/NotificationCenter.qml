@@ -103,7 +103,8 @@ PanelWindow {
     implicitHeight: morphing ? morph.height : padT + lead + card.height + Theme.shadowDy + padB
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // (K171: a bind or a click opened it — Esc and Tab are the centre's at once, as in every card)
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "kurashi-notifications"
     color: "transparent"
     mask: shown ? cardRegion : emptyRegion
@@ -274,6 +275,7 @@ PanelWindow {
             ListView {
                 id: list
                 KineticWheel { view: list }
+                FocusFollow { view: list }
                 visible: win.items.length > 0
                 x: Theme.pad
                 y: head.y + head.height + Theme.pad
