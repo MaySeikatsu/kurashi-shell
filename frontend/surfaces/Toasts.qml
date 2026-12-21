@@ -326,9 +326,14 @@ Scope {
                 property bool waiting: bud || form || enter < 1
                 property bool detached: !bud
                 property bool freed: !bud
-                // Test only (KURASHI_MORPH_DEBUG=1): once it stands free, the card's top from the bar's screen edge and its height.
-                onFreedChanged: if (freed && Quickshell.env("KURASHI_MORPH_DEBUG") === "1")
-                    console.log("toast-card " + nid + " " + Math.round(ly) + " " + Math.round(cardH))
+                // Test only (KURASHI_MORPH_DEBUG=1): once it stands free, the card's top from the bar's screen edge and its
+                // height — again when the height changes (a card that never dripped is free before its words are laid out).
+                function logPlace() {
+                    if (freed && Quickshell.env("KURASHI_MORPH_DEBUG") === "1")
+                        console.log("toast-card " + nid + " " + Math.round(ly) + " " + Math.round(cardH))
+                }
+                onFreedChanged: logPlace()
+                onCardHChanged: logPlace()
                 // After the snap (W36): the card's top and width on the island's springs (see the header). They run only
                 // from the snap until the card stands at rest (Ma).
                 MorphSprings {

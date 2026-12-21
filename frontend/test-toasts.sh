@@ -87,11 +87,13 @@ start_all() { # start_all <look> [config line ...]
   K ping >/dev/null 2>&1 || fail "kurashid did not come up (see $R/kurashid.log)"
   swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
   : > "$R/qs.case.log"
+  local before; before=$(screen_hash)
   # QS_ENV: extra environment for the frontend only (the idle phase: WAYLAND_DEBUG=client).
   env -u KURASHI_SOCKET ${QS_ENV:-} qs -p "${FRONTEND_DIR:-$ROOT/frontend}" >> "$R/qs.case.log" 2>&1 &
   SHPID=$!
-  for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/kurashid.log" && break; sleep 0.1; done
-  sleep "${SHELL_WAIT:-4}"
+  # (kurashid.log runs through all cases, so its "hello" was an earlier shell's: this shell's own log says when it stands)
+  wait_frontend "$R/qs.case.log" 0 15 0.6 "$before" || fail "the frontend did not load (see $R/qs.case.log)"
+  sleep "${SHELL_WAIT:-1}"
   # The notification server is the daemon's (it owns the name on the sandbox's bus).
   for _ in $(seq 50); do
     timeout 5 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
@@ -230,6 +232,10 @@ if [ "${IDLE:-1}" = 1 ]; then
     done
     check "$([ "$c" -le "$m" ] && echo 1 || echo 0)" "idle: $2 ($c commits in $1 s, at most $m)"
   }
+  # (a fresh shell still draws for some seconds after its first frame: the launcher opens on a shell at rest)
+  wait_log_quiet "$R/qs.case.log" 'wl_surface#[0-9]*\.commit\(' 6 40
+  # (and on its rows: a daemon's first query reads the applications, seconds on a loaded machine, and they drew in late)
+  python3 -I "$KIT/ipc.py" rows "" >/dev/null
   K act launcher.toggle >/dev/null; sleep 2.5
   # The open launcher's caret blinks (two frames a second); nothing else moves.
   quiet 5 "the launcher open at rest" 11
