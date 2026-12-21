@@ -118,18 +118,29 @@ PanelWindow {
     readonly property bool shown: out > 0 || want
     visible: shown
     onWantChanged: {
-        if (want) { reported = false; outAnim.to = 1 } else { withdraw(); outAnim.to = 0 }
         leaveLater.stop()
+        if (want) { reported = false; outAnim.to = 1 } else outAnim.to = 0
+        // Leaving with the text's still on screen: at rest until the still has been presented (then the place withdraws, and
+        // the host's window goes from over the same pixels) and the host says its window is gone — so neither the text stays
+        // behind over a moving sheet nor a frame shows neither; 300 ms at most.
+        if (!want && !still && lastFrame.status === Image.Ready && lastFrame.there && textHere) { leaveLater.start(); return }
+        if (!want) withdraw()
         if (still) { out = outAnim.to; settle() }
-        // Leaving with the text's still on screen: two frames at rest first, while the host's window goes from over it
-        // (the same pixels; else a frame with neither between the host's unmap and the still's first frame).
-        else if (!want && lastFrame.status === Image.Ready && lastFrame.there) leaveLater.start()
         else outAnim.restart()
     }
+    readonly property bool textHere: !!(d.host && d.host.shows === "dropdown")
+    onTextHereChanged: if (!textHere && leaveLater.running) { leaveLater.stop(); leave() }
+    function leave() { withdraw(); outAnim.restart() }
     Timer {
         id: leaveLater
-        interval: 34
-        onTriggered: outAnim.restart()
+        interval: 300
+        onTriggered: dd.leave()
+    }
+    // (the third tick follows the swap of the still's first frame)
+    FrameAnimation {
+        running: leaveLater.running && !dd.want
+        onRunningChanged: if (running) reset()
+        onTriggered: if (currentFrame === 3) dd.withdraw()
     }
     NumberAnimation {
         id: outAnim

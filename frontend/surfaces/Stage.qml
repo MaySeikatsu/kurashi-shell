@@ -306,7 +306,8 @@ PanelWindow {
     }
     function focusView() {
         if (focusTarget) focusTarget.forceActiveFocus()
-        else card.forceActiveFocus()
+        // (B92: a kept quick card opened again on the page it still shows: the page's first control, as when it was made)
+        else if (!(contentKind === "quick" && view.item && view.item.focusPage && view.item.focusPage())) card.forceActiveFocus()
     }
     // A view made after the open (asynchronous, I493's kept views) is given the keys when it arrives.
     onFocusTargetChanged: if (open && focusTarget) Qt.callLater(focusView)

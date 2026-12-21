@@ -47,20 +47,7 @@ has_layer() { layers | grep -q "$1"; }
 type_line() { "$SB" spawn wtype "$1" -k Return; }
 file_has() { [ -f "$1" ] && grep -q "$2" "$1"; }
 # The launcher's rows for a query, as JSON lines (one request on the sandbox daemon's socket).
-rows() {
-  ( . "$OUT/niri-env.sh"; python3 -I -c '
-import json, os, socket, sys
-s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(os.environ["KURASHI_SOCKET"]); f = s.makefile("rwb")
-def send(m): f.write((json.dumps(m) + "\n").encode()); f.flush()
-send({"t": "hello", "v": 1, "client": "test", "caps": []}); f.readline()
-send({"t": "query", "id": "q", "kind": "launcher", "q": sys.argv[1]})
-while True:
-    m = json.loads(f.readline())
-    if m.get("id") == "q":
-        for r in m.get("items", []): print(json.dumps(r, ensure_ascii=False))
-        break
-' "$1" )
-}
+rows() { ( . "$OUT/niri-env.sh"; python3 -I "$ROOT/tools/testkit/ipc.py" rows "$1" ); }
 shot() { cp "$("$SB" shot "$1" ${2:+"$2"} ${3:+"$3"})" "$SHOTS/$1.png"; }
 
 FAV=$OUT/fav
@@ -220,8 +207,13 @@ sleep 1
 # The screen is still there (a window shrunk while hidden once came back blank): the well's first line has ink, its foot not.
 read -r WX WY WW WH < <(doc "' '.join(str(d['rests']['dropdown'][k]) for k in ('x', 'y', 'width', 'height'))")
 sd() { (. "$OUT/sway-env.sh"; timeout 8 grim -g "$1" -t png - | magick - -colorspace gray -format "%[fx:standard_deviation]" info:); }
-TOP=$(sd "$WX,$((WY + 2)) ${WW}x22"); FOOT=$(sd "$WX,$((WY + WH - 40)) ${WW}x22")
-python3 -c "import sys; sys.exit(0 if $TOP > 1.5 * $FOOT + 0.01 else 1)" || fail "the terminal came back blank after a hide (ink $TOP vs $FOOT)"
+# (blank for good is the bug; on a loaded machine the host's window maps a moment after the rest)
+has_ink() {
+  TOP=$(sd "$WX,$((WY + 2)) ${WW}x22"); FOOT=$(sd "$WX,$((WY + WH - 40)) ${WW}x22")
+  python3 -c "import sys; sys.exit(0 if $TOP > 1.5 * $FOOT + 0.01 else 1)"
+}
+wait_until 10 doc_is "d['host'].get('shows') == 'dropdown'" || fail "the text did not come back after a hide ($(doc 'd.get(\"host\")'))"
+wait_until 3 has_ink || { shot "blank-$S"; doc 'd' > "$OUT/blank.json"; } ; has_ink || fail "the terminal came back blank after a hide (ink $TOP vs $FOOT)"
 type_line "echo \$\$ > $OUT/pid2.txt"
 wait_until 10 file_has "$OUT/pid2.txt" . || fail "the shown-again terminal does not take keys"
 [ "$(cat "$OUT/pid1.txt")" = "$(cat "$OUT/pid2.txt")" ] || fail "a new shell after a hide ($(cat "$OUT/pid1.txt") → $(cat "$OUT/pid2.txt"))"
@@ -360,11 +352,16 @@ wait_until 10 doc_is "len(d['tabs']) == 1 and d['host']['state'] == 'ready' and 
 ok "$S: the last shell exited puts it away; the toggle brings a new one"
 
 # 8. the host killed
+# (the host whose last shell exited goes, and another comes with the new one: for a moment there is none)
 HP=""
-for p in $(pgrep -f "terminal/host/shell.qml"); do
-  tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$R" && HP=$p
-done
-[ -n "$HP" ] || fail "no host process of this sandbox"
+find_host() {
+  local p
+  for p in $(pgrep -f "terminal/host/shell.qml"); do
+    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$R" && HP=$p
+  done
+  [ -n "$HP" ]
+}
+wait_until 15 find_host || fail "no host process of this sandbox"
 kill "$HP"
 wait_until 20 doc_is "d['host'].get('crashed') == True" || fail "the host's death is not said ($(doc 'd[\"host\"]'))"
 sleep 0.5
