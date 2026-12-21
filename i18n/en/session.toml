@@ -64,6 +64,7 @@
 "action.settings.dock_hover" = "Report the pointer on Settings in the sidebar"
 "error.settings.not_installed" = "Settings is not installed, so it cannot open."
 "error.settings.no_runtime" = "The Quickshell runtime (qs) is not available, so Settings cannot open."
+"error.settings.starting" = "Settings is still starting. Try again in a moment."
 # settings.open {page} (I40): a page Settings does not have.
 "error.settings.unknown_page" = "Settings has no such page."
 # A path list entry that is not a path (I54; kurashid SchemaAdapter). Its error.config.* siblings are generated into schema.toml.

@@ -208,6 +208,8 @@ pub fn register(hub: &Arc<Hub>) {
                 .snapshot(crate::theme::WALLPAPER_DOC)
                 .ok()
                 .and_then(|(_, d)| wallpaper_of(&d));
+            // B67: the saved colours, as the exports take them: a palette draft or a track's colours never reach a file.
+            let theme = crate::theme::for_apps(theme);
             let mut doc = cache_doc(&theme, &locale, picture.as_deref(), &user);
             // W53.0b (K80): the lock face in effect (`lock.face` resolved against the style), which the greeter hosts.
             if let Some(face) = hub

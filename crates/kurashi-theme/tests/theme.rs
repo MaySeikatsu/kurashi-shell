@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kurashi_theme::color::{Rgb, contrast};
@@ -1014,6 +1014,36 @@ fn every_bundled_palette_has_both_schemes_as_written() {
             }
         }
     }
+}
+
+/// B81: Dracula's "light" was a dark blue theme that upstream files under Alucard. A bundled palette's light grounds are
+/// light and its dark ones dark, the terminal tables included.
+#[test]
+fn every_bundled_palettes_grounds_are_as_light_as_their_scheme_says() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../palettes");
+    let luma = |hex: &str| {
+        let n = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap();
+        let [_, r, g, b] = n.to_be_bytes().map(f64::from);
+        (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+    };
+    let mut wrong = Vec::new();
+    for name in bundled_names() {
+        let src = std::fs::read_to_string(dir.join(format!("{name}.toml"))).unwrap();
+        let doc: toml::Table = src.parse().unwrap();
+        for (scheme, light) in [("dark", false), ("light", true)] {
+            let Some(s) = doc.get(scheme) else { continue };
+            let grounds = [
+                s.get("surface"),
+                s.get("terminal").and_then(|t| t.get("background")),
+            ];
+            for hex in grounds.into_iter().flatten().filter_map(|v| v.as_str()) {
+                if (luma(hex) > 0.5) != light {
+                    wrong.push(format!("{name} [{scheme}] {hex}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 /// The input a style resolves to on its own (its look's and its own recipe; the user's values left out), for the

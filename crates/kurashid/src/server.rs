@@ -33,6 +33,51 @@ impl Acceptor for UnixListener {
     }
 }
 
+/// Binds the daemon's socket at `path` (mode 0600), or refuses while another process answers there (B41: a second daemon
+/// or a mock on the default path used to unlink the running one's socket, and every later client found nothing). A path
+/// nobody answers is what a dead process left and is replaced. A daemon being replaced (a service restart) gets a few
+/// seconds to go. The guard takes the file away when it is dropped, and only while it is still the one bound here.
+pub async fn claim(path: &std::path::Path) -> std::io::Result<(UnixListener, SocketFile)> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let deadline = tokio::time::Instant::now() + CLAIM_WAIT;
+    while UnixStream::connect(path).await.is_ok() {
+        if tokio::time::Instant::now() >= deadline {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AddrInUse,
+                format!("another kurashi daemon answers on {}", path.display()),
+            ));
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let _ = std::fs::remove_file(path);
+    let listener = UnixListener::bind(path)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    let ino = std::fs::metadata(path)?.ino();
+    let file = SocketFile {
+        path: path.to_path_buf(),
+        ino,
+    };
+    Ok((listener, file))
+}
+
+/// How long a start waits for the daemon it replaces.
+const CLAIM_WAIT: Duration = Duration::from_secs(4);
+
+/// The socket file [`claim`] made.
+pub struct SocketFile {
+    path: std::path::PathBuf,
+    ino: u64,
+}
+
+impl Drop for SocketFile {
+    fn drop(&mut self) {
+        use std::os::unix::fs::MetadataExt;
+        if std::fs::metadata(&self.path).is_ok_and(|m| m.ino() == self.ino) {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
 /// Accept clients until `shutdown` resolves, then tell connected clients `bye`.
 pub async fn serve(
     mut acceptor: impl Acceptor,
