@@ -494,7 +494,7 @@ PanelWindow {
     // Behind the card as drawn: a morphing card's body follows the springs every frame (the blur never stands ahead of
     // the shape, I295, and a grown card is blurred at rest, I296); the head and the neck's fillets stay unblurred.
     BackgroundEffect.blurRegion: !Theme.blur ? emptyRegion
-        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf ? peekShapeBlur : emptyRegion) : peekBlur) : (!shown ? emptyRegion : (morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff ? emptyRegion : cardBlur)))
+        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf && !peekHost.sheetBlurOff ? peekShapeBlur : emptyRegion) : peekHost.sheetBlurOff ? emptyRegion : peekBlur) : (!shown ? emptyRegion : (morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff ? emptyRegion : cardBlur)))
     // K83: a shape form that fades its card in (stamp) or draws only an outline keeps the blur off until the card stands
     // (a blurred box before its card would show); an iris blurs inside its circle (shapeBlur's ellipse).
     readonly property bool formBlurs: !sf || sf.below >= 0.999
@@ -965,6 +965,7 @@ PanelWindow {
             stage.peekFlip ? stage.peekBoxH - stage.peekE : stage.peekBarInset + 4,
             stage.peekOriginW, Math.max(1, stage.peekE - stage.peekBarInset - 4))
         direction: peekRun.dir
+        drawsSolid: true
         progress: peekRun.sheet ? peekRun.p : 1
         visible: !peekRun.sheet || peekRun.p > 0
     Item {
@@ -1016,7 +1017,7 @@ PanelWindow {
             edgeY: stage.peekJoined ? stage.peekE : stage.peekEdgeY
             neck: stage.peekJoined ? 0 : Theme.cardNeck
             // (I277: the peek is the bar's sheet, as the card it grows out of; a look's tooltip fill, W53)
-            fill: stage.peekBalloon ? peekTip.fill(Theme.surfaceAlpha) : Theme.surfaceAlpha
+            fill: peekHost.solid(stage.peekBalloon ? peekTip.fill(Theme.surfaceAlpha) : Theme.surfaceAlpha)
             edgeL: stage.peekMergesL ? stage.holeL - stage.peekBoxL : -1e6
             edgeR: stage.peekMergesR ? stage.holeR - stage.peekBoxL : 1e6
             ringScale: 0.5
@@ -1065,7 +1066,7 @@ PanelWindow {
         width: Math.max(160, Math.min(stage.peekMaxW, peekLoader.implicitWidth + 2 * Theme.pad))
         height: peekLoader.implicitHeight + 2 * Theme.pad
         radius: Theme.rSm
-        color: stage.peekMorph || stage.peekBalloon ? "transparent" : peekTip.fill(Theme.surfaceAlpha)
+        color: stage.peekMorph || stage.peekBalloon ? "transparent" : peekHost.solid(peekTip.fill(Theme.surfaceAlpha))
         // K62: with a pen in effect the pen draws the outline (1 px further in: the frame clips its children).
         border.width: peekPen.active || stage.peekMorph || stage.peekBalloon ? 0 : Theme.surfaceLineW
         border.color: Theme.surfaceLineColor
@@ -1555,7 +1556,7 @@ PanelWindow {
         // (I277: a card is the sheet it grows out of — the bar's surface colour, not the container's)
         var c = headMode ? Qt.tint(boxed ? Theme.surface : Theme.containerHigh, Qt.alpha(Theme.surface, ttint)) : Theme.surface
         // (solid while a sheet form warps it: the sheet composites a translucent fill at its fallback, W59.4)
-        return Qt.alpha(c, sheetOn ? 1 : Theme.panel.a)
+        return Qt.alpha(c, cardHost.solidA(Theme.panel.a))
     }
     // I160: the head over the bar's strip, translucent over translucent, made one layer as the card grows: lighter by the
     // strip's own opacity (0 when the two are equal; the strip's colour shows there, as the rest of the bar's).
@@ -1667,6 +1668,8 @@ PanelWindow {
         pressAt: isNaN(stage.pressAt.x) ? stage.pressAt : Qt.point(stage.pressAt.x, stage.flip ? stage.morphH - stage.pressAt.y : stage.pressAt.y)
         // (W59.9a: on a morph the sheet captures the body's box only — `bodySrc`; SheetRest draws the rest)
         source: stage.morphMode && run.sheet ? bodySrc : card
+        aligned: stage.morphMode
+        drawsSolid: true
         // (a sheet form at 0: nothing yet; its layer exists only while 0 < p < 1, and while it is made ahead of an
         // opening, unseen)
         visible: !run.sheet || run.p > 0 || run.pending
@@ -1965,7 +1968,7 @@ PanelWindow {
             }
         ]
         radius: Theme.rLg
-        color: stage.morphDraws || stage.ownChrome ? "transparent" : Qt.alpha(Theme.surface, cardHost.sheetSolid ? 1 : Theme.panel.a)
+        color: stage.morphDraws || stage.ownChrome ? "transparent" : Qt.alpha(Theme.surface, cardHost.solidA(Theme.panel.a))
         // K62: with a pen in effect the pen draws the card's outline (1 px further in: the card clips its children).
         border.width: stage.morphDraws || stage.ownChrome || cardPen.active || stage.frameW > 0 ? 0 : Theme.surfaceLineW
         border.color: Theme.surfaceLineColor
@@ -1987,7 +1990,7 @@ PanelWindow {
         Loader {
             anchors.fill: parent
             active: !stage.morphDraws && !stage.ownChrome && (Theme.frame !== "" || Theme.fillBands > 1)
-            sourceComponent: PanelDress { radius: card.radius; alpha: Theme.panel.a; shaped: card.cornerJoin !== "" }
+            sourceComponent: PanelDress { radius: card.radius; alpha: cardHost.solidA(Theme.panel.a); shaped: card.cornerJoin !== "" }
         }
         // I460 prototype: the wash on the card's fill.
         // I489 (session 29): under a corner shape other than round (`card.cornerJoin`) the wash and the material are cut
@@ -2032,7 +2035,7 @@ PanelWindow {
                 radius: card.groundR
                 mask: card.groundMask
                 fill: Qt.alpha(Theme.panel, 1)
-                strength: Theme.panel.a
+                strength: cardHost.solidA(Theme.panel.a)
             }
         }
         // K59: the card is a material area (its fill is the panel's); the relief lies under the views. Off while the

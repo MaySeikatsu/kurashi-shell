@@ -151,7 +151,7 @@ PanelWindow {
             radius: Theme.rLg
             // In the morph the shape is the card's chrome (fill, outline, shadows, material); this only holds the content.
             readonly property bool chrome: !morph.morph
-            color: chrome ? Theme.panel : "transparent"
+            color: chrome ? morph.solid(Theme.panel) : "transparent"
             border.width: !chrome ? 0 : Theme.surfaceLineW
             border.color: Theme.surfaceLineColor
             SoftShadow { anchors.fill: parent; radius: card.radius; amount: card.chrome ? 1 : 0 }

@@ -10,6 +10,7 @@ import "../../../core"
 // dissolve.frag.
 SheetForm {
     id: dis
+    coverP: 0.82
 
     function lum(c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
     readonly property string role: params && params.edge ? params.edge : "accent"

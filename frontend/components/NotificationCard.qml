@@ -45,7 +45,9 @@ RoundBox {
     width: 340
     implicitHeight: row.height + 2 * Theme.pad
     radius: Theme.rLg
-    color: bare || asTip ? "transparent" : Theme.panel
+    // (a toast's motion form draws it solid until it covers its place, I694)
+    property color fill: Theme.panel
+    color: bare || asTip ? "transparent" : fill
     // The chrome's outline (K42, K45: keycap ink, soft rim, line outline; accent when urgent) and its shadow, hard or soft;
     // flat: a hairline.
     // K62: with a pen in effect the pen draws it instead (over the content's edge, like the border it replaces).

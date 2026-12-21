@@ -8,6 +8,7 @@ import QtQuick
 // Params (`motion.form_params.roll`): radius 10–28 px (18), variant "roll" | "scroll".
 SheetForm {
     id: roll
+    coverP: 0.97
 
     readonly property real r0: Math.max(10, Math.min(28, params && params.radius > 0 ? params.radius : 18))
     readonly property bool scroll: params && params.variant === "scroll"

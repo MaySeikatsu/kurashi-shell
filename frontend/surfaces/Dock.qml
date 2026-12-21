@@ -527,9 +527,12 @@ Scope {
                     BackgroundEffect.blurRegion: Region {
                         x: win.blurBox.x
                         y: win.blurBox.y
-                        // (K83, W59.9a: none while a shape form masks the dock — it would show the body's rect)
-                        width: Theme.blur && dock.shownAmt > 0 && !dock.dRun.busy ? win.blurBox.width : 0
-                        height: Theme.blur && dock.shownAmt > 0 && !dock.dRun.busy ? win.blurBox.height : 0
+                        // (K83, W59.9a: none while a shape form masks the dock — it would show the body's rect — nor under a
+                        // sheet form that has not covered it yet, I694)
+                        readonly property bool blurs: Theme.blur && dock.shownAmt > 0 && !dkHost.sheetBlurOff
+                            && (!dock.dRun.busy || dock.dRun.sheet)
+                        width: blurs ? win.blurBox.width : 0
+                        height: blurs ? win.blurBox.height : 0
                         // (joined: the round corner within the sheet's corner shape, Theme.blurCorner)
                         readonly property real capR: Math.min(width, height) / 2
                         topLeftRadius: dock.joined ? Math.min(capR, Theme.blurCorner(joinedShape.sTL)) : Theme.rDock
@@ -599,6 +602,8 @@ Scope {
                             surface: "dock"
                             edge: dock.edge
                             direction: dock.dRun.dir
+                            drawsSolid: true
+                            aligned: true
                             progress: dock.dRun.sheet ? dock.dRun.p : 1
                             visible: !dock.dRun.sheet || dock.dRun.p > 0 || dock.dRun.pending
                             run: dock.dRun
@@ -680,7 +685,7 @@ Scope {
                                 flipX: dock.edge === "left"
                                 ruled: Theme.frameOutline
                                 // (a translucent fill draws solid while a sheet form warps it: the sheet composites it)
-                                fill: dkHost.sheetSolid ? Qt.alpha(Theme.surfaceAlpha, 1) : Theme.surfaceAlpha
+                                fill: dkHost.solid(Theme.surfaceAlpha)
                             }
                             // The shape's fill as a mask for its relief (I168, the sidebar's pattern): drawn only into
                             // `joinedMask`'s texture, redrawn when the path changes (the fillets morph) and never at rest.
@@ -766,7 +771,7 @@ Scope {
                                 anchors.fill: parent
                                 visible: !dock.joined && !dockPart.ready
                                 radius: Theme.rDock
-                                fill: dkHost.sheetSolid ? Qt.alpha(Theme.surfaceAlpha, 1) : Theme.surfaceAlpha
+                                fill: dkHost.solid(Theme.surfaceAlpha)
                                 flatBorder: Theme.surfaceHair
                                 animate: win.visible && !dock.joined
                             }

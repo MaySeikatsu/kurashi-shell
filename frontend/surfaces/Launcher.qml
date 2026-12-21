@@ -692,12 +692,13 @@ PanelWindow {
                 edge: lp.atEdge
                 flushStart: lp.mergesStart
                 flushEnd: lp.mergesEnd
+                fill: morph.solid(Theme.surfaceAlpha)
             }
             Block {
                 visible: !morph.morph && !skinPart.ready && !lp.joinsAt
                 anchors.fill: parent
                 radius: Theme.rLg
-                fill: Theme.panel
+                fill: morph.solid(Theme.panel)
                 // (W75, B118: the still ink while hidden — the closed launcher's window stays mapped)
                 flatBorder: visible ? Theme.surfaceHair : (Theme.frameOutline ? Theme.frameOutlineStill : "transparent")
                 // K62: the pen's salt for the card's outline (a surface knows who it is; its place moves as it opens).

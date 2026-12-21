@@ -905,6 +905,8 @@ Scope {
                         surface: "sidebar"
                         edge: sb.side
                         direction: sbRun.dir
+                        drawsSolid: true
+                        aligned: true
                         progress: sbRun.sheet ? sbRun.p : 1
                         visible: !sbRun.sheet || sbRun.p > 0 || sbRun.pending
                         run: sbRun
@@ -1019,8 +1021,7 @@ Scope {
                                     ruled: !col.floating && Theme.frameOutline
                                     chrome: col.floating
                                     // Joined, the column takes its neighbour's colour (one sheet); a free column the panel's.
-                                    fill: sbHost.sheetSolid ? Qt.alpha(col.floating ? Theme.panel : Theme.surfaceAlpha, 1)
-                                        : col.floating ? Theme.panel : Theme.surfaceAlpha
+                                    fill: sbHost.solid(col.floating ? Theme.panel : Theme.surfaceAlpha)
                                 }
                                 // The shape's fill as a mask for its relief (I168): drawn only into `shapeMask`'s texture, which
                                 // is redrawn when the path changes (while the column moves) and never at rest.
