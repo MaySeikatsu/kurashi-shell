@@ -23,7 +23,7 @@ use anyhow::Context;
 use chrono::NaiveTime;
 use clap::Parser;
 use kurashi_ipc::{ClientMsg, LineReader, PROTOCOL_VERSION, ServerMsg, write_msg};
-use tokio::net::{UnixListener, UnixStream};
+use tokio::net::UnixStream;
 use tokio::sync::{Mutex, mpsc};
 
 use state::State;
@@ -63,8 +63,9 @@ async fn main() -> anyhow::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
     }
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).with_context(|| format!("bind {}", path.display()))?;
+    let (listener, _socket_file) = kurashid::server::claim(&path)
+        .await
+        .with_context(|| format!("bind {}", path.display()))?;
     tracing::info!(socket = %path.display(), "kurashi-mock listening");
 
     let outputs: Vec<String> = args

@@ -6,7 +6,6 @@ use std::sync::Arc;
 use anyhow::Context;
 use kurashid::{ActionRegistry, Daemon, Hub, Intents};
 use serde_json::json;
-use tokio::net::UnixListener;
 
 /// How long blocking work (a PAM conversation, a D-Bus call) may keep running after the socket is
 /// closed. Past it the process exits anyway: `Runtime` drop would wait for it indefinitely.
@@ -34,12 +33,9 @@ async fn run() -> anyhow::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
     }
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).with_context(|| format!("bind {}", path.display()))?;
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-    }
+    let (listener, socket_file) = kurashid::server::claim(&path)
+        .await
+        .with_context(|| format!("bind {}", path.display()))?;
 
     let hub = Hub::new();
     hub.register(
@@ -336,7 +332,7 @@ async fn run() -> anyhow::Result<()> {
     kurashid::native::hosts::shutdown_all().await;
     // A conversation still waiting for a prompt would otherwise pin its blocking thread.
     lock.cancel();
-    let _ = std::fs::remove_file(&path);
+    drop(socket_file);
     tracing::info!("kurashid stopped");
     Ok(())
 }

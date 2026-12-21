@@ -39,6 +39,7 @@ PanelWindow {
     property string style: "phone"     // page_style (W69): phone | notebook | plain
     // The frames' boxes in the look's corners (frames/FrameBox): the shell's RoundBox, through the host's link.
     readonly property Component roundBox: Component { RoundBox {} }
+    readonly property Component rectShadow: Component { RectShadow {} }
     property int strip: 56             // geometry.strip: the dock's strip, the card's margin from the edge
     property int phoneWidth: 412       // geometry.width
     // W76 (docs/ux/webdock.md "Round three"): the box the user dragged on this output (`sizes[output]`), the dock's
@@ -760,6 +761,7 @@ PanelWindow {
                     theme: Theme
                     wide: card.wide
                     box: card.roundBox
+                    shadow: card.rectShadow
                     screenColor: Theme.container
                     statusLeft: Text {
                         height: phone.statusH
@@ -795,6 +797,7 @@ PanelWindow {
                         theme: Theme
                         geom: nb
                         box: card.roundBox
+                        shadow: card.rectShadow
                     }
                 }
 

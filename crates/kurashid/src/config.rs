@@ -1696,6 +1696,8 @@ const UNKNOWN_KEY: &str = "error.config.unknown_key";
 /// `settings.open` without a Settings directory (`shell.qml` missing) or without `qs` on the PATH.
 const SETTINGS_NOT_INSTALLED: &str = "error.settings.not_installed";
 const SETTINGS_NO_RUNTIME: &str = "error.settings.no_runtime";
+/// `settings.open` while the process already started does not answer yet (B130).
+const SETTINGS_STARTING: &str = "error.settings.starting";
 /// `settings.open {page}` naming no page of the published `schema.settings` (I40, K65).
 const SETTINGS_UNKNOWN_PAGE: &str = "error.settings.unknown_page";
 
@@ -3206,7 +3208,7 @@ impl SettingsApp {
             }
             drop(running);
             if Instant::now() >= deadline {
-                return Err(ActionError::Unavailable(SETTINGS_NO_RUNTIME.into()));
+                return Err(ActionError::Unavailable(SETTINGS_STARTING.into()));
             }
             std::thread::sleep(JOIN_POLL);
         }
@@ -3858,22 +3860,24 @@ pub fn watch(store: Arc<ConfigStore>) -> notify::Result<notify::RecommendedWatch
         while let Some(first) = rx.recv().await {
             // Editors write in bursts (temp file, rename, chmod): settle, then act once.
             tokio::time::sleep(std::time::Duration::from_millis(150)).await;
-            let mut touched = first;
+            let mut burst = vec![first];
             while let Ok(next) = rx.try_recv() {
-                if next == Touched::Config {
-                    touched = Touched::Config;
-                }
+                burst.push(next);
             }
-            match touched {
+            // B66: every kind the burst touched is acted on; the palettes are read before the config that may name them.
+            let palettes = burst.contains(&Touched::Palettes);
+            if palettes {
+                crate::palettes_user::reload(&palettes_dir);
+            }
+            if burst.contains(&Touched::Config) {
                 // Reloads and publishes the whole `config` document.
-                Touched::Config => store.reload(),
-                Touched::Profiles => store.publish_document(),
-                // The packs are read again by the offers and the theme on a publish (both load them fresh).
-                Touched::Motion => store.packs_changed(),
-                Touched::Palettes => {
-                    crate::palettes_user::reload(&palettes_dir);
-                    store.packs_changed();
-                }
+                store.reload();
+            } else if burst.contains(&Touched::Profiles) {
+                store.publish_document();
+            }
+            // The packs are read again by the offers and the theme on a publish (both load them fresh).
+            if palettes || burst.contains(&Touched::Motion) {
+                store.packs_changed();
             }
         }
     });
