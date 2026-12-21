@@ -2013,6 +2013,8 @@ How the island meets the bar or the edge it grows out of. Automatic follows the 
 - advanced
 - since schema v3
 
+### Clicks and scrolls
+
 #### `island.main.input.left` — Left click
 
 - type: `action` · default: `"island.expand"`

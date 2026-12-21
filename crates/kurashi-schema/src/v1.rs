@@ -250,6 +250,7 @@ pub const CATALOGUE: Catalogue = Catalogue {
         section("hover", "layout", "On hover", "mouse"),
         section("groups", "layout", "Groups", "stack"),
         section("main", "island", "Faces", "toggle_on"),
+        section("clicks", "island", "Clicks and scrolls", "mouse"),
         section("clock", "island", "Calendar", "calendar_month"),
         section("media", "island", "Media", "music_note"),
         section("tiles", "quick", "Tiles", "tune"),

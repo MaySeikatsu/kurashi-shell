@@ -950,10 +950,7 @@ fn bake(
     output: &Output,
 ) -> tokio::task::JoinHandle<PathBuf> {
     let (filter, picture) = (filter.clone(), PathBuf::from(path));
-    let (size, scale) = (
-        (output.width, output.height),
-        output.scale.max(1) as f32,
-    );
+    let (size, scale) = ((output.width, output.height), output.scale.max(1) as f32);
     tokio::task::spawn_blocking(move || filter.filter(&picture, size, scale))
 }
 

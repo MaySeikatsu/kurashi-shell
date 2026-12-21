@@ -12,6 +12,7 @@ check:
     cargo test --workspace --doc
     sh frontend/test-launch.sh
     sh tools/check-icon-names.sh
+    sh tools/check-qml.sh
     python3 tools/clones.py --check
     python3 -I tools/mod-versions.py --check
     cargo build -q -p kurashi && KURASHI="${CARGO_TARGET_DIR:-target}/debug/kurashi" python3 -I tools/mod-index/test.py

@@ -141,6 +141,7 @@ Item {
         ListView {
             id: tabRow
             KineticWheel { view: tabRow; horizontal: true }
+            FocusFollow { view: tabRow }
             orientation: ListView.Horizontal
             visible: lc.shownTabs.length > 1
             x: tabPin.visible && !lc.pinRight ? tabPin.width + Theme.gap : 0
@@ -187,6 +188,7 @@ Item {
     Flickable {
         id: pane
         KineticWheel { view: pane }
+        FocusFollow { view: pane }
         visible: lc.tab !== null && lc.tab.core !== true
         y: bar.height + (bar.visible ? Theme.pad : 0)
         width: lc.width

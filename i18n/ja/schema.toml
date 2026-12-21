@@ -121,6 +121,7 @@
 "settings.section.modes" = "モード"
 "settings.page.island" = "アイランド"
 "settings.section.main" = "表示する面"
+"settings.section.clicks" = "クリックとスクロール"
 "config.theme.colors.palette.label" = "パレット"
 "config.theme.colors.palette.help" = "色だけ：すべての面を塗る役割の色を、ライトとダークの両方で。スタイルが一つ選びます。別のものを選ぶと上書きします。"
 "config.theme.colors.media.follow.label" = "ダイナミックメディアカラー"

@@ -43,7 +43,7 @@ const ISLAND_DOC: &str = "runtime.island.main";
 const TRANSIENT_FACES: [&str; 4] = ["volume", "brightness", "power", "bluetooth"];
 /// The choice sources the core offers (I9). A mod's `choices:<source>` may not take one of these
 /// names: its offers would replace the core's.
-pub const CORE_SOURCES: [&str; 17] = [
+pub const CORE_SOURCES: [&str; 18] = [
     "lock.faces",
     "actions",
     "modules",
@@ -61,6 +61,7 @@ pub const CORE_SOURCES: [&str; 17] = [
     "motion.still",
     "fonts.installed",
     "desktop.cards",
+    "quick.tiles",
 ];
 
 /// The forced layers the `overridden_by` modes write (W108): the a11y modes' and the Lightweight mode's.
@@ -984,6 +985,15 @@ fn offers_now(
                 Offer::on(kurashi_layout::MODS, "layout.module.mods".into())
                     .unavailable("layout.module.mods.retired"),
             ))
+            .collect(),
+    );
+    // I643: the control centre's tiles by name, with the two it can show and does not by default.
+    offers.insert(
+        "quick.tiles".to_string(),
+        kurashi_schema::v1::QUICK_TILES
+            .iter()
+            .chain(&["mic", "airplane"])
+            .map(|t| Offer::on(t, format!("layout.module.{t}")))
             .collect(),
     );
     // W29: the sidebars' sections, core and the mods' panels.

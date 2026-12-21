@@ -198,7 +198,8 @@ fn every_attribute_lands_in_meta() {
     );
     assert_eq!(control_kind(left), "action_binding");
     assert_eq!(r.get("child.input.hover").unwrap().default, json!(""));
-    assert_eq!(left.section, "child_section");
+    // I638: the clicks and scrolls have a section of their own.
+    assert_eq!(left.section, "clicks");
 }
 
 #[test]
