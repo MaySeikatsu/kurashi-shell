@@ -1,5 +1,16 @@
 // splat (ink thrown at the window): drops of ink land one after another, the first on the top's middle, and spread with
 // lobes and droplets; the window shows where ink landed a moment before. A last flood passes every corner by p = 1.
+// B115: ink that reaches a free edge of the surface ends as ink does, in a wavy rim a little short of it, not in the
+// straight cut of the surface's box; the rim runs out to the edge as the flood starts (all of it by q = 0.84, before the
+// form counts as covering).
+float ks_splat_rim(vec2 pos, vec2 size, float q) {
+    float k = 1.0 - smoothstep(0.62, 0.84, q);
+    vec3 t = vec3(pos.x, pos.y + 40.0, pos.y + 90.0);
+    vec3 w = k * (12.0 + 7.0 * sin(t / 23.0 + 1.3) + 4.0 * sin(t / 9.0));
+    float d = min(size.y - pos.y - w.x, min(pos.x - w.y, size.x - pos.x - w.z));
+    d = min(d, pos.y - k * (12.0 + 7.0 * sin(pos.x / 27.0) + 4.0 * sin(pos.x / 10.0)));
+    return d + 1.0 + 20.0 * (1.0 - k);
+}
 float ks_splat_ink(vec2 pos, vec2 size, float q, float seed) {
     float diag = length(size);
     float f = -1000000.0;
@@ -25,7 +36,9 @@ float ks_splat_ink(vec2 pos, vec2 size, float q, float seed) {
         float h = ks_sat(0.5 + 0.5 * (fi - f) / 8.0);
         f = mix(f, fi, h) + 8.0 * h * (1.0 - h);
     }
-    return f;
+    float e = ks_splat_rim(pos, size, q);
+    float g = ks_sat(0.5 + 0.5 * (e - f) / 8.0);
+    return mix(e, f, g) - 8.0 * g * (1.0 - g);
 }
 vec4 ks_form(vec2 uv, vec2 size, float p, float opening) {
     float q = ks_sat(p);

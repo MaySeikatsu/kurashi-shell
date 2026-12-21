@@ -55,7 +55,7 @@ PanelWindow {
     // K61: the card's carry while it slides (a side bar's Stage): every relief on it takes its sheet along; 0 at rest
     // and while the island's shape draws the card (the shape's relief carries its own, `shapeCarry`).
     property var tileSheet: tilesLoader.item
-    readonly property point sheetCarry: Qt.point(0, morphMode ? 0 : card.y)
+    readonly property point sheetCarry: Qt.point(0, morphMode ? 0 : card.y - roomT)
     Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
     LightSense {}
 
@@ -462,31 +462,33 @@ PanelWindow {
         right: !placed && (peekLayout ? shownEdge === "right" : (!morphLayout && ((aligned && (!menuBeside || besideEdge === "right")) || (cardBeside && besideEdge === "right"))))
     }
     margins {
-        top: placed ? placedY - placedRoom : peekLayout ? (shownEdge === "top" ? (peekMorph ? 0 : peekInset) : (peekSide ? peekTop : 0))
-            : (morphLayout ? 0 : (besideAt !== null
+        top: placed ? placedY - roomT : peekLayout ? (shownEdge === "top" ? (peekMorph ? 0 : peekInset) : (peekSide ? peekTop : 0))
+            : (morphLayout ? 0 : -roomT + (besideAt !== null
                 ? Math.round(Math.max(Theme.pad, Math.min((stage.screen ? stage.screen.height : 1080) - card.height - Theme.pad, besideAt.y + besideAt.h / 2 - card.height / 2)))
                 : floats ? holeOf("top") + Theme.gap : bars.topInset - (hangs ? 4 : 0)))
         bottom: peekLayout ? (shownEdge === "bottom" ? (peekMorph ? 0 : peekInset) : 0)
-            : (morphLayout ? 0 : (menuBeside ? Theme.pad : floats ? holeOf("bottom") + Theme.gap : bars.bottomInset - (hangs ? 4 : 0)))
+            : (morphLayout ? 0 : -roomB + (menuBeside ? Theme.pad : floats ? holeOf("bottom") + Theme.gap : bars.bottomInset - (hangs ? 4 : 0)))
         left: placed ? placedX - placedRoom : peekLayout ? (shownEdge === "left" ? peekBarClear : (shownEdge === "right" ? 0 : (peekMorph ? peekBoxL : peekLeft)))
-            : (morphLayout ? boxL : (floatUnder ? floatX : (menuBeside ? bars.insetOf(besideEdge) + Theme.barH + Theme.gap
+            : (morphLayout ? boxL : -placedRoom + (floatUnder ? floatX : (menuBeside ? bars.insetOf(besideEdge) + Theme.barH + Theme.gap
                 : (cardBeside ? bars.insetOf(besideEdge) + Theme.barH + besideGap : 0))))
         right: peekLayout ? (shownEdge === "right" ? peekBarClear : 0)
-            : (morphLayout ? 0 : (aligned ? (menuBeside ? bars.insetOf(besideEdge) + Theme.barH + Theme.gap : sideR)
+            : (morphLayout ? 0 : -placedRoom + (aligned ? (menuBeside ? bars.insetOf(besideEdge) + Theme.barH + Theme.gap : sideR)
                 : (cardBeside ? bars.insetOf(besideEdge) + Theme.barH + besideGap : 0)))
     }
     implicitWidth: peekLayout ? (peekMorph ? peekBoxR - peekBoxL : peekCard.width) : (morphLayout ? morphW : card.width + 2 * placedRoom)
-    implicitHeight: peekLayout ? (peekMorph ? peekBoxH : peekCard.height) : (morphLayout ? morphH : card.height + 2 * placedRoom)
+    implicitHeight: peekLayout ? (peekMorph ? peekBoxH : peekCard.height) : (morphLayout ? morphH : card.height + roomT + roomB)
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     // (W82: a menu at the pointer takes the keyboard at once — its right click landed on another surface, which gives the
     // card no focus on demand — so the arrows and Esc work without a click on it first)
-    // K171: a view that takes typing (its root names a `focusTarget`) gets the keyboard at once when a key bind, an action
-    // or a click opened it — on demand, a card opened from a bind had no keys and the typing went to the window behind.
-    // Not while a hover opened it (I458: it is the user's once they press in it), so a pointer passing the bar never
-    // takes the keys. A click elsewhere closes the card (ClickAway) and gives them back.
+    // K171: a card gets the keyboard at once when a key bind, an action or a click opened it — on demand, a card opened
+    // from a bind had no keys and the typing went to the window behind. Every card, not only one with a text field (W112):
+    // Esc, Tab and the arrows a card names (the session menu's own line does) were dead until a click in it. Not while a
+    // hover opened it (I458: it is the user's once they press in it), so a pointer passing the bar never takes the keys;
+    // nor over a panel that shows another process's window (`cardPlacement`), which takes them itself. A click elsewhere
+    // closes the card (ClickAway) and gives them back.
     WlrLayershell.keyboardFocus: open && !polkit ? ((contentKind === "tray" && pointerMenuShown)
-        || (focusTarget !== null && Peeks.hoverOwner === "") ? WlrKeyboardFocus.Exclusive
+        || (Peeks.hoverOwner === "" && (focusTarget !== null || !modPlaces)) ? WlrKeyboardFocus.Exclusive
         : WlrKeyboardFocus.OnDemand) : WlrKeyboardFocus.None
     WlrLayershell.namespace: "kurashi-stage"
     color: "transparent"
@@ -494,7 +496,7 @@ PanelWindow {
     // Behind the card as drawn: a morphing card's body follows the springs every frame (the blur never stands ahead of
     // the shape, I295, and a grown card is blurred at rest, I296); the head and the neck's fillets stay unblurred.
     BackgroundEffect.blurRegion: !Theme.blur ? emptyRegion
-        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf ? peekShapeBlur : emptyRegion) : peekBlur) : (!shown ? emptyRegion : (morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff ? emptyRegion : cardBlur)))
+        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf && !peekHost.sheetBlurOff ? peekShapeBlur : emptyRegion) : peekHost.sheetBlurOff ? emptyRegion : peekBlur) : (!shown ? emptyRegion : (ownChrome && !cardHost.sheetBlurOff && (morphMode ? !shapeBox.visible : p >= 1) ? chromeBlur : morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff ? emptyRegion : cardBlur)))
     // K83: a shape form that fades its card in (stamp) or draws only an outline keeps the blur off until the card stands
     // (a blurred box before its card would show); an iris blurs inside its circle (shapeBlur's ellipse).
     readonly property bool formBlurs: !sf || sf.below >= 0.999
@@ -503,6 +505,16 @@ PanelWindow {
     // (rounded as the cards are drawn: a square region showed the blur past their corners, I276)
     Region { id: cardBlur; item: card; radius: card.cornerJoin !== "" ? Math.min(Theme.blurCorner(card.radius), card.width / 2, card.height / 2) : card.radius }
     Region { id: peekBlur; item: peekCard; radius: peekCard.radius }
+    // A view that draws its own body (the quick settings flyout's `chromeBody`): behind that, once the shape has given way.
+    readonly property rect chromeBody: ownChrome && view.item && view.item.chromeBody !== undefined ? view.item.chromeBody : Qt.rect(0, 0, 0, 0)
+    Region {
+        id: chromeBlur
+        x: card.x + viewFlick.x + stage.chromeBody.x
+        y: card.y + viewFlick.y + stage.chromeBody.y
+        width: stage.chromeBody.width
+        height: stage.chromeBody.height
+        radius: view.item && view.item.chromeRadius !== undefined ? view.item.chromeRadius : 0
+    }
     // A morphing peek grows from its widget's group: behind its body as drawn, never its card's box ahead of it (I295).
     Region {
         id: peekShapeBlur
@@ -965,6 +977,7 @@ PanelWindow {
             stage.peekFlip ? stage.peekBoxH - stage.peekE : stage.peekBarInset + 4,
             stage.peekOriginW, Math.max(1, stage.peekE - stage.peekBarInset - 4))
         direction: peekRun.dir
+        drawsSolid: true
         progress: peekRun.sheet ? peekRun.p : 1
         visible: !peekRun.sheet || peekRun.p > 0
     Item {
@@ -1016,7 +1029,7 @@ PanelWindow {
             edgeY: stage.peekJoined ? stage.peekE : stage.peekEdgeY
             neck: stage.peekJoined ? 0 : Theme.cardNeck
             // (I277: the peek is the bar's sheet, as the card it grows out of; a look's tooltip fill, W53)
-            fill: stage.peekBalloon ? peekTip.fill(Theme.surfaceAlpha) : Theme.surfaceAlpha
+            fill: peekHost.solid(stage.peekBalloon ? peekTip.fill(Theme.surfaceAlpha) : Theme.surfaceAlpha)
             edgeL: stage.peekMergesL ? stage.holeL - stage.peekBoxL : -1e6
             edgeR: stage.peekMergesR ? stage.holeR - stage.peekBoxL : 1e6
             ringScale: 0.5
@@ -1065,7 +1078,7 @@ PanelWindow {
         width: Math.max(160, Math.min(stage.peekMaxW, peekLoader.implicitWidth + 2 * Theme.pad))
         height: peekLoader.implicitHeight + 2 * Theme.pad
         radius: Theme.rSm
-        color: stage.peekMorph || stage.peekBalloon ? "transparent" : peekTip.fill(Theme.surfaceAlpha)
+        color: stage.peekMorph || stage.peekBalloon ? "transparent" : peekHost.solid(peekTip.fill(Theme.surfaceAlpha))
         // K62: with a pen in effect the pen draws the outline (1 px further in: the frame clips its children).
         border.width: peekPen.active || stage.peekMorph || stage.peekBalloon ? 0 : Theme.surfaceLineW
         border.color: Theme.surfaceLineColor
@@ -1203,7 +1216,15 @@ PanelWindow {
         ? String(bars.valueOf("mods." + shownPanelMod + ".panel_place", "opened"))
         : (contentKind === "tray" && pointerMenuShown ? "pointer" : "opened")
     readonly property bool placed: panelPlace !== "opened" && !peekLayout
-    readonly property int placedRoom: placed ? Theme.elevReach(3) : 0
+    // (W112: every card that stands apart, not only a placed one: a look whose cards never join — 11's flyouts —, a card
+    // beside a side bar and a floating one had no shadow, or one cut square at the window's edge, B82)
+    readonly property int placedRoom: (placed || !morphMode) && !peekLayout ? Theme.elevReach(3) : 0
+    // The room on the side the card hangs from: up to the bar's edge and no further, so a card that slides in still comes
+    // out from behind it.
+    readonly property int nearRoom: placed || besideAt !== null || menuBeside ? placedRoom : Math.min(placedRoom, hangs ? 0 : floats ? Theme.gap : 4)
+    readonly property bool fromFoot: !placed && (bars.atBottom || menuBeside) && besideAt === null
+    readonly property int roomT: fromFoot ? placedRoom : nearRoom
+    readonly property int roomB: fromFoot ? nearRoom : placedRoom
     readonly property real placedX: {
         var w = card.width, band = outLay && outLay.frame && outLay.frame.band ? outLay.frame.band : ({})
         var L = Math.max(sideClear("left"), (band.left || 0) + Theme.gap), R = outW - Math.max(sideClear("right"), (band.right || 0) + Theme.gap)
@@ -1359,7 +1380,8 @@ PanelWindow {
     CardJoin {
         output: stage.screen ? stage.screen.name : ""
         side: "stage"
-        on: stage.dynamicEdge && stage.open && Theme.tok("color.surface_alpha", 1) < 0.999
+        // (a view with its own body stands clear of the bar once it is in, unless it hangs from it: the bar's edge is whole)
+        on: stage.dynamicEdge && stage.open && Theme.tok("color.surface_alpha", 1) < 0.999 && (!stage.handedToView || stage.hangs)
         readonly property real top: stage.flip ? stage.outH - stage.cardFoot : stage.barEdgeY
         readonly property real foot: stage.flip ? stage.outH - stage.barEdgeY : stage.cardFoot
         spans: {
@@ -1523,7 +1545,8 @@ PanelWindow {
             + " dx=" + (pillGeom ? Math.round(pillGeom.dx) : "-")
     }
     function lerp(a, b, t) { return a + (b - a) * t }
-    function clamp01(v) { return Math.max(0, Math.min(1, v)) }
+    // (not a number — a place not measured yet, a card open before its bar is up — is 0, never a NaN alpha: I663)
+    function clamp01(v) { return v > 0 ? Math.min(1, v) : 0 }
     // How far the shape has grown out of its origin, 0..1 (the foot against the card's): corners, tint and ring follow it.
     // (a shape form: its own `grow`, and `tint` for fill, corners and ring)
     // (a sheet form: the card at rest, both ways — W59.9a)
@@ -1555,7 +1578,7 @@ PanelWindow {
         // (I277: a card is the sheet it grows out of — the bar's surface colour, not the container's)
         var c = headMode ? Qt.tint(boxed ? Theme.surface : Theme.containerHigh, Qt.alpha(Theme.surface, ttint)) : Theme.surface
         // (solid while a sheet form warps it: the sheet composites a translucent fill at its fallback, W59.4)
-        return Qt.alpha(c, sheetOn ? 1 : Theme.panel.a)
+        return Qt.alpha(c, cardHost.solidA(Theme.panel.a))
     }
     // I160: the head over the bar's strip, translucent over translucent, made one layer as the card grows: lighter by the
     // strip's own opacity (0 when the two are equal; the strip's colour shows there, as the rest of the bar's).
@@ -1667,6 +1690,8 @@ PanelWindow {
         pressAt: isNaN(stage.pressAt.x) ? stage.pressAt : Qt.point(stage.pressAt.x, stage.flip ? stage.morphH - stage.pressAt.y : stage.pressAt.y)
         // (W59.9a: on a morph the sheet captures the body's box only — `bodySrc`; SheetRest draws the rest)
         source: stage.morphMode && run.sheet ? bodySrc : card
+        aligned: stage.morphMode
+        drawsSolid: true
         // (a sheet form at 0: nothing yet; its layer exists only while 0 < p < 1, and while it is made ahead of an
         // opening, unseen)
         visible: !run.sheet || run.p > 0 || run.pending
@@ -1883,14 +1908,14 @@ PanelWindow {
         edge: stage.slideEdge
     // K102: a card apart casts as a card does.
     Elevation {
-        visible: stage.placed && stage.shown
+        visible: !stage.morphMode && !stage.peekLayout && !stage.ownChrome && stage.shown
         x: card.x
         y: card.y
         width: card.width
         height: card.height
         radius: card.radius
         level: 3
-        opacity: stage.p
+        opacity: stage.p * cardHost.sheetShadow
     }
     RoundBox {
         id: card
@@ -1922,8 +1947,9 @@ PanelWindow {
         // K28: a slot filling or emptying grows or shrinks the card smoothly. Off until the view is in (the reveal is
         // the shape's growth, or the slide), so opening the card does not animate its height from the closed size, nor
         // from the size it had last time to the view's when it arrives (I192: the springs take that up).
-        // Clipped, so a grown row is revealed by the card's edge rather than drawn over its margin.
-        clip: true
+        // Clipped, so a grown row is revealed by the card's edge rather than drawn over its margin. (Not round a flyout: it
+        // draws its own body, whose shadow reaches past the card, B82.)
+        clip: !stage.flyoutView
         Behavior on height {
             enabled: stage.resizing || (stage.open && !stage.gate && stage.viewReady && (stage.morphMode ? stage.reached : stage.p >= 1))
             NumberAnimation {
@@ -1944,7 +1970,7 @@ PanelWindow {
         // The island's card (W21): the shape draws it; this holds the view where the grown shape will be, fading in after it.
         x: stage.morphMode ? stage.cardOutX - stage.boxL : stage.placedRoom
         y: stage.morphMode ? (stage.flip ? stage.morphH - stage.cardTop - height : stage.cardTop)
-            : stage.placedRoom + (inner.form === "grow" ? -stage.slide * (1 - stage.p) : 0)   // above the surface edge = clipped away
+            : stage.roomT + (inner.form === "grow" ? -stage.slide * (1 - stage.p) : 0)   // above the surface edge = clipped away
         // (K83: a shape form shows the content as its form says — revealed, through the iris, landing with the stamp, or
         // not until the outline has stepped out; the 0.98 → 1 settle is the grow's)
         opacity: stage.morphMode ? (stage.sf ? stage.sf.content : stage.contentP) : 1
@@ -1965,7 +1991,7 @@ PanelWindow {
             }
         ]
         radius: Theme.rLg
-        color: stage.morphDraws || stage.ownChrome ? "transparent" : Qt.alpha(Theme.surface, cardHost.sheetSolid ? 1 : Theme.panel.a)
+        color: stage.morphDraws || stage.ownChrome ? "transparent" : Qt.alpha(Theme.surface, cardHost.solidA(Theme.panel.a))
         // K62: with a pen in effect the pen draws the card's outline (1 px further in: the card clips its children).
         border.width: stage.morphDraws || stage.ownChrome || cardPen.active || stage.frameW > 0 ? 0 : Theme.surfaceLineW
         border.color: Theme.surfaceLineColor
@@ -1987,7 +2013,7 @@ PanelWindow {
         Loader {
             anchors.fill: parent
             active: !stage.morphDraws && !stage.ownChrome && (Theme.frame !== "" || Theme.fillBands > 1)
-            sourceComponent: PanelDress { radius: card.radius; alpha: Theme.panel.a; shaped: card.cornerJoin !== "" }
+            sourceComponent: PanelDress { radius: card.radius; alpha: cardHost.solidA(Theme.panel.a); shaped: card.cornerJoin !== "" }
         }
         // I460 prototype: the wash on the card's fill.
         // I489 (session 29): under a corner shape other than round (`card.cornerJoin`) the wash and the material are cut
@@ -2032,7 +2058,7 @@ PanelWindow {
                 radius: card.groundR
                 mask: card.groundMask
                 fill: Qt.alpha(Theme.panel, 1)
-                strength: Theme.panel.a
+                strength: cardHost.solidA(Theme.panel.a)
             }
         }
         // K59: the card is a material area (its fill is the panel's); the relief lies under the views. Off while the
@@ -2074,7 +2100,8 @@ PanelWindow {
         Item {
             id: reveal
             readonly property real shapeTop: stage.flip ? stage.morphH - stage.bodyTop - stage.bodyH : stage.bodyTop
-            readonly property bool cuts: stage.morphMode && stage.cutsContent
+            // (a view with its own body has taken over from the shape: its shadow reaches past the card, B82)
+            readonly property bool cuts: stage.morphMode && stage.cutsContent && !stage.handedToView
             readonly property real cutTop: cuts ? Math.max(0, Math.min(card.height, shapeTop - card.y)) : 0
             readonly property real cutBottom: cuts
                 ? Math.max(cutTop, Math.min(card.height, shapeTop + stage.bodyH - card.y)) : card.height
@@ -2142,19 +2169,7 @@ PanelWindow {
             interactive: contentHeight > height + 1
             clip: interactive
             onInteractiveChanged: if (!interactive) contentY = 0
-            function reveal(it) {
-                if (!interactive || !it) return
-                for (var q = it; q && q !== col; q = q.parent) {}
-                if (!q) return
-                var r = it.mapToItem(col, 0, 0)
-                var top = r.y - Theme.gap, end = r.y + it.height + Theme.gap
-                if (top < contentY) contentY = Math.max(0, top)
-                else if (end > contentY + height) contentY = Math.min(contentHeight - height, end - height)
-            }
-            Connections {
-                target: viewFlick.interactive ? card.Window.window : null
-                function onActiveFocusItemChanged() { viewFlick.reveal(card.Window.activeFocusItem) }
-            }
+            FocusFollow { view: viewFlick }
         Column {
             id: col
             width: viewFlick.width

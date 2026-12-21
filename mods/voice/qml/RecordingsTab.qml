@@ -127,6 +127,7 @@ Column {
         height: Math.min(lib.contentHeight, r.fillHeight > 0 ? Math.max(200, r.fillHeight - y) : 460)
         Flickable {
             id: lib
+            FocusFollow { view: lib }
             anchors.fill: parent
             clip: true
             contentHeight: libCol.implicitHeight

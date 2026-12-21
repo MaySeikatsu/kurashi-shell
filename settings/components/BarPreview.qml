@@ -72,7 +72,7 @@ Column {
     }
     // The bar: three zones, start at the left, centre in the middle, end at the right.
     // W102 review: zones that do not fit side by side (the centre would run into the start or the end) stand one row each,
-    // start, centre, end, each in its place, so no chip lies over another.
+    // start, centre, end, each in its place, so no chip lies over another; one wider than the strip wraps (I645).
     Rectangle {
         id: strip
         readonly property real rowH: Theme.controlH + 12
@@ -84,7 +84,10 @@ Column {
             return (w - c) / 2 < s + 8 || (w + c) / 2 > w - e - 8
         }
         width: bp.width
-        height: strip.stacked ? 3 * strip.rowH : strip.rowH
+        // each zone's height, reported the same way: a wrapped zone is as many rows as its chips take
+        property var zoneHeights: [0, 0, 0]
+        function setZoneH(i, h) { if (strip.zoneHeights[i] === h) return; const l = strip.zoneHeights.slice(); l[i] = h; strip.zoneHeights = l }
+        height: strip.stacked ? strip.zoneHeights[0] + strip.zoneHeights[1] + strip.zoneHeights[2] : strip.rowH
         radius: Theme.rSm
         color: Theme.container
         border.width: 1
@@ -98,12 +101,21 @@ Column {
                 required property int index
                 readonly property var list: bp.listOf(zone.modelData)
                 readonly property bool live: bp.editable(zone.modelData)
-                height: strip.rowH
-                width: chips.implicitWidth + 8
-                onWidthChanged: strip.setZoneW(zone.index, zone.width)
-                Component.onCompleted: strip.setZoneW(zone.index, zone.width)
-                y: strip.stacked ? zone.index * strip.rowH : 0
-                // (a zone wider than the strip starts at its left and is cut at its right, never beyond its left edge)
+                // (its chips in one row, whatever it is given: what decides whether the zones fit side by side)
+                readonly property real oneRow: {
+                    let w = 0
+                    for (let i = 0; i < chips.children.length; i++) {
+                        const c = chips.children[i]
+                        if (c.visible && c.width > 0) w += (w > 0 ? chips.spacing : 0) + c.width
+                    }
+                    return w + 8
+                }
+                height: strip.stacked ? Math.max(strip.rowH, chips.implicitHeight + 16) : strip.rowH
+                width: strip.stacked ? Math.min(zone.oneRow, strip.width - 8) : zone.oneRow
+                onOneRowChanged: strip.setZoneW(zone.index, zone.oneRow)
+                onHeightChanged: strip.setZoneH(zone.index, zone.height)
+                Component.onCompleted: { strip.setZoneW(zone.index, zone.oneRow); strip.setZoneH(zone.index, zone.height) }
+                y: !strip.stacked ? 0 : zone.index === 0 ? 0 : strip.zoneHeights[0] + (zone.index === 2 ? strip.zoneHeights[1] : 0)
                 x: zone.index === 0 ? 4 : Math.max(4, zone.index === 1 ? (strip.width - width) / 2 : strip.width - width - 4)
                 opacity: zone.live ? 1 : 0.5
                 // A member dropped on its zone's ground leaves its group.
@@ -113,13 +125,16 @@ Column {
                     enabled: bp.dragZone === zone.modelData && G.groupOf(zone.list, bp.groups, bp.dragging) !== ""
                     onDropped: bp.leave(zone.modelData, bp.dragging)
                 }
-                Row {
+                Flow {
                     id: chips
                     anchors.centerIn: parent
+                    // (a pixel spare: the sum of the chips is their row to the last fraction)
+                    width: parent.width - 7
                     spacing: 4
                     Label {
                         visible: zone.list.length === 0
-                        anchors.verticalCenter: parent.verticalCenter
+                        height: Theme.controlH - 4
+                        verticalAlignment: Text.AlignVCenter
                         color: Theme.dim
                         font.pixelSize: Theme.fs - 2
                         text: I18n.tr("settings.groups.zone." + zone.modelData) + ": " + I18n.tr("settings.groups.zone_empty")
@@ -133,7 +148,6 @@ Column {
                             readonly property bool isGroup: G.isGroup(chip.modelData)
                             readonly property var members: chip.isGroup ? G.membersOf(G.recordOf(bp.groups, G.idOf(chip.modelData))) : []
                             readonly property string name: chip.isGroup ? bp.groupName(G.idOf(chip.modelData)) : Store.moduleName(chip.modelData)
-                            anchors.verticalCenter: parent.verticalCenter
                             height: Theme.controlH - 4
                             width: chip.isGroup ? inner.implicitWidth + 8 : label.implicitWidth + 16
                             radius: Theme.rSm

@@ -9,6 +9,7 @@ import QtQuick
 // "hinge" (along the bar through the middle of the card: a pad bound at the top).
 SheetForm {
     id: book
+    coverP: 0.8
 
     readonly property bool padSpine: params && params.spine === "hinge"
     // The spine's place, and which side of it moves: the far half for a pad; for a book the half away from the origin.

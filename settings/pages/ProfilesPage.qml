@@ -15,6 +15,7 @@ Flickable {
     id: p
     // Kinetic wheel and a grabbable scrollbar (session 17, docs/ux/settings.md).
     KineticWheel { view: p }
+    FocusFollow { id: follow; view: p }
     QQC.ScrollBar.vertical: PageScrollBar {}
     // The list is the daemon's `config.profiles` (K27): pushed, and current when a profile file appears or goes. A daemon
     // without that field gets `profile.list` once per connection instead.
@@ -191,15 +192,8 @@ Flickable {
             p.review = { name: d.name || "", path: path, entries: d.diff || [], held: d.not_applied || [],
                          kept: d.kept_user || 0, diagnostics: d.diagnostics || [] }
             // The review sits below a long load preview: the page scrolls to its buttons, which take the focus.
-            Qt.callLater(function () { applyBtn.forceActiveFocus(); p.reveal(reviewButtons) })
+            Qt.callLater(function () { applyBtn.forceActiveFocus(); follow.reveal(reviewButtons) })
         })
-    }
-    // Scrolls the least that brings the item into view (the focus can sit below the fold otherwise).
-    function reveal(item) {
-        var top = item.mapToItem(p.contentItem, 0, 0).y
-        var bottom = top + item.height
-        if (top < p.contentY) p.contentY = Math.max(0, top - Theme.pad)
-        else if (bottom > p.contentY + p.height) p.contentY = Math.min(bottom - p.height + Theme.pad, p.contentHeight - p.height)
     }
     // Loads the reviewed file as one undoable change (profile.import with apply).
     function applyReview() {
@@ -221,13 +215,13 @@ Flickable {
                 p.importFailed = true
                 p.importMsg = p.failure(m, "settings.err.profile_import")
             }
-            Qt.callLater(function () { importField.focusInput(); p.reveal(importField) })
+            Qt.callLater(function () { importField.focusInput(); follow.reveal(importField) })
         })
     }
     // Esc on the review, or Cancel: the review goes, nothing has changed, and the field takes the focus back.
     function cancelReview() {
         review = null
-        Qt.callLater(function () { importField.focusInput(); p.reveal(importField) })
+        Qt.callLater(function () { importField.focusInput(); follow.reveal(importField) })
     }
     // Public so the test hook can drive the page like a click would.
     function select(name) { choose(name) }

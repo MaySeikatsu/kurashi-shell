@@ -11,6 +11,7 @@ import "../../../core"
 // Params (`motion.form_params.fan`): ribs 5–12 (0 = auto: one per ~70 px along the hinge).
 SheetForm {
     id: fan
+    coverP: 0.93
 
     readonly property int ribs: {
         var n = params && params.ribs > 0 ? Math.round(params.ribs) : Math.round(along / 70)

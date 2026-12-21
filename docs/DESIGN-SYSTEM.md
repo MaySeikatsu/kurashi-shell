@@ -433,6 +433,13 @@ Button, IconButton, Toggle, Slider, Chip, SegmentedControl, List/ListItem, Card,
 Tooltip, TextField, SettingRow (label · control · provenance chip · reset · reason), Island.
 Every interactive component supports the universal input slots (left/right/middle/hover/scroll).
 Focus ring only on keyboard focus (`focus-visible`). Touch targets ≥ 32 px.
+**The focus stays in view** (W112): every scroller with controls in it holds a `FocusFollow { view }` (also in `qs.kit`), which
+scrolls the least that shows the focused control, clear of ScrollEdge's blend and of a sticky head (`cover`).
+**A card asked for by hand has the keyboard** (K171, carried to every card in W112): one opened by a bind, a click or an action
+takes it at once (Exclusive: niri gives an OnDemand layer no keys before a click); one a hover opened never does.
+**A surface that stands apart keeps room for its shadow** (`Theme.elevReach(level)`) in its window, up to the edge of what it
+stands beside; a view that draws its own body (the quick settings flyout) names it (`chromeBody`, `chromeRadius`), and the
+Stage blurs behind that body once its own shape has given way.
 Shadow vector (K67, row 420): `shadow.dx`, `shadow.dy` (px for a block of the look's shadow length: direction ×
 `chrome.shadow` or `soft_dy` × strength; following the light, away from `light.dir`, × tan 40°/tan elevation clamped
 0.5–2) and `shadow.alpha_scale` (soft shadow opacity scale, capped at 0.9 opacity). Renderers read the vector for the
@@ -465,7 +472,9 @@ in `~/.config/kurashi/motion/`):
   expand, liquid, iris, stamp, outline, and the content forms slide/zoom/fade/flip/bleed/stepped); sheet forms capture the
   card into one layer only while moving and warp it (fold, book, roll, crumple, genie, crt, drop, fan, noren, pixelate,
   glitch, dissolve). The hinge stays joined to the bar; the elevation shadow, the join's fillets and the blur region hand
-  over to the warp (`FormHost.sheet*`). User recipes (keyframe tracks) are forms too (`motion.recipe.<id>`).
+  over to the warp (`FormHost.sheet*`). **The rest look comes with the form** (W112): a sheet moves opaque, and its translucency,
+  blur and shadow ease in from the progress at which the form covers its box (`coverP`), so nothing changes once it stands.
+  The rule of the bar and the frame under a joined card goes by one fade (`components/bar/RuleFade.qml`). User recipes (keyframe tracks) are forms too (`motion.recipe.<id>`).
 - **Choreography** — content late · with · cascade (one progress, no timers), the origin (the pressed module), retarget.
 - **Accents** — squash, jelly, the overshoot cap, the shadow during motion (`motion.accent.*`).
 - **Speed** — one multiplier.

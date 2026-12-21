@@ -15,6 +15,7 @@ import "../../../core"
 // Params (`motion.form_params.crt`): glow 0–1 (0.6: the bloom's reach), scanlines 0–1 (0.5: their depth).
 SheetForm {
     id: crt
+    coverP: 0.93
 
     readonly property real glow: params && params.glow !== undefined ? Math.max(0, Math.min(1, params.glow)) : 0.6
     readonly property real scan: params && params.scanlines !== undefined ? Math.max(0, Math.min(1, params.scanlines)) : 0.5

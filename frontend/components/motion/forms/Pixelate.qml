@@ -9,6 +9,7 @@ import "../../../core"
 // the last step is the rest frame. One fragment pass over the capture (pixelate.frag). Params: none.
 SheetForm {
     id: pix
+    coverP: 0.75
 
     // The held step: 0 (blocks of 32 px) … 5 (1 px).
     readonly property int level: p < 0.2 ? 0 : p < 0.4 ? 1 : p < 0.6 ? 2 : p < 0.8 ? 3 : p < 0.95 ? 4 : 5

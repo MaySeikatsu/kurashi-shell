@@ -9,6 +9,7 @@ import "../../../core"
 // default), "secondary", "tertiary" or "text". The pass is splat.frag.
 SheetForm {
     id: spl
+    coverP: 0.85
 
     readonly property string role: params && params.ink ? params.ink : "accent"
     readonly property color ink: role === "secondary" ? Theme.secondary : role === "tertiary" ? Theme.tertiary

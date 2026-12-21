@@ -11,6 +11,7 @@ import "../../../core"
 // The pass (glitch.frag) covers the card and the margin its slices reach into. Params: none.
 SheetForm {
     id: glitch
+    coverP: 0.9
 
     // px (logical): the slices' reach at p = 0, the RGB split, the tears' reach and height.
     readonly property real reach: 24

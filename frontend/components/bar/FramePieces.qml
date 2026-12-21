@@ -65,9 +65,32 @@ Item {
     function isH(g) { return g.vert === true ? false : g.w >= g.h }
     // The rule as drawn: moved with the lifts first, then cut where a neighbour covers it (a lifted piece can reach into an
     // opening it was clear of at rest). The delegates take these as they are.
-    readonly property var shownRules: cutRules(rules.map(function (g) {
-        return { x: gx(g), y: gy(g), w: gw(g), h: gh(g), vert: g.vert }
-    }), openings)
+    readonly property var liftedRules: rules.map(function (g, i) {
+        return { x: gx(g), y: gy(g), w: gw(g), h: gh(g), vert: g.vert, i: i }
+    })
+    readonly property var shownRules: cutRules(liftedRules, openings)
+    // I694: the band's rule opens and closes for a neighbour as the bar's does (RuleFade) — only for a change of the
+    // openings: a bar that slides moves the pieces every frame, and those are drawn where they are. A piece is
+    // [from, to, the rule it is of].
+    property string lastOpenings: ""
+    readonly property RuleFade ruleFade: RuleFade {
+        segs: !fp.drawRule || fp.ow <= 0 ? [] : fp.shownRules.map(function (g) {
+            return fp.isH(fp.liftedRules[g.i]) ? [g.x, g.x + g.w, g.i] : [g.y, g.y + g.h, g.i]
+        })
+        enabled: Theme.springOn && fp.visible
+        penned: Theme.penOutline
+        hard: function () {
+            var k = JSON.stringify(fp.openings), same = k === fp.lastOpenings
+            fp.lastOpenings = k
+            return same
+        }
+    }
+    function pieceRects(list) {
+        return list.filter(function (s) { return s[2] < liftedRules.length }).map(function (s) {
+            var g = liftedRules[s[2]]
+            return isH(g) ? { x: s[0], y: g.y, w: s[1] - s[0], h: g.h } : { x: g.x, y: s[0], w: g.w, h: s[1] - s[0] }
+        })
+    }
     // An arc is left out where a neighbour joined to the band reaches into its corner (the neighbour's outline turns there).
     function covered(a) {
         var dx = cdx(a.c), dy = cdy(a.c), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
@@ -229,20 +252,21 @@ Item {
     }
     // The rule: rectangles and arcs in the outline colour, or the pen's line.
     Repeater {
-        model: fp.drawRule && fp.ow > 0 && !Theme.penOutline ? fp.shownRules : []
-        Rectangle {
-            required property var modelData
-            x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
-            color: Theme.frameOutlineColor
-        }
+        model: fp.drawRule && fp.ow > 0 && !Theme.penOutline ? fp.pieceRects(fp.ruleFade.shown).concat(fp.coverRules) : []
+        RulePiece {}
     }
     Repeater {
-        model: fp.drawRule && fp.ow > 0 && !Theme.penOutline ? fp.coverRules : []
-        Rectangle {
-            required property var modelData
-            x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
-            color: Theme.frameOutlineColor
-        }
+        model: fp.pieceRects(fp.ruleFade.goes)
+        RulePiece { opacity: 1 - fp.ruleFade.t }
+    }
+    Repeater {
+        model: fp.pieceRects(fp.ruleFade.comes)
+        RulePiece { opacity: fp.ruleFade.t }
+    }
+    component RulePiece: Rectangle {
+        required property var modelData
+        x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
+        color: Theme.frameOutlineColor
     }
     Repeater {
         model: fp.drawRule && fp.ow > 0 && !Theme.penOutline ? fp.shownArcs : []
@@ -265,6 +289,7 @@ Item {
     Repeater {
         model: fp.ow > 0 && !Theme.penOutline ? fp.tailArcs : []
         TailArc {
+            opacity: fp.ruleFade.joinK
             required property var modelData
             arc: modelData
             areaW: fp.width

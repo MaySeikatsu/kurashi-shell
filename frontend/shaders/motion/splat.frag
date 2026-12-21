@@ -51,6 +51,17 @@ vec4 solidAt(vec2 uv) {
     return c;
 }
 
+// B115: ink that reaches a free edge of the surface ends as ink does, in a wavy rim a little short of it, not in the
+// straight cut of the surface's box; the rim runs out to the edge as the flood starts (all of it by q = 0.84, before the
+// form counts as covering). The hinge (y = 0) is joined: no rim there.
+float rimAt(vec2 pos, vec2 size, float q) {
+    float k = 1.0 - smoothstep(0.62, 0.84, q);
+    vec3 t = vec3(pos.x, pos.y + 40.0, pos.y + 90.0);
+    vec3 w = k * (12.0 + 7.0 * sin(t / 23.0 + 1.3) + 4.0 * sin(t / 9.0));
+    float d = min(size.y - pos.y - w.x, min(pos.x - w.y, size.x - pos.x - w.z));
+    return d + 1.0 + 20.0 * (1.0 - k);
+}
+
 // The ink's depth at `pos` (logical px) when the form stands at `q`.
 float inkAt(vec2 pos, vec2 size, float q) {
     float n = clamp(ubuf.u0.z, 3.0, 12.0);
@@ -84,7 +95,9 @@ float inkAt(vec2 pos, vec2 size, float q) {
         float h = clamp(0.5 + 0.5 * (fi - f) / 8.0, 0.0, 1.0);
         f = mix(f, fi, h) + 8.0 * h * (1.0 - h);
     }
-    return f;
+    float e = rimAt(pos, size, q);
+    float g = clamp(0.5 + 0.5 * (e - f) / 8.0, 0.0, 1.0);
+    return mix(e, f, g) - 8.0 * g * (1.0 - g);
 }
 
 void main() {

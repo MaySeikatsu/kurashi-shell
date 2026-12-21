@@ -654,6 +654,7 @@ Scope {
                     progress: tRun.sheet ? tRun.p : 1
                     visible: !tRun.sheet || tRun.p > 0
                     source: card
+                    drawsSolid: true
                     onSheetBlurOffChanged: win.sheetsUp += sheetBlurOff ? 1 : -1
                     Component.onDestruction: if (sheetBlurOff) win.sheetsUp -= 1
                 // The card's slot (its place); the card itself moves only when it is swiped (NotificationCard's x).
@@ -689,6 +690,7 @@ Scope {
                         item: d.item
                         width: win.cardW
                         bare: d.drawn
+                        fill: tHost.solid(Theme.panel)
                         contentOpacity: d.freed ? 1 : d.clamp01((d.t - 0.5) / 0.25)
                         carryDy: (win.flip ? -1 : 1) * (d.ly - d.restY)
                         swipeable: !d.leaving

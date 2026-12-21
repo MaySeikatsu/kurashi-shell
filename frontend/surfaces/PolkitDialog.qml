@@ -210,6 +210,7 @@ Scope {
             Entrance {
                 id: card
                 surface: "dialog"
+                drawsSolid: true
                 progress: dlgForm.formed ? 1 : win.p
                 edge: "top"
                 width: 420
@@ -233,7 +234,7 @@ Scope {
                     id: blk
                     anchors.fill: parent
                     radius: Theme.rLg
-                    fill: Theme.panel
+                    fill: card.solid(Theme.panel)
                     flatBorder: Theme.outline
                 }
                 Column {

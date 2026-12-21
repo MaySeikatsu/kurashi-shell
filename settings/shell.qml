@@ -217,6 +217,15 @@ ShellRoot {
         readonly property bool docked: root.host === "dock"
         // W77: narrow (a sidebar's dock, a narrow window): the search across the header, the pages in a drawer.
         readonly property bool compact: width > 0 && width < 720
+        // The sidebar's width: as wide as its longest page name needs (I644: Japanese names were cut), 220 to 300 px.
+        FontMetrics { id: navFm; font.family: Theme.fam(win.navNames.join(""), Theme.families); font.pixelSize: Theme.fs; font.weight: Theme.wBold }
+        readonly property var navNames: navItems.filter(x => x.heading !== true).map(x => x.mod ? navName(x) : I18n.pageTitle(x.id, x.label))
+        readonly property int navW: {
+            let w = 0
+            for (const n of navNames) w = Math.max(w, navFm.advanceWidth(n))
+            // (the block's margins and inner gap, the icon's column, the row's end with a mod's dot)
+            return Math.max(220, Math.min(300, Math.ceil(w) + 4 * Theme.gap + 2 * Theme.pad + 28 + 8))
+        }
         property bool navShown: false
         onCompactChanged: navShown = false
         // Frames the host window has drawn (the settings test's idle check: none while open and still, Ma).
@@ -790,7 +799,7 @@ ShellRoot {
                 // W77, narrow: no room beside the page — the same block is a drawer over it (the pages key, Esc or a page
                 // picked closes it; a click beside it too).
                 Item {
-                    width: win.compact ? 0 : 220
+                    width: win.compact ? 0 : win.navW
                     height: parent.height
                     z: 1
                     MouseArea {
@@ -842,12 +851,7 @@ ShellRoot {
                         contentHeight: navCol.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         KineticWheel { view: navFlick }
-                        function reveal(item): void {
-                            if (!item) return
-                            var y = item.mapToItem(navCol, 0, 0).y
-                            if (y < contentY) contentY = Math.max(0, y - 4)
-                            else if (y + item.height > contentY + height) contentY = Math.min(Math.max(0, contentHeight - height), y + item.height - height + 4)
-                        }
+                        FocusFollow { view: navFlick }
                         Rectangle {
                             parent: navFlick
                             visible: navFlick.contentHeight > navFlick.height + 1
@@ -935,7 +939,6 @@ ShellRoot {
                                     // I479: Right lists the open page's sections, Left folds them away (as a tree's arrow keys).
                                     Keys.onRightPressed: event => { if (entry.on && entry.hasSubs) win.navOpen = true; event.accepted = entry.on }
                                     Keys.onLeftPressed: event => { if (entry.on) { win.navOpen = false; settingsPages.showSection("") } event.accepted = entry.on }
-                                    onActiveFocusChanged: if (activeFocus) navFlick.reveal(entry)
                                     readonly property bool hasSubs: on && !win.special && navEntry.modelData.mod === "" && settingsPages.navSections.length > 1
                                     Accessible.role: Accessible.PageTab
                                     Accessible.name: isMod
@@ -1036,7 +1039,6 @@ ShellRoot {
                                             Accessible.role: Accessible.PageTab
                                             Accessible.name: modelData.title
                                             function open(): void { settingsPages.showSection(modelData.id); win.navShown = false }
-                                            onActiveFocusChanged: if (activeFocus) navFlick.reveal(sub)
                                             Keys.onReturnPressed: event => { sub.open(); event.accepted = true }
                                             Keys.onEnterPressed: event => { sub.open(); event.accepted = true }
                                             Keys.onSpacePressed: event => { sub.open(); event.accepted = true }
@@ -1100,8 +1102,8 @@ ShellRoot {
 
                 // --- content -----------------------------------------------------------------
                 Item {
-                    x: win.compact ? 0 : 220
-                    width: parent.width - (win.compact ? 0 : 220)
+                    x: win.compact ? 0 : win.navW
+                    width: parent.width - (win.compact ? 0 : win.navW)
                     height: parent.height
                     SettingsPages {
                         id: settingsPages

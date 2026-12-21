@@ -154,6 +154,7 @@ Item {
     ListView {
         id: list
         KineticWheel { view: list }
+        FocusFollow { view: list }
         y: head.height + Theme.gap
         width: ns.width
         height: Math.max(0, ns.height - y)
