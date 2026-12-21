@@ -72,7 +72,7 @@ layout { gaps 0; background-color "#5f8f6a"; }
 cursor { xcursor-size 24; }
 KDL
   rm -rf "$R/xdg/state" "$R/locked"
-  mkdir -p "$R/xdg/config/kurashi" "$R/xdg/state" "$R/xdg/data" "$R/xdg/cache"
+  mkdir -p "$R/xdg/config/kurashi" "$R/xdg/state" "$R/xdg/data" "$R/xdg/cache" "$R/home/Downloads"
   # A suite's own files for the sandbox's data home (a user mod under kurashi/mods), in place before the daemon starts.
   [ -z "${KURASHI_NIRI_SB_SEED:-}" ] || cp -r "$KURASHI_NIRI_SB_SEED/." "$R/xdg/data/"
   setsid niri -c "$R/niri.kdl" > "$R/niri.log" 2>&1 < /dev/null &
@@ -84,6 +84,8 @@ KDL
     echo "export XDG_RUNTIME_DIR=$R NIRI_SOCKET=$NS WAYLAND_DISPLAY=$WD"
     echo "export XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache"
     # KURASHI_SB_LC_ALL=ja_JP.UTF-8 runs the shell in Japanese (W53.6: the styles' ja shots); C.UTF-8 otherwise.
+    # B161: a home of its own: an Export pressed in a check wrote into the user's Downloads.
+    echo "export HOME=$R/home XDG_DOWNLOAD_DIR=$R/home/Downloads"
     echo "export KURASHI_DATA_DIR=$ROOT LC_ALL=${KURASHI_SB_LC_ALL:-C.UTF-8} KURASHI_SOCKET=$R/kurashi.sock"
     grep -E "DBUS_SESSION|POLKIT|NETNS|LD_PRELOAD" "$SWAYENV" || true
     echo "unset SWAYSOCK"

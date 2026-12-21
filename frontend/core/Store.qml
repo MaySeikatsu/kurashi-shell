@@ -57,6 +57,7 @@ Singleton {
         if (n <= 0) return
         if (n > 1) { wanted[doc] = n - 1; return }
         delete wanted[doc]
+        delete absent[doc]
         if (connected) send({ t: "unsub", doc: doc })
         delete revs[doc]
         // The value leaves `docs` on the next turn, not here: unwatch runs when a Watch is destroyed, which a Loader's
@@ -118,15 +119,26 @@ Singleton {
         for (var i = 0; i < ids.length; i++) fail(ids[i], e)
     }
 
-    // RFC 7386 merge-patch.
+    // RFC 7386 merge-patch, without writing to `t`: the objects on the patched path are new, everything beside it is
+    // shared with the old value. (A patch used to copy its whole document through JSON first, whatever its size.)
     function merge(t, p) {
         if (p === null || typeof p !== "object" || Array.isArray(p)) return p
-        if (t === null || typeof t !== "object" || Array.isArray(t)) t = {}
+        var out = t === null || typeof t !== "object" || Array.isArray(t) ? {} : Object.assign({}, t)
         for (var k in p) {
-            if (p[k] === null) delete t[k]
-            else t[k] = merge(t[k], p[k])
+            if (p[k] === null) delete out[k]
+            else out[k] = merge(out[k], p[k])
         }
-        return t
+        return out
+    }
+
+    // B162: a mod's document asked for before the mod was up answered `err` and stayed absent for good. The `mods` document
+    // changes when a mod comes up: what is still wanted and was refused is asked for once more then (never on a timer).
+    property var absent: ({})
+    function askAbsent() {
+        if (!connected) return
+        var again = absent
+        absent = ({})
+        for (var doc in again) if (wanted[doc]) send({ t: "sub", id: "s:" + doc, doc: doc })
     }
 
     function subscribeAll() {
@@ -144,6 +156,7 @@ Singleton {
             if (instance !== "" && m.instance !== instance) docs = ({})
             instance = m.instance || ""
             revs = ({})
+            absent = ({})
             connected = true
             subscribeAll()
         } else if (m.t === "snap") {
@@ -151,6 +164,7 @@ Singleton {
             revs[m.doc] = m.rev
             setDoc(m.doc, m.data)
             live = true
+            if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "patch") {
             if (!wanted[m.doc] || current(m.doc) === undefined) return
             if (revs[m.doc] === undefined || m.rev !== revs[m.doc] + 1) {
@@ -158,7 +172,8 @@ Singleton {
                 return
             }
             revs[m.doc] = m.rev
-            setDoc(m.doc, merge(JSON.parse(JSON.stringify(current(m.doc))), m.ops))
+            setDoc(m.doc, merge(current(m.doc), m.ops))
+            if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "applied" || m.t === "rejected") {
             var ap = pending[m.id]
             delete pending[m.id]
@@ -174,10 +189,11 @@ Singleton {
             if (q && q.cb && latestQuery[q.kind] === m.id) q.cb(m.items || [], null)
         } else if (m.t === "err") {
             if (m.id && m.id.indexOf("s:") === 0) {
-                // The daemon does not serve this doc: leave it absent, never retry (no storm).
+                // The daemon does not serve this doc: leave it absent, never retry on its own (no storm; `askAbsent`).
                 var doc = m.id.substring(2)
                 delete revs[doc]
-                setDoc(doc, undefined)
+                if (wanted[doc]) absent[doc] = true
+                if (current(doc) !== undefined) setDoc(doc, undefined)
                 live = true
             } else if (m.id) {
                 fail(m.id, { kind: m.kind, msg: m.msg })

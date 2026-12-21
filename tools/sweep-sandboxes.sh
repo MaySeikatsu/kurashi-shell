@@ -29,7 +29,9 @@ for d in /tmp/kurashi-sb-*; do
     kill "${live[@]}" 2>/dev/null && killed=$((killed + left)) && left=0
     sleep 0.5
   fi
-  if [ "$left" -eq 0 ] && [ $(( (now - $(stat -c %Y "$d")) / 60 )) -ge "$MIN" ]; then
+  # (gone meanwhile: a suite took its own dir away, or sandbox.sh pruned it)
+  wrote=$(stat -c %Y "$d" 2>/dev/null) || continue
+  if [ "$left" -eq 0 ] && [ $(( (now - wrote) / 60 )) -ge "$MIN" ]; then
     rm -rf --one-file-system "$d" && removed=$((removed + 1))
   else
     kept=$((kept + 1))

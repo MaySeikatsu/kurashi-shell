@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Shapes
-import QtQuick.Effects
 import Quickshell
 import "../../core"
 import ".."
@@ -177,7 +176,7 @@ FaceBase {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.round(154 * c.s)
             height: width
-            RectangularShadow {
+            RectShadow {
                 anchors.fill: parent
                 radius: Math.round(10 * c.s)
                 blur: 18 * c.s

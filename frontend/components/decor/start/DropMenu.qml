@@ -1,6 +1,6 @@
 import QtQuick
-import QtQuick.Effects
 import "../../../core"
+import "../.."
 import ".."
 
 // DropMenu (W53.4): the pull-down start-menu skin — Mac OS X 10.2–10.4's menus (docs/ux/styles.md §5): the menu hangs
@@ -13,7 +13,7 @@ StartMenuBase {
     readonly property bool fromTop: edge === "top"
     readonly property color ground: Theme.color("color.surface_container_lowest", "#ffffff")
 
-    RectangularShadow {
+    RectShadow {
         anchors.fill: parent
         anchors.topMargin: sm.fromTop ? 4 : 0
         anchors.bottomMargin: sm.fromTop ? 0 : 4

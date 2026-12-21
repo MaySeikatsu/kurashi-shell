@@ -1,6 +1,6 @@
 import QtQuick
-import QtQuick.Effects
 import "../../../core"
+import "../.."
 import ".."
 
 // Popover (W53.4): the vibrancy start-menu skin — macOS 11–14's menus and Spotlight panel (docs/ux/styles.md §6): a
@@ -13,7 +13,7 @@ StartMenuBase {
     readonly property real r: Theme.rLg
     readonly property real hair: Theme.crisp(1, Screen.devicePixelRatio)
 
-    RectangularShadow {
+    RectShadow {
         anchors.fill: parent
         radius: sm.r
         blur: 28

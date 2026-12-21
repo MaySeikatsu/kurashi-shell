@@ -12,6 +12,8 @@ import "../decor"
 Row {
     id: zr
     required property var owner
+    // (B160, B166: while a config change rebuilds the zones a run can go after its row and its bar did: `zr` is null then)
+    function refit(): void { if (owner) owner.requestFit() }
     property string zone: "start"
     property var runs: []
     // How many of this zone's modules the bar's fit put in the overflow; the "…" button stands at the zone's inner end
@@ -136,14 +138,14 @@ Row {
                         visible: presentN > 0 && (index === 0 || !run.folded)
                         opacity: visible ? 1 : 0
                         Behavior on opacity { enabled: Theme.springOn; NumberAnimation { duration: Theme.stdMs; easing.type: Easing.OutCubic } }
-                        onVisibleChanged: zr.owner.requestFit()
+                        onVisibleChanged: if (zr) zr.refit()
                         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                        spacing: modelData.tight ? zr.owner.tightSpacing : (zr.barGap >= 0 ? zr.barGap : Theme.pad)
+                        spacing: !zr || !zr.owner ? 0 : modelData.tight ? zr.owner.tightSpacing : (zr.barGap >= 0 ? zr.barGap : Theme.pad)
                         Repeater {
                             id: hostRep
                             model: piece.modelData.entries
-                            onItemAdded: { Qt.callLater(piece.recount); zr.owner.requestFit() }
-                            onItemRemoved: { Qt.callLater(piece.recount); zr.owner.requestFit() }
+                            onItemAdded: { Qt.callLater(piece.recount); if (zr) zr.refit() }
+                            onItemRemoved: { Qt.callLater(piece.recount); if (zr) zr.refit() }
                             delegate: ZoneHost {
                                 required property var modelData
                                 owner: zr.owner

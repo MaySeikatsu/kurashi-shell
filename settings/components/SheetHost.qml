@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import "../core"
@@ -128,7 +127,7 @@ PanelWindow {
             width: parent.width
             height: Math.max(2 * sh.radius, frame.shownH)
             active: Theme.softR > 0 && Theme.shadowAlpha > 0
-            sourceComponent: RectangularShadow {
+            sourceComponent: RectShadow {
                 offset.x: Theme.shadowX
                 offset.y: Theme.shadowY
                 blur: Theme.softR

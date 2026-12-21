@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Effects
+import "../components" as Kit
 
 // The web dock's phone and its tablet (W69, I468; docs/ux/webdock.md "Page styles" › Phone): PhoneFrame's phone seen
 // from the front (K42, frontend/components/phone/PhoneFrame.qml, whose token rules this follows line for line) with one
@@ -94,7 +94,7 @@ Item {
         width: ph.bodyW
         height: ph.bodyH
         active: ph.theme !== null && ph.theme.softR > 0
-        sourceComponent: RectangularShadow {
+        sourceComponent: Kit.RectShadow {
             offset.x: ph.theme.shadowX
             offset.y: ph.theme.shadowY
             blur: ph.theme.softR

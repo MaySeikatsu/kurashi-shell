@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Effects
+import "../components" as Kit
 
 // The notebook's back layer (W69; docs/ux/webdock.md "Page styles" › Notebook): the cover board — a surface container
 // tone with the accent in it (the `book` form's cover recipe), outlined as the look outlines a card — and the two sheets
@@ -30,7 +30,7 @@ Item {
         width: nb.geom ? nb.geom.cover.width : 0
         height: nb.geom ? nb.geom.cover.height : 0
         active: nb.theme !== null && nb.theme.softR > 0
-        sourceComponent: RectangularShadow {
+        sourceComponent: Kit.RectShadow {
             offset.x: nb.theme.shadowX
             offset.y: nb.theme.shadowY
             blur: nb.theme.softR

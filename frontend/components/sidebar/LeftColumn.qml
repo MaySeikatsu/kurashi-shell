@@ -168,7 +168,7 @@ Item {
                 onClicked: lc.choose(index)
                 onXChanged: lc.logTab(index, tabKey)
                 onYChanged: lc.logTab(index, tabKey)
-                Component.onCompleted: Qt.callLater(function () { lc.logTab(index, tabKey) })
+                Component.onCompleted: if (lc.geometryLog) Qt.callLater(function () { if (lc) lc.logTab(index, tabKey) })
             }
         }
     }

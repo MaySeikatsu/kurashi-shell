@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Shapes
-import QtQuick.Effects
 import Quickshell
 import "../../core"
 import ".."
@@ -149,7 +148,7 @@ FaceBase {
             NumberAnimation { target: win; property: "shakeX"; to: -4 * c.s; duration: 50 }
             NumberAnimation { target: win; property: "shakeX"; to: 0; duration: 40 }
         }
-        RectangularShadow {
+        RectShadow {
             anchors.fill: parent
             radius: Math.round(6 * c.s)
             blur: 26 * c.s
