@@ -19,7 +19,7 @@
 #   KURASHI_SB_RENDERER=pixman on a machine without a render node.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-NAME=${1:-w20-shell-dock-$$}   # unique per run: other agents' runs stop any sandbox that shares a name
+NAME=${1:-${KURASHI_SB_PREFIX:-}w20-shell-dock-$$}   # unique per run: other agents' runs stop any sandbox that shares a name
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/mods/webdock/shots
 mkdir -p "$OUT"
@@ -27,6 +27,7 @@ fail() { echo "test-dock: $*" >&2; exit 1; }
 want() { [ -z "${DOCK_PHASES:-}" ] || [[ " $DOCK_PHASES " == *" $1 "* ]]; }
 
 eval "$("$ROOT/tools/bench/sandbox.sh" start "$NAME" "${KURASHI_SB_RENDERER:-gles2}")"
+. "$ROOT/frontend/test-lib.sh"
 R=$XDG_RUNTIME_DIR
 W=$R/work
 MOCK_SOCK=$R/kurashi/mock.sock
@@ -282,10 +283,14 @@ start_relay() { # start_relay <mods json>: the frontend's socket; the intents go
   fail "relay did not come up (see $R/relay.log)"
 }
 start_frontend() { # start_frontend [VAR=value ...]: qs on the relay, with the given environment
+  local since before
+  before=$(screen_hash)
+  since=$(log_size "$R/qs.log")
   env "$@" qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   QS_PID=$!
   pids+=("$QS_PID")
-  sleep 4
+  wait_frontend "$R/qs.log" "$since" 15 0.6 "$before" || fail "the frontend did not load (see $R/qs.log)"
+  sleep 1
 }
 start_input() { # one virtual pointer and one virtual keyboard for the phase, after the output they point at exists
   rm -f "$FIFO" "$KFIFO"
@@ -325,6 +330,16 @@ check() { # check <0|1> <label>
 }
 grab() { timeout 20 grim -o HEADLESS-1 -t ppm "$W/$1.ppm" || fail "grim failed on $1"; }
 shot() { timeout 20 grim -o HEADLESS-1 "$OUT/dock-$1.png" || fail "grim failed on $1"; grab "dock-$1"; }
+# drawn <shot> <baseline> <min> x0 y0 x1 y1 <label>: the state is on screen once more than <min> pixels of the box differ from
+# the baseline (at most 10 s: a loaded machine draws late). The shot is taken once it stands still, and is what is judged.
+drawn() {
+  local n=$1 base=$2 min=$3 box=("${@:4:4}") label=$8 end=$(( SECONDS + 10 ))
+  over() { [ "$(changed "$W/dock-$n.ppm" "$W/$base.ppm" "${box[@]}")" -gt "$min" ]; }
+  while grab "dock-$n"; ! over && [ "$SECONDS" -lt "$end" ]; do sleep 0.2; done
+  wait_settled 3 0.4
+  shot "$n"
+  check "$(over && echo 1 || echo 0)" "$label"
+}
 changed() { timeout 30 python3 -I "$W/diff.py" "$@"; }   # changed <ppm> <baseline ppm> x0 y0 x1 y1
 size() { stat -c %s "$R/qs.log"; }
 pss_mib() { awk '/^Pss:/{s+=$2} END{printf "%.2f", s/1024}' "/proc/$1/smaps_rollup"; }
@@ -357,57 +372,45 @@ phase_states() {
   sleep 2
   grab bare
   setdoc '{"indicator":true}'; sleep 1
-  shot hidden-indicator
-  check "$([ "$(changed "$W/dock-hidden-indicator.ppm" "$W/bare.ppm" 2544 660 2560 780)" -gt 100 ] && echo 1 || echo 0)" \
+  drawn hidden-indicator bare 100 2544 660 2560 780 \
     "hidden: the edge indicator is drawn (4 x 48 px on the edge)"
   setdoc '{"mode":"compact","shown":null}'; sleep 1.2
-  shot compact
-  check "$([ "$(changed "$W/dock-compact.ppm" "$W/bare.ppm" 2500 500 2560 900)" -gt 1000 ] && echo 1 || echo 0)" \
+  drawn compact bare 1000 2500 500 2560 900 \
     "compact: the strip is drawn with its pins and controls"
   setdoc '{"mode":"extended","shown":"weather","size":"phone"}'; sleep 1.5
-  shot view-phone
-  check "$([ "$(changed "$W/dock-view-phone.ppm" "$W/bare.ppm" 2092 340 2504 1170)" -gt 3000 ] && echo 1 || echo 0)" \
+  drawn view-phone bare 3000 2092 340 2504 1170 \
     "extended: the view card (phone, 412 px) is drawn beside the strip"
   setdoc '{"size":"large"}'; sleep 1.5
-  shot view-large
-  check "$([ "$(changed "$W/dock-view-large.ppm" "$W/bare.ppm" 200 300 2500 1100)" -gt 20000 ] && echo 1 || echo 0)" \
+  drawn view-large bare 20000 200 300 2500 1100 \
     "large: the card is 90 % of the output's width"
   setdoc '{"size":"phone","pins":[],"shown":null,"mode":"extended"}'; sleep 1.5
-  shot empty
-  check "$([ "$(changed "$W/dock-empty.ppm" "$W/bare.ppm" 2092 340 2504 1170)" -gt 1500 ] && echo 1 || echo 0)" \
+  drawn empty bare 1500 2092 340 2504 1170 \
     "empty: the card says so and offers to add a site"
   setdoc "$(python3 -I -c "import json,sys; print(json.dumps({'pins': json.loads(sys.argv[1]), 'shown': 'mail', 'mode': 'extended', 'host': {'state': 'starting'}}))" "$PINS3")"
   sleep 1.5
-  shot cold
-  check "$([ "$(changed "$W/dock-cold.ppm" "$W/bare.ppm" 2092 340 2504 1170)" -gt 1500 ] && echo 1 || echo 0)" \
+  drawn cold bare 1500 2092 340 2504 1170 \
     "cold engine: the card frame with the starting text, while the host is not up"
   setdoc '{"host":{"state":"missing","reason":"webdock.host.missing"}}'; sleep 1.5
-  shot missing
-  check "$([ "$(changed "$W/dock-missing.ppm" "$W/bare.ppm" 2092 340 2504 1170)" -gt 1500 ] && echo 1 || echo 0)" \
+  drawn missing bare 1500 2092 340 2504 1170 \
     "host missing: the card says the engine is not installed, and the strip still works"
   setdoc '{"host":{"state":"ready"},"shown":"weather","pinned":true}'; sleep 1.5
-  shot pinned
-  check "$([ "$(changed "$W/dock-pinned.ppm" "$W/dock-view-phone.ppm" 2506 752 2558 808)" -gt 100 ] && echo 1 || echo 0)" \
+  drawn pinned dock-view-phone 100 2506 752 2558 808 \
     "pinned: the dock's pin control is lit (the strip differs from the unpinned shot)"
   local many
   many=$(python3 -I -c "import json; print(json.dumps([{'id': 'p%02d' % i, 'kind': 'web', 'title': 'Site %d' % i, 'target': 'https://s%d.example.org/' % i} for i in range(30)] + [json.loads('$WEATHER')]))")
   setdoc "$(python3 -I -c "import json,sys; print(json.dumps({'pins': json.loads(sys.argv[1]), 'shown': 'weather', 'mode': 'extended', 'pinned': False, 'host': {'state': 'ready'}}))" "$many")"
   sleep 1.5
-  shot 30-pins
-  check "$([ "$(changed "$W/dock-30-pins.ppm" "$W/bare.ppm" 2500 0 2560 1440)" -gt 1500 ] && echo 1 || echo 0)" \
+  drawn 30-pins bare 1500 2500 0 2560 1440 \
     "30 pins: the strip is drawn and scrolls (the output is shorter than the strip)"
   setdoc "$(python3 -I -c "import json,sys; print(json.dumps({'pins': json.loads(sys.argv[1]), 'shown': 'weather', 'mode': 'extended', 'edge': 'left'}))" "$PINS3")"
   sleep 1.5
-  shot edge-left
-  check "$([ "$(changed "$W/dock-edge-left.ppm" "$W/bare.ppm" 0 300 500 1170)" -gt 3000 ] && echo 1 || echo 0)" \
+  drawn edge-left bare 3000 0 300 500 1170 \
     "edge left: the strip and the card are on the left edge"
   setdoc '{"edge":"top"}'; sleep 1.5
-  shot edge-top
-  check "$([ "$(changed "$W/dock-edge-top.ppm" "$W/bare.ppm" 1000 40 1560 940)" -gt 3000 ] && echo 1 || echo 0)" \
+  drawn edge-top bare 3000 1000 40 1560 940 \
     "edge top: the strip is horizontal and the card hangs under it"
   setdoc '{"edge":"bottom"}'; sleep 1.5
-  shot edge-bottom
-  check "$([ "$(changed "$W/dock-edge-bottom.ppm" "$W/bare.ppm" 1000 500 1560 1440)" -gt 3000 ] && echo 1 || echo 0)" \
+  drawn edge-bottom bare 3000 1000 500 1560 1440 \
     "edge bottom: the strip is horizontal and the card stands above it"
   setdoc '{"edge":"right","mode":"hidden","shown":null,"pinned":false,"pins":[]}'; sleep 1
   stop_phase
@@ -506,6 +509,8 @@ phase_intents() {
   # frontend), and the mock has none, so the bar held no widget and no coordinate could hit it. The dock becomes the
   # mock's one mod here, and the click goes where the bar says the widget stands (BARZONE, KURASHI_BAR_GEOMETRY=1).
   drv act mock.doc '{"doc":"mods","patch":{"mods":[{"id":"webdock","name":"Web dock","version":"0.1.0","tier":"native","state":"enabled","running":true,"capabilities":[],"cost":"low","provides":["widget:webdock"],"errors":[],"shadows_bundled":false}]}}' > /dev/null || fail "mock.doc refused the web dock in the mock's mods"
+  # (K179: a mod's widget stands where a bar's list names it; there is no catch-all entry any more.)
+  drv act mock.doc '{"doc":"config","patch":{"values":{"edges.top.end":{"value":["volume","mod:webdock:webdock","clock","quick"]}}}}' > /dev/null || fail "mock.doc refused the bar's list"
   for _ in $(seq 40); do grep -q 'BARZONE HEADLESS-1 top end mod:webdock:webdock ' "$R/qs.log" && break; sleep 0.25; done
   read -r wx0 wy0 wx1 wy1 <<< "$(grep 'BARZONE HEADLESS-1 top end mod:webdock:webdock ' "$R/qs.log" | tail -1 | sed 's/.*mod:webdock:webdock //')"
   [ -n "${wx1:-}" ] || fail "bar widget: the bar does not hold the web dock's widget (no BARZONE … mod:webdock:webdock in $R/qs.log)"
@@ -753,7 +758,7 @@ phase_measure() {
   start_mock HEADLESS-1
   mods_json "$W/mods-on.json" on
   start_relay "$W/mods-on.json"
-  start_frontend QV4_MM_AGGRESSIVE_GC=1
+  TL_LOAD_S=400 start_frontend QV4_MM_AGGRESSIVE_GC=1    # (a collection at every allocation: over a minute at a load of 40)
   setdoc "$(python3 -I -c "import json,sys; d=json.loads(sys.argv[1]); d['pins']=json.loads(sys.argv[2]); d['indicator']=True; print(json.dumps(d))" "$BASE" "$PINS2")"
   sleep 8
   pss_before=$(pss_mib "$QS_PID"); uss_before=$(uss_mib "$QS_PID")
