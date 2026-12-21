@@ -35,20 +35,7 @@ no_layer() { ! has_layer "$1"; }
 file_has() { [ -f "$1" ] && grep -q -- "$2" "$1"; }
 win() { "$SB" niri --json windows | python3 -c "import json,sys; w=[x for x in json.load(sys.stdin) if x.get('app_id') == 'kstest-desk']; print($1)"; }
 win_is() { [ "$(win "$1" 2>/dev/null)" = True ]; }
-rows() {
-  ( . "$OUT/niri-env.sh"; python3 -I -c '
-import json, os, socket, sys
-s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(os.environ["KURASHI_SOCKET"]); f = s.makefile("rwb")
-def send(m): f.write((json.dumps(m) + "\n").encode()); f.flush()
-send({"t": "hello", "v": 1, "client": "test", "caps": []}); f.readline()
-send({"t": "query", "id": "q", "kind": "launcher", "q": sys.argv[1]})
-while True:
-    m = json.loads(f.readline())
-    if m.get("id") == "q":
-        for r in m.get("items", []): print(json.dumps(r, ensure_ascii=False))
-        break
-' "$1" )
-}
+rows() { ( . "$OUT/niri-env.sh"; python3 -I "$ROOT/tools/testkit/ipc.py" rows "$1" ); }
 row_id() { rows "$1" | python3 -c "import json,sys; r=[json.loads(l) for l in sys.stdin]; print(json.dumps({'id': next(x['id'] for x in r if x.get('mod') == 'sessions' and x.get('key') == '$2')}))"; }
 shot() { cp "$("$SB" shot "$1" ${2:+"$2"} ${3:+"$3"})" "$SHOTS/$1.png"; }
 
