@@ -207,6 +207,18 @@ click_mod() { local x y; read -r x y < <(where "$1"); [ -n "$x" ] || fail "no pl
 at_of() { grep -o "quick-at $1 .*" "$R/qs.log" | tail -1 | awk '{ printf "%d %d\n", $3 + $5 / 2, $4 + $6 / 2 }'; }
 tiles_now() { grep -o 'quick-tiles .*' "$R/qs.log" | tail -1 | cut -d' ' -f2; }
 page_now() { grep -o 'quick-page .*' "$R/qs.log" | tail -1 | cut -d' ' -f2; }
+# press_page <viewport lines logged before the page came up>: a press on the empty stretch of the page's header row (right of
+# its Back key, inside the card) gives the card the keyboard. The place is the page's own: the card logs the viewport
+# again when a page is up. (B92: 40 px right of whatever had the focus missed the card when that was the card itself —
+# and the output, for a card at the right edge.)
+vp_lines() { grep -c 'quick-at viewport ' "$R/qs.log" || true; }
+press_page() {
+  local vx vy vw vh
+  wait_until 5 sh -c "[ \"\$(grep -c 'quick-at viewport ' '$R/qs.log')\" -gt $1 ]" || fail "the card logged no place for its page"
+  read -r vx vy vw vh < <(grep -o 'quick-at viewport .*' "$R/qs.log" | tail -1 | awk '{ print $3, $4, $5, $6 }')
+  ptr "$(( vx + vw * 6 / 10 ))" "$(( vy + 29 ))"
+  ui_is '.panel == "quick"' || fail "a press beside the page's header closed the card (at $(( vx + vw * 6 / 10 )),$(( vy + 29 )), viewport $vx,$vy ${vw}x$vh)"
+}
 press() { local k; for k in "$@"; do printf '%s\n' "$k" >&3 || fail "the keyboard helper stopped"; sleep 0.35; done; }
 sed 's/"left": (105, "Left")/"escape": (1, "Escape"), "left": (105, "Left")/' "$ROOT/tools/bench/wl_keys.py" > "$W/wl_keys.py"
 rm -f "$W/keys.fifo"; mkfifo "$W/keys.fifo"
@@ -222,6 +234,7 @@ since() { sed -n "/^mark $1\$/,\$p" "$R/subs.log"; }
 # card the keyboard, and Esc closes the whole card (a page the tiles opened goes back to them, test-quick-sections).
 card_on() { # card_on <module> <page> <what the click must not send: a relay log line's start, a regex> [shot]
   local mk="card-$1-$(date +%s%N)"   # (a mark of its own: a module may open its card twice)
+  local n; n=$(vp_lines)
   mark "$mk"
   click_mod "$1"
   wait_until 5 ui_is '.panel == "quick"' || fail "a click on $1 opened no card: $(ui)"
@@ -230,11 +243,7 @@ card_on() { # card_on <module> <page> <what the click must not send: a relay log
   sleep 0.4
   since "$mk" | grep -qE "^$3" && fail "a click on $1 switched it ($3)"
   [ -n "${4:-}" ] && { wait_settled 1.5 0.4; timeout 20 grim "$OUT/$4.png" || fail "grim failed on $4"; }
-  local hx hy hw hh
-  sleep 0.8
-  read -r hx hy hw hh < <(grep -o 'quick-at focus .*' "$R/qs.log" | tail -1 | awk '{ print $3, $4, $5, $6 }')
-  [ -n "${hx:-}" ] || fail "$1's card logged no focused header"
-  ptr "$(( hx + hw + 40 ))" "$(( hy + hh / 2 ))"
+  press_page "$n"
   press escape
   wait_until 3 closed || fail "Esc on the card $1 opened did not close it: $(ui)"
   echo "ok: a click on $1 opens its card on the $2 page; Esc closes it"
@@ -528,11 +537,13 @@ wait_until 5 sh -c "grep -q 'BARZONE HEADLESS-1 top end recorder ' '$R/qs.log'" 
 REC0=$(mod_w recorder)
 card_on recorder recorder "act recorder" card-recorder-idle
 mark rec-start
+n=$(vp_lines)
 click_mod recorder
-wait_until 5 sh -c "[ \"\$(grep -o 'quick-page .*' '$R/qs.log' | tail -1 | cut -d' ' -f2)\" = recorder ]" || fail "the recorder's card did not open again"
-sleep 0.8
-read -r hx hy hw hh < <(grep -o 'quick-at focus .*' "$R/qs.log" | tail -1 | awk '{ print $3, $4, $5, $6 }')
-ptr "$(( hx + hw + 40 ))" "$(( hy + hh / 2 ))"
+# (the card kept its page from the opening before, so it logs only its place again)
+wait_until 5 ui_is '.panel == "quick"' || fail "the recorder's card did not open again"
+[ "$(page_now)" = recorder ] || fail "the recorder's card opened on $(page_now)"
+wait_settled 3 0.5
+press_page "$n"
 press tab return
 wait_until 5 sh -c "\"$W/kurashi\" sub svc.recorder --count 0 --json | jq -e 'select(.t == \"snap\") | .data.recording == true' >/dev/null" \
   || fail "the record key (Tab, Return) did not start a recording"
@@ -554,6 +565,10 @@ K act recorder.stop >/dev/null 2>&1 || true
 wait_until 5 sh -c "\"$W/kurashi\" sub svc.recorder --count 0 --json | jq -e 'select(.t == \"snap\") | .data.recording == false' >/dev/null" \
   || fail "the recording did not stop"
 close_all
+# (the running time leaves the bar and its modules move back, before the next click takes a place from the log)
+wait_until 5 sh -c "[ \"\$(grep -o 'BARZONE HEADLESS-1 top end recorder .*' '$R/qs.log' | tail -1 | awk '{ print \$8 - \$6 }')\" -le $(( REC0 + 2 )) ]" \
+  || fail "the running time stayed on the bar after the recording (width $(mod_w recorder))"
+wait_settled 2 0.4
 echo "ok: the recorder: always on the bar; its card starts a recording (Tab, Return); the bar shows the time; a click on it while recording opens its card (bar-recording)"
 K act mock.doc '{"doc":"svc.recorder","patch":{"available":false,"reason":"power.recorder.reason.missing"}}' >/dev/null || fail "mock.doc refused svc.recorder"
 card_on recorder recorder "act recorder" card-recorder-unavailable

@@ -370,6 +370,13 @@ Item {
             quick.openPage(p, null)
         }
     }
+    // The open page's first control takes the focus (the Stage asks at each opening); false on the tiles.
+    function focusPage() {
+        if (testLog) logTimer.restart()    // (a kept card opened again changes nothing else, and may stand at another module)
+        if (page === "" || pageLoader.item === null) return false
+        pageLoader.item.focusFirst()
+        return true
+    }
     Component.onDestruction: if (navOwned && QuickNav.shown === page) QuickNav.showing("", false)
     Component.onCompleted: {
         setTiles(savedTiles)
