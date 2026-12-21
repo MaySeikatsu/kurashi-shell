@@ -228,7 +228,7 @@ instances only for the contributions that are on, three at most per cell in cont
 1. **Manifest:** `icon` (Material Symbols; its Settings page, its Mods row, its launcher and menu rows), `name` and
    `description` as i18n keys, every `[[setting]]` with `label` and, where it is not self-evident, `help`.
 2. **Components:** QML imports `qs.core` and `qs.kit` only — the kit is the supported set (`frontend/kit/qmldir`: Label,
-   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
+   Button, IconButton, Chip, Icon, Block, FocusRing, ScrollEdge, FocusFollow, LoadingText, PeekLines, QuickTile, AppIcon, TextField,
    Tabs, Pill, Note, PanelColumn, Ring, Fact); they are the shell's own components, drawn by every look, so a mod never restyles. The bundled mods still
    import `qs.components` (the check notes it, BACKLOG I557). W106 (I629, I631): **TextField** is the one-line field (the
    look's `field.form` — box, filled or FieldLine's underline — and caret; `label`, `placeholder`, `secret`, `bad`;
@@ -239,7 +239,8 @@ instances only for the contributions that are on, three at most per cell in cont
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,
    `reason`).
-6. **Keyboard and a11y:** every control is focusable, shows the FocusRing and has an `Accessible.name`.
+6. **Keyboard and a11y:** every control is focusable, shows the FocusRing and has an `Accessible.name`. A scroller with
+   controls in it holds a `FocusFollow { view: … }`, so Tab never leaves the focus out of sight.
 7. **Ma:** no `Process`, no polling; a timer or animation is gated on visibility; a service starts on its first
    subscriber.
 8. **Reach:** each feature is an action; the mod's settings open from its menu.

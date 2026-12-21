@@ -12,6 +12,7 @@ Flickable {
     id: p
     // Kinetic wheel and a grabbable scrollbar (session 17, docs/ux/settings.md).
     KineticWheel { view: p }
+    FocusFollow { view: p; cover: p.stuck > 0 ? p.stuckH : 0 }
     QQC.ScrollBar.vertical: PageScrollBar {}
     property string pageId: ""
     property string query: ""

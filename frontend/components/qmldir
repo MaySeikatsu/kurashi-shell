@@ -42,6 +42,7 @@ Label 1.0 Label.qml
 FieldLine 1.0 FieldLine.qml
 Caret 1.0 Caret.qml
 KineticWheel 1.0 KineticWheel.qml
+FocusFollow 1.0 FocusFollow.qml
 ScrollEdge 1.0 ScrollEdge.qml
 JoinedCard 1.0 JoinedCard.qml
 SheetFrame 1.0 SheetFrame.qml

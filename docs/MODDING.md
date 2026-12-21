@@ -101,7 +101,7 @@ The reason is for the next person reading your manifest. "Not yet" is an honest 
 ## 6. Feel native (what `kurashi mod check` holds you to)
 
 1. **The kit, not your own widgets.** `import qs.core` and `import qs.kit`: Label, Button, IconButton, Chip, Icon, Block,
-   FocusRing, ScrollEdge, LoadingText, PeekLines, QuickTile. They are drawn by every look — washi, pixel, glass — so
+   FocusRing, ScrollEdge, FocusFollow, LoadingText, PeekLines, QuickTile. They are drawn by every look — washi, pixel, glass — so
    your mod is too. If the kit lacks something, ask for it; do not rebuild it.
 2. **Tokens, not numbers.** Colours, sizes, radii, spacing and motion come from `Theme`. No `"#c9404b"`, no
    `font.pixelSize: 12`, no duration of your own. Never branch on a look's or a profile's name.

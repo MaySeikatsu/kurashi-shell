@@ -286,6 +286,7 @@ PickerCore {
         }
         Flickable {
             id: sideFlick
+            FocusFollow { view: sideFlick }
             visible: body.previewShown
             x: picker.wide ? parent.width - body.sideW : 0
             y: picker.wide ? 0 : parent.height - height

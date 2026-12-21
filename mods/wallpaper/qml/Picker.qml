@@ -151,6 +151,7 @@ PickerCore {
             }
             Flickable {
                 id: sideFlick
+                FocusFollow { view: sideFlick }
                 visible: picker.wide && picker.showGrid && picker.selectedRow !== null
                 x: parent.width - body.sideW
                 width: body.sideW
