@@ -2244,3 +2244,31 @@ A reach in px: `height` is a share of the output since K165 (released); the fron
 **Contract.** `runtime.layout` gains `sidebars.top|bottom` (+ `joins.outer`, `height`, `length`, `zone` there; PROTOCOL
 §3.1, fixture `snap_runtime_layout.json`); new config keys (schema v9, defaults, no migration).
 
+## K184 — A surface arrives in its rest look (session 39, I694, B112, B115)
+**Decision.** A sheet form moves opaque; translucency, blur and shadow ease in from the progress at which the form covers its box
+(`coverP`, each form's own), on every host. The rule under a joined card opens and closes by one component, `bar/RuleFade`, in the bar
+and in the frame. A form's picture is taken from a layer that lies on the window, so wash and material do not jump on landing.
+**Why.** The user: surfaces "spawn with a different pattern than the actual form would be … even the framing outline changes a bit".
+The compositor cannot blur behind a warped picture, so the look has to change once; it does where nobody can see it.
+**Rejected.** A backdrop blurred inside the shell during the form: right over the desktop, wrong over windows.
+
+## K185 — The keyboard focus stays in view, and a card asked for by hand has the keyboard (session 39, I689)
+Every scroller with controls holds a `FocusFollow` (also in `qs.kit`), in place of five copies of the same reveal. K171 holds for every
+card: a key, a click or an action opens it with the keyboard (Exclusive: niri gives an OnDemand layer none before a click); a
+hover never does.
+
+## K186 — A surface that stands apart keeps room for its shadow (session 39, B82, B79)
+It keeps `Theme.elevReach(level)` in its window and never clips it; a view that draws its own body names it (`chromeBody`) and is
+blurred there. Automatic elevation is off under a glowing outline, which gives light instead of a shadow.
+
+## K187 — Our own soft shadow; QtQuick.Effects' RectangularShadow is not used (session 39, B156)
+**Decision.** `components/RectShadow.qml` with `rect_shadow.frag`, the same properties and pixels. `tools/check-qml.sh` (in `just check`)
+refuses the Qt type, and a component missing from its folder's qmldir.
+**Why.** Each RectangularShadow made keeps about 6 KiB for good (docs/BENCH.md "Soak"); a card makes dozens. Seen on Qt 6.12.
+
+## K188 — A document is a cell; a window at rest draws nothing (session 39, I417, B57, B119)
+**Decision.** `Store.docs` is a map of one cell per document: a binding re-runs for the documents it reads and no other. It cannot be
+listed or copied; code that waits without a binding uses `Store.docChanged(doc)`. The quiet documents are gone. A mapped window that
+shows nothing moving holds a `StillWindow` and binds `updatesEnabled` to it: Qt's render loop otherwise draws every window of the
+process whenever an animation starts in one.
+**Rejected.** Another render loop (B119): the user's decision, and it moves the cost to the main thread.
