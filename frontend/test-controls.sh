@@ -2,7 +2,7 @@
 # The material over controls (K61, docs/ux/texture.md "Controls"; card W32-controls), headless, against the real kurashid:
 #   1. a gallery of the controls in their states on the material (a layer window at the output's corner, with its own
 #      shell.qml written here, in a scratch copy of the frontend): main's frontend (the merge base of this branch) and this
-#      branch with theme.texture.controls off (must match main within the renderer's own noise), then on: the relief lies
+#      branch with theme.texture.controls off (must match main but for the renderer's rounding), then on: the relief lies
 #      over every filled face and its icon or glyph; on a transparent face the relief is masked by the glyph's own alpha
 #      (Relief.mask, row 285), so the ground around a glyph or a picture does not change; labels, pictures and the focus
 #      ring stay as they were. Leather and kami;
@@ -16,6 +16,7 @@
 #   nix develop -c frontend/test-controls.sh
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+. "$ROOT/frontend/test-lib.sh"
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 OUT=$ROOT/frontend/shots/texture/controls
 TMP=${KEEP_TMP:-$(mktemp -d)}; mkdir -p "$TMP"
@@ -40,17 +41,25 @@ import zlib
 
 BAR = (0, 0, 2559, 31)
 BAR_GLYPHS = (2456, 0, 2540, 31)
-CARD = (1080, 36, 1480, 600)
-LAUNCH = (980, 650, 1580, 790)
-LAUNCH_ROWS = (980, 500, 1580, 940)
-LAUNCH_SEARCH = (990, 520, 1570, 572)  # the search field: its caret blinks, so a noise check leaves it out
-LAUNCH_ICON = (999, 586, 1036, 619)
-CALC_TILE = (1003, 731, 1032, 759)
-CALC_LABEL = (1040, 726, 1070, 766)
+# (the quick card hangs from the bar's right end, the launcher under the island, both with their shadow's reach; a box that
+# is out of date shows as "changed 0": look at the shots in KEEP_TMP first)
+CARD = (2130, 32, 2559, 660)
+LAUNCH = (950, 32, 1610, 490)
+LAUNCH_ROWS = LAUNCH
+LAUNCH_SEARCH = (990, 46, 1570, 96)  # the search field: its caret blinks, so the comparison with main leaves it out
+LAUNCH_ICON = (1000, 107, 1036, 143)
+CALC_TILE = (1003, 110, 1032, 139)
+CALC_LABEL = (1040, 108, 1070, 146)
 DOCK = (900, 1290, 1380, 1439)
-DOCK_ICONS = [(1238, 1378, 1272, 1412), (1290, 1378, 1322, 1412)]
+DOCK_ICONS = [(1237, 1386, 1273, 1422), (1289, 1386, 1321, 1420)]
 CLOCKS = [(1100, 36, 1190, 75), (1190, 0, 1370, 31), (2270, 0, 2530, 31)]
-# name, box, kind: flat (at most 8 pixels change: a label, the focus ring), relief (at least 60 change: the face and its
+# The slider and the switch: their faces are the look's (`[slots]`, Theme.slot) where it has its own — kami's brush stroke and
+# stamp, drawn ink that carries no relief: flat there (OWN_FACES) — and the built-in ones while the material lies on the
+# controls, another size than the plain ones (off): so the relief is read from the "on" shot alone.
+OWN_FACES = ("toggle-on", "toggle-off", "slider-track", "slider-knob")
+FACES = [(21, 99, 69, 129), (107, 99, 155, 129), (196, 94, 424, 118)]  # (whole switches and slider, both sizes)
+# name, box, kind: grain (a face of one colour: even when off, the relief's grain when on), grain-on (the same, on a face that
+# is drawn otherwise when off), flat (at most 8 pixels change: a label, the focus ring), relief (at least 60 change: the face and its
 # glyph), glyph (ink changes and the ground next to it does not: a glyph or picture on a transparent face, row 285)
 GALLERY = [
     ("button-label", (24, 24, 84, 53), "flat"),
@@ -62,10 +71,10 @@ GALLERY = [
     ("sidebarbtn-open", (473, 25, 499, 51), "relief"),
     ("sidebarbtn-rest", (600, 22, 632, 54), "glyph"),
     ("chip", (520, 28, 556, 47), "relief"),
-    ("toggle-on", (24, 103, 63, 125), "relief"),
-    ("toggle-off", (110, 103, 150, 125), "relief"),
-    ("slider-track", (200, 101, 420, 110), "relief"),
-    ("slider-knob", (321, 96, 339, 114), "relief"),
+    ("toggle-on", (30, 107, 42, 119), "grain"),
+    ("toggle-off", (130, 107, 140, 119), "grain"),
+    ("slider-track", (204, 104, 316, 107), "grain"),
+    ("slider-knob", (327, 102, 334, 109), "grain-on"),
     ("slider-unavail", (540, 96, 560, 116), "flat"),
     ("tray-disc", (30, 166, 50, 186), "relief"),
     ("tray-picture", (604, 164, 628, 188), "glyph"),
@@ -231,10 +240,23 @@ def crop(img, x0, y0, cw, ch_, out):
     write_png(out, cw, ch_, rows)
 
 
-def gallery(off, on):
+def spread(img, box):
+    # Pixels of a box whose luma is off the box's median by 2 or more: none on an even fill.
+    vals = sorted(lum(img, x, y) for y in range(box[1], box[3] + 1) for x in range(box[0], box[2] + 1))
+    m = vals[len(vals) // 2]
+    return sum(1 for v in vals if abs(v - m) >= 2)
+
+
+def gallery(off, on, own_faces):
     bad = 0
     for name, box, kind in GALLERY:
-        if kind == "glyph":
+        if kind.startswith("grain") and own_faces and name in OWN_FACES:
+            kind = "flat"
+        if kind.startswith("grain"):
+            a, b = spread(off, box), spread(on, box)
+            ok = b >= 12 and (a <= 4 or kind == "grain-on")
+            print("gallery %-16s grain   off %4d on %4d %s" % (name, a, b, "ok" if ok else "FAIL"))
+        elif kind == "glyph":
             n, h = glyph(off, on, box)
             ok = n >= 12 and h <= 4
             print("gallery %-16s glyph   changed %4d corners %d %s" % (name, n, h, "ok" if ok else "FAIL"))
@@ -243,27 +265,34 @@ def gallery(off, on):
             ok = n <= 8 if kind == "flat" else n >= 60
             print("gallery %-16s %-6s changed %4d max %3d %s" % (name, kind, n, mx, "ok" if ok else "FAIL"))
         bad += 0 if ok else 1
-    n, mx = changed_outside(off, on, [b for _, b, _ in GALLERY])
+    n, mx = changed_outside(off, on, [b for _, b, _ in GALLERY] + FACES)
     print("gallery outside every control: changed %d max %d" % (n, mx))
     return bad + (0 if n <= 16 else 1)
 
 
 def same(a, b, skip):
-    n, mx = changed_outside(a, b, skip)
-    print("same: changed %d max %d outside %d boxes" % (n, mx, len(skip)))
-    return 0 if n <= 16 and mx <= 2 else 1
-
-
-def within(base, off, base2, extra=()):
-    # Controls off against main, within the renderer's own run-to-run noise: two runs of main differ by that noise.
-    skip = CLOCKS + list(extra)
-    n_off, mx_off = changed_outside(base, off, skip)
-    n_noise, mx_noise = changed_outside(base, base2, skip)
-    limit = max(16, 2 * n_noise + 16)
-    print("controls off vs main: changed %d max %d; main against main: changed %d max %d; limit %d"
-          % (n_off, mx_off, n_noise, mx_noise, limit))
-    # The largest change may be a blinking caret or a clock digit that main against main shows too.
-    return 0 if n_off <= limit and mx_off <= max(2, mx_noise) else 1
+    # The same picture but for the renderer's rounding: two runs of one shell differ by one level in some pixels along the
+    # letters' edges, 1 to 173 of them over the screen, now here, now there — so a total says little, and two runs of main
+    # say little about the third. A control that changed fills its place instead: no 16 x 16 square may hold more than 16
+    # changed pixels (what the whole gallery was allowed), and none may change by more than 2 levels.
+    w, h = a[0], a[1]
+    cells, n, mx = {}, 0, 0
+    for y in range(h):
+        ia, ib = y * w * a[2], y * w * b[2]
+        if a[2] == b[2] and a[3][ia:ia + w * a[2]] == b[3][ib:ib + w * b[2]]:
+            continue
+        for x in range(w):
+            if any(inside(bx, x, y) for bx in skip):
+                continue
+            pa, pb = rgb(a, x, y), rgb(b, x, y)
+            d = max(abs(pa[k] - pb[k]) for k in range(3))
+            if d:
+                n += 1
+                mx = max(mx, d)
+                cells[(x // 16, y // 16)] = cells.get((x // 16, y // 16), 0) + 1
+    most = max(cells.values(), default=0)
+    print("same: changed %d max %d, at most %d in a square (limit 16)" % (n, mx, most))
+    return 0 if most <= 16 and mx <= 2 else 1
 
 
 def quick(off, on):
@@ -311,12 +340,9 @@ def dock(off, on):
 def main():
     cmd = sys.argv[1]
     if cmd == "gallery":
-        return gallery(read_png(sys.argv[2]), read_png(sys.argv[3]))
+        return gallery(read_png(sys.argv[2]), read_png(sys.argv[3]), sys.argv[4] == "own")
     if cmd == "same":
-        return same(read_png(sys.argv[2]), read_png(sys.argv[3]), CLOCKS if sys.argv[4] == "clock" else [])
-    if cmd == "within":
-        extra = [LAUNCH_SEARCH] if sys.argv[5:6] == ["search"] else []
-        return within(read_png(sys.argv[2]), read_png(sys.argv[3]), read_png(sys.argv[4]), extra)
+        return same(read_png(sys.argv[2]), read_png(sys.argv[3]), {"none": [], "clock": CLOCKS, "search": CLOCKS + [LAUNCH_SEARCH]}[sys.argv[4]])
     if cmd == "quick":
         return quick(read_png(sys.argv[2]), read_png(sys.argv[3]))
     if cmd == "bar":
@@ -331,7 +357,7 @@ def main():
         x0, y0, cw, ch_ = map(int, sys.argv[4:8])
         crop(read_png(sys.argv[2]), x0, y0, cw, ch_, sys.argv[3])
         return 0
-    raise SystemExit("usage: ctl.py gallery|same|within|quick|bar|launcher|calc|dock|crop ...")
+    raise SystemExit("usage: ctl.py gallery|same|quick|bar|launcher|calc|dock|crop ...")
 
 
 if __name__ == "__main__":
@@ -463,7 +489,8 @@ session() {  # session NAME FRONTEND TEXTURE(yes|no) CONFIG...: leaves the sessi
     XDG_CACHE_HOME=$R/xdg/cache KURASHI_DATA_DIR=$ROOT LC_ALL=C.UTF-8
   mkdir -p "$XDG_CONFIG_HOME/kurashi" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
   # (the launcher's crops stand under the island, I407)
-  { printf 'launcher.place = "island"\n'; printf '%s\n' "$@"; } > "$XDG_CONFIG_HOME/kurashi/config.toml"
+  # (motion off: the shots compare surfaces at rest)
+  { printf 'launcher.place = "island"\ntheme.motion.profile = "none"\nidle.enabled = false\ntheme.texture.controls = false\n'; printf '%s\n' "$@"; } > "$XDG_CONFIG_HOME/kurashi/config.toml"
   QS_LOG=$R/qs.log
   : > "$R/server.log"
   : > "$QS_LOG"
@@ -486,26 +513,51 @@ session() {  # session NAME FRONTEND TEXTURE(yes|no) CONFIG...: leaves the sessi
     [ -n "$tile" ] || { echo "test-controls: no tile was generated ($name)" >&2; exit 1; }
     sleep 0.5
   fi
+  local before; before=$(screen_hash)
   env -u KURASHI_SOCKET qs -p "$fe" >> "$QS_LOG" 2>&1 &
   PIDS+=("$!")
-  for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
-  sleep 3
+  wait_frontend "$QS_LOG" 0 20 1 "$before" || { echo "test-controls: the frontend did not load ($name)" >&2; exit 1; }
+  sleep 1
 }
-stop_session() {
+stop_session() {  # stop_session NAME: its tile sheets and QML errors are read first
+  SHEETS[$1]=$(sheets); ERRORS[$1]=$(grep -c "ERROR" "$QS_LOG" || true)
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
   for p in "${PIDS[@]}"; do wait "$p" 2>/dev/null || true; done
   PIDS=()
   "$ROOT/tools/bench/sandbox.sh" stop "$SB" >/dev/null 2>&1 || true
   unset LD_PRELOAD KURASHI_SANDBOX_NETNS_PID KURASHI_SANDBOX_NETNS_ID
 }
-snap() { sleep 2; grim "$TMP/$1.png"; }
-ctl() { timeout 10 "$W_DIR/kurashi" "$@" >/dev/null 2>&1 || true; }
+# (each shot is of a screen that stands still; 0.4 s is less than half a caret's blink)
+snap() { wait_settled 15 0.4; timeout 20 grim "$TMP/$1.png"; }
+ctl() { timeout 15 "$W_DIR/kurashi" "$@"; }
+sheets() { grep -c "texture: tile sheet made" "$QS_LOG" || true; }
+# opened FIELD ACTION: the action, and the surface it opens on screen (runtime.ui says it is open, then the screen changed).
+ui_is() { ctl sub runtime.ui --count 0 --json 2>/dev/null | head -1 | jq -e ".data | $1" >/dev/null; }
+drawn_since() { [ "$(screen_hash "0,40 2560x1400")" != "$1" ]; }
+opened() {
+  local h cond='.launcher == true'
+  [ "$1" = quick ] && cond='.panel == "quick"'
+  h=$(screen_hash "0,40 2560x1400")
+  # (a daemon's first launcher query reads the applications, seconds on a loaded machine: asked before the card is)
+  [ "$1" = launcher ] && python3 -I "$KIT/ipc.py" rows "" >/dev/null
+  ctl act "$2" >/dev/null 2>&1 || true
+  wait_until 15 ui_is "$cond" || { echo "test-controls: $2 did not open the $1" >&2; exit 1; }
+  wait_until 20 drawn_since "$h" || { echo "test-controls: the $1 did not draw" >&2; exit 1; }
+  sleep 1
+}
+closed() { ctl act "$1" >/dev/null 2>&1 || true; wait_until 15 ui_is '(.panel == null or .panel == "") and .launcher != true' || true; sleep 1; }
+# controls true|false: theme.texture.controls switched in the running shell. A control's relief shares its window's tile
+# sheet, so switching it makes none (counted here).
+controls() {
+  local n; n=$(sheets)
+  ctl set "theme.texture.controls=$1" >/dev/null || { echo "test-controls: theme.texture.controls=$1 refused" >&2; exit 1; }
+  wait_until 10 token_is "$1" || { echo "test-controls: the theme did not take theme.texture.controls=$1" >&2; exit 1; }
+  sleep 1
+  [ "$(sheets)" = "$n" ] || fail "tile sheets: theme.texture.controls=$1 made $(( $(sheets) - n )) more in $SB (a control's relief must share its window's sheet)"
+}
+token_is() { ctl sub theme --count 0 --json 2>/dev/null | head -1 | jq -e ".data.tokens[\"texture.controls\"] == $1" >/dev/null; }
 keys() { timeout 20 python3 -I "$ROOT/tools/bench/wl_keys.py" "$@" >/dev/null 2>&1 || true; }
 declare -A SHEETS=() ERRORS=()
-rec() {  # rec NAME: the session's tile sheets made and its QML errors, read before the session ends
-  SHEETS[$1]=$(grep -c "texture: tile sheet made" "$QS_LOG" || true)
-  ERRORS[$1]=$(grep -c "ERROR" "$QS_LOG" || true)
-}
 run_check() {  # run_check MESSAGE COMMAND...: a failed command is a failed check, and its output stays visible
   local msg=$1; shift
   if ! "$@"; then fail "$msg"; fi
@@ -517,73 +569,57 @@ DOCKCFG=('[dock]' 'enabled = true' 'visibility = "always"' 'pinned = ["firefox",
 
 # ---- 1. the gallery: main, then this branch off and on, leather and kami ----
 say "the gallery: main, then this branch with the controls off and on (leather, then kami)"
-session gal-base "$TMP/gal-base" yes "${LEATHER[@]}"
-snap gal-base; rec gal-base; stop_session
-session gal-off "$TMP/gal-cur" yes "${LEATHER[@]}" 'theme.texture.controls = false'
-snap gal-off; rec gal-off; stop_session
-session gal-on "$TMP/gal-cur" yes "${LEATHER[@]}" 'theme.texture.controls = true'
-snap gal-on; rec gal-on; stop_session
+# (leather in a look without faces of its own, so the built-in slider and switch are on it)
+session gal-base "$TMP/gal-base" yes "${LEATHER[@]}" 'theme.look = "kanso"'
+snap gal-base; stop_session gal-base
+session gal "$TMP/gal-cur" yes "${LEATHER[@]}" 'theme.look = "kanso"'
+snap gal-off; controls true; snap gal-on; stop_session gal
 session kgal-base "$TMP/gal-base" yes "${KAMI[@]}"
-snap kgal-base; rec kgal-base; stop_session
-session kgal-off "$TMP/gal-cur" yes "${KAMI[@]}" 'theme.texture.controls = false'
-snap kgal-off; rec kgal-off; stop_session
-session kgal-on "$TMP/gal-cur" yes "${KAMI[@]}" 'theme.texture.controls = true'
-snap kgal-on; rec kgal-on; stop_session
+snap kgal-base; stop_session kgal-base
+session kgal "$TMP/gal-cur" yes "${KAMI[@]}"
+snap kgal-off; controls true; snap kgal-on; stop_session kgal
 
 # ---- 2. the bar and the quick card (the real shell): main, then this branch off and on, leather and kami ----
 say "the bar and the quick card: main, then this branch with the controls off and on (leather, then kami)"
 session quick-base "$BASE_FE" yes "${LEATHER[@]}"
-ctl act quick.toggle; snap quick-base; rec quick-base; stop_session
-session quick-base2 "$BASE_FE" yes "${LEATHER[@]}"
-ctl act quick.toggle; snap quick-base2; rec quick-base2; stop_session
-session quick-off "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = false'
-ctl act quick.toggle; snap quick-off; rec quick-off; stop_session
-session quick-on "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = true'
-ctl act quick.toggle; snap quick-on; rec quick-on; stop_session
-session kquick-off "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = false'
-ctl act quick.toggle; snap kquick-off; rec kquick-off; stop_session
-session kquick-on "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = true'
-ctl act quick.toggle; snap kquick-on; rec kquick-on; stop_session
-say "the bar with its card closed: the glyphs at rest, off and on (leather, then kami)"
-session bar-off "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = false'
-snap bar-off; rec bar-off; stop_session
-session bar-on "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = true'
-snap bar-on; rec bar-on; stop_session
-session kbar-off "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = false'
-snap kbar-off; rec kbar-off; stop_session
-session kbar-on "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = true'
-snap kbar-on; rec kbar-on; stop_session
+opened quick quick.toggle; snap quick-base; stop_session quick-base
+for k in "" k; do
+  [ -n "$k" ] && look=("${KAMI[@]}") || look=("${LEATHER[@]}")
+  session ${k}quick "$CUR_FE" yes "${look[@]}"
+  snap ${k}bar-off
+  opened quick quick.toggle; snap ${k}quick-off
+  controls true; snap ${k}quick-on
+  closed ui.close; snap ${k}bar-on
+  stop_session ${k}quick
+done
 
 # ---- 3. the launcher (its app icons; a calculation row) and the dock (its app icons): main, off and on ----
 say "the launcher: main, then this branch off and on (app icons), and off and on with a calculation row"
 session launch-base "$BASE_FE" yes "${LEATHER[@]}"
-ctl act launcher.toggle; snap launch-base; rec launch-base; stop_session
-session launch-base2 "$BASE_FE" yes "${LEATHER[@]}"
-ctl act launcher.toggle; snap launch-base2; rec launch-base2; stop_session
-session launch-off "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = false'
-ctl act launcher.toggle; snap launch-off; rec launch-off; stop_session
-session launch-on "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = true'
-ctl act launcher.toggle; snap launch-on; rec launch-on; stop_session
-session calc-off "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = false'
-ctl act launcher.toggle; sleep 1; keys 2 + 2; snap calc-off; rec calc-off; stop_session
-session calc-on "$CUR_FE" yes "${LEATHER[@]}" 'theme.texture.controls = true'
-ctl act launcher.toggle; sleep 1; keys 2 + 2; snap calc-on; rec calc-on; stop_session
+opened launcher launcher.toggle; snap launch-base; stop_session launch-base
+session launch "$CUR_FE" yes "${LEATHER[@]}"
+snap launch-bare
+opened launcher launcher.toggle; snap launch-off; SHEETS[launch-off]=$(sheets)
+controls true; snap launch-on
+keys 2 + 2; snap calc-on
+controls false; snap calc-off
+stop_session launch
 say "the dock (kami, a pinned pair): off and on"
-session dock-off "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = false' "${DOCKCFG[@]}"
-snap dock-off; rec dock-off; stop_session
-session dock-on "$CUR_FE" yes "${KAMI[@]}" 'theme.texture.controls = true' "${DOCKCFG[@]}"
-snap dock-on; rec dock-on; stop_session
+session dock "$CUR_FE" yes "${KAMI[@]}" "${DOCKCFG[@]}"
+snap dock-off; controls true; snap dock-on; stop_session dock
 
 # ---- the checks ----
 say "checks"
 run_check "the gallery (leather): the controls change as the relief says; labels, pictures and the focus ring do not" \
-  "${CTL[@]}" gallery "$TMP/gal-off.png" "$TMP/gal-on.png"
+  "${CTL[@]}" gallery "$TMP/gal-off.png" "$TMP/gal-on.png" built-in
 run_check "the gallery (kami): the controls change as the relief says; labels, pictures and the focus ring do not" \
-  "${CTL[@]}" gallery "$TMP/kgal-off.png" "$TMP/kgal-on.png"
-run_check "controls off, leather: the gallery matches main" "${CTL[@]}" same "$TMP/gal-base.png" "$TMP/gal-off.png" none
-run_check "controls off, kami: the gallery matches main" "${CTL[@]}" same "$TMP/kgal-base.png" "$TMP/kgal-off.png" none
-run_check "controls off, leather: the bar and the quick card match main, within the noise of two runs of main" \
-  "${CTL[@]}" within "$TMP/quick-base.png" "$TMP/quick-off.png" "$TMP/quick-base2.png"
+  "${CTL[@]}" gallery "$TMP/kgal-off.png" "$TMP/kgal-on.png" own
+run_check "controls off, leather: the gallery matches main" \
+  "${CTL[@]}" same "$TMP/gal-base.png" "$TMP/gal-off.png" none
+run_check "controls off, kami: the gallery matches main" \
+  "${CTL[@]}" same "$TMP/kgal-base.png" "$TMP/kgal-off.png" none
+run_check "controls off, leather: the bar and the quick card match main" \
+  "${CTL[@]}" same "$TMP/quick-base.png" "$TMP/quick-off.png" clock
 run_check "controls on, leather: the quick card changes, the desk does not" \
   "${CTL[@]}" quick "$TMP/quick-off.png" "$TMP/quick-on.png"
 run_check "controls on, kami: the quick card changes, the desk does not" \
@@ -592,26 +628,18 @@ run_check "controls on, leather: the bar's glyphs at rest carry the relief; the 
   "${CTL[@]}" bar "$TMP/bar-off.png" "$TMP/bar-on.png"
 run_check "controls on, kami: the bar's glyphs at rest carry the relief; the ground around them does not" \
   "${CTL[@]}" bar "$TMP/kbar-off.png" "$TMP/kbar-on.png"
-run_check "the launcher, controls off: matches main, within the noise of two runs of main" \
-  "${CTL[@]}" within "$TMP/launch-base.png" "$TMP/launch-off.png" "$TMP/launch-base2.png" search
+run_check "the launcher, controls off: matches main" \
+  "${CTL[@]}" same "$TMP/launch-base.png" "$TMP/launch-off.png" search
 run_check "the launcher, controls on: the app icon carries the relief; the row around it does not" \
   "${CTL[@]}" launcher "$TMP/launch-off.png" "$TMP/launch-on.png"
 run_check "the launcher, controls on: the calculation tile carries the relief; its label stays flat" \
   "${CTL[@]}" calc "$TMP/calc-off.png" "$TMP/calc-on.png"
 run_check "the dock, controls on: the app icons carry the relief; the tile ground around them does not" \
   "${CTL[@]}" dock "$TMP/dock-off.png" "$TMP/dock-on.png"
-for pair in "gal-off gal-on" "kgal-off kgal-on" "quick-off quick-on" "kquick-off kquick-on" "bar-off bar-on" \
-    "kbar-off kbar-on" "launch-off launch-on" "calc-off calc-on" "dock-off dock-on"; do
-  set -- $pair
-  if [ "${SHEETS[$1]}" != "${SHEETS[$2]}" ]; then
-    fail "tile sheets: $1 made ${SHEETS[$1]}, $2 made ${SHEETS[$2]} (a control's relief must share its window's sheet)"
-  fi
-done
 if [ "${SHEETS[launch-base]}" != "${SHEETS[launch-off]}" ]; then
   fail "tile sheets: the launcher made ${SHEETS[launch-off]} against main's ${SHEETS[launch-base]}"
 fi
-for name in gal-base gal-off gal-on kgal-base kgal-off kgal-on quick-base quick-base2 quick-off quick-on kquick-off \
-    kquick-on bar-off bar-on kbar-off kbar-on launch-base launch-base2 launch-off launch-on calc-off calc-on dock-off dock-on; do
+for name in "${!ERRORS[@]}"; do
   if [ "${ERRORS[$name]}" != 0 ]; then fail "$name logged ${ERRORS[$name]} ERROR line(s) (see its qs.log)"; fi
 done
 
@@ -628,10 +656,10 @@ cp "$TMP/kquick-on.png" "$OUT/quick-kami-on.png"
 "${CTL[@]}" crop "$TMP/bar-on.png" "$OUT/bar-leather-on.png" 2180 0 380 40
 "${CTL[@]}" crop "$TMP/kbar-off.png" "$OUT/bar-kami-off.png" 2180 0 380 40
 "${CTL[@]}" crop "$TMP/kbar-on.png" "$OUT/bar-kami-on.png" 2180 0 380 40
-"${CTL[@]}" crop "$TMP/launch-off.png" "$OUT/launcher-leather-off.png" 960 500 640 440
-"${CTL[@]}" crop "$TMP/launch-on.png" "$OUT/launcher-leather-on.png" 960 500 640 440
-"${CTL[@]}" crop "$TMP/calc-off.png" "$OUT/launcher-leather-calc-off.png" 960 640 640 160
-"${CTL[@]}" crop "$TMP/calc-on.png" "$OUT/launcher-leather-calc-on.png" 960 640 640 160
+"${CTL[@]}" crop "$TMP/launch-off.png" "$OUT/launcher-leather-off.png" 960 0 640 490
+"${CTL[@]}" crop "$TMP/launch-on.png" "$OUT/launcher-leather-on.png" 960 0 640 490
+"${CTL[@]}" crop "$TMP/calc-off.png" "$OUT/launcher-leather-calc-off.png" 960 0 640 260
+"${CTL[@]}" crop "$TMP/calc-on.png" "$OUT/launcher-leather-calc-on.png" 960 0 640 260
 "${CTL[@]}" crop "$TMP/dock-off.png" "$OUT/dock-kami-off.png" 900 1290 480 150
 "${CTL[@]}" crop "$TMP/dock-on.png" "$OUT/dock-kami-on.png" 900 1290 480 150
 
