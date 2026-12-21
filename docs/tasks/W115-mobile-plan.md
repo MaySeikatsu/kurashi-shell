@@ -1,6 +1,7 @@
 # W115 — the mobile shell: the plan
 
 **Model:** opus · **Branch:** `exp/mobile` (experimental, merged to the main shell later) · **Row:** I695
+**Status:** delivered: [docs/ux/mobile.md](../ux/mobile.md), [docs/ux/mobile-build.md](../ux/mobile-build.md); W116 builds from them
 **Goal (the user, session 39):** "build a optimised version of kurashi shell for mobile devices (i'm planning to use it on an
 ayn thor with linux, but other devices should work as well) … dual screen support on ayn thor would be nice, with single
 screen option by default on other devices". This card plans it carefully; W116 (another agent) builds it from this plan alone.
