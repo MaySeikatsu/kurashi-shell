@@ -582,6 +582,8 @@ PanelWindow {
     WlrLayershell.namespace: "kurashi-launcher"
     color: "transparent"
     mask: shown ? cardRegion : emptyRegion
+    updatesEnabled: still.draws
+    StillWindow { id: still; live: lp.want || lp.shown }
     // Behind the shape as drawn, every frame of its morph (I295, I296; BarMorph's blur box).
     BackgroundEffect.blurRegion: Theme.blur && morph.blurOn ? blurRegion : emptyRegion
     Region { id: cardRegion; item: morph.cardItem }

@@ -17,8 +17,7 @@ Scope {
     // turn after the document itself changed, never inside the change: a Watch that unsubscribes
     // while the change is still being applied calls Store.setDoc again, and a binding on Store.docs
     // would re-enter itself (measured: "Binding loop detected for property config"). Store builds a
-    // new object for every snapshot and patch, so identity tells a change; other documents cost one
-    // comparison.
+    // new object for every snapshot and patch, so identity tells a change.
     property var config: ({})
     property var copied: undefined
     function refresh() {
@@ -29,7 +28,7 @@ Scope {
     }
     Connections {
         target: Store
-        function onDocsChanged() { if (Store.docs["config"] !== cfg.copied) Qt.callLater(cfg.refresh) }
+        function onDocChanged(doc) { if (doc === "config") Qt.callLater(cfg.refresh) }
     }
     Component.onCompleted: refresh()
 

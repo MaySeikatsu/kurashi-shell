@@ -494,6 +494,8 @@ PanelWindow {
     WlrLayershell.namespace: "kurashi-stage"
     color: "transparent"
     mask: peekLayout ? peekRegion : (shown ? cardRegion : emptyRegion)
+    updatesEnabled: still.draws
+    StillWindow { id: still; live: stage.want || stage.open || stage.shown || stage.peekHeld || stage.peekAvailable }
     // Behind the card as drawn: a morphing card's body follows the springs every frame (the blur never stands ahead of
     // the shape, I295, and a grown card is blurred at rest, I296); the head and the neck's fillets stay unblurred.
     BackgroundEffect.blurRegion: !Theme.blur ? emptyRegion

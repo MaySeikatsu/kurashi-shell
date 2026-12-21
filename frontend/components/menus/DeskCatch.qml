@@ -18,6 +18,8 @@ PanelWindow {
     WlrLayershell.namespace: "kurashi-desk-catch"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"
+    updatesEnabled: still.draws
+    StillWindow { id: still }
 
     TapHandler {
         acceptedButtons: Qt.RightButton
