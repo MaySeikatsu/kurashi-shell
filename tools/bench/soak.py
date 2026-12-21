@@ -165,9 +165,12 @@ def slope_per_hour(samples, key, group, after_s):
 
 
 def read(pids):
+    """What the processes hold, in MiB. A busy machine swaps a sandbox's pages out within minutes, which read as memory given
+    back and hid a growth (session 39): the swapped part counts in every figure, and stands beside them as `swap`."""
     r = m.mem_kib(pids)
-    return {"pss": round(r["pss"] / 1024, 1), "uss": round(r["uss"] / 1024, 1),
-            "anon": round(r["by"].get("anon", 0) / 1024, 1), "procs": len(pids)}
+    s = r["swap"]
+    return {"pss": round((r["pss"] + s) / 1024, 1), "uss": round((r["uss"] + s) / 1024, 1),
+            "anon": round((r["by"].get("anon", 0) + s) / 1024, 1), "swap": round(s / 1024, 1), "procs": len(pids)}
 
 
 def main():

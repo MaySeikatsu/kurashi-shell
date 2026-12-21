@@ -144,8 +144,9 @@ def mem_kib(pids, per_path=None):
     """PSS and USS of the processes, the GPU driver's mappings left out (I93), and a PSS breakdown by mapping class
     (all in KiB). USS = private clean + private dirty: what goes away with the process. `per_path` (a dict), when given,
     collects PSS per mapped path (anonymous mappings as "[anon]"). W39: `rss_by`, the resident size by class, beside it — a
-    file another process maps too (a font the user's own session has open) halves its PSS, not its RSS."""
-    pss = uss = 0
+    file another process maps too (a font the user's own session has open) halves its PSS, not its RSS. `swap`: what of the
+    processes stands in swap (SwapPss), in no other figure here."""
+    pss = uss = swap = 0
     by: dict[str, int] = {}
     rss_by: dict[str, int] = {}
     path = ""
@@ -168,11 +169,13 @@ def mem_kib(pids, per_path=None):
                     per_path[key] = per_path.get(key, 0) + v
                 if cls != "gpu_map":
                     pss += v
+            elif line.startswith("SwapPss:") and cls != "gpu_map":
+                swap += int(line.split()[1])
             elif line.startswith("Rss:"):
                 rss_by[cls] = rss_by.get(cls, 0) + int(line.split()[1])
             elif line.startswith(("Private_Clean:", "Private_Dirty:")) and cls != "gpu_map":
                 uss += int(line.split()[1])
-    return {"pss": pss, "uss": uss, "by": by, "rss_by": rss_by}
+    return {"pss": pss, "uss": uss, "swap": swap, "by": by, "rss_by": rss_by}
 
 
 def pss_kib(pids):
