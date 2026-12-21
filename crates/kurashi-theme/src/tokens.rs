@@ -554,9 +554,11 @@ pub fn build(
     );
     t.insert("outline.ink".into(), json!(axes.outline_ink));
     // W57 (K78): the surfaces' elevation shadows. Automatic: where blocks lift (keycap, soft) the surfaces do too; flat
-    // and line looks read as deliberately shadowless.
+    // and line looks read as deliberately shadowless, and a glowing surface gives light: a dark shadow over the same rim
+    // swallowed it (B79, W112).
     let elevation = match axes.elevation.as_str() {
         m @ ("off" | "static" | "follow") => m,
+        _ if axes.chrome == Chrome::Glow => "off",
         _ if ch.shadow > 0.0 || ch.soft > 0.0 => "static",
         _ => "off",
     };
