@@ -5,38 +5,28 @@ import QtQuick
 // starts in one of them, so the clock's minute drew the whole shell. Put one in the window and bind
 //   updatesEnabled: still.draws
 // It draws while `live`, and after anything it shows changed (`shows`, its size, its scale) until that has been presented:
-// a moment for what follows the change, then two whole frames (the first may have been under way before the change).
+// at least one frame since the change, and none for a while after it. It asks for no frame of its own.
 Item {
     id: still
     property bool live: false
     property string shows: ""
     readonly property bool draws: live || !rested
     property bool rested: false
-    property int owed: 0
     readonly property string frame: Window.width + "x" + Window.height + "@" + Screen.devicePixelRatio + " " + Screen.name
     function wake() {
+        settle.stop()
         rested = false
-        owed = 0
-        settle.restart()
     }
     onLiveChanged: wake()
     onShowsChanged: wake()
     onFrameChanged: wake()
     Timer {
         id: settle
-        interval: 1000
-        running: true
-        onTriggered: {
-            if (still.live || !still.Window.window) return
-            still.owed = 2
-            still.Window.window.update()
-        }
+        interval: 3000
+        onTriggered: still.rested = true
     }
     Connections {
-        target: still.owed > 0 ? still.Window.window : null
-        function onFrameSwapped() {
-            if (still.owed > 0 && --still.owed > 0) still.Window.window.update()
-            else if (!still.live) still.rested = true
-        }
+        target: still.draws && !still.live ? still.Window.window : null
+        function onFrameSwapped() { settle.restart() }
     }
 }
