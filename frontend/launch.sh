@@ -29,6 +29,8 @@
 # <entry>/../lib/qt-6/plugins lands in the farm. KURASHI_IMAGE_FORMATS (space-separated, e.g. "gif jpeg svg webp avif")
 # names the kept formats, matched as libq<format>.so or kimg_<format>.so; "all" leaves both variables as they are.
 case $0 in */*) dir=${0%/*} ;; *) dir=. ;; esac
+# W116: another shell in the same checkout or package (frontends/<name>/launch.sh) names its own folder and takes the rest.
+dir=${KURASHI_FRONTEND_DIR:-$dir}
 root=${KURASHI_ROOT-}
 
 # shadow_plugins <plugin dir> <copy>: the copy links every entry of the dir but imageformats/, which gets the kept

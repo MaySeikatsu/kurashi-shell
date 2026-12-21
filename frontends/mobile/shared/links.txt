@@ -1,0 +1,6 @@
+# Everything the mobile shell takes from the desktop shell's folder: link, then its target (test-roles.sh holds this list
+# to the links). To move this folder to a repository of its own, these are what has to come along (mobile-build.md section 2).
+core ../../frontend/core
+components ../../frontend/components
+shaders ../../frontend/shaders
+shared/TextureOverlay.qml ../../../frontend/surfaces/TextureOverlay.qml

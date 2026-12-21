@@ -1,5 +1,5 @@
 # Regenerates nix/icon-names.txt (W39-block): every Material Symbols ligature name the repo mentions as a quoted string in
-# frontend/, settings/, mods/ and crates/ (QML, JS, Rust, TOML, JSON), plus every name that starts with a prefix the code
+# frontend/, frontends/, settings/, mods/ and crates/ (QML, JS, Rust, TOML, JSON), plus every name that starts with a prefix the code
 # builds names from ("battery_" + n + "_bar"). A superset is fine: a stray word that is also an icon costs a few hundred
 # bytes; a missing icon draws as its letters.
 #   nix shell --impure --expr 'let p = (builtins.getFlake "nixpkgs").legacyPackages.x86_64-linux;
@@ -27,7 +27,7 @@ for lookup in font["GSUB"].table.LookupList.Lookup:
                 except KeyError:
                     pass
 used, prefixes = set(), set()
-for d in ["frontend", "settings", "mods", "crates"]:
+for d in ["frontend", "frontends", "settings", "mods", "crates"]:
     for root, _, files in os.walk(os.path.join(repo, d)):
         if "/shots" in root or "/target" in root or "/golden" in root:
             continue

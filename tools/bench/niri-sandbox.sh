@@ -12,6 +12,7 @@
 #   niri-sandbox.sh spawn <cmd…>                          start a client on the nested niri (a terminal, swaybg …)
 #   niri-sandbox.sh move|click <x> <y>                    the pointer (screen px of the 1920×1080 output)
 #   niri-sandbox.sh wheel <x> <y> <notches> [gap s]       mouse-wheel notches there (negative: down)
+#   niri-sandbox.sh draw <x0,y0> <x1,y1> …                a pressed drag through the points (30 ms at each; screen px)
 #   niri-sandbox.sh log [n] | nlog [n]                    the frontend's warnings / niri's log
 #   niri-sandbox.sh stop                                  kill only this sandbox's processes
 #
@@ -21,6 +22,9 @@
 # to $KURASHI_NIRI_SB_OUT (/tmp/kurashi-niri-sb-out-<name>).
 # Blur shows only over something: pass a patterned wallpaper (swaybg from nixpkgs is spawned with it).
 # KURASHI_NIRI_SB_SEED=<dir>: its content is copied into the sandbox's data home before the daemon starts (user mods).
+# Another screen or shell (W116; the defaults are the desktop shell on 1920x1080): KURASHI_NIRI_SB_SIZE=<w>x<h>,
+# KURASHI_NIRI_SB_SCALE=<niri's scale of it>, KURASHI_NIRI_SB_FRONTEND=<folder, e.g. frontends/mobile>,
+# KURASHI_NIRI_SB_KDL=<a file appended to niri.kdl>, KURASHI_NIRI_SB_DAEMON=<a binary of the bin dir and its arguments>.
 # Known: the idle lock and a locked previous run are cleared on
 # start (`idle.enabled = false` in the config keeps it from locking mid-test, I241).
 set -uo pipefail
@@ -56,7 +60,7 @@ start)
   R=$XDG_RUNTIME_DIR
   # (sandbox.sh may return before sway answers on its IPC socket)
   for _ in $(seq 50); do swaymsg -t get_version >/dev/null 2>&1 && break; sleep 0.2; done
-  swaymsg output HEADLESS-1 resolution 1920x1080 >/dev/null
+  swaymsg output HEADLESS-1 resolution "${KURASHI_NIRI_SB_SIZE:-1920x1080}" >/dev/null
   swaymsg 'default_border none' >/dev/null
   cat > "$R/niri.kdl" <<'KDL'
 blur {
@@ -71,6 +75,8 @@ hotkey-overlay { skip-at-startup; }
 layout { gaps 0; background-color "#5f8f6a"; }
 cursor { xcursor-size 24; }
 KDL
+  [ -z "${KURASHI_NIRI_SB_SCALE:-}" ] || printf 'output "winit" { scale %s; }\n' "$KURASHI_NIRI_SB_SCALE" >> "$R/niri.kdl"
+  [ -z "${KURASHI_NIRI_SB_KDL:-}" ] || cat "$KURASHI_NIRI_SB_KDL" >> "$R/niri.kdl"
   rm -rf "$R/xdg/state" "$R/locked"
   mkdir -p "$R/xdg/config/kurashi" "$R/xdg/state" "$R/xdg/data" "$R/xdg/cache" "$R/home/Downloads"
   # A suite's own files for the sandbox's data home (a user mod under kurashi/mods), in place before the daemon starts.
@@ -94,10 +100,11 @@ KDL
   swaymsg '[app_id="niri"] fullscreen enable' >/dev/null 2>&1 || true
   use_env "$NIRIENV"
   cp "$2" "$XDG_CONFIG_HOME/kurashi/config.toml"
+  read -ra daemon <<< "${KURASHI_NIRI_SB_DAEMON:-kurashid}"
   env DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" PULSE_SERVER="unix:$R/no-pulse/native" \
-    PULSE_RUNTIME_PATH="$R/no-pulse" setsid "$BIN/kurashid" >> "$R/kurashid.log" 2>&1 < /dev/null &
+    PULSE_RUNTIME_PATH="$R/no-pulse" setsid "$BIN/${daemon[0]}" "${daemon[@]:1}" >> "$R/kurashid.log" 2>&1 < /dev/null &
   sleep 2
-  setsid qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 < /dev/null &
+  setsid qs -p "$ROOT/${KURASHI_NIRI_SB_FRONTEND:-frontend}" >> "$R/qs.log" 2>&1 < /dev/null &
   if [ -n "${3:-}" ]; then
     SB=$(nix build nixpkgs#swaybg --no-link --print-out-paths 2>/dev/null | head -1)
     setsid "$SB/bin/swaybg" -i "$3" -m fill > /dev/null 2>&1 < /dev/null &
@@ -118,9 +125,10 @@ niri) use_env "$NIRIENV"; shift; timeout 10 niri msg "$@" ;;
 spawn) use_env "$NIRIENV"; shift; setsid "$@" > /dev/null 2>&1 < /dev/null & ;;
 move) use_env "$SWAYENV"; python3 -I "$ROOT/tools/bench/wl_pointer.py" move "$2" "$3" ;;
 click) use_env "$SWAYENV"; python3 -I "$ROOT/tools/bench/wl_pointer.py" click "$2" "$3" left ;;
+draw) use_env "$SWAYENV"; shift; python3 -I "$ROOT/tools/bench/wl_pointer.py" draw "$@" ;;
 wheel) use_env "$SWAYENV"; python3 -I "$ROOT/tools/bench/wl_pointer.py" wheel "$2" "$3" "$4" "${5:-0.05}" ;;
 log) use_env "$NIRIENV"; grep -E 'WARN|ERROR|TypeError|ReferenceError|Unable' "$XDG_RUNTIME_DIR/qs.log" | sort | uniq -c | sort -rn | head -"${2:-20}" ;;
 nlog) use_env "$NIRIENV"; tail -"${2:-20}" "$XDG_RUNTIME_DIR/niri.log" ;;
 stop) "$ROOT/tools/bench/sandbox.sh" stop "$NAME" ;;
-*) sed -n '2,24p' "$0"; exit 2 ;;
+*) sed -n '2,29p' "$0"; exit 2 ;;
 esac

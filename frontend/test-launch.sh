@@ -243,6 +243,21 @@ mkdir -p "$pl/prof/bin" "$pl/prof/lib/qt-6/plugins/imageformats" "$pl/prof/lib/q
 printf '#!/bin/sh\necho tool-ran\n' > "$pl/prof/bin/kurashi-test-tool"
 chmod +x "$pl/prof/bin/kurashi-test-tool"
 for f in libqjpeg libqsvg kimg_heif kimg_jxl; do : > "$pl/prof/lib/qt-6/plugins/imageformats/$f.so"; done
+# W116: another shell's launch.sh hands its folder over (KURASHI_FRONTEND_DIR); frontends/mobile/launch.sh does.
+mobile=${launch%/frontend/launch.sh}/frontends/mobile
+for how in "KURASHI_FRONTEND_DIR=/some/shell sh $launch|/some/shell" "sh $mobile/launch.sh|$mobile"; do
+    rm -f "$t/out"
+    # shellcheck disable=SC2086 # a list of words on purpose
+    env -i PATH="$PATH" KURASHI_ROOT="$root" KURASHI_QS="$t/qs" FAKE_OUT="$t/out" ${how%|*} --marker
+    args=$(sed -n 's/^ARGS=//p' "$t/out" 2>/dev/null)
+    if [ "$args" = "-p ${how#*|} --marker" ]; then
+        echo "ok    folder: ${how#*|}"
+    else
+        echo "FAIL  folder: ARGS='$args' (want '-p ${how#*|} --marker')"
+        fails=$((fails + 1))
+    fi
+done
+
 rm -rf "$rt1"/kurashi
 rm -f "$t/out"
 env -i PATH="$pl/prof/bin/:$pl/bare/bin:relative/bin:$PATH" KURASHI_ROOT="$root" KURASHI_QS="$t/qs" FAKE_OUT="$t/out" \

@@ -1,0 +1,31 @@
+//@ pragma AppId @ID@
+import QtQuick
+import Quickshell
+
+// A made-up app's window for the sandbox's shots (seed.sh fills in the names).
+ShellRoot {
+    FloatingWindow {
+        id: w
+        title: "@NAME@"
+        color: "@GROUND@"
+        readonly property bool dark: (color.r + color.g + color.b) < 1.2
+        readonly property color ink: dark ? "#e8e8ee" : "#24303a"
+        Rectangle { width: parent.width; height: 56; color: Qt.alpha(w.ink, 0.08)
+            Text { x: 20; anchors.verticalCenter: parent.verticalCenter; text: "@NAME@"; color: w.ink; font.pixelSize: 20; font.bold: true } }
+        Column {
+            y: 72
+            width: parent.width
+            Repeater {
+                model: "@LINES@".split("|")
+                delegate: Item {
+                    required property string modelData
+                    required property int index
+                    width: parent.width
+                    height: 60
+                    Rectangle { x: 20; y: 12; width: 36; height: 36; radius: 8; color: Qt.hsla(0.55 + parent.index * 0.09, 0.35, w.dark ? 0.45 : 0.68, 1) }
+                    Text { x: 70; anchors.verticalCenter: parent.verticalCenter; text: parent.modelData; color: w.ink; font.pixelSize: 16 }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,2 @@
+// Appended to the sandbox's niri.kdl (KURASHI_NIRI_SB_KDL): what niri needs for a touch shell, without its outputs.
+window-rule { open-maximized true; }

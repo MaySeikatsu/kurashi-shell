@@ -1,0 +1,8 @@
+singleton Screens 1.0 Screens.qml
+singleton Nav 1.0 Nav.qml
+singleton Touch 1.0 Touch.qml
+singleton Apps 1.0 Apps.qml
+singleton AppMenu 1.0 AppMenu.qml
+singleton Clock 1.0 Clock.qml
+singleton Register 1.0 Register.qml
+SheetState 1.0 SheetState.qml

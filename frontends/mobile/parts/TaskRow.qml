@@ -1,0 +1,57 @@
+import QtQuick
+import "../core"
+import "../components"
+import "../state"
+
+// The open windows as one row of cards: the app screen's first, the focused one marked.
+Item {
+    id: r
+    property bool live: true
+    property int cardW: 252
+    property int cardH: 420
+    property int side: 16
+    property string first: ""           // the output whose windows come first
+    readonly property var windows: {
+        var all = ((Store.docs["svc.workspaces"] || ({})).windows || []).slice()
+        var f = r.first
+        return all.sort(function (a, b) { return (a.output === f ? 0 : 1) - (b.output === f ? 0 : 1) || a.id - b.id })
+    }
+    readonly property bool none: windows.length === 0
+    readonly property int current: { for (var i = 0; i < windows.length; i++) if (windows[i].focused) return i; return -1 }
+    property var ids: []
+    onWindowsChanged: { var n = windows.map(function (x) { return x.id }); if (n.join() !== ids.join()) ids = n }
+    function byId(id) { for (var i = 0; i < windows.length; i++) if (windows[i].id === id) return windows[i]; return ({ id: id }) }
+    function closeAll() { for (var i = 0; i < windows.length; i++) Store.act("window.close", { id: windows[i].id }) }
+    signal menu(var win, var card)
+    ListView {
+        id: list
+        width: parent.width
+        height: r.cardH
+        anchors.verticalCenter: parent.verticalCenter
+        orientation: ListView.Horizontal
+        spacing: 12
+        leftMargin: Math.max(r.side, r.ids.length === 1 ? (width - r.cardW) / 2 : 0)
+        rightMargin: leftMargin
+        boundsBehavior: Flickable.StopAtBounds
+        model: r.ids
+        currentIndex: -1
+        delegate: TaskCard {
+            id: card
+            required property var modelData
+            width: r.cardW
+            height: r.cardH
+            win: r.byId(modelData)
+            marked: win.focused === true
+            onMenu: r.menu(win, card)
+        }
+        // The window in use is in the middle when the row opens.
+        Component.onCompleted: Qt.callLater(function () { if (r.current > 0) { list.positionViewAtIndex(r.current, ListView.Center) } })
+    }
+    Column {
+        visible: r.none
+        anchors.centerIn: parent
+        spacing: Theme.gap
+        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "layers"; glyph: "❐"; size: 40; color: Theme.dim }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; dim: true; font.pixelSize: Theme.fsTitle; text: I18n.tr("mobile.tasks.none") }
+    }
+}

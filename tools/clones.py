@@ -22,8 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(ROOT, "tools", "clones-baseline.json")
 LANGS = {
     "rs": {"ext": ".rs", "window": 6, "roots": ["crates"]},
-    "qml": {"ext": ".qml", "window": 6, "roots": ["frontend", "mods", "settings", "greeter"]},
-    "sh": {"ext": ".sh", "window": 5, "roots": ["frontend", "mods", "settings", "greeter", "tools"]},
+    "qml": {"ext": ".qml", "window": 6, "roots": ["frontend", "frontends", "mods", "settings", "greeter"]},
+    "sh": {"ext": ".sh", "window": 5, "roots": ["frontend", "frontends", "mods", "settings", "greeter", "tools"]},
 }
 SKIP = ("/target/", "/archive/", "/.claude/", "/result/", "/fixtures/", "/golden/", "/tools/bench/results/", "/shots/")
 LONE = {"{", "}", "});", ")", "};", "],", "]", "),", "},", "else {", "} else {", "fi", "done", "then", "do", "esac", ";;"}

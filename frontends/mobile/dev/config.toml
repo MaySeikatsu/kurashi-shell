@@ -1,0 +1,25 @@
+# What the mobile shell wants from the daemon today, and the sandbox's own settings (mobile-build.md section 6).
+schema_version = 8
+
+[theme]
+style = "washi"
+density = "airy"
+icon_theme = "breeze"
+
+[theme.colors]
+scheme = "light"
+
+# The favourites on Home are the dock's (no dock is drawn here); it has to be on for the list to count.
+[dock]
+enabled = true
+pinned = ["demo.files", "demo.web", "demo.mail", "demo.music", "demo.photos", "demo.maps", "demo.notes", "demo.calendar", "demo.terminal", "demo.games", "demo.books", "demo.clock"]
+
+[quick]
+tiles = ["wifi", "bluetooth", "focus", "darkmode", "power", "caffeine", "volume_level", "brightness_level"]
+
+# The sandbox only: nothing locks by itself, and apps start without a systemd scope.
+[idle]
+enabled = false
+
+[launcher]
+systemd_scope = false

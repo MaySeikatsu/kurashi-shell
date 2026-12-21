@@ -51,7 +51,7 @@ path_of() {
 }
 # I546: the mods keep their suites in `mods/<id>/test/` or beside the manifest; `shots-*.sh` and `real-shell.sh` there are
 # review helpers, not suites.
-ALL=$(ls frontend/test-*.sh settings/test*.sh greeter/test.sh mods/*/test/test-*.sh mods/*/test-*.sh 2>/dev/null | grep -v -e 'test-launch.sh' -e 'test-lib.sh')
+ALL=$(ls frontend/test-*.sh frontends/*/test-*.sh settings/test*.sh greeter/test.sh mods/*/test/test-*.sh mods/*/test-*.sh 2>/dev/null | grep -v -e 'test-launch.sh' -e 'test-lib.sh')
 # I555: the core reads these mods' crates or documents by name, so a change inside them is not theirs alone.
 CORE_COUPLED=" weather wallpaper "
 # I319: every run's sandboxes carry a prefix of their own, so two runners (the lead's and an agent's) never share a
@@ -86,7 +86,7 @@ case "$MODE" in
       case "$f" in
         frontend/core/*|frontend/shell.qml|crates/*|i18n/*|Cargo.lock) [ "$claimed" = 1 ] || full=1 ;;
       esac
-      case "$f" in frontend/*|settings/*|mods/*|greeter/*) ;; *) continue ;; esac
+      case "$f" in frontend/*|frontends/*|settings/*|mods/*|greeter/*) ;; *) continue ;; esac
       stem=$(basename "${f%.*}")
       [ -n "$stem" ] || continue
       lower=$(echo "$stem" | tr '[:upper:]' '[:lower:]')
