@@ -385,6 +385,11 @@ read "Handle 1, x 0.38, y 1.21". Invalid input says why (x outside 0…1) and no
   while 0 < p < 1 · `components/motion/Accents.qml` (jelly/squash as an area-preserving Scale) ·
   `components/motion/Stagger.qml` (attached progress for children) · `shaders/motion/*.vert|frag` (qsb: the justfile
   and flake compile `.frag` only today — W59.4 adds `.vert`).
+- **Into the rest look** (W112; I694, B112, B115): a form says from which progress its shape covers the card's box
+  (`coverP`). Until there the sheet is drawn opaque and the blur is off (`sheetBlurOff`); from there to 1 the surface's own
+  alpha eases in (`solidK`, `solid()`) over the blur, which keeps off the bar's row (I309). At p = 1 the frame is the resting
+  one, so letting the layer go shows no step. The rule under a joined card fades by `components/bar/RuleFade.qml`, the same
+  in the bar and the frame.
 - **Deterministic tests**: `KURASHI_MOTION_SCRUB=<p>` holds every Driver at p (shots by progress, not by sleeping);
   a log line per sheet layer created/released.
 
