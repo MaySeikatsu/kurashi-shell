@@ -747,7 +747,7 @@ impl Supervisor {
                     continue;
                 };
                 // (outputs of one size and scale share a file: made once)
-                let file = (path, o.width, o.height, o.scale.max(1) as u32);
+                let file = (path, o.width, o.height, o.scale.max(1));
                 if !seen.contains(&file) {
                     seen.push(file);
                     jobs.push(bake(&filter, path, o));
