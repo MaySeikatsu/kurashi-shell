@@ -22,7 +22,7 @@ Item {
     // The bar's fit (docs/ux/bar-fit.md): the field is elastic down to `minWidth`; compact is the symbol alone.
     property bool compact: false
     property real room: 100000
-    readonly property real fullWidth: mode === "input" ? Theme.barH + 220 : (mode === "status" && statusText !== "" ? Theme.barH + Math.min(200, statusLabel.implicitWidth) + Theme.gap : Theme.barH)
+    readonly property real fullWidth: mode === "input" ? Theme.barH + 220 : (mode === "status" && statusText !== "" ? Theme.barH + Math.min(200, Math.ceil(tm.advanceWidth) + 2) + Theme.gap : Theme.barH)
     readonly property real compactWidth: Theme.barH
     readonly property bool elastic: mode !== "icon"
     readonly property real minWidth: mode === "input" ? Theme.barH + 120 : Theme.barH
@@ -66,12 +66,14 @@ Item {
         filled: w.out
         color: w.broken ? Theme.error : (w.out ? Theme.accent : Theme.fg)
     }
+    // (measured apart from the label, B139: an elided Text sized to its slot reports no natural width)
+    TextMetrics { id: tm; font: statusLabel.font; text: statusLabel.text }
     Text {
         id: statusLabel
         visible: w.mode === "status" && w.statusText !== ""
         x: Theme.barH
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(0, w.width - Theme.barH - Theme.gap)
+        width: Math.max(0, w.width - Theme.barH - Theme.xs)
         elide: Text.ElideRight
         text: w.statusText
         color: w.activeTab && w.activeTab.program ? Theme.fg : Theme.dim
