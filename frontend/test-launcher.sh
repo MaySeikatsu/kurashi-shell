@@ -54,6 +54,7 @@ check() { # check <0|1> <label>
 eval "$("$ROOT/tools/bench/sandbox.sh" start "$NAME")"
 R=$XDG_RUNTIME_DIR
 W=$R/work
+. "$ROOT/frontend/test-lib.sh"   # (the rows; its own helpers below stay its own)
 mkdir -p "$W" "$R/kurashi"
 cp "$BIN/kurashid" "$BIN/kurashi" "$W/"
 rm -f "$R/qs.log" "$R/kurashid.log" "$R/keys.log"
@@ -86,20 +87,7 @@ CLIP_CACHE=$XDG_CACHE_HOME/kurashi/clip
 PINS=$XDG_STATE_HOME/kurashi/clip-pins/pins.json
 K() { timeout 10 "$W/kurashi" "$@"; }
 # The launcher's rows for a query, as JSON lines (one request on the socket).
-rows() {
-  python3 -I - "$1" <<'PY'
-import json, os, socket, sys
-s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect(os.environ["KURASHI_SOCKET"]); f = s.makefile("rwb")
-def send(m): f.write((json.dumps(m) + "\n").encode()); f.flush()
-send({"t": "hello", "v": 1, "client": "test", "caps": []}); f.readline()
-send({"t": "query", "id": "q", "kind": "launcher", "q": sys.argv[1]})
-while True:
-    m = json.loads(f.readline())
-    if m.get("id") == "q":
-        for r in m.get("items", []): print(json.dumps(r, ensure_ascii=False))
-        break
-PY
-}
+rows() { python3 -I "$KIT/ipc.py" rows "$1"; }
 shot() { # shot <name>
   sleep "${WAIT:-1.5}"
   grim -g "$CARD_GEOM" "$OUT/$1.png"
@@ -206,9 +194,13 @@ start_all() { # start_all <decor> [config line ...]
   for _ in $(seq 100); do [ -S "$KURASHI_SOCKET" ] && K ping >/dev/null 2>&1 && break; sleep 0.1; done
   K ping >/dev/null 2>&1 || fail "kurashid did not come up (see $R/kurashid.log)"
   swaymsg output '*' bg '#8fb8c8' solid_color >/dev/null 2>&1 || true
+  local before since
+  before=$(screen_hash); since=$(log_size "$R/qs.log")
   env -u KURASHI_SOCKET qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   SHPID=$!
-  sleep "${SHELL_WAIT:-5}"
+  # (5 s were not enough on a loaded machine: the first keys went to nothing and every check after them failed)
+  wait_frontend "$R/qs.log" "$since" 15 0.6 "$before" || fail "the frontend did not load (see $R/qs.log)"
+  sleep "${SHELL_WAIT:-1}"
   rm -f "$R/keys.fifo"
   mkfifo "$R/keys.fifo"
   python3 -I "$ROOT/tools/bench/wl_keys.py" --serve < "$R/keys.fifo" >> "$R/keys.log" 2>&1 &
@@ -224,7 +216,8 @@ for DECOR in $DECORS; do
   K act launcher.toggle >/dev/null
   sleep 1
   kp semicolon
-  sleep 2.5
+  wait_until 15 test -s "$CLIP_CACHE/14.l.png" -a -s "$CLIP_CACHE/12.l.png" || true
+  sleep 1
   check "$([ -s "$CLIP_CACHE/14.l.png" ] && [ -s "$CLIP_CACHE/12.l.png" ] && echo 1 || echo 0)" "$DECOR the visible images got thumbnails"
   check "$([ ! -e "$CLIP_CACHE/1.l.png" ] && echo 1 || echo 0)" "$DECOR the image far down was not decoded"
   # Ctrl+P pins the newest entry (the URL); it is listed first and its history row is not listed twice.
@@ -253,6 +246,7 @@ for DECOR in $DECORS; do
   for _ in $(seq 16); do echo down >&3; sleep 0.12; done
   kp return
   shot "clip-confirm-$DECOR"
+  wait_until 15 test -s "$CLIP_CACHE/1.l.png" || true
   check "$([ -s "$CLIP_CACHE/1.l.png" ] && echo 1 || echo 0)" "$DECOR the old image was decoded once its row came into view"
   check "$([ "$(has "$R/cliphist.log" '^wipe')" = 0 ] && echo 1 || echo 0)" "$DECOR the first Enter only asked"
   kp return
