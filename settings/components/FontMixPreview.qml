@@ -2,12 +2,16 @@ import QtQml
 import QtQuick
 import "../core"
 
-// Settings › Fonts (K93, docs/ux/fonts.md): the comparison. One font, then the mix of two, three … of the fonts in the list, each in
-// its own row, so the choice is made by looking at it. The mixes are real ones: `font.mix.preview` builds each once. Static at rest.
-SectionCard {
+// Settings › Fonts › Font mix (K93, docs/ux/fonts.md): the comparison, under the mix's rows. One font, then the mix of two, three … of
+// the fonts in the list, each in its own row, so the choice is made by looking at it. The mixes are real ones: `font.mix.preview`
+// builds each once. Only while a mix is on (W117); with none, the card says how to make a font of your own hand. Static at rest.
+Item {
     id: mp
     objectName: "font-mix-preview"
-    title: I18n.tr("fonts.preview.title")
+    implicitHeight: content.implicitHeight + 2 * Theme.gap
+    width: parent ? parent.width : 480
+    Accessible.role: Accessible.Grouping
+    Accessible.name: I18n.tr("fonts.preview.title")
     function value(k, d) { var v = Store.valueOf(k); return v === undefined || v === null ? d : v }
     readonly property string preset: String(value("theme.typography.mix.preset", "off"))
     readonly property int count: Number(value("theme.typography.mix.count", 3))
@@ -18,12 +22,14 @@ SectionCard {
     readonly property var samples: [I18n.tr("fonts.preview.sample1"), I18n.tr("fonts.preview.sample2"), I18n.tr("fonts.preview.sample3")]
     // The rows: one font alone, then 2 … the list's length.
     readonly property var rows: {
-        var n = Math.min(4, list.length), out = []
+        var n = preset === "off" ? 0 : Math.min(4, list.length), out = []
         for (var i = 1; i <= n; i++) out.push(list.slice(0, i))
         return out
     }
     Column {
-        width: parent ? parent.width : 0
+        id: content
+        y: Theme.gap
+        width: parent.width
         spacing: Theme.gap
         // K102: your own hand among the fonts, when the mod that makes it is on; a way to it when it is off.
         Row {

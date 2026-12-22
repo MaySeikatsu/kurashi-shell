@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic as QQC
 import "../core"
 import "../components"
 import "../components/motion"
+import "../components/rowlayout.js" as Columns
 
 // Renders `schema.settings` rows for one page, or for every page matching a search query. A search hit shows its
 // breadcrumb (page › section › label); choosing one emits jumpRequested, and so does a reason's link to the setting
@@ -191,7 +192,13 @@ Flickable {
     readonly property var packIcons: ({ styles: "style", looks: "category", palettes: "palette" })
     // Rows a pack block shows with it (K53 amendment): light or dark sits with the palette, as the palette cards are drawn
     // in it. Display only: the row keeps its own schema row, provenance and reset.
-    readonly property var packCompanions: ({ palettes: ["theme.colors.scheme"] })
+    // (W117: how the wallpaper gives its colours too; it shows while the palette is the wallpaper's)
+    readonly property var packCompanions: ({ palettes: ["theme.colors.scheme", "theme.colors.extraction"] })
+    // Rows whose picker is a gallery: it takes the page's width, under the row's name.
+    readonly property var wideRows: ({ "theme.motion.profile": true, "theme.texture.kind": true })
+    // A card's own document under its rows, across the card ("<page>.<section>"): the forms per surface under the two
+    // defaults (motionSections), the font mix as it looks (K93).
+    readonly property var sectionDocs: ({ "motion.animation_style": cFormsTable, "fonts.font_mix": cFontMix })
     Component { id: cThemeExport; ThemeExportStatus {} }
     Component { id: cSchemeStatus; SchemeStatus {} }
     Component { id: cSeasonStatus; SeasonStatus {} }
@@ -222,6 +229,7 @@ Flickable {
     Component { id: cProfiles; ProfileGallery {} }
     Component { id: cFormPicker; FormPicker {} }
     Component { id: cProfileValue; ProfileValue {} }
+    Component { id: cFontMix; FontMixPreview {} }
     Component { id: cFormsTable; FormsTable { onOpenKey: key => p.openKey(key) } }
     // The note under the selected edge's header when its bar has no modules (Settings › Layout; EmptyBarNote).
     Component {
@@ -247,46 +255,155 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
+    // ---- W117 (docs/ux/settings-rework.md §7): what a card folds away ----
+    // A row that only applies at another value of a setting in the same card is not shown until that value is picked: the
+    // setting that decides it names what comes ("+ When on: Pattern, Angle"). The rows stay made (only `visible` changes),
+    // so a change moves no focus. A row whose setting stands on another card stays, greyed, with its reason. A search and a
+    // jump show the row whatever this says.
+    property var unfoldedKeys: ({})
+    function holds(c, row) {
+        var same = JSON.stringify(Store.valueOf(c.key, row.per_output ? p.output : "")) === JSON.stringify(c.value)
+        return c.op === "eq" ? same : !same
+    }
+    // {folded: {key: true}, lines: {key of the setting: [line]}, carried: {key: [reason]}} for a card's rows.
+    function foldOf(rows, withAdvanced) {
+        Store.config
+        var by = {}, folded = {}, lines = {}, carried = {}
+        rows.forEach(function (r) { by[r.key] = r })
+        var inCard = function (r) { return (r.couplings || []).filter(function (c) {
+            return c.kind === "requires" && by[c.key] !== undefined && c.key !== r.key }) }
+        var waits = function (r) { return inCard(r).filter(function (c) { return !p.holds(c, r) }) }
+        // (a chain: From and Until hang on the schedule, the schedule on the night light)
+        var isFolded = function (r, depth) {
+            if (folded[r.key] !== undefined) return folded[r.key]
+            var f = depth < 6 && p.unfoldedKeys[r.key] !== true
+                && (waits(r).length > 0 || inCard(r).some(function (c) { return isFolded(by[c.key], depth + 1) }))
+            folded[r.key] = f
+            return f
+        }
+        rows.forEach(function (r) { isFolded(r, 0) })
+        var groups = {}
+        rows.forEach(function (r) {
+            var w = waits(r)
+            if (folded[r.key] && w.length === 1 && !folded[w[0].key] && (withAdvanced || !r.advanced)) {
+                var id = w[0].key + "|" + w[0].op + "|" + JSON.stringify(w[0].value)
+                if (!groups[id]) groups[id] = { c: w[0], names: [] }
+                groups[id].names.push(I18n.tr(r.label))
+            }
+            if (folded[r.key]) return
+            // What a setting has no effect for, the ones that hang on it have none for either.
+            for (var at = r, n = 0; n < 6; n++) {
+                var up = inCard(at)[0]
+                if (!up) break
+                at = by[up.key]
+                var why = Store.inertReasons(at, at.per_output ? p.output : "").filter(function (x) { return x.kind === "requires" })
+                if (why.length) { carried[r.key] = why; break }
+            }
+        })
+        for (var g in groups) {
+            var c = groups[g].c, names = groups[g].names.join(", ")
+            // (a value the setting does not offer now — no wallpaper to take colours from — is not promised)
+            var offers = by[c.key].choices || []
+            if (typeof c.value !== "boolean" && offers.length && !offers.some(function (o) { return o.value === c.value })) continue
+            var on = typeof c.value === "boolean" ? (c.value === (c.op === "eq")) : null
+            var line = on !== null ? I18n.fmt(on ? "settings.ui.unfold_on" : "settings.ui.unfold_off", { names: names })
+                : I18n.fmt(c.op === "eq" ? "settings.ui.unfold_eq" : "settings.ui.unfold_ne",
+                           { value: Store.requiredLabel(c.key, c.value), names: names })
+            lines[c.key] = (lines[c.key] || []).concat([line])
+        }
+        return { folded: folded, lines: lines, carried: carried }
+    }
+    readonly property var noFold: ({ folded: ({}), lines: ({}), carried: ({}) })
+    // The one reason every row of a card has (a mod that is off, a texture that is none), said once on top; null when
+    // the rows differ or there is only one.
+    function sharedReason(rows, fold) {
+        Store.config
+        Store.docs
+        if (rows.length < 2) return null
+        var of = function (r) {
+            var own = Store.inertReasons(r, r.per_output ? p.output : "")
+            return own.length ? own : (fold.carried[r.key] || [])
+        }
+        return of(rows[0]).find(function (x) {
+            return x.kind !== "pending" && rows.every(function (r) { return of(r).some(function (y) { return y.text === x.text }) })
+        }) || null
+    }
+    // A jump to a row that is folded away: it, and what it hangs on in its card, stay shown until the page changes.
+    function unfold(key) {
+        var m = Object.assign({}, p.unfoldedKeys), at = key
+        for (var n = 0; n < 6 && at; n++) {
+            m[at] = true
+            var h = Store.rowOf(at), up = ""
+            if (h) (h.row.couplings || []).forEach(function (c) { if (c.kind === "requires" && !m[c.key]) up = c.key })
+            at = up
+        }
+        p.unfoldedKeys = m
+    }
+
     // I597: what a search looks through, made once per schema and language (not per key press): each row's name (its
-    // label and key) and its help, lower-cased.
+    // label and key), its place (W117: the page, the section, and the words people know it by — `settings.words.<section>`,
+    // where the rows stood before among them), and its help with the names of its fixed choices; all lower-cased.
     readonly property var index: {
         var tr = I18n.strings   // re-evaluate when strings arrive
         var out = []
-        p.structure.forEach(function (pg) { pg.sections.forEach(function (sc) { sc.rows.forEach(function (r) {
-            out.push({ key: r.key, name: (I18n.tr(r.label) + " " + r.key).toLowerCase(),
-                       help: r.help ? I18n.tr(r.help).toLowerCase() : "" })
-        }) }) })
+        p.structure.forEach(function (pg) { pg.sections.forEach(function (sc) {
+            var words = "settings.words." + sc.id
+            var place = (I18n.pageTitle(pg.id, pg.label) + " " + I18n.tr(sc.label) + " " + (I18n.has(words) ? I18n.tr(words) : "")).toLowerCase()
+            sc.rows.forEach(function (r) {
+                var names = r.choices_from ? "" : (r.choices || []).map(function (c) { return I18n.tr(c.label) }).join(" ")
+                out.push({ key: r.key, label: I18n.tr(r.label).toLowerCase(), name: (I18n.tr(r.label) + " " + r.key).toLowerCase(),
+                           place: place, help: ((r.help ? I18n.tr(r.help) : "") + " " + names).toLowerCase() })
+            })
+        }) })
         return out
     }
     // The hits of the query in the schema's order, and which of them a search shows: every row as a full control would
-    // be made again at each key press (a short query matches hundreds), so the list holds the best `searchCap` — the rows
-    // whose name has the query before those whose help only mentions it — and says how many there are.
+    // be made again at each key press (a short query matches hundreds), so the list holds the best `searchCap` and says how
+    // many there are. Every word of the query must be found; the rank is where: the label begins with the query (0), the
+    // name has it (1), the name has its words (2), the name and the place have them (3), the help is needed (4).
+    function rankOf(e, q, words) {
+        if (e.label.indexOf(q) === 0) return 0
+        if (e.name.indexOf(q) >= 0) return 1
+        var all = function (text) { return words.every(function (w) { return text.indexOf(w) >= 0 }) }
+        if (all(e.name)) return 2
+        if (all(e.name + " " + e.place)) return 3
+        return all(e.name + " " + e.place + " " + e.help) ? 4 : -1
+    }
     readonly property int searchCap: 30
     readonly property var hits: {
         var q = p.query.trim().toLowerCase()
         if (q === "") return []
-        return p.index.filter(function (e) { return e.name.indexOf(q) >= 0 || e.help.indexOf(q) >= 0 })
-            .map(function (e) { return { key: e.key, named: e.name.indexOf(q) >= 0 } })
+        var words = q.split(/\s+/)
+        return p.index.map(function (e) { return { key: e.key, rank: p.rankOf(e, q, words) } })
+            .filter(function (x) { return x.rank >= 0 })
     }
     readonly property int hitCount: hits.length
     readonly property var shownHits: {
-        var h = p.hits, out = ({})
-        var best = h.length <= p.searchCap ? h
-            : h.filter(function (x) { return x.named }).concat(h.filter(function (x) { return !x.named })).slice(0, p.searchCap)
-        best.forEach(function (x) { out[x.key] = true })
+        // key -> rank (a stable sort: of the same rank, the schema's order)
+        var out = ({})
+        p.hits.slice().sort(function (a, b) { return a.rank - b.rank }).slice(0, p.searchCap)
+            .forEach(function (x) { out[x.key] = x.rank })
         return out
     }
-    // A hit's crumb with the query marked (styled text; the crumb is escaped first).
+    // A hit's crumb with the query's words marked (styled text; the crumb is escaped first).
     function marked(text) {
         var esc = function (t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
         var q = p.query.trim().toLowerCase()
         if (q === "") return esc(text)
-        var low = text.toLowerCase(), out = "", at = 0
-        for (var i = low.indexOf(q); i >= 0; i = low.indexOf(q, at)) {
-            out += esc(text.slice(at, i)) + "<b>" + esc(text.slice(i, i + q.length)) + "</b>"
-            at = i + q.length
+        var low = text.toLowerCase(), on = []
+        var words = low.indexOf(q) >= 0 ? [q] : q.split(/\s+/)
+        words.forEach(function (w) {
+            for (var i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length))
+                for (var k = i; k < i + w.length; k++) on[k] = true
+        })
+        var out = ""
+        for (var a = 0; a < text.length;) {
+            var b = a
+            while (b < text.length && !!on[b] === !!on[a]) b++
+            out += on[a] ? "<b>" + esc(text.slice(a, b)) + "</b>" : esc(text.slice(a, b))
+            a = b
         }
-        return out + esc(text.slice(at))
+        return out
     }
     // pages -> sections -> rows after page / search / advanced filtering; empty groups dropped.
     // Rows are {row, pageId, crumb}: the crumb is what a search hit shows above its row. On a page (not a search), the
@@ -315,26 +432,32 @@ Flickable {
                 var advShown = p.showAdvanced || p.advOpen[pages[i].id + "." + s.id] === true
                 var advCount = q === "" ? s.rows.filter(function (r) { return r.advanced && !Store.isPackRow(r) }).length : 0
                 var rows = s.rows.filter(function (r) {
-                    return q === "" ? (advShown || !r.advanced) : shown[r.key] === true
+                    return q === "" ? (advShown || !r.advanced) : shown[r.key] !== undefined
                 })
+                var rank = Math.min.apply(null, rows.map(function (r) { return q === "" ? 0 : shown[r.key] }).concat([9]))
                 if (q === "") {
                     rows.filter(function (r) { return Store.isPackRow(r) }).forEach(function (r) {
                         blocks.push({ row: r, pageId: pages[i].id, crumb: "",
                                       companions: (p.packCompanions[r.choices_from] || []).filter(function (k) {
-                                          return rowsByKey[k] !== undefined }) })
+                                          return rowsByKey[k] !== undefined }).map(function (k) { return rowsByKey[k] }) })
                     })
                     rows = rows.filter(function (r) { return !Store.isPackRow(r) && !taken[r.key] })
                 }
                 // (a section of Advanced rows alone still shows its card, with the line that opens them)
                 if (rows.length || advCount) secs.push({ id: s.id, label: s.label, icon: s.icon || "", pageId: pages[i].id,
-                                                        advanced: advCount, advOpen: advShown && !p.showAdvanced,
+                                                        advanced: advCount, advOpen: advShown && !p.showAdvanced, rank: rank,
+                                                        all: s.rows.filter(function (r) { return !Store.isPackRow(r) && !taken[r.key] }),
                                                         rows: rows.map(function (r) {
                     return { row: r, pageId: pages[i].id,
                              crumb: I18n.pageTitle(pages[i].id, pages[i].label) + " › " + I18n.tr(s.label) + " › " + I18n.tr(r.label) }
                 }) })
             }
-            if (secs.length || blocks.length) out.push({ id: pages[i].id, label: pages[i].label, sections: secs, blocks: blocks })
+            // (a search shows the best hits' cards first; pages and cards of the same rank keep their order)
+            if (q !== "") secs.sort(function (a, b) { return a.rank - b.rank })
+            if (secs.length || blocks.length) out.push({ id: pages[i].id, label: pages[i].label, sections: secs, blocks: blocks,
+                                                         rank: secs.length ? secs[0].rank : 9 })
         }
+        if (q !== "") out.sort(function (a, b) { return a.rank - b.rank })
         return out
     }
     // Settings › Layout shows one edge at a time (K71): the selected edge's section comes first, under the screen, and the
@@ -365,19 +488,21 @@ Flickable {
     // How many settings a search looked through (the empty-search line names its scope, UX brief "empty search").
     readonly property int scopeCount: Store.allRows().length
 
-    // The first search hit as {pageId, row}, or null (Enter in the search field).
-    // A row whose name has the query wins over one whose help only mentions it ("palette" lands on Palette, not on the
-    // Style whose help names a palette; W29).
+    // Whether the page has rows a monitor can have its own value of: the window shows its output picker for those.
+    readonly property bool perOutput: p.searching || p.structure.some(function (pg) {
+        return pg.id === p.pageId && pg.sections.some(function (s) { return s.rows.some(function (r) { return r.per_output }) }) })
+
+    // The first search hit as {pageId, row}, or null (Enter in the search field): the best rank, the first of it ("palette"
+    // lands on Palette, not on the Style whose help names a palette; W29).
     function firstHit() {
         var v = view
-        var q = p.query.trim().toLowerCase()
-        var first = null
+        var first = null, best = 99
         for (var i = 0; i < v.length; i++)
             for (var j = 0; j < v[i].sections.length; j++)
                 for (var k = 0; k < v[i].sections[j].rows.length; k++) {
                     var w = v[i].sections[j].rows[k]
-                    if (I18n.tr(w.row.label).toLowerCase().indexOf(q) >= 0) return { pageId: w.pageId, row: w.row }
-                    if (!first) first = { pageId: w.pageId, row: w.row }
+                    var rank = p.shownHits[w.row.key]
+                    if (rank < best) { best = rank; first = { pageId: w.pageId, row: w.row } }
                 }
         return first
     }
@@ -408,6 +533,7 @@ Flickable {
     function stickOver(y) { return p.stuckH > 0 && y > col.y + motionTop.y + p.stuckH ? p.stuckH + Theme.gap : 0 }
     function reveal(key, focusIt) {
         p.pinKey = ""
+        p.unfold(key)
         Qt.callLater(function () {
             var hit = p.placeRow(key)
             if (!hit) return
@@ -423,7 +549,7 @@ Flickable {
     onWidthChanged: replace()
     onHeightChanged: replace()
     onMovementStarted: pinKey = ""
-    onPageIdChanged: { pinKey = ""; openError = "" }
+    onPageIdChanged: { pinKey = ""; openError = ""; unfoldedKeys = ({}) }
     onQueryChanged: pinKey = ""
     PointHandler {
         grabPermissions: PointerHandler.ApprovesTakeOverByAnything
@@ -772,25 +898,10 @@ Flickable {
             font.pixelSize: Theme.fs - 2
             text: "✕ " + p.openError
         }
-        // A page's own reset: every setting the user set here, previewed as a diff and then made one change.
-        ResetFlow {
-            visible: !p.searching && p.userOps.length > 0
-            ops: p.userOps
-            enabled: Store.live
-            tag: "page:" + p.pageId
-            label: I18n.fmt("settings.ui.reset_page", { n: p.userOps.length })
-        }
         ModHead {
             visible: !p.searching && p.modId !== ""
             modId: p.modId
             onPageRequested: id => p.pageRequested(id)
-        }
-        // Settings › Fonts: the comparison of the mix on top (K93). Only on that page.
-        Loader {
-            width: col.width
-            active: !p.searching && p.pageId === "fonts"
-            visible: active
-            sourceComponent: FontMixPreview {}
         }
         // Settings › Motion: the preview stage on top and the reduce-motion line under it (W59.6). Only on that page. The
         // stage is sticky (brief §8 item 1): scrolled past, it stays at the page's top over the rows (W59.6b).
@@ -823,10 +934,14 @@ Flickable {
             active: !p.searching && p.pageId === "layout"
             visible: active
             sourceComponent: Component {
-                BarPreview {
-                    width: col.width
-                    output: p.output
-                    edge: p.layoutEdge
+                SectionCard {
+                    title: I18n.tr("settings.groups.preview")
+                    icon: "toolbar"
+                    BarPreview {
+                        width: parent.width
+                        output: p.output
+                        edge: p.layoutEdge
+                    }
                 }
             }
         }
@@ -870,12 +985,14 @@ Flickable {
                         visible: p.searching || p.solo === "" || p.solo === objectName
                         title: I18n.tr(modelData.row.label)
                         icon: p.packIcons[modelData.row.choices_from] || "palette"
+                        readonly property var fold: p.searching ? p.noFold : p.foldOf([modelData.row].concat(modelData.companions), true)
                         SettingRow {
                             width: blk.width - 2 * Theme.pad
                             rowKey: blk.modelData.row.key
                             output: p.output
                             stacked: true
-                            divider: blk.modelData.companions.length > 0
+                            unfolds: blk.fold.lines[rowKey] || []
+                            divider: blk.modelData.companions.some(function (r) { return !blk.fold.folded[r.key] })
                             onOpenKey: key => p.openKey(key)
                         }
                         Repeater {
@@ -883,20 +1000,24 @@ Flickable {
                             delegate: Column {
                                 required property var modelData
                                 required property int index
-                                readonly property var extra: p.pickers[modelData] ? undefined : p.extraOf(modelData)
+                                readonly property string key: modelData.key
+                                readonly property var extra: p.pickers[key] ? undefined : p.extraOf(key)
+                                visible: !blk.fold.folded[key]
                                 width: blk.width - 2 * Theme.pad
                                 SettingRow {
                                     width: parent.width
-                                    rowKey: parent.modelData
-                                    picker: p.pickerOf(parent.modelData)
+                                    // (from the model, not from `key`: that binding may not have run when this row is made)
+                                    rowKey: parent.modelData.key
+                                    picker: p.pickerOf(parent.modelData.key)
                                     output: p.output
-                                    divider: parent.index < blk.modelData.companions.length - 1 && parent.extra === undefined
+                                    divider: parent.extra === undefined && blk.modelData.companions.some(function (r, i) {
+                                        return i > parent.index && !blk.fold.folded[r.key] })
                                     onOpenKey: key => p.openKey(key)
                                 }
                                 // A companion's document under it, as for a section's row (`extras`).
                                 Loader {
                                     // Under the control column, as a section row's document is.
-                                    x: Math.min(300, Math.max(180, parent.width * 0.36)) + Theme.pad
+                                    x: Columns.controlX(parent.width, Theme.pad)
                                     width: parent.width - x
                                     active: parent.extra !== undefined
                                     sourceComponent: parent.extra ?? null
@@ -929,6 +1050,29 @@ Flickable {
                         icon: p.sectionIcon(pageOf, modelData.icon)
                         // I464: a section chosen in the sidebar is shown alone.
                         visible: p.searching || p.solo === "" || modelData.id === p.solo
+                        // W117: what the card folds away now, the rows it shows, the last of them (no hairline under it), the
+                        // reason they share, and how many Advanced rows "More settings" would show.
+                        readonly property var fold: p.searching ? p.noFold
+                            : p.foldOf(modelData.all, p.showAdvanced || modelData.advOpen)
+                        readonly property var shownRows: modelData.rows.map(function (w) { return w.row })
+                            .filter(function (r) { return !sec.fold.folded[r.key] })
+                        readonly property string lastKey: shownRows.length ? shownRows[shownRows.length - 1].key : ""
+                        readonly property var note: p.searching ? null : p.sharedReason(shownRows, fold)
+                        readonly property int more: p.searching || p.showAdvanced ? 0
+                            : modelData.all.filter(function (r) { return r.advanced && !sec.fold.folded[r.key] }).length
+                        function toggleMore(byKey) { p.openAdvanced(pageOf, modelData.id, !modelData.advOpen, byKey) }
+                        // A card of Advanced rows alone is one line: its title, and the way to them beside it.
+                        action: shownRows.length === 0 && more > 0 ? I18n.fmt("settings.ui.adv_more", { n: more }) : ""
+                        actionName: "more:" + pageOf + "." + modelData.id
+                        onActionPressed: byKey => sec.toggleMore(byKey)
+                        ReasonLine {
+                            objectName: "reason-card:" + sec.pageOf + "." + sec.modelData.id
+                            visible: sec.note !== null
+                            reason: sec.note || ({})
+                            maxWidth: sec.width - 2 * Theme.pad
+                            bottomPadding: Theme.gap / 2
+                            onOpenKey: key => p.openKey(key)
+                        }
                         // Settings › Layout: the selected edge's bar with no modules says so, under the section's header (UX brief,
                         // docs/ux/layout.md "States"). Only that section, and only on the page.
                         Loader {
@@ -942,7 +1086,8 @@ Flickable {
                             delegate: Column {
                                 required property var modelData
                                 required property int index
-                                readonly property bool last: index === sec.modelData.rows.length - 1
+                                readonly property bool last: modelData.row.key === sec.lastKey
+                                visible: !sec.fold.folded[modelData.row.key]
                                 readonly property var extra: p.pickers[modelData.row.key] ? undefined : p.extraOf(modelData.row.key)
                                 width: sec.width - 2 * Theme.pad
                                 spacing: 2
@@ -1005,18 +1150,23 @@ Flickable {
                                     rowKey: modelData.row.key
                                     output: p.output
                                     divider: !parent.last && parent.extra === undefined
+                                    full: p.wideRows[modelData.row.key] === true
+                                    unfolds: sec.fold.lines[modelData.row.key] || []
+                                    carried: sec.fold.carried[modelData.row.key] || []
+                                    saidAbove: sec.note ? sec.note.text : ""
                                     picker: p.pickerOf(modelData.row.key)
                                     onOpenKey: key => p.openKey(key)
                                 }
                                 // A row's document beside it (the per-key map `extras`), under the control column.
                                 Item {
+                                    // (a document with nothing to say — a sidebar without sections — takes no room)
                                     visible: parent.extra !== undefined
+                                    readonly property bool says: extraLoader.item !== null && extraLoader.item.visible && extraLoader.height > 0
                                     width: parent.width
-                                    height: visible ? extraLoader.height + Theme.gap * 2 : 0
+                                    height: visible ? (says ? extraLoader.height + Theme.gap * 2 : 1) : 0
                                     Loader {
                                         id: extraLoader
-                                        readonly property real labelW: Math.min(300, Math.max(180, parent.width * 0.36))
-                                        x: labelW + Theme.pad
+                                        x: Columns.controlX(parent.width, Theme.pad)
                                         y: Theme.gap / 2
                                         width: parent.width - x
                                         active: parent.visible
@@ -1032,34 +1182,35 @@ Flickable {
                                 }
                             }
                         }
-                        // Settings › Motion: the forms per surface, as one table under the two defaults (motionSections).
+                        // The card's own document (`sectionDocs`).
                         Loader {
+                            readonly property var doc: p.sectionDocs[sec.pageOf + "." + sec.modelData.id]
                             width: sec.width - 2 * Theme.pad
-                            active: pageOf === "motion" && !p.searching && sec.modelData.id === "animation_style"
+                            active: !p.searching && doc !== undefined
                             visible: active
-                            sourceComponent: cFormsTable
+                            sourceComponent: doc ?? null
                         }
                         // W102: the card's Advanced rows, on demand — "More settings (n)" opens them here, "Fewer
                         // settings" folds them away. Gone while the header's switch shows every Advanced row.
                         Item {
-                            visible: !p.searching && !p.showAdvanced && sec.modelData.advanced > 0
+                            visible: sec.shownRows.length > 0 && (sec.more > 0 || sec.modelData.advOpen && !p.searching)
                             width: sec.width - 2 * Theme.pad
                             height: visible ? moreLink.implicitHeight + Theme.gap : 0
                             Rectangle {
-                                visible: sec.modelData.rows.length > 0
                                 width: parent.width
                                 height: 1
                                 color: Theme.containerHigh
                             }
                             LinkText {
                                 id: moreLink
+                                x: -2
                                 objectName: "more:" + sec.pageOf + "." + sec.modelData.id
                                 y: Theme.gap
                                 text: sec.modelData.advOpen ? I18n.tr("settings.ui.adv_fewer")
-                                    : I18n.fmt("settings.ui.adv_more", { n: sec.modelData.advanced })
+                                    : I18n.fmt("settings.ui.adv_more", { n: sec.more })
                                 Accessible.role: Accessible.Button
                                 Accessible.name: text + " — " + sec.title
-                                onActivated: p.openAdvanced(sec.pageOf, sec.modelData.id, !sec.modelData.advOpen, moreLink.activeFocus)
+                                onActivated: sec.toggleMore(moreLink.activeFocus)
                             }
                         }
                     }
@@ -1067,6 +1218,14 @@ Flickable {
             }
         }
 
+        // A page's own reset, at its foot: every setting the user set here, previewed as a diff and then made one change.
+        ResetFlow {
+            visible: !p.searching && p.userOps.length > 0
+            ops: p.userOps
+            enabled: Store.live
+            tag: "page:" + p.pageId
+            label: I18n.fmt("settings.ui.reset_page", { n: p.userOps.length })
+        }
         // Related pages (UX brief, settings 7): links, not a menu. Hidden while searching.
         Row {
             visible: !p.searching && p.relatedPages.length > 0

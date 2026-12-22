@@ -79,15 +79,6 @@ label = "mods.terminal.edge"
 help = "mods.terminal.edge.help"
 
 [[setting]]
-key = "length"
-type = "int"
-default = 100
-range = [20, 100]
-unit = "%"
-label = "mods.terminal.length"
-help = "mods.terminal.length.help"
-
-[[setting]]
 key = "width"
 type = "int"
 default = 60
@@ -104,51 +95,6 @@ range = [20, 95]
 unit = "%"
 label = "mods.terminal.height"
 help = "mods.terminal.height.help"
-
-[[setting]]
-key = "anchor"
-type = "enum"
-choices = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
-default = "top-left"
-label = "mods.terminal.anchor"
-help = "mods.terminal.anchor.help"
-
-[[setting]]
-key = "offset_x"
-type = "int"
-default = 0
-range = [-4000, 4000]
-unit = "px"
-label = "mods.terminal.offset_x"
-
-[[setting]]
-key = "offset_y"
-type = "int"
-default = 0
-range = [-4000, 4000]
-unit = "px"
-label = "mods.terminal.offset_y"
-
-# The height dragged on the drop-down's free edge, per output (% of the output).
-[[setting]]
-key = "sizes"
-type = "records"
-default = []
-unique = "output"
-item_label = "output"
-label = "mods.terminal.sizes"
-help = "mods.terminal.sizes.help"
-  [[setting.field]]
-  key = "output"
-  type = "string"
-  required = true
-  label = "mods.terminal.sizes.output"
-  [[setting.field]]
-  key = "height"
-  type = "int"
-  required = true
-  range = [20, 95]
-  label = "mods.terminal.sizes.height"
 
 [[setting]]
 key = "pinned"
@@ -190,28 +136,12 @@ label = "mods.terminal.opacity"
 help = "mods.terminal.opacity.help"
 
 [[setting]]
-key = "scrollback"
-type = "int"
-default = 10000
-range = [100, 1000000]
-label = "mods.terminal.scrollback"
-help = "mods.terminal.scrollback.help"
-
-[[setting]]
 key = "bar_mode"
 type = "enum"
 choices = ["icon", "status", "input"]
 default = "icon"
 label = "mods.terminal.bar_mode"
 help = "mods.terminal.bar_mode.help"
-
-[[setting]]
-key = "input_target"
-type = "enum"
-choices = ["show", "quiet"]
-default = "show"
-label = "mods.terminal.input_target"
-help = "mods.terminal.input_target.help"
 
 [[setting]]
 key = "run_in"
@@ -230,11 +160,89 @@ label = "mods.terminal.dir_opens"
 help = "mods.terminal.dir_opens.help"
 
 [[setting]]
+key = "length"
+type = "int"
+default = 100
+range = [20, 100]
+unit = "%"
+advanced = true
+label = "mods.terminal.length"
+help = "mods.terminal.length.help"
+
+[[setting]]
+key = "anchor"
+type = "enum"
+choices = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
+default = "top-left"
+advanced = true
+label = "mods.terminal.anchor"
+help = "mods.terminal.anchor.help"
+
+[[setting]]
+key = "offset_x"
+type = "int"
+default = 0
+range = [-4000, 4000]
+unit = "px"
+advanced = true
+label = "mods.terminal.offset_x"
+
+[[setting]]
+key = "offset_y"
+type = "int"
+default = 0
+range = [-4000, 4000]
+unit = "px"
+advanced = true
+label = "mods.terminal.offset_y"
+
+# The height dragged on the drop-down's free edge, per output (% of the output).
+[[setting]]
+key = "sizes"
+type = "records"
+default = []
+unique = "output"
+item_label = "output"
+advanced = true
+label = "mods.terminal.sizes"
+help = "mods.terminal.sizes.help"
+  [[setting.field]]
+  key = "output"
+  type = "string"
+  required = true
+  label = "mods.terminal.sizes.output"
+  [[setting.field]]
+  key = "height"
+  type = "int"
+  required = true
+  range = [20, 95]
+  label = "mods.terminal.sizes.height"
+
+[[setting]]
+key = "scrollback"
+type = "int"
+default = 10000
+range = [100, 1000000]
+advanced = true
+label = "mods.terminal.scrollback"
+help = "mods.terminal.scrollback.help"
+
+[[setting]]
+key = "input_target"
+type = "enum"
+choices = ["show", "quiet"]
+default = "show"
+advanced = true
+label = "mods.terminal.input_target"
+help = "mods.terminal.input_target.help"
+
+[[setting]]
 key = "run_prefix"
 type = "string"
 default = "!"
 # K162: the launcher says so when this prefix is typed while the mod is off.
 launcher = "run"
+advanced = true
 label = "mods.terminal.run_prefix"
 help = "mods.terminal.run_prefix.help"
 

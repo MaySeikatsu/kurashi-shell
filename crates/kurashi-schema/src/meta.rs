@@ -177,6 +177,9 @@ pub struct Text {
     pub help: Option<String>,
 }
 
+/// The `order` of a row that names none: lower numbers stand before it, higher ones after.
+pub const DEFAULT_ORDER: u32 = 100;
+
 /// Everything known about one flat dotted key (`bar.height`, `theme.material.blur`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeyMeta {
@@ -196,6 +199,8 @@ pub struct KeyMeta {
     pub modules: Vec<String>,
     /// The appearance menu's panes that show this key (W84, docs/ux/appearance-menu.md).
     pub appearance: Vec<String>,
+    /// Where the row stands in its section, lower first; rows with the same order keep the declaration's (W117).
+    pub order: u32,
     /// Schema version that introduced the key.
     pub since: u32,
     pub text: Text,
@@ -218,6 +223,7 @@ impl KeyMeta {
             couplings: Vec::new(),
             modules: Vec::new(),
             appearance: Vec::new(),
+            order: DEFAULT_ORDER,
             since: 1,
             text: Text::default(),
             key,

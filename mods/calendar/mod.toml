@@ -69,15 +69,6 @@ label = "mods.calendar.khal"
 help = "mods.calendar.khal.help"
 
 [[setting]]
-key = "refresh"
-type = "int"
-default = 30
-range = [5, 1440]
-unit = "min"
-label = "mods.calendar.refresh"
-help = "mods.calendar.refresh.help"
-
-[[setting]]
 key = "peek"
 type = "bool"
 default = false
@@ -85,28 +76,11 @@ label = "mods.calendar.peek"
 help = "mods.calendar.peek.help"
 
 [[setting]]
-key = "peek_minutes"
-type = "int"
-default = 10
-range = [1, 60]
-unit = "min"
-label = "mods.calendar.peek_minutes"
-
-[[setting]]
 key = "ambient"
 type = "bool"
 default = true
 label = "mods.calendar.ambient"
 help = "mods.calendar.ambient.help"
-
-[[setting]]
-key = "ambient_minutes"
-type = "int"
-default = 10
-range = [1, 60]
-unit = "min"
-label = "mods.calendar.ambient_minutes"
-advanced = true
 
 [[setting]]
 key = "quiet"
@@ -117,6 +91,34 @@ label = "mods.calendar.quiet"
 help = "mods.calendar.quiet.help"
 
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[setting]]
+key = "refresh"
+type = "int"
+default = 30
+range = [5, 1440]
+unit = "min"
+advanced = true
+label = "mods.calendar.refresh"
+help = "mods.calendar.refresh.help"
+
+[[setting]]
+key = "peek_minutes"
+type = "int"
+default = 10
+range = [1, 60]
+unit = "min"
+advanced = true
+label = "mods.calendar.peek_minutes"
+
+[[setting]]
+key = "ambient_minutes"
+type = "int"
+default = 10
+range = [1, 60]
+unit = "min"
+label = "mods.calendar.ambient_minutes"
+advanced = true
 
 [[action]]
 id = "calendar.refresh"

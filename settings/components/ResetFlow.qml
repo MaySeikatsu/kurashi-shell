@@ -14,6 +14,7 @@ Column {
     property string phase: "idle"
     property var diff: []
     signal done()
+    readonly property real buttonWidth: resetBtn.implicitWidth
 
     spacing: Theme.gap / 2
 

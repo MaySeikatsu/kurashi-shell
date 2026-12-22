@@ -90,14 +90,6 @@ label = "mods.voice.model"
 help = "mods.voice.model.help"
 
 [[setting]]
-key = "model_file"
-type = "string"
-default = ""
-label = "mods.voice.model_file"
-help = "mods.voice.model_file.help"
-advanced = true
-
-[[setting]]
 key = "deliver"
 type = "enum"
 default = "type"
@@ -120,15 +112,6 @@ default = "plain"
 choices = ["plain", "formal", "casual", "message", "code"]
 label = "mods.voice.style"
 help = "mods.voice.style.help"
-
-[[setting]]
-key = "auto_stop"
-type = "int"
-default = 2
-range = [0, 10]
-unit = "s"
-label = "mods.voice.auto_stop"
-help = "mods.voice.auto_stop.help"
 
 [[setting]]
 key = "vocabulary"
@@ -185,6 +168,13 @@ label = "mods.voice.voice"
 help = "mods.voice.voice.help"
 
 [[setting]]
+key = "auto_transcribe"
+type = "bool"
+default = false
+label = "mods.voice.auto_transcribe"
+help = "mods.voice.auto_transcribe.help"
+
+[[setting]]
 key = "keep_days"
 type = "int"
 default = 0
@@ -194,18 +184,29 @@ label = "mods.voice.keep_days"
 help = "mods.voice.keep_days.help"
 
 [[setting]]
-key = "auto_transcribe"
-type = "bool"
-default = false
-label = "mods.voice.auto_transcribe"
-help = "mods.voice.auto_transcribe.help"
-
-[[setting]]
 key = "cues"
 type = "bool"
 default = true
 label = "mods.voice.cues"
 help = "mods.voice.cues.help"
+
+[[setting]]
+key = "auto_stop"
+type = "int"
+default = 2
+range = [0, 10]
+unit = "s"
+advanced = true
+label = "mods.voice.auto_stop"
+help = "mods.voice.auto_stop.help"
+
+[[setting]]
+key = "model_file"
+type = "string"
+default = ""
+label = "mods.voice.model_file"
+help = "mods.voice.model_file.help"
+advanced = true
 
 [[setting]]
 key = "apps"

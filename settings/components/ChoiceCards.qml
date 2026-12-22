@@ -24,7 +24,10 @@ Item {
     function value(c): string { return c.value !== undefined ? String(c.value) : String(c) }
 
     readonly property bool control: kind === "slider" || kind === "toggle"
-    readonly property real cardW: control ? 118 : 104
+    // As many to a row as fit at a picture's least width, sharing the row's room up to a fifth more.
+    readonly property real leastW: kind === "toggle" ? 128 : control ? 112 : 100
+    readonly property int perRow: Math.max(1, Math.floor((width + Theme.gap) / (leastW + Theme.gap)))
+    readonly property real cardW: Math.min(leastW * 1.2, Math.floor((width - (perRow - 1) * Theme.gap) / perRow))
     readonly property real picH: control ? 46 : 64
     implicitHeight: flow.implicitHeight
     height: implicitHeight
@@ -122,6 +125,8 @@ Item {
                 Label {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     color: card.on ? Theme.fg : Theme.dim
                     font.pixelSize: Theme.fs - 2

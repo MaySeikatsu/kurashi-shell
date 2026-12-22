@@ -29,7 +29,8 @@ Column {
     objectName: "light-swatches"
     opacity: ls.usable ? 1 : 0.5
 
-    Row {
+    Flow {
+        width: parent.width
         spacing: Theme.pad
         Repeater {
             id: rep

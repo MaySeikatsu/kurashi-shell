@@ -76,13 +76,13 @@
 #
 # Card height at most — The tallest a card grows, as a share of its screen's height; what
 # it holds beyond that scrolls inside it.
-#   range: 20..=100, step 5 (%) · since schema v7
+#   range: 20..=100, step 5 (%) · advanced · since schema v7
 # card_max_height = 50
 #
 # Card width at most — The widest a card grows, as a share of its screen's width; a card
 # never gets narrower than its content needs to stay usable, so on a narrow screen this can
 # be exceeded.
-#   range: 20..=100, step 1 (%) · since schema v7
+#   range: 20..=100, step 1 (%) · advanced · since schema v7
 # card_max_width = 33
 #
 # Large card width — How wide a large card is, as a share of its screen's width. A large
@@ -145,7 +145,7 @@
 # Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
 # always shown; Always keeps it while it hides on hover too.
 #   choices: "auto" | "on" | "off" · only while edges.top.visibility != "hidden" ·
-#   per-output · since schema v3
+#   per-output · advanced · since schema v3
 # reserve = "auto"
 #
 # Draw mode — Automatic follows the layout's draw mode.
@@ -184,7 +184,7 @@
 # Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
 # always shown; Always keeps it while it hides on hover too.
 #   choices: "auto" | "on" | "off" · only while edges.bottom.visibility != "hidden" ·
-#   per-output · since schema v3
+#   per-output · advanced · since schema v3
 # reserve = "auto"
 #
 # Draw mode — Automatic follows the layout's draw mode.
@@ -223,7 +223,7 @@
 # Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
 # always shown; Always keeps it while it hides on hover too.
 #   choices: "auto" | "on" | "off" · only while edges.left.visibility != "hidden" ·
-#   per-output · since schema v3
+#   per-output · advanced · since schema v3
 # reserve = "auto"
 #
 # Draw mode — Automatic follows the layout's draw mode.
@@ -262,7 +262,7 @@
 # Keep space — Whether windows keep clear of it. Automatic keeps space only while it is
 # always shown; Always keeps it while it hides on hover too.
 #   choices: "auto" | "on" | "off" · only while edges.right.visibility != "hidden" ·
-#   per-output · since schema v3
+#   per-output · advanced · since schema v3
 # reserve = "auto"
 #
 # Draw mode — Automatic follows the layout's draw mode.
@@ -294,7 +294,7 @@
 #   choices: from `styles` (resolved at runtime)
 # style = "washi"
 #
-# Look — The form and feel of the interface without its colours: chrome, corners,
+# Look — The form and feel of the interface without its colours: block style, corners,
 # material, motion, type and its art — sekai's toy keycaps, washi's paper and ink, win95's
 # bevels. The style picks one; pick another to override it.
 #   choices: from `looks` (resolved at runtime)
@@ -304,48 +304,48 @@
 # surfaces meet (a card and its bar, the dock, a sidebar and the frame), the frame's inner
 # corners, and the free corners of joined cards, the dock and the sidebars; cards that
 # float, toasts, and the keys, tiles and fields inside a card follow too. Rounded, cut
-# straight across, stepped as pixels, a drop, or square. The screen's own corners stay as
-# set above; a pill stays a pill.
+# straight across, stepped as pixels, a drop, or square. The screen's own corners keep their
+# setting; a pill stays a pill.
 #   choices: "round" | "chamfer" | "steps" | "bulge" | "square" · advanced · since schema v7
 # join_corner = "round"
 #
-# Cards join their bar — How a card meets the bar it opens from — its draw mode, apart
-# from the chrome, as the bars, the dock and the sidebars have theirs. Automatic: as the
-# look and its chrome draw it. Floating: a card of its own under its module, a gap off the
-# bar. Dynamic: one shape with the bar, joined by fillets. Connected: one shape with the
+# Cards join their bar — How a card meets the bar it opens from, apart from the block
+# style: its draw mode, as the bars, the dock and the sidebars have theirs. Automatic: as
+# the look and its blocks draw it. Floating: a card of its own under its module, a gap off
+# the bar. Dynamic: one shape with the bar, joined by fillets. Connected: one shape with the
 # bar, joined with straight corners. Bridge: a card of its own, held to its module by a
-# short neck — the keycap and the soft chrome's own connection, under any chrome.
+# short neck, as keycap and soft blocks do, under any block style.
 #   choices: "auto" | "float" | "dynamic" | "connected" | "bridge" · since schema v7
 # join = "auto"
 #
-# Chrome — How blocks are drawn: flat fills; keycaps with an ink outline, a light ring and
-# a hard shadow they sink into when pressed; soft blocks with a faint rim and a soft shadow;
-# ink lines; or bevels, light and dark edges that press in; a glowing outline; grounds
-# painted with a brush; or sheets of torn paper.
+# Block style — How blocks are drawn: flat fills; keycaps with an ink outline, a light
+# ring and a hard shadow they sink into when pressed; soft blocks with a faint rim and a
+# soft shadow; ink lines; or bevels, light and dark edges that press in; a glowing outline;
+# grounds painted with a brush; or sheets of torn paper.
 #   choices: "flat" | "keycap" | "soft" | "line" | "bevel" | "glow" | "painted" | "ripped" ·
 #   forced to "flat" while a11y.high_contrast is on
 # chrome = "flat"
 #
 # Frame outline — A line along the frame's inner edge and the sides of what is joined to
-# it — bars, dock, sidebars — drawn in the chrome's style. Automatic is on for Keycap
-# and Lines, off for Flat and Soft, and glows under Glow. Glow lights the line under any
-# chrome; On under the Glow chrome keeps the line without its light. Where the chrome draws
-# no outline of its own, Off — and Automatic — also leaves cards, the dock, sidebars and
-# desktop widgets without a hairline; On gives them one.
+# it — bars, dock, sidebars — drawn in the block style. Automatic is on for Keycap and
+# Lines, off for Flat and Soft, and glows under Glow. Glow lights the line under any block
+# style; On under Glow keeps the line without its light. Where the blocks draw no outline of
+# their own, Off — and Automatic — also leaves cards, the dock, sidebars and desktop
+# widgets without a hairline; On gives them one.
 #   choices: "auto" | "on" | "off" | "glow" · since schema v7
 # frame_outline = "auto"
 #
-# Edge — How surfaces are edged. Clean: the chrome's own boxes. Painted: every ground is
-# laid in strokes of a brush that run past its box, in the accent thinned into the surface,
-# with the material you picked on the paint. Ripped: surfaces are sheets of paper torn by
-# hand, with the paper's white core along the tear. Automatic follows the chrome: painted
+# Surface edge — How surfaces are edged. Clean: plain boxes. Painted: every ground is laid
+# in strokes of a brush that run past its box, in the accent thinned into the surface, with
+# the material you picked on the paint. Ripped: surfaces are sheets of paper torn by hand,
+# with the paper's white core along the tear. Automatic follows the block style: painted
 # under Painted, ripped under Ripped paper, clean under the others.
 #   choices: "auto" | "clean" | "painted" | "ripped"
 # edge = "auto"
 #
 # Outline ink — The colour of every outline the shell draws — blocks, the frame, the
-# shapes joined to it: the chrome's own, the text's ink (as a hand-drawn look outlines its
-# blocks), or the accent. Looks set it with the rest of their outline.
+# shapes joined to it: the block style's own, the text's ink (as a hand-drawn look outlines
+# its blocks), or the accent. Looks set it with the rest of their outline.
 #   choices: "outline" | "text" | "accent" · advanced · since schema v7
 # outline_ink = "outline"
 #
@@ -447,16 +447,16 @@
 #   schema v7
 # inactive_opacity = 0.9
 #
-# Window animations — The compositors that follow open, close and move windows with the
-# shell's motion: niri on its springs, Hyprland and MangoWM on its curve and duration (sway
-# has none). Off: each keeps its own.
+# Windows follow the shell's motion — The compositors that follow open, close and move
+# windows with the shell's motion: niri on its springs, Hyprland and MangoWM on its curve
+# and duration (sway has none). Off: each keeps its own.
 #   since schema v7
 # window_animations = true
 #
-# Titlebars — The compositors that draw titlebars give them the shell's colours and font:
-# sway its own, Hyprland through the hyprbars plugin (it must be loaded). niri and MangoWM
-# draw none: the apps draw theirs, in the colours GTK and Qt follow. Off: each keeps its
-# own.
+# Window title bars — The compositors that draw titlebars give them the shell's colours
+# and font: sway its own, Hyprland through the hyprbars plugin (it must be loaded). niri and
+# MangoWM draw none: the apps draw theirs, in the colours GTK and Qt follow. Off: each keeps
+# its own.
 #   since schema v7
 # window_titlebars = false
 #
@@ -509,10 +509,10 @@
 # high contrast and the colour-blind aids, which need the shell's own colours.
 # real_palettes = false
 #
-# Chrome fill — What the bar, frame, panels and cards — and the apps that follow the
-# theme — are filled with. Neutral: the palette's grey, black or white. Strong colour: the
-# palette's strong colour. Text and controls are chosen again so they stay legible. The
-# gradient below can run over either.
+# Fill of bars and cards — What the bar, frame, panels and cards — and the apps that
+# follow the theme — are filled with. Neutral: the palette's grey, black or white. Strong
+# colour: the palette's strong colour. Text and controls are chosen again so they stay
+# legible. The gradient (Effects) can run over either.
 #   choices: "neutral" | "strong"
 # chrome_fill = "neutral"
 #
@@ -547,9 +547,9 @@
 
 # [theme.colors.gradient]
 #
-# Gradient — The chrome's fill — neutral or the strong colour — runs from one tone or
-# colour to another across the screen (or every screen), in the pattern below; text stays
-# legible over all of it.
+# Gradient — The fill of the bars and cards — neutral or the strong colour — runs from
+# one tone or colour to another across the screen (or every screen), in the pattern below;
+# text stays legible over all of it.
 #   forced to false while lightweight.on is on
 # on = false
 #
@@ -567,8 +567,8 @@
 # pattern = "linear"
 #
 # Angle from the wallpaper — The gradient turns so its darker side lies where the
-# wallpaper is lighter and its lighter side where the wallpaper is darker, so the chrome
-# stands out from the picture behind it (no dark on dark, no light on light). Without a
+# wallpaper is lighter and its lighter side where the wallpaper is darker, so the bars and
+# cards stand out from the picture behind it (no dark on dark, no light on light). Without a
 # wallpaper picture the angle below is used.
 #   only while theme.colors.gradient.on == true · only while theme.colors.gradient.pattern ==
 #   "linear" · advanced
@@ -603,9 +603,9 @@
 
 # [theme.colors.flow]
 #
-# Colour flow — Colours move: the chrome's gradient drifts, the frame's outline and its
-# glow run through colours. It draws frames while it runs, so it is off by default and stops
-# with the motion profile None and with reduced motion.
+# Colour flow — Colours move: the gradient of the bars and cards drifts, the frame's
+# outline and its glow run through colours. It draws frames while it runs, so it is off by
+# default and stops with the motion profile None and with reduced motion.
 #   only while theme.motion.profile != "none" · forced to false while a11y.reduce_motion is
 #   on · forced to false while lightweight.on is on · since schema v7
 # on = false
@@ -629,7 +629,7 @@
 #   since schema v7
 # colours = "palette"
 #
-# Gradient — The chrome's gradient moves (while the gradient is on).
+# Gradient — The gradient of the bars and cards moves (while the gradient is on).
 #   only while theme.colors.flow.on == true · only while theme.colors.gradient.on == true ·
 #   advanced · since schema v7
 # gradient = true
@@ -639,7 +639,7 @@
 #   only while theme.colors.flow.on == true · advanced · since schema v7
 # outline = true
 #
-# Glow — The frame's glow and the Glow chrome's light move through the colours.
+# Glow — The frame's glow and the light of glowing blocks move through the colours.
 #   only while theme.colors.flow.on == true · advanced · since schema v7
 # glow = true
 #
@@ -891,10 +891,10 @@
 #   choices: "profile" | "carry" | "fade" · advanced
 # shadow = "profile"
 #
-# Window animations — Give the compositor's window animations the profile's curves (niri).
-# With its animations, windows also open and close the way the shell's surfaces do, through
-# niri's custom shaders; niri keeps its own if a later version refuses one. Off: windows
-# move as the compositor says.
+# Shell animations on windows (niri) — What the shell's motion profile gives niri's own
+# window animations: its curves, or its curves and the way the shell's surfaces open and
+# close, through niri's custom shaders (niri keeps its own if a later version refuses one).
+# Off: niri's windows open and close as niri says.
 #   choices: "off" | "follow" | "forms"
 # windows = "off"
 
@@ -1083,19 +1083,19 @@
 # preset = ""
 #
 # Opening — The curve surfaces open and grow on.
-#   only while theme.motion.profile != "none"
+#   only while theme.motion.profile != "none" · advanced
 # open = ""
 #
 # Closing — The curve surfaces close and fold back on.
-#   only while theme.motion.profile != "none"
+#   only while theme.motion.profile != "none" · advanced
 # close = ""
 #
 # Quick moves — The curve of small, fast moves: hover peeks, menus, a bar sliding in.
-#   only while theme.motion.profile != "none"
+#   only while theme.motion.profile != "none" · advanced
 # fast = ""
 #
 # Fades — The curve of colour and opacity changes; it should not overshoot.
-#   only while theme.motion.profile != "none"
+#   only while theme.motion.profile != "none" · advanced
 # effects = ""
 #
 # Opening duration — Milliseconds (0: the profile's; a spring's duration is its response).
@@ -1423,7 +1423,7 @@
 #
 # Transient duration — How long a transient face (volume, brightness, notification) stays
 # before falling back.
-#   range: 1..=60 (s)
+#   range: 1..=60 (s) · advanced
 # ttl = 5
 #
 # System events — Volume, brightness, power and Bluetooth changes show on the island for a
@@ -1471,12 +1471,12 @@
 
 # [notifications]
 #
-# Notification server — Receive desktop notifications. Never takes over from another
-# running notification daemon.
+# Notification server — Kurashi receives the desktop's notifications. It never takes over
+# from another notification daemon that runs.
 #   restart required
 # server = true
 #
-# Do not disturb — Store notifications silently; critical ones still show.
+# Do not disturb — Stores notifications silently; critical ones still show.
 # dnd = false
 #
 # History size — How many notifications are kept.
@@ -1492,13 +1492,11 @@
 # place = "opened"
 #
 # Across — How far across the screen it stands: 0 at the left edge, 100 at the right.
-#   range: 0..=100, step 5 (%) · only while launcher.place == "fixed" · advanced · since
-#   schema v7
+#   range: 0..=100, step 5 (%) · only while launcher.place == "fixed" · since schema v7
 # place_x = 50
 #
 # Down — How far down the screen it stands: 0 at the top edge, 100 at the bottom.
-#   range: 0..=100, step 5 (%) · only while launcher.place == "fixed" · advanced · since
-#   schema v7
+#   range: 0..=100, step 5 (%) · only while launcher.place == "fixed" · since schema v7
 # place_y = 50
 #
 # Appearance menu opens — Where the menu of wallpaper, colours and style that the launcher
@@ -1610,10 +1608,10 @@
 #   per-output
 # enabled = false
 #
-# Side for other cards — The column a card neither list below names stands in. Both
-# columns show at once: put cards on the left and on the right below (or in the desk's edit
-# mode, Alt+Left/Right).
-#   choices: "left" | "right" · only while desktop.enabled == true · per-output
+# Side for other cards — The column a card that neither list names stands in. Both columns
+# show at once: the lists, or the desk's edit mode (Alt+Left/Right), put a card on the left
+# or on the right.
+#   choices: "left" | "right" · only while desktop.enabled == true · per-output · advanced
 # side = "right"
 #
 # Posted — How the cards are held on the desktop: lying flat, held by a pin, or stuck with
@@ -1667,15 +1665,16 @@
 #   range: 0..=7200, step 30 (s) · only while idle.enabled == true
 # dim_after = 240
 #
-# Lock after — 0 = never.
+# Lock after — Locks the screen after this long without input. 0 = never.
 #   range: 0..=7200, step 30 (s) · only while idle.enabled == true
 # lock_after = 300
 #
-# Screens off after — 0 = never.
+# Screens off after — Turns the screens off after this long without input; a key or the
+# pointer wakes them. 0 = never.
 #   range: 0..=7200, step 30 (s) · only while idle.enabled == true
 # screen_off_after = 600
 #
-# Suspend after — 0 = never.
+# Suspend after — Puts the computer to sleep after this long without input. 0 = never.
 #   range: 0..=14400, step 60 (s) · only while idle.enabled == true
 # suspend_after = 0
 #
@@ -1783,7 +1782,7 @@
 # Keep space — Whether windows keep clear of the dock. Automatic keeps space only while it
 # is always shown.
 #   choices: "auto" | "on" | "off" · only while dock.enabled == true · only while
-#   dock.visibility != "hidden" · since schema v3
+#   dock.visibility != "hidden" · advanced · since schema v3
 # reserve = "auto"
 #
 # Draw mode — Automatic follows the layout's draw mode.
@@ -2238,8 +2237,8 @@
 #   choices: "right" | "left" | "top" | "bottom" · advanced · since schema v7
 # edge = "right"
 #
-# How long it stays (ms)
-#   range: 600..=5000, step 100 · advanced · since schema v7
+# How long it stays
+#   range: 600..=5000, step 100 (ms) · advanced · since schema v7
 # timeout_ms = 1500
 #
 # Volume
@@ -2295,6 +2294,16 @@
 # server).
 # openai_key_env = "OPENAI_API_KEY"
 #
+# Anthropic model — The model's id, e.g. as the panel's model picker lists it.
+# anthropic_model = ""
+#
+# Anthropic key: environment variable — The name of an environment variable that holds the API key
+# (never the key itself). Empty with no secret-tool attributes: no key is sent (a local server).
+# anthropic_key_env = "ANTHROPIC_API_KEY"
+#
+# Instructions — Sent before every conversation, e.g. Answer briefly. Empty: none.
+# system_prompt = ""
+#
 # OpenAI-compatible key: secret-tool attributes — Attributes of a keyring entry, e.g. service
 # openai. Store the key with: secret-tool store --label='AI key' service openai. Looked up before
 # the variable.
@@ -2302,13 +2311,6 @@
 #
 # Anthropic address — The API's base address.
 # anthropic_url = "https://api.anthropic.com"
-#
-# Anthropic model — The model's id, e.g. as the panel's model picker lists it.
-# anthropic_model = ""
-#
-# Anthropic key: environment variable — The name of an environment variable that holds the API key
-# (never the key itself). Empty with no secret-tool attributes: no key is sent (a local server).
-# anthropic_key_env = "ANTHROPIC_API_KEY"
 #
 # Anthropic key: secret-tool attributes — Attributes of a keyring entry, e.g. service openai.
 # Store the key with: secret-tool store --label='AI key' service openai. Looked up before the
@@ -2318,9 +2320,6 @@
 # Longest answer — At most this many tokens per answer (Anthropic needs a limit).
 #   range: 256..=128000
 # max_tokens = 4096
-#
-# Instructions — Sent before every conversation, e.g. Answer briefly. Empty: none.
-# system_prompt = ""
 #
 # Conversations kept — The newest are kept as files in the shell's data folder. 0: none is saved.
 #   range: 0..=500
@@ -2345,10 +2344,8 @@
 #   choices: "auto" | "ask" | "service"
 # start = "auto"
 #
-# Anki's window — An Anki the shell starts: on no screen, or on a screen. A hidden Anki cannot ask
-# you anything: log in to AnkiWeb once with it shown.
-#   choices: "hidden" | "shown"
-# window = "hidden"
+# Play sounds — A card's sounds play when its side shows, as in Anki. R plays them again.
+# autoplay = true
 #
 # Close Anki after — Minutes after you last used it before the shell syncs and closes the Anki it
 # started; 0 keeps it open. An Anki you opened yourself is never closed.
@@ -2359,27 +2356,29 @@
 # results.
 # sync_after = true
 #
-# Play sounds — A card's sounds play when its side shows, as in Anki. R plays them again.
-# autoplay = true
-#
 # Streak in the bar — The bar shows your streak beside the cards due.
 # glance_streak = true
+#
+# Remind me on the Island — Once a day, while cards are due, the Island says so for a moment.
+# island_due = false
 #
 # Reviews in the clock's month — A small square under each day of the clock's month that had Anki
 # reviews, as deep as the count. Off by default: the month shows only your events.
 # daymarks = false
 #
-# Remind me on the Island — Once a day, while cards are due, the Island says so for a moment.
-# island_due = false
+# Anki's window — An Anki the shell starts: on no screen, or on a screen. A hidden Anki cannot ask
+# you anything: log in to AnkiWeb once with it shown.
+#   choices: "hidden" | "shown"
+# window = "hidden"
+#
+# Large card — The panel takes a large card on the screen: more room for long answers and
+# pictures.
+# large = false
 #
 # Opens — Where the panel stands. Where it was opened: under the bar, or at its widget. The others
 # stand it apart on the screen, like a window of its own.
 #   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
 # panel_place = "opened"
-#
-# Large card — The panel takes a large card on the screen: more room for long answers and
-# pictures.
-# large = false
 #
 # Launcher prefix — Characters that make the launcher search your notes only, with Add as the last
 # row. Empty: notes whose word matches show after the apps.
@@ -2430,6 +2429,11 @@
 # Pause all — No rule runs, and nothing is watched for them, until this is off again.
 # paused = false
 #
+# Opens — Where the panel stands. Where it was opened: under the bar. The others stand it apart on
+# the screen, like a window of its own.
+#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+# panel_place = "centre"
+#
 # Runs a minute before a rule is held — A rule that runs this often within a minute is held until
 # you resume it: it is likely set off by its own doing.
 #   range: 2..=50
@@ -2442,11 +2446,6 @@
 # Runs kept in the log — The newest runs are kept, across restarts.
 #   range: 10..=500
 # log_size = 100
-#
-# Opens — Where the panel stands. Where it was opened: under the bar. The others stand it apart on
-# the screen, like a window of its own.
-#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
-# panel_place = "centre"
 #
 
 # [mods.calendar]
@@ -2463,32 +2462,32 @@
 # Also read khal — Adds the events khal lists (khal list), when khal is installed.
 # khal = false
 #
-# Refresh feeds every — How often a feed address is fetched while the calendar is shown. The last
-# copy is kept and used offline.
-#   range: 5..=1440 · unit: min
-# refresh = 30
-#
 # Upcoming event in the island — The island shows the next event shortly before it starts.
 # peek = false
-#
-# Show it this early
-#   range: 1..=60 · unit: min
-# peek_minutes = 10
 #
 # Show events on the frame — Shortly before a timed event its start fills the frame's edge, the
 # start flashes it once, and the event runs along it while it lasts. A running timer is shown over
 # it.
 # ambient = true
 #
-# Start filling this early
-#   range: 1..=60 · unit: min
-# ambient_minutes = 10
-#
 # Do not disturb during events — Hold Do not disturb while a timed event runs. Busy events skips
 # those marked free. The Focus tile says which event holds it, and Let through ends it for that
 # event.
 #   choices: "off" | "busy" | "all"
 # quiet = "off"
+#
+# Refresh feeds every — How often a feed address is fetched while the calendar is shown. The last
+# copy is kept and used offline.
+#   range: 5..=1440 · unit: min
+# refresh = 30
+#
+# Show it this early
+#   range: 1..=60 · unit: min
+# peek_minutes = 10
+#
+# Start filling this early
+#   range: 1..=60 · unit: min
+# ambient_minutes = 10
 #
 
 # [mods.easter-eggs]
@@ -2505,11 +2504,6 @@
 #
 # Handwriting — Make your own font by drawing it, letter by letter, in several versions that Font
 # Mix mixes like a real hand.
-#
-# Opens — Where the panel stands. Where it was opened: under the bar, or at its widget. The others
-# stand it apart on the screen.
-#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
-# panel_place = "opened"
 #
 # Letters to draw — Basic: A to Z, a to z, digits and the common marks. With accents adds umlauts,
 # ß, accented Latin letters, curly quotes, dashes and the euro and pound signs. A letter not drawn
@@ -2537,6 +2531,11 @@
 # Go on after saving — Save goes to the next letter not yet drawn. Off, it stays on the letter, to
 # draw it again.
 # next_letter = true
+#
+# Opens — Where the panel stands. Where it was opened: under the bar, or at its widget. The others
+# stand it apart on the screen.
+#   choices: "opened" | "centre" | "top" | "bottom" | "left" | "right" | "top_left" | "top_right" | "bottom_left" | "bottom_right"
+# panel_place = "opened"
 #
 
 # [mods.health]
@@ -2642,12 +2641,12 @@
 # and length are sent). Off: only lyrics already found are shown.
 # online = true
 #
+# Current line in the bar — The bar widget shows the line being sung. Off: only the note icon.
+# bar_line = true
+#
 # Timing offset — Shifts every line. A positive value shows lines earlier, a negative one later.
 #   range: -5000..=5000 · unit: ms
 # offset_ms = 0
-#
-# Current line in the bar — The bar widget shows the line being sung. Off: only the note icon.
-# bar_line = true
 #
 
 # [mods.pointer]
@@ -2705,31 +2704,31 @@
 # the shell's terminal or a terminal window, with the windows of the desk put back where they stood.
 # Needs noren.
 #
+# Projects — What each project remembers: where it opens (empty: as Open in says) and whether its
+# saved desk comes back with it.
+#   records: a list of tables
+# projects = []
+#
 # Open in — Where a session opens when you choose it: ask each time, the shell's own terminal (the
 # drop-down), your default terminal window, or another installed terminal. A project can remember
 # its own choice.
 #   choices: from `sessions.targets` (resolved at runtime)
 # open_in = "ask"
 #
-# Projects — What each project remembers: where it opens (empty: as Open in says) and whether its
-# saved desk comes back with it.
-#   records: a list of tables
-# projects = []
-#
-# Launcher prefix — Characters that give the launcher to the sessions alone (@ for example).
-# Empty: sessions join the apps' results when a name matches.
-# launcher_prefix = ""
-#
 # List — Which of noren's sources the launcher and the section show.
 #   choices: "all" | "zellij" | "zoxide" | "config"
 # list = "all"
+#
+# noren — The noren program: a name on the PATH or a full path.
+# command = "noren"
 #
 # Terminal window — The terminal a window opens with, as the launcher's (foot -e). Empty:
 # $TERMINAL, else the first installed terminal.
 # window_command = []
 #
-# noren — The noren program: a name on the PATH or a full path.
-# command = "noren"
+# Launcher prefix — Characters that give the launcher to the sessions alone (@ for example).
+# Empty: sessions join the apps' results when a name matches.
+# launcher_prefix = ""
 #
 
 # [mods.sysmon]
@@ -2737,15 +2736,6 @@
 # System monitor — Is the machine OK, and if not, what is eating it? CPU, memory, temperature and
 # GPU as rings in the bar, the apps that use the most, and a sustained trouble told once — with
 # the culprit and End.
-#
-# Sampling interval — How often the bar, the panel and the desk card update. Nothing is sampled
-# while none of them shows. The Lightweight mode makes it at least 5 seconds.
-#   range: 1..=60 · unit: s
-# interval = 2
-#
-# Paused — Stops all sampling, the watch included, until it is turned off here. The panel's Pause
-# is for a moment; this one is for longer.
-# paused = false
 #
 # Show in the bar, in this order
 #   choices: "cpu" | "mem" | "temp" | "load"
@@ -2756,6 +2746,29 @@
 #   choices: "rings" | "sparks" | "text"
 # glance = "rings"
 #
+# Watch for sustained trouble — Samples every 10 seconds (30 in the Lightweight mode) while this
+# mod is on, even with nothing open, and tells you when a level stays critical. The quick tile
+# switches it too.
+# watch = false
+#
+# Notify once in trouble — One notification when a trouble starts, with End and Show; not again
+# for the same kind within 10 minutes.
+# notify = true
+#
+# Mark the frame's edge in trouble — While a trouble lasts, the frame's edge (or the bar's line)
+# carries a faint error mark naming the culprit. A focus session or an alert of another mod comes
+# first.
+# ambient = true
+#
+# Paused — Stops all sampling, the watch included, until it is turned off here. The panel's Pause
+# is for a moment; this one is for longer.
+# paused = false
+#
+# Sampling interval — How often the bar, the panel and the desk card update. Nothing is sampled
+# while none of them shows. The Lightweight mode makes it at least 5 seconds.
+#   range: 1..=60 · unit: s
+# interval = 2
+#
 # Temperature sensor — auto takes the die (Tdie, or the hottest chiplet of a Ryzen), then the
 # package sensor. Or name a hardware monitor, such as k10temp. The panel shows the sensor in use. A
 # control value (Tctl) is judged by at least 75 and 95 °C, because it runs warm on some parts.
@@ -2764,11 +2777,6 @@
 # Terminal for Open in btop — The terminal the module menu starts btop in.
 #   choices: "foot" | "alacritty" | "kitty" | "xterm"
 # terminal = "foot"
-#
-# Watch for sustained trouble — Samples every 10 seconds (30 in the Lightweight mode) while this
-# mod is on, even with nothing open, and tells you when a level stays critical. The quick tile
-# switches it too.
-# watch = false
 #
 # Critical for — How long a level must stay critical before the trouble is told.
 #   range: 5..=600 · unit: s
@@ -2803,15 +2811,6 @@
 # above the critical level is a trouble. 0 turns the level off.
 #   range: 0..=120 · unit: °C
 # temp_critical = 85
-#
-# Mark the frame's edge in trouble — While a trouble lasts, the frame's edge (or the bar's line)
-# carries a faint error mark naming the culprit. A focus session or an alert of another mod comes
-# first.
-# ambient = true
-#
-# Notify once in trouble — One notification when a trouble starts, with End and Show; not again
-# for the same kind within 10 minutes.
-# notify = true
 #
 
 # [mods.tasks]
@@ -2864,10 +2863,6 @@
 #   choices: "top" | "bottom" | "left" | "right"
 # edge = "top"
 #
-# Length along the edge — How much of the edge it spans, centred.
-#   range: 20..=100 · unit: %
-# length = 100
-#
 # Width — Its width when it hangs from the bar or floats, in % of the screen.
 #   range: 20..=100 · unit: %
 # width = 60
@@ -2876,23 +2871,6 @@
 # Dragging its free edge sets a height per screen.
 #   range: 20..=95 · unit: %
 # height = 45
-#
-# Position — Where it floats when it drops at a position; the offsets move it from there.
-#   choices: "top-left" | "top" | "top-right" | "left" | "center" | "right" | "bottom-left" | "bottom" | "bottom-right"
-# anchor = "top-left"
-#
-# Offset across
-#   range: -4000..=4000 · unit: px
-# offset_x = 0
-#
-# Offset down
-#   range: -4000..=4000 · unit: px
-# offset_y = 0
-#
-# Heights per screen — The heights you dragged, one per screen. Remove a row to go back to Height
-# there.
-#   records: a list of tables
-# sizes = []
 #
 # Keep open — It stays out when you click elsewhere. The pin in its tab row switches this.
 # pinned = false
@@ -2913,20 +2891,10 @@
 #   range: 0..=100 · unit: %
 # opacity = 60
 #
-# Scrollback — Lines each tab keeps to scroll back through. Each line costs a little memory while
-# the terminal runs.
-#   range: 100..=1000000
-# scrollback = 10000
-#
 # Bar module — Symbol: the terminal's sign. Status: and what runs in the current tab, or its
 # folder. Field: a field in the bar that runs what you type.
 #   choices: "icon" | "status" | "input"
 # bar_mode = "icon"
-#
-# After a command from the bar — Show: the terminal comes out with it. Quiet: it runs without
-# showing the terminal.
-#   choices: "show" | "quiet"
-# input_target = "show"
 #
 # Commands run in — Where a command from the bar's field or the launcher runs.
 #   choices: "current" | "new"
@@ -2935,6 +2903,37 @@
 # Folders open in — A favourite folder opens a new tab there, or changes the current tab to it.
 #   choices: "new" | "current"
 # dir_opens = "new"
+#
+# Length along the edge — How much of the edge it spans, centred.
+#   range: 20..=100 · unit: %
+# length = 100
+#
+# Position — Where it floats when it drops at a position; the offsets move it from there.
+#   choices: "top-left" | "top" | "top-right" | "left" | "center" | "right" | "bottom-left" | "bottom" | "bottom-right"
+# anchor = "top-left"
+#
+# Offset across
+#   range: -4000..=4000 · unit: px
+# offset_x = 0
+#
+# Offset down
+#   range: -4000..=4000 · unit: px
+# offset_y = 0
+#
+# Heights per screen — The heights you dragged, one per screen. Remove a row to go back to Height
+# there.
+#   records: a list of tables
+# sizes = []
+#
+# Scrollback — Lines each tab keeps to scroll back through. Each line costs a little memory while
+# the terminal runs.
+#   range: 100..=1000000
+# scrollback = 10000
+#
+# After a command from the bar — Show: the terminal comes out with it. Quiet: it runs without
+# showing the terminal.
+#   choices: "show" | "quiet"
+# input_target = "show"
 #
 # Launcher prefix — Typed first in the launcher, the rest runs in the terminal (! htop). It cannot
 # be empty, hold a space, or be one of the launcher's own (: ; ? >).
@@ -2974,20 +2973,20 @@
 # at the break. The Focus tile says who holds it.
 # focus_quiet = true
 #
-# Show on the frame — A running timer fills the frame's edge or the bar (Settings › Island ›
-# Clock › Ambient time says where), and the end flashes it once.
-# ambient = true
-#
 # Daily goal — Focus sessions a day the stats count towards.
 #   range: 1..=24
 # daily_goal = 8
 #
-# Workday — Two clock times, such as 09:00-17:30: the frame fills faintly as the workday passes,
-# when nothing else is shown. Empty: off.
-# workday = ""
+# Show on the frame — A running timer fills the frame's edge or the bar (Settings › Island ›
+# Clock › Ambient time says where), and the end flashes it once.
+# ambient = true
 #
 # Sound — The end's notification plays its sound, when the notification server allows one.
 # sound = true
+#
+# Workday — Two clock times, such as 09:00-17:30: the frame fills faintly as the workday passes,
+# when nothing else is shown. Empty: off.
+# workday = ""
 #
 
 # [mods.voice]
@@ -3012,10 +3011,6 @@
 #   choices: "tiny" | "tiny.en" | "base" | "base.en" | "small" | "small.en" | "medium" | "large-v3-turbo-q5_0" | "large-v3-turbo"
 # model = "base"
 #
-# Model file — A whisper.cpp model file to use instead of a downloaded one (Home-Manager sets it).
-# Empty: the model above.
-# model_file = ""
-#
 # Dictation goes in by — Typing writes the words where the cursor is. Pasting puts them on the
 # clipboard and presses Ctrl+V (faster for long text). Clipboard only leaves the pasting to you.
 #   choices: "type" | "paste" | "clipboard"
@@ -3031,11 +3026,6 @@
 # themselves; per-app styles are in Advanced.
 #   choices: "plain" | "formal" | "casual" | "message" | "code"
 # style = "plain"
-#
-# Stop after a pause — Listening ends by itself after this much silence once you spoke. 0: only
-# when you press the key again.
-#   range: 0..=10 · unit: s
-# auto_stop = 2
 #
 # Words to spell right — Names and terms you use (Kurashi, niri, your colleagues): the recognizer
 # is told about them.
@@ -3060,16 +3050,25 @@
 # or the path of an .onnx file. Download it in the panel's Setup.
 # voice = "en_US-lessac-medium"
 #
-# Keep recordings for — Recordings older than this are deleted. 0: kept until you delete them.
-#   range: 0..=3650 · unit: d
-# keep_days = 0
-#
 # Transcribe recordings — Each new recording gets its words written out, on this computer, when it
 # ends.
 # auto_transcribe = false
 #
+# Keep recordings for — Recordings older than this are deleted. 0: kept until you delete them.
+#   range: 0..=3650 · unit: d
+# keep_days = 0
+#
 # Sounds — A short sound when the microphone opens and closes.
 # cues = true
+#
+# Stop after a pause — Listening ends by itself after this much silence once you spoke. 0: only
+# when you press the key again.
+#   range: 0..=10 · unit: s
+# auto_stop = 2
+#
+# Model file — A whisper.cpp model file to use instead of a downloaded one (Home-Manager sets it).
+# Empty: the model above.
+# model_file = ""
 #
 # Per-app style — An app (its id, or part of it) and how dictation reads and goes in there.
 #   records: a list of tables
@@ -3115,11 +3114,6 @@
 # Wallpaper — Wallpapers per output with awww or swww: a picker with thumbnails and palette chips,
 # favourite looks, and rotation.
 #
-# Backend — awww is the default. A backend that is not installed is shown greyed out with its
-# reason.
-#   choices: from `wallpaper.backends` (resolved at runtime)
-# backend = "awww"
-#
 # Folders — Folders of images, one per row, each starting with / or ~/. Subfolders are searched
 # too, four levels deep.
 #   unit: path
@@ -3129,22 +3123,9 @@
 #   choices: "crop" | "fit" | "stretch" | "no"
 # fit = "crop"
 #
-# Crop anchor — The part of the image that stays when a crop cuts it. Used with Crop to fill; awww
-# only.
-#   choices: "center" | "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
-# crop_anchor = "center"
-#
 # Transition
 #   choices: "none" | "fade" | "wipe" | "wave" | "grow" | "random"
 # transition = "fade"
-#
-# Transition length
-#   range: 0.1..=10 · unit: s
-# transition_duration = 1.0
-#
-# Wipe angle
-#   range: 0..=360 · unit: deg
-# transition_angle = 45
 #
 # Rotate every — Minutes between changes. 0 turns rotation off. The timer runs only while the mod
 # is on.
@@ -3154,9 +3135,6 @@
 # Rotation order
 #   choices: "alphabetical" | "shuffle"
 # rotate_order = "alphabetical"
-#
-# Each output on its own timer
-# rotate_per_output = false
 #
 # Restore on start — Show the stored images again when the backend starts.
 # restore = true
@@ -3168,6 +3146,27 @@
 # Wallhaven API key — Optional. Only needed for NSFW results and your own Wallhaven filters.
 # Stored in the config like any setting.
 # wallhaven_api_key = ""
+#
+# Backend — awww is the default. A backend that is not installed is shown greyed out with its
+# reason.
+#   choices: from `wallpaper.backends` (resolved at runtime)
+# backend = "awww"
+#
+# Crop anchor — The part of the image that stays when a crop cuts it. Used with Crop to fill; awww
+# only.
+#   choices: "center" | "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+# crop_anchor = "center"
+#
+# Transition length
+#   range: 0.1..=10 · unit: s
+# transition_duration = 1.0
+#
+# Wipe angle
+#   range: 0..=360 · unit: deg
+# transition_angle = 45
+#
+# Each output on its own timer
+# rotate_per_output = false
 #
 
 # [mods.weather]
@@ -3184,11 +3183,6 @@
 #   choices: "auto" | "metric" | "imperial"
 # units = "auto"
 #
-# Refresh every (minutes) — How often the forecast is fetched while the widget or panel is
-# visible. Ten to 180 minutes.
-#   range: 10..=180 · unit: min
-# refresh = 30
-#
 # Rain-soon alerts — Shows a short Island note when rain starts within the hour. Runs one light
 # request per refresh even when nothing is open.
 # rain_alerts = false
@@ -3200,6 +3194,11 @@
 # Forecast in the clock's month — The sky's icon under each forecast day of the clock's month. Off
 # by default: the month shows only your events.
 # daymarks = false
+#
+# Refresh every (minutes) — How often the forecast is fetched while the widget or panel is
+# visible. Ten to 180 minutes.
+#   range: 10..=180 · unit: min
+# refresh = 30
 #
 # Bar text — Text of the bar widget. Use {glyph} for the condition, {temp} for the temperature and
 # {feels} for the feels-like value.
@@ -3223,19 +3222,34 @@
 #   choices: "mobile" | "desktop"
 # default_view = "mobile"
 #
-# Phone width (px)
-#   range: 360..=720 · unit: px
-# width = 412
-#
-# Large size (%)
-#   range: 50..=95 · unit: %
-# large = 90
-#
 # Page style — Phone: a phone, and a tablet lying sideways in the large size. Notebook: one half
 # of an opened spiral notebook; the page turns over the binding. Plain: the page alone on the dock's
 # card.
 #   choices: "phone" | "notebook" | "plain"
 # page_style = "phone"
+#
+# Search engine — Where words go that you type in the dock's address field when they are not an
+# address: a web address with {q} where the words go. DuckDuckGo by default.
+# search = "https://duckduckgo.com/?q={q}"
+#
+# Strip — What the dock's strip lists. Online: every pin, the sites and then the views. Local: the
+# shell's own views only (notes, tasks, a timer, any mod's panel or desk card), so the dock is a
+# local dock; its + offers what the mods that are on can show. The switch in the strip changes it.
+#   choices: "online" | "local"
+# content = "online"
+#
+# Links that open a new tab — In the dock: the link replaces the page and Back returns. In the
+# browser: it opens in your default browser.
+#   choices: "dock" | "browser"
+# new_tabs = "dock"
+#
+# Edge
+#   choices: "right" | "left" | "top" | "bottom"
+# edge = "right"
+#
+# Reveal on hover — Rest the pointer on the edge to show the dock. Off: only the keybind and the
+# bar button show it.
+# hover = true
 #
 # Card size in the bar — The size of the page in the bar module's card. As at the edge: the size
 # of the dock's card at the screen's edge, as wide as the phone width and twice as tall. Phone,
@@ -3245,6 +3259,34 @@
 #   choices: "dock" | "phone" | "tablet" | "wide"
 # card_size = "dock"
 #
+# Keep the dock open — The strip stays while the pointer is elsewhere. The strip's pin button
+# toggles this.
+# pinned = false
+#
+# Reserve space while kept open — Windows make room for the strip while the dock is kept open. The
+# page card always floats over them.
+# reserve = false
+#
+# Reopen the last page — A reveal opens the page you had open. Click its icon to put it away; the
+# next reveal shows only the strip.
+# reopen_last = true
+#
+# Show the open site in the bar — The bar module shows the image of the site the dock shows last,
+# beside its own icon, so you see what opens.
+# bar_site = false
+#
+# Show what plays in the bar — While a site plays sound, the bar module shows that site's image
+# and the page's title — the track for a music site.
+# bar_playing = false
+#
+# Phone width (px)
+#   range: 360..=720 · unit: px
+# width = 412
+#
+# Large size (%)
+#   range: 50..=95 · unit: %
+# large = 90
+#
 # Card size per screen — The size you dragged the dock's card to, one per screen. The card at the
 # edge in its own size and the bar's card in "As at the edge" take it. Drag a card's free edge to
 # change it (or Ctrl and the arrow keys on its controls); double-click the edge for the default size
@@ -3252,18 +3294,10 @@
 #   records: a list of tables
 # sizes = []
 #
-# Search engine — Where words go that you type in the dock's address field when they are not an
-# address: a web address with {q} where the words go. DuckDuckGo by default.
-# search = "https://duckduckgo.com/?q={q}"
-#
 # Launcher prefix — Type it first in the launcher to open an address or search in the web dock ("/
 # github.com"); your pins that match come first. Empty: none. The launcher's own : ; ? > cannot be
 # used.
 # launcher_prefix = "/"
-#
-# Edge
-#   choices: "right" | "left" | "top" | "bottom"
-# edge = "right"
 #
 # Unload after unused (minutes) — Minutes without a shown site before the web engine stops (0
 # keeps it running while the dock is on). A site that plays sound holds it, and for 10 minutes after
@@ -3275,10 +3309,6 @@
 #   range: 1..=12
 # max_loaded = 4
 #
-# Reveal on hover — Rest the pointer on the edge to show the dock. Off: only the keybind and the
-# bar button show it.
-# hover = true
-#
 # Hovering the edge brings the page there — On: when the dock comes out on hover, it shows the
 # pin's page even while the bar's card or the sidebar shows it; that place then says where the page
 # went. Off: only a click on a pin, the dock's key or Show here moves the page to the edge; a dock
@@ -3289,30 +3319,10 @@
 # asks the site for (a request the page itself did not make). Off: letters, and no such request.
 # site_icons = true
 #
-# Show the open site in the bar — The bar module shows the image of the site the dock shows last,
-# beside its own icon, so you see what opens.
-# bar_site = false
-#
 # Sites on the bar at most — How many of the sites marked "On the bar" the web dock's module shows
 # as icons of their own; the others open from the dock's icon.
 #   range: 1..=12
 # bar_sites_max = 4
-#
-# Show what plays in the bar — While a site plays sound, the bar module shows that site's image
-# and the page's title — the track for a music site.
-# bar_playing = false
-#
-# Reopen the last page — A reveal opens the page you had open. Click its icon to put it away; the
-# next reveal shows only the strip.
-# reopen_last = true
-#
-# Keep the dock open — The strip stays while the pointer is elsewhere. The strip's pin button
-# toggles this.
-# pinned = false
-#
-# Reserve space while kept open — Windows make room for the strip while the dock is kept open. The
-# page card always floats over them.
-# reserve = false
 #
 # Edge indicator
 # indicator = true
@@ -3320,15 +3330,4 @@
 # Strip width (px)
 #   range: 40..=64 · unit: px
 # strip = 56
-#
-# Links that open a new tab — In the dock: the link replaces the page and Back returns. In the
-# browser: it opens in your default browser.
-#   choices: "dock" | "browser"
-# new_tabs = "dock"
-#
-# Strip — What the dock's strip lists. Online: every pin, the sites and then the views. Local: the
-# shell's own views only (notes, tasks, a timer, any mod's panel or desk card), so the dock is a
-# local dock; its + offers what the mods that are on can show. The switch in the strip changes it.
-#   choices: "online" | "local"
-# content = "online"
 #

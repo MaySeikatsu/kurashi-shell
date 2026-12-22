@@ -296,6 +296,13 @@
 "settings.ui.mods_manage" = "Manage mods"
 "settings.ui.adv_more" = "More settings ({n})"
 "settings.ui.adv_fewer" = "Fewer settings"
+# W117: a row's long help, and what a setting brings with it ({names}: the rows that show then).
+"settings.ui.help_more" = "More"
+"settings.ui.help_less" = "Less"
+"settings.ui.unfold_on" = "When on: {names}"
+"settings.ui.unfold_off" = "When off: {names}"
+"settings.ui.unfold_eq" = "With “{value}”: {names}"
+"settings.ui.unfold_ne" = "With anything but “{value}”: {names}"
 "settings.ui.open_failed" = "Could not open it"
 "settings.page_open.appearance" = "Open the appearance menu"
 "settings.page_open.island" = "Open the island's card"

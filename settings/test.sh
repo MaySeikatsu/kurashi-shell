@@ -268,13 +268,17 @@ motion_en() {
   for _ in $(seq 50); do [ "$(Q current)" = motion ] && break; sleep 0.2; done
   [ "$(Q current)" = motion ] || fail "motion: the page did not open ($(Q current))"
   Q scroll 0
+  # W117: the four curves are Advanced (a card's "More settings"); the parts below read them, so the header's switch is on.
+  [ "$(Q present curve:theme.motion.timing.open)" = no ] || fail "motion M1: a curve shows without Advanced"
+  Q advanced true
+  for _ in $(seq 50); do [ "$(Q present curve:theme.motion.timing.effects)" = yes ] && break; sleep 0.1; done
   for n in motion-preview motion-a11y:off profiles:theme.motion.profile curve:theme.motion.timing.open \
            curve:theme.motion.timing.effects forms-table forms-line:island form:theme.motion.form.open; do
     [ "$(Q present "$n")" = yes ] || fail "motion M1: $n is not on the page"
   done
   # K91: compositor windows have their line in the table, or nothing on the page reaches their keys.
   [ "$(Q present forms-line:window)" = yes ] || fail "motion M1: no line for compositor windows in the table"
-  [[ "$(Q sections)" == *motion.profiles*motion.animation_style*motion.timing*motion.advanced_curves*motion.choreography*motion.windows* ]] \
+  [[ "$(Q sections)" == *motion.profiles*motion.animation_style*motion.timing*motion.choreography*motion.windows* ]] \
     || fail "motion M1: the sections are $(Q sections)"
   mshot page
   echo "motion M1: the page opens with the preview stage, the gallery, the curve editors and the forms table"
@@ -404,7 +408,9 @@ for pg in d.get("pages",[]):
   # The axes say why they do nothing now, in the daemon's words (K83 inert pass): a curve row and a plain slider alike.
   [ "$(why theme.motion.timing.open)" = settings.inert.motion.reduced ] \
     || fail "motion M8: timing.open's reason is $(why theme.motion.timing.open)"
-  mwait_present reason:theme.motion.timing.open:daemon "M8: the opening curve does not say reduce motion is on"
+  # (every row of the card waits for the same thing: the card says it once, W117)
+  mwait_present reason-card:motion.timing "M8: the timing card does not say reduce motion is on"
+  [ "$(Q present reason:theme.motion.timing.open:daemon)" = no ] || fail "motion M8: the opening curve says the card's reason again"
   mwait_present reason:theme.motion.speed:daemon "M8: the speed does not say reduce motion is on"
   Q scroll 0
   mshot reduced
@@ -1208,7 +1214,7 @@ echo "appearance A1-A2: Style, Look, Palette blocks; categories $(Q categories t
 # A3. changed from the style: two appearance values of yours (and a contrast, which is not the style's) → the line names
 #     them; Reset to Washi takes them away (one undo step: Undo brings them back, Redo removes them again).
 K '{"t":"apply","id":"ap1","ops":[{"set":"theme.chrome","value":"keycap"},{"set":"theme.shape.corners","value":"none"},{"set":"theme.colors.contrast","value":"medium"}]}' | grep -q applied || fail "appearance: the user's values were refused"
-wait_differs "2 settings differ from Washi: Chrome, Corners"
+wait_differs "2 settings differ from Washi: Block style, Corners"
 Q scrollTo block:theme.style
 ashot differs
 Q resetToStyle
@@ -1216,13 +1222,13 @@ wait_differs ""
 [ "$(src theme.chrome)" = theme ] || fail "appearance: Reset to Washi kept the user's chrome ($(src theme.chrome))"
 [ "$(val theme.colors.contrast)" = '"medium"' ] || fail "appearance: Reset to Washi took the contrast too"
 Q undo
-wait_differs "Chrome"
+wait_differs "Block style"
 K '{"t":"redo","id":"rd"}' | grep -q applied || fail "appearance: redo of the reset was refused"
 wait_differs ""
 echo "appearance A3: the differs line came with chrome and corners, Reset to Washi took it away (undo, redo)"
 # A4. a style card: earlier appearance values of yours are gone, the contrast stays; its category opens.
 K '{"t":"apply","id":"ap2","ops":[{"set":"theme.chrome","value":"soft"}]}' | grep -q applied || fail "appearance: chrome refused"
-wait_differs "Chrome"
+wait_differs "Block style"
 Q pick theme.style '"sekai"'
 wait_ap style sekai
 [ "$(src theme.chrome)" != user ] || fail "appearance: applying sekai kept the user's chrome"
@@ -2039,9 +2045,9 @@ echo "page link L4: settings.open {page} jumped to keys and to mod:records; 'nop
 
 # S1. section cards (K48 (5), I104): each section of a page is a card with its icon and title, in the schema's order.
 Q goto power
-# (W102: the recorder moved to Quick settings; W108: the Lightweight mode leads the page)
-for _ in $(seq 20); do [ "$(Q sections)" = "power.lightweight,power.idle,power.night_light,power.location" ] && break; sleep 0.2; done
-[ "$(Q sections)" = "power.lightweight,power.idle,power.night_light,power.location" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
+# (W102: the recorder moved to Quick settings; W117: what people come for first, the Lightweight mode last)
+for _ in $(seq 20); do [ "$(Q sections)" = "power.idle,power.night_light,power.location,power.lightweight" ] && break; sleep 0.2; done
+[ "$(Q sections)" = "power.idle,power.night_light,power.location,power.lightweight" ] || fail "cards: the power page's sections are not cards in order ($(Q sections))"
 shot 28-cards-power
 Q advanced true
 Q goto desktop
@@ -2052,7 +2058,44 @@ Q find blur
 [ -n "$(Q sections)" ] || fail "cards: the search shows no cards"
 Q find ""
 Q advanced false
-echo "cards S1: the power page shows its three sections as cards; desktop one; a search keeps its crumbs"
+echo "cards S1: the power page shows its sections as cards in order; desktop one; a search keeps its crumbs"
+
+# S1b. W117 (docs/ux/settings-rework.md §7): a row that waits for a setting of its own card is folded away and that setting
+#      says what it brings; the switch shows the rows and takes them away again; a link shows a folded row whatever its setting
+#      says; a reason every row of a card has is said once; a card of Advanced rows alone is its title and the link.
+s1b_wait() { for _ in $(seq 50); do [ "$(Q present "$1")" = "$2" ] && return 0; sleep 0.1; done; fail "fold: $3 ($1 present: $(Q present "$1"))"; }
+Q goto power
+s1b_wait "unfolds:idle.enabled" yes "the idle switch does not say what it brings"
+s1b_wait "slider:idle.lock_after" no "Lock after shows while idle actions are off"
+K '{"t":"apply","id":"f1","ops":[{"set":"idle.enabled","value":true},{"set":"idle.lock_after","value":0}]}' | grep -q applied || fail "fold: idle.enabled was refused"
+s1b_wait "slider:idle.lock_after" yes "Lock after did not come with the idle switch"
+s1b_wait "unfolds:idle.enabled" no "the idle switch still says what it would bring"
+shot 28b-cards-unfolded
+K '{"t":"apply","id":"f2","ops":[{"reset":"idle.lock_after"},{"set":"idle.enabled","value":false}]}' | grep -q applied || fail "fold: idle.enabled could not be put back"
+s1b_wait "slider:idle.lock_after" no "Lock after stayed when idle actions went off"
+Q goto layout
+Q jump idle.lock_after
+s1b_wait "slider:idle.lock_after" yes "a link to a folded row does not show it"
+[ "$(Q current)" = power ] || fail "fold: the link did not open the power page ($(Q current))"
+Q goto layout; Q goto power
+s1b_wait "slider:idle.lock_after" no "the row shown by a link stayed after the page was left"
+Q goto island
+s1b_wait "more:island.clicks" yes "the card of Advanced rows alone has no way to them"
+s1b_wait "text:island.main.input.left" no "an Advanced row shows"
+[[ "$(Q moreSettings island.clicks)" != none ]] || fail "fold: the card's link does nothing"
+s1b_wait "text:island.main.input.left" yes "the card's link did not show its rows"
+[[ "$(Q moreSettings island.clicks)" != none ]] || fail "fold: no way back to fewer settings"
+s1b_wait "text:island.main.input.left" no "the card's rows did not go"
+echo "cards S1b: what a setting owns shows when it calls for it, or when a link asks; a card of Advanced rows alone is one line"
+# S1c. the search knows places and old names: words of the section, of another shell, of where a row stood before; two words
+#      in any order; the best hit is the one named so.
+for q in taskbar "advanced curves" screensaver "chrome" "lock idle"; do
+  Q find "$q"
+  for _ in $(seq 30); do [ "$(Q searchCount)" != 0/0 ] && break; sleep 0.1; done
+  [ "$(Q searchCount)" != 0/0 ] || fail "search: '$q' finds nothing"
+done
+Q find ""
+echo "search S1c: places, old names and two words find their rows"
 # S2. theme export (K49): foot chosen; its file is written under this sandbox's config, foot.ini does not include it yet, so
 #     the status under the row names the file, the line to add, and Copy. Copy by keyboard puts the line on the clipboard
 #     (wl-copy), or says it could not.

@@ -1,6 +1,8 @@
 # Settings, sorted — UX brief (W102; I595, I596, I598, I573)
 Status: built on the recommendations below (W102, session 37); the design questions go to the owner through the lead.
 Reads with `docs/ux/settings.md` (the app) and `docs/ux/settings-sections.md` (sections in the sidebar).
+**W117 (session 40) sorts it again inside the pages and calms the rows: §7, which is right where it differs from what is above
+it.** Every page, card and row as shipped: `docs/ux/settings-inventory.md` (made by `settings/inventory.py`).
 
 ## Job
 The user, session 37: "a freshly sorted and optimized menu … work out what would be advanced settings and which ones
@@ -225,7 +227,122 @@ sheet and dock suites count 0 frames). The compositor-side focus of the window i
   settings), a search with Advanced hits, the island's card with its Settings link, a page's Open; ja from the suite
 - [ ] ja: long page names elide in a narrow sidebar (バーとレイア…, ウィンドウと…); a wider nav or shorter names is open
 
-## Decision (draft, for the lead's K-entry)
+## 7. W117 (session 40): in order, calm
+The job, from the card: a person finds any option by looking where they expect it, a page reads from what is changed often
+to what is rarely changed, and nothing appears twice.
+
+### 7.1 What was wrong (every page on nested niri: en dark and ja light at 1040 px, en at 660 px)
+1. **Rows that can do nothing filled the pages.** Power with everything off stood 2638 px tall, most of it greyed rows, each
+   with the same "Only applies while …". Dock, Desktop, Keys and Colour flow the same. A mod that is off said so on each row.
+2. **Three to eight lines of help per row**, all of it always; the longest pushed the next control a screen away.
+3. **Three chips under every control** ("default", "per output", "needs restart"), a pill each: the loudest thing on the page.
+4. **Rows in the order they were written**, not of use: Shape opened on corner sizes, Power on Lightweight mode, a mod's
+   page on whatever its author added first.
+5. **Two places for one thing**: "Window animations" twice under one name, *Cards from the bar* and *On hover* for one
+   behaviour, *Timing* and *Advanced curves*, a card named Media with one row in it. "Edge" was a bar's edge and a
+   surface's edge; "Chrome" said nothing to anyone who has not read the design system.
+6. **Columns that did not line up**: the label column was 36 % in one place and fixed in another, Reset under some controls
+   and beside others, swatches and pills cut at 660 px, names of looks cut with "…", a raw value ("wallpaper") in a reason.
+7. The output picker stood over every page, above the sidebar too, and applied to a fifth of the rows.
+8. The search knew names and help, not places: "taskbar" or "screensaver" found nothing, "advanced curves" is gone.
+
+### 7.2 What others do (checked 2026-12-22, except where said)
+- **Windows** ([app settings guidelines](https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings)):
+  related settings under one header; an expander "when a setting has sub-options that should be revealed on demand"; the less
+  used ones combined in one; "Add a descriptive message if one of the controls is disabled"; keep the number small.
+- **KDE** ([simple by default](https://develop.kde.org/hig/simple_by_default/),
+  [displaying content](https://develop.kde.org/hig/displaying_content/)): no "UI controls that aren't interactive or relevant in
+  their current context"; short text inline under the control it is about, longer text behind "Show More"; "Make sure every page has
+  unique controls and content".
+- **GNOME** ([boxed lists](https://developer.gnome.org/hig/patterns/containers/boxed-lists.html)): one control to a row, two at
+  most; title and subtitle told apart by size, weight and colour; a list has a least and a greatest width.
+- **macOS** (from memory; its guide says nothing on order): a pane goes from the choice to its details; what a switch owns shows
+  once the switch is on.
+- **Quickshell shells** (their repositories): DankMaterialShell has some 66 settings tabs, with the dock split in General, Appearance,
+  Widgets and Advanced; end-4 has eight, one of them Advanced. A page of its own for the rare options takes them away from what
+  they belong to; ours stay in their card.
+
+### 7.3 The rules
+1. **A page**: the choice that decides the most first, then what people come back for, then what is set once. A card the same;
+   Advanced rows are last in their card. The order is `#[kurashi(order = n)]` on the key (100 where nothing is said; the
+   declaration breaks ties), the cards' and pages' order is the catalogue's; a mod's rows stand in its manifest's order.
+2. **Advanced** is a tuning knob: how much, how long, how strong, a size, a per-part exception to a choice made elsewhere, a list a
+   menu writes for you. A choice between things you can see is plain, and so is a value its choice cannot do without (*Across* and
+   *Down* came back from Advanced: "A fixed place" is nothing without them).
+3. **What a setting owns shows when the setting calls for it.** A row that only applies at another value of a setting *in the
+   same card* is folded away, and that setting says what it would bring: "+ When on: Dim after, Lock after …". A row that waits for a
+   setting on *another* card or page stays, greyed, with its reason and the link: there is nothing beside it that would tell.
+   Folded is not hidden: the search finds the row, a link opens it, and *Changed* lists it.
+4. **A reason is said once.** When every row of a card waits for the same thing the card says it under its title.
+5. **Help is three lines**, then "More". The first sentence says what the setting does.
+6. **One quiet provenance.** "default" stands small at the end of the label's line; where a value comes from a look or a style is a line
+   under the help. Only a value of yours, or one that is forced, wears the pill.
+7. **One thing, one name, one place.** The search knows the other names (`settings.words.<section>`), the old places among them.
+8. **A gallery takes the card's width** (materials, motion profiles, looks); every other control starts at one x
+   (`settings/components/rowlayout.js`), and under 520 px goes under its label.
+
+### 7.4 What moved, and why
+| what | from | to | why |
+|---|---|---|---|
+| Sounds | Appearance | Notifications **and sounds** | heard with a notification, looked for beside it; not a look |
+| Colour-blind adjustment | Appearance › Colours | Accessibility | where the three systems have it; Accessibility links to Fonts now too |
+| Advanced curves | a card of its own | Timing, Advanced | the same thing twice |
+| On hover | a card of its own | Cards **and hover** | what a module opens, by click or by rest |
+| Covers from the web | a card named Media | Island › Faces | one row is not a card |
+| Power | | Power **and screen**: idle, night light, location, then Lightweight mode | the first three are why people come |
+| Windows and apps | bar modules first | windows, apps that follow, pointer, then the bar's lists, the Settings app | the page's name comes first |
+| Keep space (bars, dock), a card's greatest size, transient duration, the side for other cards, the four curves | plain | Advanced | rule 2 |
+| Launcher: Across, Down | Advanced | plain, folded | rule 2 |
+| 14 mods' rows | as written | by use; sizes, delays and models Advanced | the same rules for a guest |
+
+New names: Chrome → **Block style**; Chrome fill → **Fill of bars and cards**; Edge → **Surface edge**; Titlebars → **Window title
+bars**; Window animations (twice) → **Windows follow the shell's motion** and **Shell animations on windows (niri)**. "Dynamic
+Media Color" and "Wallpaper Color Grade" are the owner's names (K87, K88) and stay.
+
+### 7.5 Kept from K173
+The groups, the sixteen pages, the catalogue in the schema, "More settings (n)" per card beside the header's switch, the Open
+buttons, the Related links, one page per mod in its own group.
+
+### 7.6 States
+- A card with plain rows: rows, the hairline, "More settings (n)". With Advanced rows alone: its title and the link beside it, one line.
+- A folded row's setting turned on: the rows appear under it, nothing above moves, the focus stays. Off again: they go; what was set is kept.
+- Reached by a search or a link: the row and what it hangs on stay shown until the page changes, whatever their values.
+- A search: the cards with the best hits first (a name that begins with the words, a name with them, the place, the help), nothing folded.
+- Changed: "you" as a pill, Reset beside the control when there is room, else under it. The page's own Reset is at its foot.
+- The output picker: over the pages that have such rows only; "per output" on a row when there is more than one monitor, or one is picked.
+- Offline: as before (the veil; controls disabled, values readable).
+
+### 7.7 Keyboard and a11y
+Tab goes through a row as: control, Reset, provenance, More. "More" is a button named with its row and described by the whole help.
+A card's link is a button named with its count and card. What a setting brings is text a reader hears after the help. A folded row is out of the
+Tab order. No state is colour alone.
+
+### 7.8 Budget
+Folding changes `visible` on rows that exist: no rebuild, no timer, no frame at rest. Rows of a page are fewer to lay out and draw.
+
+### 7.9 Definition of done (W117)
+- [x] Every page and row listed with its key by a command (`settings/inventory.py` → `settings-inventory.md`), each page looked at on
+      nested niri: en dark and ja light at 1040 px, ten pages at 660 px. Before beside after: `docs/media/s40/settings/`.
+- [x] The order comes from `#[kurashi(order)]`, the catalogue and the manifests; no list in QML. No key changed.
+- [x] What a setting owns is folded with it; a reason is said once per card; a row held from elsewhere names what holds it.
+- [x] One x for the controls, one place for Reset and for the provenance; nothing cut at 660 px; a text field shows its edge when empty.
+- [x] The search finds a row by its place, the place's other words and its old names (`settings/test.sh` S1c).
+- [x] Keyboard: folding, More and the card links by Tab and Return (`settings/test.sh` S1b); 0 frames at rest.
+- [x] en and ja for every new string, name and word list.
+- [ ] A mod's row folded under its own setting, and cards within a mod's page: the manifest cannot say either yet
+      (`docs/CONTRACT-CHANGE.md`, W117). The rows stand in order, all in the one card.
+- [ ] Heard with a screen reader: the names and descriptions are set, no reader was run.
+
+### 7.10 Decision (draft, for the lead's K-entry)
+**Settings: order by attribute, dependents folded into their setting** (W117). A key's place in its card is `#[kurashi(order = n)]` (100
+where nothing is said); a section carries the words people know it by, which the search reads (`settings.words.<id>`). A row whose
+`requires` names a setting of its own card is folded away while that does not hold, and the setting names what it would bring; a row
+that waits for another card's setting stays, greyed, with its reason (Shōjiki: the page never hides why). Help is cut at three lines
+with "More". Evidence: the Windows and KDE guidelines (§7.2) and the counts in §7.1. Refused: hiding every inert row (a person who
+looks for *Shadows* must find out that the block style draws none), a page for all Advanced options (end-4, DankMaterialShell: away from what
+they tune), a QML list of the order (rule 3).
+
+## Decision (W102, K173)
 **Settings has a page catalogue in the schema** (W102). Groups, the pages' order, names, icons, related pages and the
 action a page opens, and the sections' order, names and icons live in `kurashi_schema::v1::CATALOGUE`, checked against
 the keys at build (a key may only name a listed page and section; a listed one must be used). Keys keep their place in

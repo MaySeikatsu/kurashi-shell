@@ -33,22 +33,6 @@ cost = "low"
 icon = "monitoring"
 
 [[setting]]
-key = "interval"
-type = "int"
-default = 2
-range = [1, 60]
-unit = "s"
-label = "mods.sysmon.interval"
-help = "mods.sysmon.interval.help"
-
-[[setting]]
-key = "paused"
-type = "bool"
-default = false
-label = "mods.sysmon.paused"
-help = "mods.sysmon.paused.help"
-
-[[setting]]
 key = "show"
 type = "list"
 default = ["cpu", "mem"]
@@ -64,21 +48,6 @@ label = "mods.sysmon.glance"
 help = "mods.sysmon.glance.help"
 
 [[setting]]
-key = "temp_sensor"
-type = "string"
-default = "auto"
-label = "mods.sysmon.temp_sensor"
-help = "mods.sysmon.temp_sensor.help"
-
-[[setting]]
-key = "terminal"
-type = "enum"
-default = "foot"
-choices = ["foot", "alacritty", "kitty", "xterm"]
-label = "mods.sysmon.terminal"
-help = "mods.sysmon.terminal.help"
-
-[[setting]]
 key = "watch"
 type = "bool"
 default = false
@@ -86,67 +55,13 @@ label = "mods.sysmon.watch"
 help = "mods.sysmon.watch.help"
 
 [[setting]]
-key = "sustain"
-type = "int"
-default = 30
-range = [5, 600]
-unit = "s"
-label = "mods.sysmon.sustain"
-help = "mods.sysmon.sustain.help"
+key = "notify"
+type = "bool"
+default = true
+label = "mods.sysmon.notify"
+help = "mods.sysmon.notify.help"
 
-[[setting]]
-key = "cpu_activity"
-type = "int"
-default = 50
-range = [0, 100]
-unit = "%"
-label = "mods.sysmon.cpu_activity"
-help = "mods.sysmon.level.help"
-
-[[setting]]
-key = "cpu_critical"
-type = "int"
-default = 90
-range = [0, 100]
-unit = "%"
-label = "mods.sysmon.cpu_critical"
-help = "mods.sysmon.level.help"
-
-[[setting]]
-key = "mem_activity"
-type = "int"
-default = 60
-range = [0, 100]
-unit = "%"
-label = "mods.sysmon.mem_activity"
-help = "mods.sysmon.level.help"
-
-[[setting]]
-key = "mem_critical"
-type = "int"
-default = 90
-range = [0, 100]
-unit = "%"
-label = "mods.sysmon.mem_critical"
-help = "mods.sysmon.level.help"
-
-[[setting]]
-key = "temp_activity"
-type = "int"
-default = 60
-range = [0, 120]
-unit = "°C"
-label = "mods.sysmon.temp_activity"
-help = "mods.sysmon.level.help"
-
-[[setting]]
-key = "temp_critical"
-type = "int"
-default = 85
-range = [0, 120]
-unit = "°C"
-label = "mods.sysmon.temp_critical"
-help = "mods.sysmon.level.help"
+# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
 
 # W111: where a sustained trouble is told besides the Island's face.
 [[setting]]
@@ -157,13 +72,108 @@ label = "mods.sysmon.ambient"
 help = "mods.sysmon.ambient.help"
 
 [[setting]]
-key = "notify"
+key = "paused"
 type = "bool"
-default = true
-label = "mods.sysmon.notify"
-help = "mods.sysmon.notify.help"
+default = false
+label = "mods.sysmon.paused"
+help = "mods.sysmon.paused.help"
 
-# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+[[setting]]
+key = "interval"
+type = "int"
+default = 2
+range = [1, 60]
+unit = "s"
+advanced = true
+label = "mods.sysmon.interval"
+help = "mods.sysmon.interval.help"
+
+[[setting]]
+key = "temp_sensor"
+type = "string"
+default = "auto"
+advanced = true
+label = "mods.sysmon.temp_sensor"
+help = "mods.sysmon.temp_sensor.help"
+
+[[setting]]
+key = "terminal"
+type = "enum"
+default = "foot"
+choices = ["foot", "alacritty", "kitty", "xterm"]
+advanced = true
+label = "mods.sysmon.terminal"
+help = "mods.sysmon.terminal.help"
+
+[[setting]]
+key = "sustain"
+type = "int"
+default = 30
+range = [5, 600]
+unit = "s"
+advanced = true
+label = "mods.sysmon.sustain"
+help = "mods.sysmon.sustain.help"
+
+[[setting]]
+key = "cpu_activity"
+type = "int"
+default = 50
+range = [0, 100]
+unit = "%"
+advanced = true
+label = "mods.sysmon.cpu_activity"
+help = "mods.sysmon.level.help"
+
+[[setting]]
+key = "cpu_critical"
+type = "int"
+default = 90
+range = [0, 100]
+unit = "%"
+advanced = true
+label = "mods.sysmon.cpu_critical"
+help = "mods.sysmon.level.help"
+
+[[setting]]
+key = "mem_activity"
+type = "int"
+default = 60
+range = [0, 100]
+unit = "%"
+advanced = true
+label = "mods.sysmon.mem_activity"
+help = "mods.sysmon.level.help"
+
+[[setting]]
+key = "mem_critical"
+type = "int"
+default = 90
+range = [0, 100]
+unit = "%"
+advanced = true
+label = "mods.sysmon.mem_critical"
+help = "mods.sysmon.level.help"
+
+[[setting]]
+key = "temp_activity"
+type = "int"
+default = 60
+range = [0, 120]
+unit = "°C"
+advanced = true
+label = "mods.sysmon.temp_activity"
+help = "mods.sysmon.level.help"
+
+[[setting]]
+key = "temp_critical"
+type = "int"
+default = 85
+range = [0, 120]
+unit = "°C"
+advanced = true
+label = "mods.sysmon.temp_critical"
+help = "mods.sysmon.level.help"
 
 [[action]]
 id = "sysmon.show"

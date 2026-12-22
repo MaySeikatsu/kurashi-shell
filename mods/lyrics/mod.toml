@@ -28,15 +28,6 @@ label = "mods.lyrics.online"
 help = "mods.lyrics.online.help"
 
 [[setting]]
-key = "offset_ms"
-type = "int"
-default = 0
-range = [-5000, 5000]
-unit = "ms"
-label = "mods.lyrics.offset_ms"
-help = "mods.lyrics.offset_ms.help"
-
-[[setting]]
 key = "bar_line"
 type = "bool"
 default = true
@@ -44,6 +35,16 @@ label = "mods.lyrics.bar_line"
 help = "mods.lyrics.bar_line.help"
 
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[setting]]
+key = "offset_ms"
+type = "int"
+default = 0
+range = [-5000, 5000]
+unit = "ms"
+advanced = true
+label = "mods.lyrics.offset_ms"
+help = "mods.lyrics.offset_ms.help"
 
 [[action]]
 id = "lyrics.retry"
