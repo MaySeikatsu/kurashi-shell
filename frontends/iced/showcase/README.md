@@ -39,11 +39,30 @@ dark as it likes.
 ## How it is made
 
 A [stable-fluids](https://www.dgp.toronto.edu/public_user/stam/reality/Research/pdf/ns.pdf) solver on one cell for every 4×4 pixels (6×6 on the lock): five
-compute passes a frame, one of them 18 times. A drop's own push is not simulated: outside the drop it is a potential flow, known
-exactly, so a drop spreads the same on any grid. The grid carries no colours but a smooth number, *which ring this place belongs to*; the lines are
+compute passes a frame, one of them 18 times. A drop's own push is not simulated: it moves every
+circle round it by the same area, which is known exactly, so its rings stay whole at any frame rate. The grid carries no colours but a smooth number, *which ring this place belongs to*; the lines are
 drawn from it at the output's own pixels, so they are as sharp as text however coarse the water is.
 
 iced makes this short: a primitive of one's own gets the device and the queue before each frame, and draws in the window's own pass.
+
+## What it costs
+
+The release build on nested niri, 1920×1080, GTX 1060. The machine was busy (load 26 to 36 on 12 threads), so both columns were taken
+in one row; the frame times say how the two compare, not what a quiet machine reaches.
+
+| | without the switch | with it |
+| --- | --- | --- |
+| Commits at rest: nothing open / a card open and dry | 0 / 0 | 0 / 0 |
+| Memory (PSS) at rest | 117 MiB | 131 MiB |
+| GPU memory at rest / quick settings open / closed again | 15 / 67 / 23 MiB | 17 / 69 / 25 MiB |
+| Frames while quick settings open, median / 95th / 99th | 17.5 / 30.2 / 105 ms | 17.5 / 29.0 / 82 ms |
+| The same for the launcher | 17.4 / 29.1 / 94 ms | 18.0 / 29.9 / 79 ms |
+| Software renderer, memory at rest / card open | 28 / 31 MiB | 30 / 40 MiB |
+
+An opening asks for frames for about five seconds with the ink, until the sheet is dry; without it for less than one.
+
+**Not shown: the 99th percentile under one frame.** With this load it is missed with the ink and without it; it has to be measured again on a
+quiet machine (`tools/bench/motion_film.py times`).
 
 ## Only here
 

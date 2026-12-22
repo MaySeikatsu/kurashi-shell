@@ -32,3 +32,8 @@ Beside them:
 The folder needs three things beside it: `../shared/kurashi-client` (the daemon's client) and `../shared/kurashi-polkit` (a
 polkit agent), neither with a toolkit in it, and for the suite the daemon's binaries (`KURASHI_BIN_DIR`) and the shell's
 `tools/bench`.
+
+## The showcase
+
+`KURASHI_SHOWCASE=<the folder showcase/>` turns on Suminagashi, ink that floats on every sheet (`showcase/README.md`);
+`bash tools/preview.sh iced showcase` opens it in a window. Without it the frontend is as described here.

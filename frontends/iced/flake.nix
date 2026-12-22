@@ -65,7 +65,17 @@
               src = nixpkgs.lib.fileset.toSource {
                 root = ../.;
                 fileset = nixpkgs.lib.fileset.unions [
-                  ./.
+                  # (a changed text or picture is no new program)
+                  (nixpkgs.lib.fileset.difference ./. (
+                    nixpkgs.lib.fileset.unions [
+                      ./showcase
+                      ./tools
+                      ./test.sh
+                      ./README.md
+                      ./NOTES.md
+                      ./PARITY.md
+                    ]
+                  ))
                   ../shared/kurashi-client
                   ../shared/kurashi-polkit
                 ];

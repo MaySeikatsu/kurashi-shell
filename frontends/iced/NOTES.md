@@ -56,3 +56,30 @@ is still missing.
 - **Tests of a locked session** go through `tools/relay.py`, which replaces one document between daemon and frontend. The real
   daemon would ask the machine's PAM.
 - **`blocking` is held at 1.6.2** in `Cargo.lock`: the idle threads of 1.7.0 wake twice a second for good.
+
+## What it costs
+
+`tools/bench/measure.py` in the headless sway sandbox (memory on three outputs, latency, the island), the rest on nested niri; the real
+`kurashid` (debug), release builds, NVIDIA's Vulkan on a GTX 1060. **No quiet moment came**: other work kept the load at 19 to 35 on
+12 threads. So times are worth only what they say beside each other, all three taken in one row; memory does not depend on it.
+The GPUI figures in its NOTES.md are from a quiet machine and do not belong in this table.
+
+| | iced, wgpu | iced, tiny-skia | main shell |
+| --- | --- | --- | --- |
+| Memory (PSS), two outputs / three | 103 / 105 MiB | 27 / 29 MiB | 268 / 298 MiB |
+| of it anonymous, three outputs | 38 | 8 | 225 |
+| GPU memory at rest / with quick settings open / after | 15 / 67 / 23 MiB | 0 | 77 MiB at rest |
+| A card's first frame after the action, median | 49 ms | 19 ms | 106 ms |
+| Frame time of the island opening, median / 99th | 10.5 / 22.0 ms | 16.4 / 22.4 ms | 18.8 / 35.5 ms |
+| Commits at rest | 0 | 0 | 2 in 10 s |
+| CPU at rest, wakeups a second | 0.35 %, 258 | 0.00 %, 0 to 1 | not settled within the ten seconds measured |
+| First bar drawn after the start, the daemon being up (three runs) | 0.6 to 2.1 s | 0.2 to 0.3 s | |
+| Binary | 19.7 MB | the same | |
+
+- **The software renderer is the light one**, by far: a quarter of the memory, nothing on the graphics card, no wakeups, and a card's
+  first frame comes sooner. It lacks what needs a shader (PARITY.md).
+- **The wakeups are the driver's**, as with GPUI: threads that NVIDIA's Vulkan starts with the device. None of ours runs.
+- **Which Vulkan drivers are loaded** is said before the first window (`VK_LOADER_DRIVERS_SELECT`), and **freed memory goes back**
+  after the start and after the last card closed (`malloc_trim`), both as in GPUI's frontend.
+- **An open card costs about 50 MiB on the graphics card**: a window as large as the output, with a swapchain of its own.
+- What the showcase adds is in `showcase/README.md`; without its switch nothing of it is made.
