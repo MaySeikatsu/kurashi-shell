@@ -41,6 +41,9 @@ crates.io, published 2026-12-09 from [zed-industries/gpui](https://github.com/ze
 - **A mod is a row in a registry** (`src/mods.rs`): which parts it draws (widget, card, tile, face, desk card, windows of its
   own) as functions over the mod's own document. The rest of the shell asks the registry and names no mod. A mod without
   a row still has its tile and its settings from the manifest.
+- **A bar is laid out by one element** (`src/fit.rs`), not by flex boxes: it measures every module (`layout_as_root` in
+  prepaint), gives way as docs/ux/bar-fit.md says, and draws only what stays. Flex could keep the middle in the middle or
+  see that a side is full, not both.
 - **Figures have one width only where a text is figures.** `tnum` over whole sentences spreads Inter's hyphens.
 - **Tests of a locked session** go through `tools/relay.py`: it stands between this frontend and the daemon and replaces one
   document. The real daemon would ask the machine's PAM.

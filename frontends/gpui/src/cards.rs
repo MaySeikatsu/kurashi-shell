@@ -157,7 +157,16 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
     if let Some(today) = today {
         let first = today.first_of_month();
         let first = first.saturating_add(jiff::Span::new().months(turned as i64));
-        let start = first.saturating_sub(jiff::Span::new().days(first.weekday().to_monday_zero_offset() as i64));
+        // (`clock.week_start`: its automatic follows the language)
+        let lead = match ui.setting("clock.week_start").as_str().unwrap_or("auto") {
+            "sunday" => 1,
+            "saturday" => 2,
+            "auto" if locale.starts_with("ja") => 1,
+            _ => 0,
+        };
+        let numbers = ui.setting("clock.week_numbers") != Value::Bool(false);
+        let column = (i64::from(first.weekday().to_monday_zero_offset()) + lead) % 7;
+        let start = first.saturating_sub(jiff::Span::new().days(column));
         let prev = ui.tr("island.clock.prev_month");
         let next = ui.tr("island.clock.next_month");
         let back = ui.tr("island.clock.today");
@@ -178,21 +187,21 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
                 kit::icon_button("next", "chevron_right", next, 28.0, false, l)
                     .on_click(|_, _, cx| local::change(cx, |l| l.month += 1)),
             );
-        let mut names = kit::row().child(div().w(px(24.0)));
-        for i in 1..=7 {
-            let name = ui.tr(&format!("clock.weekday.{i}"));
+        let mut names = kit::row().when(numbers, |el| el.child(div().w(px(24.0))));
+        for i in 0..7 {
+            let name = ui.tr(&format!("clock.weekday.{}", (i - lead).rem_euclid(7) + 1));
             names = names.child(div().flex_1().flex().justify_center().child(kit::text(name, l.caption, l.dim)));
         }
         let mut grid = kit::col().gap(px(2.0)).child(names);
         for week in 0..6 {
-            let monday = start.saturating_add(jiff::Span::new().days(week * 7));
-            let mut line = kit::row().child(div().w(px(24.0)).child(kit::text(
-                monday.iso_week_date().week().to_string(),
-                l.caption,
-                l.dim,
-            )));
+            let from = start.saturating_add(jiff::Span::new().days(week * 7));
+            let monday = from.saturating_add(jiff::Span::new().days(lead));
+            let mut line = kit::row().when(numbers, |el| {
+                let number = monday.iso_week_date().week().to_string();
+                el.child(div().w(px(24.0)).child(kit::text(number, l.caption, l.dim)))
+            });
             for i in 0..7 {
-                let day = monday.saturating_add(jiff::Span::new().days(i));
+                let day = from.saturating_add(jiff::Span::new().days(i));
                 let inside = day.month() == first.month();
                 let now = day == today;
                 let ink = match () {

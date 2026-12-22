@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# This frontend's suite, on a nested niri nobody sees: every surface comes, rests at 0 commits, goes, and leaves the bar
+# at 0 commits. Two rounds: kurashi-mock for the shell's own surfaces, the real kurashid for the bundled mods' cards.
+#
+#   test.sh [mock|mods]      one round, else both. Run in the shell's `nix develop`; the binaries are built before:
+#   KURASHI_GPUI_BIN (this frontend, default $CARGO_TARGET_DIR/debug/kurashi-gpui), KURASHI_BIN_DIR (the daemon's).
+#   GPUI_SHOTS=<dir>         keeps a picture of every surface there
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+export KURASHI_NIRI_SB_NAME=${KURASHI_NIRI_SB_NAME:-gpui-test-$$}
+R=/tmp/kurashi-sb-$KURASHI_NIRI_SB_NAME
+OUT=${KURASHI_NIRI_SB_OUT:-/tmp/kurashi-niri-sb-out-$KURASHI_NIRI_SB_NAME}
+export KURASHI_NIRI_SB_OUT=$OUT KURASHI_GPUI_DEBUG=1
+CFG=$(mktemp -d)
+good=0 bad=0
+
+sb() { "$HERE/tools/sandbox.sh" "$@" 2>&1; }
+trap 'sb stop >/dev/null; rm -rf "$CFG" "$R" "$OUT"' EXIT
+ok() { good=$((good + 1)); echo "ok   $1"; }
+fail() { bad=$((bad + 1)); echo "FAIL $1"; }
+act() { sb act act "$@" >/dev/null; }
+doc() { act mock.doc "{\"doc\":\"$1\",\"patch\":$2}"; }
+
+layers() { sb niri --json layers | python3 -I -c 'import json, sys
+print(" ".join(sorted(l["namespace"] for l in json.load(sys.stdin) if l["namespace"].startswith("kurashi"))))'; }
+has() { case " $(layers) " in *" $1 "*) return 0 ;; esac; return 1; }
+hasnt() { ! has "$1"; }
+# until <seconds> <command…>
+until_() { local end=$(($(date +%s) + $1)); shift
+  until "$@"; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 0.1; done; }
+
+commits() { grep -c 'wl_surface.*commit()' "$R/qs.log" "$R/settings.log" 2>/dev/null | awk -F: '{n += $2} END {print n + 0}'; }
+# Rest: a window of 2 s without a commit, within 12 s (what still moves may finish).
+rest() {
+  local end=$(($(date +%s) + 12)) a b
+  while [ "$(date +%s)" -lt "$end" ]; do
+    a=$(commits); sleep 2; b=$(commits)
+    [ "$a" = "$b" ] && return 0
+  done
+  return 1
+}
+alive() { [ -z "$(grep -a "panicked at" "$R/qs.log" "$R/settings.log" 2>/dev/null)" ]; }
+
+# surface <name> <namespace> <open command> -- <close command>
+surface() {
+  local name=$1 ns=$2 open=() close=()
+  shift 2
+  while [ "$1" != -- ]; do open+=("$1"); shift; done
+  shift
+  close=("$@")
+  "${open[@]}"
+  if ! until_ 5 has "$ns"; then fail "$name: no $ns"; "${close[@]}"; return; fi
+  if rest; then ok "$name comes and rests"; else fail "$name: it keeps drawing"; fi
+  [ -z "${GPUI_SHOTS:-}" ] || { mkdir -p "$GPUI_SHOTS"; sb shot "$name" "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/$name.png" "$GPUI_SHOTS/"; }
+  "${close[@]}"
+  if until_ 5 hasnt "$ns" && rest; then ok "$name goes"; else fail "$name: $ns stays, or the bar draws on"; fi
+  alive || { fail "$name: a panic"; grep -a -A3 "panicked at" "$R/qs.log" | head -5; }
+}
+panel() { surface "$1" kurashi-stage act "$2" "${3:-{\}}" -- act ui.close; }
+
+mock() {
+  printf '[theme]\n' > "$CFG/mock.toml"
+  KURASHI_GPUI_MOCK=1 KURASHI_MOCK_ARGS='--outputs winit --fixed-time 09:41' sb start "$CFG/mock.toml" >/dev/null
+  sb move 600 700 >/dev/null
+  if until_ 20 has kurashi-bar && rest; then ok "the bar comes and rests"; else fail "no bar at rest"; return; fi
+  panel quick quick.toggle
+  panel island island.expand
+  panel session session.menu
+  surface launcher kurashi-launcher act launcher.toggle -- act launcher.toggle
+  surface sidebar kurashi-sidebar act sidebar.open '{"side":"right"}' -- act sidebar.close '{"side":"right"}'
+  surface toast kurashi-toasts act mock.notify '{"summary":"Tea","body":"It is ready","timeout_ms":60000}' -- dismiss
+  locked
+}
+dismiss() { local id; id=$(sb act sub svc.notifications --count 0 | python3 -I -c 'import json, sys
+d = json.loads(sys.stdin.readline())["data"]
+print(d["toasts"][0])')
+  act notify.dismiss "{\"id\":$id}"; }
+
+# The session lock is no layer: the protocol's own answers in the log.
+locked() {
+  doc runtime.lock '{"locked":true}'
+  if until_ 5 grep -aq 'ext_session_lock_v1.*locked()' "$R/qs.log" && rest; then ok "the lock holds and rests"; else fail "no session lock at rest"; fi
+  [ -z "${GPUI_SHOTS:-}" ] || { sb shot lock "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/lock.png" "$GPUI_SHOTS/"; }
+  doc runtime.lock '{"locked":false}'
+  if until_ 5 grep -aq 'ext_session_lock_v1.*unlock_and_destroy()' "$R/qs.log" && rest; then ok "the lock ends"; else fail "the lock stays"; fi
+}
+
+MODS="ai anki automations handwriting health screentime sessions tasks terminal timer voice wallpaper weather webdock"
+mods() {
+  # (sysmon and lyrics tick while they are seen: at rest nothing may)
+  {
+    echo '[mods]'
+    echo "enabled = [$(printf '"%s",' $MODS calendar)]" | sed 's/,]/]/'
+    echo '[idle]'; echo 'enabled = false'
+    echo '[dock]'; echo 'enabled = true'; echo 'visibility = "always"'
+    echo '[desktop]'; echo 'enabled = true'
+    echo 'left = ["calendar", "mod:timer:timer", "mod:tasks:tasks"]'
+    echo 'right = ["clock", "mod:calendar:agenda", "mod:screentime:screentime"]'
+  } > "$CFG/mods.toml"
+  KURASHI_GPUI_RELAY=1 sb start "$CFG/mods.toml" >/dev/null
+  sb move 600 700 >/dev/null
+  if until_ 20 has kurashi-bar && until_ 5 has kurashi-dock && until_ 5 has kurashi-desktop && rest; then
+    ok "bar, dock and desk with every mod come and rest"
+  else fail "no bar, dock and desk at rest"; return; fi
+  local id
+  for id in $MODS; do panel "$id" mod.panel.open "{\"id\":\"$id\",\"panel\":\"$id\"}"; done
+  # (it shows itself for 3 s: long enough to be seen at rest)
+  surface osd kurashi-osd osd -- true
+  if act settings.open && until_ 15 settings; then
+    if rest; then ok "Settings comes and rests"; else fail "Settings keeps drawing"; fi
+    [ -z "${GPUI_SHOTS:-}" ] || { sb shot settings "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/settings.png" "$GPUI_SHOTS/"; }
+  else fail "no Settings"; fi
+}
+osd() { echo '{"seq":7,"kind":"volume","value":0.4,"icon":"volume_up","timeout_ms":3000}' > "$R/relay/runtime.osd.json"; }
+settings() { sb niri --json windows | grep -q kurashi; }
+
+case "${1:-all}" in
+mock) mock ;;
+mods) mods ;;
+all) mock; sb stop >/dev/null; mods ;;
+*) sed -n '2,8p' "$0"; exit 2 ;;
+esac
+echo "gpui: $good ok, $bad failed"
+[ "$bad" = 0 ]

@@ -10,6 +10,7 @@ mod decor;
 mod desk;
 mod dock;
 mod field;
+mod fit;
 mod frame;
 mod gallery;
 mod icons;

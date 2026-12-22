@@ -60,6 +60,9 @@ pub struct Local {
     /// The module the pointer rests on, and the one whose preview is up.
     pub over: Option<SharedString>,
     pub peek: Option<crate::peek::Peek>,
+    /// The modules each bar had no room for, by zone, and the zone whose card is open.
+    pub gone: HashMap<(SharedString, Edge), [Vec<String>; 3]>,
+    pub crowd: Option<crate::fit::Over>,
     requests: HashMap<String, Request>,
     /// Edits that came while one of the same key was on its way: only the last is sent, after it (a slider that is dragged).
     waiting: HashMap<String, Value>,
@@ -96,6 +99,18 @@ pub fn note(press: Press, cx: &mut App) {
 pub fn over(id: Option<SharedString>, cx: &mut App) {
     let local = cx.global::<Handle>().0.clone();
     local.update(cx, |local, _| local.over = id);
+}
+
+/// The modules a bar had no room for. A bar draws them itself, so only the card with them is told.
+pub fn gone(bar: (SharedString, Edge), modules: [Vec<String>; 3], cx: &mut App) {
+    let open = of(cx).crowd.as_ref().is_some_and(|c| (&c.output, c.edge) == (&bar.0, bar.1));
+    let local = cx.global::<Handle>().0.clone();
+    local.update(cx, |local, cx| {
+        local.gone.insert(bar, modules);
+        if open {
+            cx.notify();
+        }
+    });
 }
 
 pub fn recent(cx: &App) -> Option<&Press> {

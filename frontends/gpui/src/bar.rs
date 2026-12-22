@@ -1,8 +1,10 @@
 //! The bar on one edge of one output (`runtime.layout`).
 
+use std::{cell::RefCell, rc::Rc};
+
 use gpui::{
-    AnyElement, Bounds, Context, Div, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size,
-    Styled, Window, div,
+    AnyElement, Bounds, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size, Styled,
+    Window, canvas, div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
     point,
     prelude::FluentBuilder,
@@ -14,7 +16,7 @@ use kurashi_client::{
 };
 
 use crate::{
-    decor, kit,
+    decor, fit, kit, local,
     modules::{self, Place},
     reveal::Reveal,
     sidebar::{slid, strip},
@@ -184,10 +186,10 @@ impl Render for Bar {
         let view = cx.entity_id();
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("bar.bg", l.surface);
-        let mut zone = |modules: &[Module]| -> Vec<AnyElement> {
-            modules.iter().filter_map(|m| modules::module(m, at, &mut ui)).collect()
+        let mut zone = |modules: &[Module]| -> Vec<(SharedString, AnyElement)> {
+            modules.iter().filter_map(|m| Some((m.id.clone().into(), modules::module(m, at, &mut ui)?))).collect()
         };
-        let (start, center, end) = (zone(&bar.zones.start), zone(&bar.zones.center), zone(&bar.zones.end));
+        let zones = [zone(&bar.zones.start), zone(&bar.zones.center), zone(&bar.zones.end)];
         let tick = ui.tick;
         let shown = slid(edge, full, p, whole);
         if see && bar.bar {
@@ -202,41 +204,65 @@ impl Render for Bar {
         let pad = px(if floating { l.sm } else { l.xs.max(round) });
         // Without a bar each zone is a ground of its own.
         let own = !bar.bar;
-        let line = |modules: Vec<AnyElement>| {
-            let el = if side { kit::col() } else { kit::row() };
-            el.items_center()
-                .gap(px(l.t.num("bar.gap", 2.0)))
-                .when(own && !modules.is_empty(), |el| {
-                    el.bg(l.c("bar.bg", l.surface))
-                        .rounded(px(l.r_lg))
-                        .map(|el| if side { el.py(pad) } else { el.px(pad) })
-                })
-                .children(modules)
+        let ids = zones.each_ref().map(|z| z.iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>());
+        let gone = Rc::<RefCell<[Vec<usize>; 3]>>::default();
+        let words = store::strings(cx);
+        let more = {
+            let (look, output) = (look.clone(), output.clone());
+            move |zone: usize, n: usize| {
+                let over = fit::Over { output: output.clone(), edge, zone, thick, rect: Bounds::default() };
+                let name = words.fill("frontend.bar.overflow", &[("n", &n.to_string())]);
+                fit::key(over, n, name.into(), at, &look)
+            }
         };
+        let line = fit::Fit {
+            side,
+            gap: l.t.num("bar.gap", 2.0),
+            zones,
+            block: own.then(|| fit::Block { ground: l.c("bar.bg", l.surface), radius: l.r_lg, pad: pad.into() }),
+            more: Box::new(more),
+            gone: gone.clone(),
+        };
+        // What gave way is known once it is laid out; the card that shows it reads it from here.
+        let tell = canvas(
+            move |_, _, cx| {
+                let gone = std::array::from_fn(|z| gone.borrow()[z].iter().map(|i| ids[z][*i].clone()).collect());
+                let key = (output.clone(), edge);
+                if local::of(cx).gone.get(&key) != Some(&gone) {
+                    local::gone(key, gone, cx);
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_0();
         let stale = store::stale(cx);
         let (rule, ink) = (l.t.num("chrome.outline", 0.0), l.c("chrome.outline_color", l.line));
-        let cell = |el: Div| kit::row().flex_1().min_w_0().min_h_0().overflow_hidden().child(el);
-        let root = if side { kit::col().py(pad) } else { kit::row().px(pad) }
-            .absolute()
-            .left(shown.left())
-            .top(shown.top())
-            .w(shown.size.width)
-            .h(shown.size.height)
-            .overflow_hidden()
-            .font(l.font.clone())
-            .text_color(l.c("bar.fg", l.fg))
-            .when(!own, |el| {
-                el.bg(decor::ground("bar", ground, see, l))
-                    .rounded(px(radius))
-                    .when(rule > 0.0 && floating, |el| el.border(px(rule)).border_color(ink))
-                    .children(decor::over("bar", radius, false, l))
-            })
-            // (the daemon is gone: what stands here is the last it said)
-            .when(stale, |el| el.opacity(0.6))
-            // The outer zones share what the middle leaves, so the middle stays in the middle.
-            .child(cell(line(start)).map(|el| if side { el.flex_col() } else { el }))
-            .child(line(center).flex_none())
-            .child(cell(line(end)).justify_end().map(|el| if side { el.flex_col() } else { el }));
+        let root = if own {
+            div()
+        } else if side {
+            kit::col().py(pad)
+        } else {
+            kit::row().px(pad)
+        }
+        .absolute()
+        .left(shown.left())
+        .top(shown.top())
+        .w(shown.size.width)
+        .h(shown.size.height)
+        .overflow_hidden()
+        .font(l.font.clone())
+        .text_color(l.c("bar.fg", l.fg))
+        .when(!own, |el| {
+            el.bg(decor::ground("bar", ground, see, l))
+                .rounded(px(radius))
+                .when(rule > 0.0 && floating, |el| el.border(px(rule)).border_color(ink))
+                .children(decor::over("bar", radius, false, l))
+        })
+        // (the daemon is gone: what stands here is the last it said)
+        .when(stale, |el| el.opacity(0.6))
+        .child(line)
+        .child(tell);
         self.base.end(window, cx);
         div().size_full().child(root)
     }

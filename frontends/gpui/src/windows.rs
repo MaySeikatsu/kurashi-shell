@@ -35,6 +35,8 @@ pub enum Kind {
     Polkit,
     /// What a module says of itself while the pointer rests on it.
     Peek,
+    /// The modules a bar has no room for.
+    Crowd,
     /// A mod's own, by its namespace.
     Mod(&'static str),
     /// The session lock: not a layer, over everything.
@@ -197,6 +199,9 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
     }
     if let Some(spec) = crate::peek::spec(output, cx) {
         out.push((Kind::Peek, spec));
+    }
+    if let Some(spec) = crate::fit::spec(output, cx) {
+        out.push((Kind::Crowd, spec));
     }
     for (name, spec) in crate::mods::surfaces(output, cx) {
         out.push((Kind::Mod(name), spec));
@@ -412,6 +417,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Toasts => open(slot, spec, out, move |window, cx| crate::notes::Toasts::new(name, window, cx), cx),
         Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
         Kind::Peek => open(slot, spec, out, move |_, _| crate::peek::View::new(name), cx),
+        Kind::Crowd => open(slot, spec, out, move |window, cx| crate::fit::View::new(name, window, cx), cx),
         Kind::Mod(id) => open(slot, spec, out, move |_, _| crate::mods::View::new(id, name), cx),
         Kind::Polkit => open(slot, spec, out, move |window, cx| crate::polkit::View::new(name, window, cx), cx),
         Kind::Lock => open(slot, spec, out, move |window, cx| crate::lock::Lock::new(name, window, cx), cx),
@@ -439,6 +445,7 @@ fn namespace(kind: &Kind) -> &'static str {
         Kind::Toasts => "kurashi-toasts",
         Kind::Osd => "kurashi-osd",
         Kind::Peek => "kurashi-peek",
+        Kind::Crowd => "kurashi-bar-overflow",
         Kind::Mod(name) => name,
         Kind::Polkit => "kurashi-polkit",
         Kind::Lock => session_lock::NAMESPACE,
