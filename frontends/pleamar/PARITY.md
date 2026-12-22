@@ -11,7 +11,7 @@ The frontend is **not full** yet: the rows that say *missing* are the list to wo
 | Surface | State | Note |
 | --- | --- | --- |
 | Bar, all four edges, docked, floating, hidden | done | from `runtime.layout`; four outputs at most (`screens: each`) |
-| Several outputs | partly | bars, frame and corners on each; the desk, a pinned sidebar and the dock show the first output's content on all; not checked with two (the nested niri has one) |
+| Several outputs | partly | bars, frame and corners on each, a card or a sidebar on the one with the focus, an output that comes or changes its mode (seen with two in headless sway); the desk, a pinned sidebar and the dock show the first output's content on all |
 | Bar without room | partly | the crowded side's inner end gives way and a last cell counts what did; no card of those, no text that shortens before a module goes |
 | Modules without a bar | done | each zone on its own ground |
 | Module groups | partly | drawn in order; no ground of their own |

@@ -25,7 +25,7 @@ and a document that no view reads is let go, so the daemon stops the service beh
 | Namespaces | every layer is `pleamar` | `namespace.patch`: `kurashi-<surface>`, so a compositor's rule and the suite can tell them apart |
 | Rest | the renderer sleeps; the scene's files were looked at 4 and 8 times a second for as long as it ran | `rest.patch`: after ten quiet seconds the two watchers wait for inotify. 0 commits at rest |
 | Blur | `glass` in a `body` asks for `ext-background-effect` in the shape's own outline | used as it is |
-| Springs | `~spring`, with the velocity kept over a new target; the springs are fixed when the scene is read | the bridge writes `lib/kurashi/conf.plm` from the motion tokens and the scene is read again when they change. A timed curve comes as the spring that settles in the same time |
+| Springs | `~spring`, with the velocity kept over a new target; the springs are fixed when the scene is read | the bridge writes `lib/kurashi/conf.plm` from the motion tokens and the scene is read again when they change. The file stays in the state folder, so the next start reads the scene once. A timed curve comes as the spring that settles in the same time |
 | Session lock | `kind: lock` (`ext-session-lock-v1`) | `parts/lock.plm`; `locked` ends only on the daemon's `locked: false`. If pleamar dies the session stays locked |
 | Polkit | a `service polkit`; a scene that names it is the agent while it runs, and only the first user can answer | `../shared/kurashi-polkit` in the bridge: it can be left out (the test sandbox must be) and offers every user |
 | Window of its own | `kind: window` | Settings |
@@ -34,10 +34,18 @@ and a document that no view reads is let go, so the daemon stops the service beh
 | A picture made while it runs | `sys.call("image.data", …)` with an SVG | `K.svg`: charts, strokes, symbolic icons in the theme's ink |
 | Clipped rows | what is scrolled out of a `clip` is not painted, but the pointer still presses it | two zones over and under each sheet take those presses (`parts/panel.plm`) |
 | The last frame of what fades | none: a shape whose `show:` turns false while it is still faintly there leaves that trace on the screen | a sheet's opacity reaches 0 while it is still shown (`parts/panel.plm`); the suite compares pixels |
+| An output that changes its mode | the surfaces follow, `screen.width` did not: a bar kept the width it was born with | `resize.patch` |
+| The text cursor | blinks for as long as a field has the keyboard: two frames a second behind an open launcher or on a locked screen | `caret.patch`: it stands still five seconds after the last key |
 | Its command socket | `pleamar --say` sets any fact of a running scene, the lock's too | `no-socket.patch`: closed, but in the suite (`KURASHI_PLEAMAR_SAY=1`) |
 | Icons by name | one theme, no `index.theme`, no profile folders of nix | `bridge/src/icons.rs` looks them up as the main shell does; a symbolic one comes as its drawing |
 | Another program's window inside a card | none, as in every toolkit | `ui/well.luau`: an empty place in the card that tells the mod its rectangle once it rests |
 | Custom shaders | `shader` blocks exist | none is used: a decor pack's textures are not drawn |
+
+## What the bridge costs
+
+One process with two threads that wait: 5–6 MB (Pss), 1.5 MB on disk. At the start it hands over 0.5 MB of documents
+(0.7 MB with every mod on); at rest one line of 37 bytes a minute, the clock's. A document that ticks costs what changed in
+it: the load meters on the desk are 30 lines and 22 KB a minute, and 10 ms of CPU.
 
 ## Choices
 
@@ -47,11 +55,10 @@ and a document that no view reads is let go, so the daemon stops the service beh
 - **One process for the shell, one for Settings**, as in the main shell.
 - **pleamar's own services are not used** (sound, network, media, …): the daemon owns state (rule 1).
 - **Errors in the logic end a view, not the shell**: a view that fails is said in the log and keeps what it showed.
-- **The caret blinks only while a field has the keyboard.**
 
 ## What stands in the way of using it every day
 
-- Memory: a scene keeps everything that *could* be drawn (`BENCH.md`).
+- Memory: a scene keeps everything that *could* be drawn: 288 MB against 168 (`BENCH.md`).
 - Half a millisecond of CPU for a frame that changed little, and a scene read again when a list outgrows its rows.
 - One author, releases several times a week, and a program that writes into other programs' folders and listens on a socket
   by itself. Every move of the pin is a review.
