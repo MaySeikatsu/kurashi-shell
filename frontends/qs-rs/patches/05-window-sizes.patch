@@ -8,7 +8,7 @@ both from the configure. The sizes were QML bindings, each run on its own signal
 layer while they are edited: the surface was made again for it, although layer-shell sets a layer live since version 2.
 
 diff --git a/crates/quickshell-wayland/include/layershell.h b/crates/quickshell-wayland/include/layershell.h
-index 0faeda8..493c4bb 100644
+index 0faeda8..1517332 100644
 --- a/crates/quickshell-wayland/include/layershell.h
 +++ b/crates/quickshell-wayland/include/layershell.h
 @@ -92,7 +92,7 @@ class QsLayerShell: public QObject {
@@ -30,14 +30,13 @@ index 0faeda8..493c4bb 100644
  		ls->setLayer(LayerShellQt::Window::Layer(layer));
  		ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivity(keyboard));
  		ls->setExclusiveZone(exclusiveZone);
-@@ -127,6 +130,10 @@ public:
+@@ -127,6 +130,9 @@ public:
  	// focused output on Niri); it took the first output for every popup and the session screen.
  	Q_INVOKABLE void setOutput(QWindow* window, bool chosen) {
  		if (!window) return;
-+		// A show starts as upstream's does (a new window every time): the first without a size, a later one at the 500x500
-+		// Qt gives a window that lost its own. The configure brings the real one, after the content of this show is there.
-+		if (window->handle() != nullptr) window->resize(500, 500);
-+		else window->resize(0, 0);
++		// Each show starts without a size, as upstream's (a new window every time): the configure brings both, and handlers
++		// of the sizes run after the content of this show is there.
++		window->resize(0, 0);
  		auto* ls = LayerShellQt::Window::get(window);
  		if (chosen) ls->setScreen(window->screen());
  		else ls->setWantsToBeOnActiveScreen(true);

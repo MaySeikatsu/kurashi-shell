@@ -35,6 +35,12 @@ mods.enabled = $MODS
 sidebar.left.sections = ["mod:tasks:tasks", "mod:timer:timer"]
 mods.terminal.shell = "$KURASHI_NIRI_SB_OUT/plain-sh"
 mods.terminal.start_dir = "/"
+mods.sysmon.cpu_activity = 0
+mods.sysmon.cpu_critical = 0
+mods.sysmon.mem_activity = 0
+mods.sysmon.mem_critical = 0
+mods.sysmon.temp_activity = 0
+mods.sysmon.temp_critical = 0
 [[mods.webdock.pins]]
 id = "local"
 title = "Local page"

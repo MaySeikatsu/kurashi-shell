@@ -1,0 +1,67 @@
+A hidden window gives up the keyboard focus.
+
+Reason: Quickshell deletes a layer window when it hides, and Qt then has no focus window. qs-rs keeps the window (its scene
+is there for the next show), and the compositor's leave comes for a surface that is gone already: the window stayed active
+for good. The web dock's card then told the dock neither that it lost the keyboard nor, at its next show, that it has it
+(mods/webdock/test/test-host.sh, "the card did not take the keyboard").
+
+diff --git a/crates/quickshell/include/window.h b/crates/quickshell/include/window.h
+index 3473b04..76f537b 100644
+--- a/crates/quickshell/include/window.h
++++ b/crates/quickshell/include/window.h
+@@ -448,6 +448,7 @@ private:
+ namespace qsrs {
+ // src/cpp/windowprivate.cpp. Returns whether it changed.
+ bool setWindowUpdatesEnabled(QQuickWindow* window, bool enabled);
++void dropFocus(QWindow* window);
+ // Whether `screen` on a proxy is the shell's, not ProxyWindowBase's own fallback binding.
+ bool screenChosen(QObject* proxy);
+ }
+@@ -528,6 +529,10 @@ public:
+ 		if (window && qsrs::setWindowUpdatesEnabled(window, enabled) && enabled) window->update();
+ 	}
+ 
++	// A hidden window has no keyboard focus. Upstream deletes it, which tells Qt; a kept one stays Qt's focus window (the
++	// compositor's leave comes for a surface that is gone), `Window.active` stays true and the next show never turns it on.
++	Q_INVOKABLE void windowHidden(QWindow* window) { qsrs::dropFocus(window); }
++
+ 	Q_INVOKABLE bool isFrozen(QQuickWindow* window) { return window && window->property("_qsFrozen").toBool(); }
+ 
+ 	Q_INVOKABLE void thawWindow(QQuickWindow* window) {
+diff --git a/crates/quickshell/qml/ProxyWindowBase.qml b/crates/quickshell/qml/ProxyWindowBase.qml
+index 2c4f710..68bc9fb 100644
+--- a/crates/quickshell/qml/ProxyWindowBase.qml
++++ b/crates/quickshell/qml/ProxyWindowBase.qml
+@@ -84,6 +84,7 @@ QsWindowExtent {
+         function onVisibleChanged() {
+             if (root._window.visible) return
+             root._mapped = false
++            QsWindowSupport.windowHidden(root._window)
+             if (!root._hiding) { root.visible = false; root.closed() }
+         }
+         function onWidthChanged() { root._applyMask() }
+diff --git a/crates/quickshell/src/cpp/windowprivate.cpp b/crates/quickshell/src/cpp/windowprivate.cpp
+index 1918796..eb1c3e5 100644
+--- a/crates/quickshell/src/cpp/windowprivate.cpp
++++ b/crates/quickshell/src/cpp/windowprivate.cpp
+@@ -2,6 +2,8 @@
+ // across crates) stay on the public API.
+ #include <QtGui/private/qwindow_p.h>
+ #include <QtGui/qpa/qplatformwindow.h>
++#include <QtGui/qpa/qwindowsysteminterface.h>
++#include <QtGui/QGuiApplication>
+ #include <QtQuick/QQuickWindow>
+ #include <QtQuick/private/qquickwindow_p.h>
+ #include <QtQuick/private/qquickitem_p.h>
+@@ -35,6 +37,11 @@ bool setWindowUpdatesEnabled(QQuickWindow* window, bool enabled) {
+ 	return true;
+ }
+ 
++void dropFocus(QWindow* window) {
++	if (window == nullptr || QGuiApplication::focusWindow() != window) return;
++	QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(nullptr);
++}
++
+ namespace {
+ // Read access to the two members the trim needs: m_glyphCaches is protected (reached through a
+ // subclass member pointer), m_registeredNodes private (reached through an explicit

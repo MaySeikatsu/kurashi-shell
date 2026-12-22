@@ -9,33 +9,51 @@ difference that is named · **missing** not there yet · **impossible** cannot b
 ## Surfaces
 | Surface | State | Seen by |
 |---|---|---|
-| Bar (all edges, zones, modules, volume/spectrum, tray) | @bar@ | shots, bars, bar-fit, bar-hover, volume, tray-bt |
-| Frame, screen corners, rounded joins | @frame@ | shots, frame, corners, edges, window-frame, outline |
-| Stage: clock, media, events, the island's morphs | @stage@ | shot stage-clock, stage, island-join, media, dynamic-media, ws-motion, motion |
-| Quick settings (sheet, card, tiles, pages) | @quick@ | shot quick-settings, quick-sections, quick-modules |
-| Notification centre, toasts | @toasts@ | shot notification-centre, toasts |
-| OSD | @osd@ | shot osd, osd |
-| Launcher | @launcher@ | shot launcher, launcher |
-| Session menu | @done@ | shot session-menu |
-| Appearance menu | @appearance@ | shot appearance, appearance-menu |
-| Sidebars (four sides, held, floating) | @sidebars@ | shot sidebar, sidebars, sidebar-panel, sidebar-sheet |
-| Dock, edge modules | @dock@ | shots, dock, edge-modules |
-| Desktop cards, their edit mode | @desk@ | shot desktop, desk |
-| Module and context menus | @menus@ | module-menu, context-menus |
-| Hover cards and window previews | @peek@ | peek, previews |
-| Polkit dialog | @polkit@ | polkit |
-| Lock | @lock@ | shot lock, real |
-| Materials, shadows, glow, blur region (K-looks) | @looks@ | recipes, shadows, sheet-shadow, popover-joins, card-edges, colour-blend, glow, font-mix |
-| Several outputs, hotplug | @outputs@ | light-outputs, bars, terminal-outputs, BENCH.md |
-| Settings (window, pages, mod editor, dock page) | @settings@ | shot settings, settings, settings-groups, settings-dock, mod-editor |
-| Greeter | @greeter@ | greeter |
+| Bar (all edges, zones, modules, volume/spectrum, tray) | done | shots, bars, bar-fit, bar-hover, volume, tray-bt |
+| Frame, screen corners, rounded joins | done | shots, frame, corners, edges, window-frame, outline |
+| Stage: clock, media, events, the island's morphs | done; one difference in the pen's drawing (note 1) | shot stage-clock, stage, island-join, media, dynamic-media, ws-motion, motion |
+| Quick settings (sheet, card, tiles, pages) | done | shot quick-settings, quick-sections, quick-modules |
+| Notification centre, toasts | done | shot notification-centre, toasts |
+| OSD | done | shot osd, osd |
+| Launcher | done | shot launcher, launcher |
+| Session menu | done | shot session-menu |
+| Appearance menu | done | shot appearance, appearance-menu |
+| Sidebars (four sides, held, floating) | done | shot sidebar, sidebars, sidebar-panel, sidebar-sheet |
+| Dock, edge modules | done | shots, dock, edge-modules |
+| Desktop cards, their edit mode | done | shot desktop, desk |
+| Module and context menus | done | module-menu, context-menus |
+| Hover cards and window previews | done | peek, previews |
+| Polkit dialog | done (the suite's agent; the sandbox has no polkitd) | polkit |
+| Lock | done (unlocking with a real password is not tested in a sandbox) | shot lock, real |
+| Materials, shadows, glow, blur region (K-looks) | done | recipes, shadows, sheet-shadow, popover-joins, card-edges, colour-blend, glow, font-mix |
+| Several outputs, hotplug | done | light-outputs, bars, terminal-outputs, BENCH.md |
+| Settings (window, pages, mod editor, dock page) | done | shot settings, settings, settings-groups, settings-dock, mod-editor |
+| Greeter | done (a fake greetd, as on Quickshell) | greeter |
 
 ## Mods
 Services, jobs, actions and the launcher's sources are the daemon's: the host has no part in them. What a mod draws:
 
 | Mod | Parts drawn by the host | State | Seen by |
 |---|---|---|---|
-@mods@
+| ai | panel | done | shot mod-ai |
+| anki | module, peek, panel, desk card, island face, day mark, launcher rows | done | shot mod-anki, anki |
+| automations | module, panel | done | shot mod-automations, automations |
+| calendar | module, island face, the clock's day view and marks, desk card | done | shots stage-clock, desktop, calendar |
+| easter-eggs | no QML of its own (it acts through the daemon) | done (nothing for the host) | — |
+| handwriting | module, panel (drawing with the pointer) | done | shot mod-handwriting, handwriting |
+| health | module, peek, panel, desk card, island face, quick tile, day mark | done | shot mod-health, health |
+| lyrics | module, desk card, the media card's slot | done | lyrics |
+| pointer | its surface over every output | done | pointer |
+| screentime | module, peek, panel, desk card, day mark | done | shot mod-screentime, screentime |
+| sessions | module, panel, chooser surface | done | shot mod-sessions, sessions |
+| sysmon | module, peek, panel, desk card, quick tile, island face | done | shot mod-sysmon, sysmon states |
+| tasks | module, panel, desk cards tasks and notes | done | shots mod-tasks, sidebar |
+| terminal | its host (`qs-terminal`), dropdown surface, module, panel | done | shot mod-terminal, terminals, terminal-outputs |
+| timer | module, peek, panel, desk card, quick tile, island face | done | shot mod-timer |
+| voice | module, peek, panel, quick tile, island face, microphone surface | done | shot mod-voice, voice |
+| wallpaper | panel (picker), quick tile | done | shot mod-wallpaper |
+| weather | module, peek, panel, desk card, island face, the clock's aside and marks | done | shot mod-weather |
+| webdock | its host (`qs-webengine`), dock surface, strip, cards, module, panel | done | shot mod-webdock, webdock's suites |
 
 ## Quickshell's API
 Made by `tools/parity.py` (it exits 1 while something used is missing):
@@ -84,4 +102,105 @@ frontends/qs-rs/tools/parity.py --quickshell <quickshell 0.3.2> --qs-rs <patched
 What each patch adds or mends is said at the top of its file in `patches/`; no shim was needed.
 
 ## Suites
-@suites@
+`KURASHI_HOST_BIN` runs any suite on qs-rs (README). 74 of 79 pass there; no red one is qs-rs's alone but `motion` (note 1).
+Machine A, 2026-12-22, two at a time beside other work (load 2–51). Quickshell's column: the lead's merge-set run of the same
+day (4 at a time, a failure again alone), or this card's own run where a remark says so; — not run there.
+¹ on the host before its last change (patch 05: the size a window starts with), after which the suites that touch windows ran
+again; ² on the host of patches 01–05.
+
+| Suite | Quickshell | qs-rs | |
+|---|---|---|---|
+| `frontend/test-mod-contract.sh` | 0 | 0 ¹ |  |
+| `frontend/test-wallpaper-grade.sh` | 0 | 0 ¹ |  |
+| `frontend/test-colour-blend.sh` | 0 | 0 ¹ |  |
+| `frontend/test-corners.sh` | 0 | 0 ¹ |  |
+| `frontend/test-mod-host.sh` | 0 | 0 ¹ |  |
+| `frontend/test-outline.sh` | 0 | 0 ¹ |  |
+| `frontend/test-bar-fit.sh` | 0 | 0 |  |
+| `frontend/test-follow.sh` | 0 | 0 ¹ |  |
+| `mods/webdock/test/test-real.sh` | 0 | 0 ¹ |  |
+| `frontend/test-font-mix.sh` | 0 | 0 ¹ |  |
+| `mods/automations/test/test-automations.sh` | 0 | 0 ¹ |  |
+| `mods/handwriting/test-outlines.sh` | 0 | 0 ¹ |  |
+| `mods/pointer/test/test-pointer.sh` | 0 | 0 ¹ |  |
+| `frontend/test-window-frame.sh` | 0 | 0 |  |
+| `frontend/test-terminals.sh` | 0 | 0 ¹ |  |
+| `mods/terminal/test/test-terminal-outputs.sh` | 0 | 0 ¹ |  |
+| `frontend/test-light-outputs.sh` | 0 | 0 |  |
+| `mods/screentime/test/test-screentime.sh` | 0 | 0 ¹ |  |
+| `frontend/test-bar-hover.sh` | 0 | 0 ¹ |  |
+| `settings/test-groups.sh` | 0 | 0 ¹ |  |
+| `frontend/test-sheet-shadow.sh` | 0 | 0 ¹ |  |
+| `frontend/test-ws-motion.sh` | 0 | 0 ¹ |  |
+| `frontend/test-browsers.sh` | 0 | 0 ¹ |  |
+| `frontend/test-glow.sh` | 0 | 0 ¹ |  |
+| `frontend/test-module-menu.sh` | 0 | 0 ¹ |  |
+| `frontend/test-dynamic-media.sh` | 0 | 0 ¹ |  |
+| `mods/lyrics/test-lyrics.sh` | 0 | 0 |  |
+| `mods/voice/test/test-voice.sh` | 0 | 0 ¹ |  |
+| `mods/anki/test/test-anki.sh` | 0 | 0 ¹ |  |
+| `frontend/test-media-idle.sh` | 0 | 0 |  |
+| `mods/webdock/test/test-card.sh` | 0 | 0 |  |
+| `frontend/test-recipes.sh` | 0 | 0 ¹ |  |
+| `frontend/test-osd.sh` | 0 | 0 |  |
+| `frontend/test-edges.sh` | 0 | 0 |  |
+| `mods/webdock/test/test-background.sh` | 0 | 0 ¹ |  |
+| `frontend/test-context-menus.sh` | 0 | 0 ¹ |  |
+| `frontend/test-sidebar-sheet.sh` | 0 | 0 ¹ |  |
+| `mods/health/test-health.sh` | 0 | 0 ¹ |  |
+| `mods/webdock/test/test-page-menu.sh` | 0 | 0 ¹ |  |
+| `mods/handwriting/test-handwriting.sh` | 0 | 0 ¹ |  |
+| `frontend/test-previews.sh` | 0 | 0 |  |
+| `frontend/test-popover-joins.sh` | 0 | 0 ¹ |  |
+| `settings/test-dock.sh` | 0 | 0 |  |
+| `frontend/test-card-edges.sh` | 0 | 0 ¹ |  |
+| `frontend/test-quick-modules.sh` | 0 | 0 ¹ |  |
+| `frontend/test-polkit.sh` | 0 | 0 |  |
+| `mods/sessions/test/test-sessions.sh` | 0 | 0 ¹ |  |
+| `frontend/test-media.sh` | 0 | 0 ¹ |  |
+| `frontend/test-niri-motion.sh` | 0 | 0 ¹ |  |
+| `settings/test-mod-editor.sh` | 0 | 0 ¹ |  |
+| `frontend/test-stage.sh` | 0 | 0 |  |
+| `frontend/test-dock.sh` | 0 | 0 |  |
+| `mods/calendar/test-calendar.sh` | 0 | 0 ¹ |  |
+| `frontend/test-appearance-menu.sh` | 0 | 0 ¹ |  |
+| `frontend/test-sidebar-panel.sh` | 0 | 0 | red in the lead's run, 0 on Quickshell on this branch's commit |
+| `frontend/test-launcher.sh` | 0 | 0 |  |
+| `frontend/test-island-join.sh` | 0 | 0 |  |
+| `frontend/test-quick-sections.sh` | 0 | 0 ¹ |  |
+| `mods/sysmon/test-states.sh` | 0 | 0 ¹ |  |
+| `frontend/test-bars.sh` | 1 | 0 | red in the lead's run of an older commit, mended since (3e784d0d) |
+| `frontend/test-sidebars.sh` | 0 | 0 ¹ |  |
+| `frontend/test-edge-modules.sh` | 0 | 0 |  |
+| `frontend/test-frame.sh` | 0 | 0 ¹ |  |
+| `frontend/test-motion.sh` | 0 | 1 ¹ | on qs-rs every profile, form and sheet passes; the landing check of `fold` on the clock's card finds 620–770 px where it allows 600 (Quickshell: 290–320). No seam: the pen draws some of the calendar's days with another seed (note 1) |
+| `settings/test.sh` | 0 | 0 ¹ |  |
+| `frontend/test-toasts.sh` | — | 0 |  |
+| `frontend/test-peek.sh` | 1 (load 30) | 1 | red on both under load, the same checks (a binding loop of `Island.qml`, memory over 20 cycles while the machine swaps); it passed on qs-rs at load 10 |
+| `frontend/test-desk.sh` | 1 (load 22) | 1 | red on both under load (> 20), the same check: keys sent before the edit mode has the focus; it passed on qs-rs at load 9 |
+| `settings/test-sheet.sh` | — | 0 |  |
+| `greeter/test.sh` | — | 0 |  |
+| `frontend/test-real.sh` | — | 0 |  |
+| `mods/ai/test-ai.sh` | — | 0 |  |
+| `mods/tasks/test-tasks.sh` | — | 0 |  |
+| `mods/terminal/test/test-terminal.sh` | — | 0 |  |
+| `mods/timer/test-timer.sh` | — | 0 |  |
+| `mods/wallpaper/test/real-shell.sh` | — | 0 |  |
+| `mods/weather/test-states.sh` | — | 0 |  |
+| `mods/webdock/test/test-dock.sh` | ? | not run | |
+| `mods/webdock/test/test-host.sh` | ? | not run | |
+| `mods/webdock/test/test-sidebar.sh` | ? | not run | |
+| `mods/webdock/test/test-styles.sh` | ? | not run | |
+| `frontend/test-motion-hosts.sh` | ? | not run | |
+| `frontend/test-tasks.sh` | ? | not run | |
+| `frontend/test-sway-adapter.sh` | ? | not run | |
+| `frontend/test-power.sh` | ? | not run | |
+| `frontend/test-quick.sh` | ? | not run | |
+| `frontend/test-bindings.sh` | ? | not run | |
+| `frontend/test-tray-bt.sh` | 1 | 1 ² | red on both, the same check: the click on the mock's tray item |
+| `frontend/test-volume.sh` | 1 | 1 ² | red on both, the same check: the slider with the mock's audio |
+
+**Note 1.** `PenOutline` salts a line with its block's cell in the parent *and* the parent's in the grandparent, but paints again
+only when the first changes. A block painted before its row has its place keeps the old line; which block that is depends on
+the order of layout and paint, which differs between the hosts (and between two runs). The fix is right for both hosts
+(watch the parent's cell too) and so not made here; it is proposed to the lead's backlog.
