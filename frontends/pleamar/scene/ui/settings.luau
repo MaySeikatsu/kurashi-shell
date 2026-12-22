@@ -89,6 +89,7 @@ local function heading(s, t, ...)
     local cells = { K.text(t, { ts = L.display, wt = L.bold, grow = true, h = 40 }) }
     for _, c in { ... } do cells[#cells + 1] = c end
     s:line(cells)
+    s:line({ K.text("", { h = 8 }) })
 end
 local function button(label, go, primary, off) return K.button(label, go, { h = 32, ts = L.label, primary = primary, off = off }) end
 local function row(s, r, crumb)

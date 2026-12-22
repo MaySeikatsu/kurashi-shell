@@ -1,0 +1,22 @@
+A monitor that changes its mode: `screen.K.width` and `.height` were written only when its surface was made, so a bar
+kept the width of the mode before. The surface that speaks for its monitor now says its new size as well.
+
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -7951,6 +7951,16 @@
+     if l.view.size != new_size {
+         l.view.size = new_size;
+         g.reconfigure(l, *size);
++        // The copy that speaks for its monitor (see `Sheet`) says the new size too.
++        let no_main = !scene.surfaces.iter().any(|s| s.name.is_empty());
++        let first = scene.surfaces.first().map_or("", |s| s.name.as_str());
++        if let Some(s) = scene.surfaces.get(l.view.surface).filter(|s| l.view.popup.is_none() && (s.name.is_empty() || (no_main && s.name == first))) {
++            for (part, v) in [("width", new_size.0), ("height", new_size.1)] {
++                if let Some(i) = scene.facts.iter().position(|h| h.0 == format!("screen.{}.{part}", s.instance)) {
++                    facts[i] = v;
++                }
++            }
++        }
+         if l.view.surface == 0 && l.view.popup.is_none() {
+             // What is painted outside the surface does not exist: if the
+             // window grows, the frame has to grow with it. The same for a

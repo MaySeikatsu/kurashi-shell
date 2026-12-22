@@ -14,10 +14,15 @@ local W = {}
 local SHEET = { left = 1, right = 2, top = 3, bottom = 3 }
 local STRIP = 640
 
+-- (the output the daemon names, or the one that had the focus as it opened)
+local opened = {}
 local function open_on(edge, name)
     local ui = D.doc("runtime.ui")
-    local on = ui.sidebar_output or ""
-    return ui.sidebar == edge and (on == "" or on == "*" or on == name)
+    local want = ui.sidebar_output or ""
+    if ui.sidebar ~= opened.edge or want ~= opened.want then
+        opened = { edge = ui.sidebar, want = want, on = want ~= "" and want or S.focused() }
+    end
+    return ui.sidebar ~= nil and ui.sidebar == edge and (opened.on == "*" or opened.on == name)
 end
 local function sections(edge, name) return D.set("sidebar." .. edge .. ".sections", name) or {} end
 -- It stays: pinned, or set to be always there.

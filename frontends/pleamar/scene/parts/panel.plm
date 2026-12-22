@@ -17,6 +17,7 @@ part Panels {
         let ty = if(s.edge == 1, s.y - tall, if(s.edge == 0, s.y, clamp(s.y - tall / 2, 8, max(high - tall - 8, 8))))
         let w = s.ow + (s.w - s.ow) * p
         let h = s.oh + (tall - s.oh) * p
+        let out = if(s.bare, 28, 0)
         let line = s.pad + s.ay - if(s.head > 0, 0, min(roll, past))
         on change s.to { roll: clamp(s.to, 0, past) }
         on change s.up while s.up { roll: 0 ~spring(9000, 200) }
@@ -31,7 +32,8 @@ part Panels {
             on enter felt { emit over(n, -1, 0, 1, 0) }
             on leave felt { emit over(n, -1, 0, 0, 0) }
             group {
-                clip box { from: 0, s.head; size: w, h - s.head; corner: if(s.bare, 0, s.radius) }
+                //  (cards without a sheet under them throw their shadows past it)
+                clip box { from: 0 - out, s.head - out; size: w + 2 * out, h - s.head + 2 * out; corner: if(s.bare, 0, s.radius) }
                 group {
                     move: s.pad, s.pad + s.head - min(roll, past)
                     for g in s.grounds { group { move: 0 - 12, g.y - 12; Ground(inner + 24, g.h + 24, s.radius, g.tone, s.alpha, s.glass) } }

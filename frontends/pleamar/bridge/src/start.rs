@@ -56,6 +56,13 @@ fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
     }
     let pleamar = var("KURASHI_PLEAMAR_BIN").unwrap_or("pleamar".into());
     let mut cmd = Command::new(pleamar);
+    // The scene's logic starts this program by its name.
+    if let Some(own) = std::env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf())) {
+        let rest = std::env::var_os("PATH").unwrap_or_default();
+        if let Ok(path) = std::env::join_paths(std::iter::once(own).chain(std::env::split_paths(&rest))) {
+            cmd.env("PATH", path);
+        }
+    }
     cmd.env("KURASHI_USER_HOME", &user)
         .env("KURASHI_USER_DATA", var("XDG_DATA_HOME").unwrap_or(user.join(".local/share")))
         .env("KURASHI_PLEAMAR_RUN", &state)

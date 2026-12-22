@@ -111,6 +111,10 @@ D.view("dock", function()
         -- (the tiles stay where they are; only the ground goes on)
         if edge == "bottom" then rec.tall, rec.y, rec.oh = thick + past, rec.y + past, thick + past
         elseif edge == "top" then rec.tall, rec.y, rec.oh, rec.head = thick + past, rec.y - past, thick + past, past end
+        -- (and it ends where the bar begins that it joins)
+        if not side and inset > 0 then
+            rec.from, rec.till = edge == "top" and inset or 0, edge == "top" and DEEP or DEEP - inset
+        end
     end
     text.dock_on = table.concat(on, ", ")
     K.put(9, s:show(rec))
