@@ -70,7 +70,7 @@ ModuleBase {
     readonly property real boxW: thickness
     readonly property real valueW: showValueM.advanceWidth > 0
         ? Math.min(valueMaxW, Math.ceil(showValueM.advanceWidth)) + Theme.gap : 0
-    TextMetrics { id: showValueM; text: m.valueText; font.pixelSize: Theme.fsCaption; font.weight: Theme.wBold; font.family: Theme.fam(text, Theme.families) }
+    TextMetrics { id: showValueM; text: m.valueText; font: valueT.font }
     readonly property real tailRowW: tail !== null ? tailW : 0
     fullW: vertical ? thickness : boxW + (valueText !== "" ? valueW : 0) + tailRowW
     compactW: vertical ? thickness : boxW
@@ -169,18 +169,13 @@ ModuleBase {
                 TextFx {}
             }
         }
-        Text {
+        GlanceText {
+            id: valueT
             visible: m.showValue
             anchors.verticalCenter: parent.verticalCenter
-            renderType: Theme.pixelType ? Text.NativeRendering : Text.QtRendering
-            antialiasing: !Theme.pixelType
-            font.hintingPreference: Theme.pixelType ? Font.PreferFullHinting : Font.PreferDefaultHinting
             color: m.cardShown ? Theme.fgOnAccent : m.alert ? Theme.error : m.inert || m.valueDim ? Theme.dim : Theme.fg
             width: Math.max(0, m.valueShownW - Theme.gap)
             elide: Text.ElideRight
-            font.pixelSize: Theme.fsCaption
-            font.weight: Theme.wBold
-            font.family: Theme.fam(text, Theme.families)
             text: m.valueText
             TextFx {}
         }

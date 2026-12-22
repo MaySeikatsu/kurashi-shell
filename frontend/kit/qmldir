@@ -22,3 +22,9 @@ PanelColumn 1.0 ../components/PanelColumn.qml
 Ring 1.0 ../components/Ring.qml
 Fact 1.0 ../components/Fact.qml
 ModWidget 1.0 ../components/ModWidget.qml
+GlanceText 1.0 ../components/GlanceText.qml
+GlanceRow 1.0 ../components/GlanceRow.qml
+GlanceMeter 1.0 ../components/GlanceMeter.qml
+Caption 1.0 ../components/Caption.qml
+DeskCard 1.0 ../components/DeskCard.qml
+PanelHead 1.0 ../components/PanelHead.qml

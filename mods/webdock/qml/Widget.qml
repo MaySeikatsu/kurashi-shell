@@ -2,19 +2,17 @@ import QtQuick
 import Quickshell
 import qs.core
 import qs.components
+import qs.kit
 
 // Bar widget of the web dock (`widget:webdock`, docs/ux/webdock.md "Keyboard and a11y"): one button that shows or hides
 // the dock on the output this bar is on (`webdock.toggle {output}`). Its drawing is the dock's edge: an outline with the
 // strip bar in it, lit while the dock is open, and a dot while the dock is kept open. Its name says the same in words.
 // Visible = subscribed (Ma): a hidden bar holds no document.
-Item {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
+ModWidget {
     id: w
-    // A side bar hands this over: the same glyph, in the bar's 36 px.
-    property bool vertical: false
+    takesMiddle: true
+    onMiddleClicked: w.toggle()
+    onActivated: w.card()
 
     property bool live: visible
     Watch { doc: "mod.webdock"; active: w.live }
@@ -86,13 +84,7 @@ Item {
         + (showTitle ? Math.min(220, title.implicitWidth) + Theme.gap : 0)
     implicitHeight: vertical ? headLen + sitesLen : Theme.barH
     opacity: available ? 1 : Theme.staleOpacity
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
     Accessible.name: available ? I18n.tr("webdock.dock.widget") + ", " + stateWords : I18n.tr("webdock.dock.unavailable")
-
-    Keys.onReturnPressed: w.card()
-    Keys.onEnterPressed: w.card()
-    Keys.onSpacePressed: w.card()
 
     // W66: a browser window (the web apps it opens), lit and filled while the dock is open, a dot while it is kept open;
     // the hand-drawn dock edge read as nothing in particular (session 26, the user). The icon font's own size, as every
@@ -165,7 +157,7 @@ Item {
         x: w.vertical ? (Theme.barH - side) / 2 : Theme.barH
         y: w.vertical ? Theme.barH + Theme.xs : (Theme.barH - side) / 2
     }
-    Text {
+    GlanceText {
         id: title
         visible: w.showTitle
         x: w.headLen + w.sitesLen + Theme.gap - Theme.xs
@@ -173,28 +165,15 @@ Item {
         width: Math.min(220, implicitWidth)
         elide: Text.ElideRight
         text: w.playingPin ? String(w.playingPin.page_title) : ""
-        color: Theme.fg
-        font.pixelSize: Theme.fs
-        font.family: Theme.fam(text, Theme.families)
         TextFx { onChange: true }
     }
 
-    FocusRing {
-        anchors.fill: parent
-        shown: w.activeFocus
-        corner: Theme.rSm
-    }
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        onClicked: mouse => { if (mouse.button === Qt.MiddleButton) w.toggle(); else w.card() }
-    }
     // I600: the sites on the bar (over the widget's own click area: each is its own button).
     Repeater {
         model: w.barSites
         delegate: SiteKey {
             id: barKey
+            z: 11
             required property var modelData
             required property int index
             pin: modelData

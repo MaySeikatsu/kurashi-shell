@@ -20,6 +20,7 @@ QuickTile {
     readonly property bool recording: !!(d.mic && d.mic.use === "record")
     function tr(k) { return I18n.tr(k) }
 
+    icon: tile.recording ? "fiber_manual_record" : "mic"
     glyph: "🎙"
     label: tr("mod-voice.tile.label")
     subtitle: recording ? tr("mod-voice.ui.rec.on") : live || d.phase !== "idle" ? V.phaseWord(tr, d) : tr("mod-voice.tile.idle")
