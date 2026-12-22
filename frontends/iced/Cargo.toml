@@ -1,0 +1,39 @@
+[package]
+name = "kurashi-iced"
+description = "Kurashi's shell on iced (W120.4): a thin view over the daemon's documents"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace]
+members = ["el"]
+
+[dependencies]
+base64 = "0.23"
+el = { package = "kurashi-el", path = "el" }
+env_logger = { version = "0.11", default-features = false }
+futures = "0.3"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+kurashi-client = { path = "../shared/kurashi-client" }
+kurashi-polkit = { path = "../shared/kurashi-polkit" }
+log = "0.4"
+memmap2 = "0.9"
+swash = "0.2"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
