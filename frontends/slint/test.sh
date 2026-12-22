@@ -16,7 +16,16 @@ CFG=$(mktemp -d)
 good=0 bad=0
 
 sb() { "$HERE/tools/sandbox.sh" "$@" 2>&1; }
-trap 'sb stop >/dev/null; rm -rf "$CFG" "$R" "$OUT"' EXIT
+# (the shared stop can miss a process with a large environment: `grep -q` ends its pipe early, which pipefail takes for a no)
+halt() {
+  sb stop >/dev/null
+  local p
+  for p in /proc/[0-9]*; do
+    if grep -qzx "XDG_RUNTIME_DIR=$R" "$p/environ" 2>/dev/null; then kill "${p#/proc/}" 2>/dev/null; fi
+  done
+  sleep 1
+}
+trap 'halt; rm -rf "$CFG" "$R" "$OUT"' EXIT
 ok() { good=$((good + 1)); echo "ok   $1"; }
 fail() { bad=$((bad + 1)); echo "FAIL $1"; }
 theme() {
@@ -182,9 +191,9 @@ mods) mods ;;
 still) still ;;
 all)
   mock
-  sb stop >/dev/null
+  halt
   mods
-  [ -z "${KURASHI_SLINT_SHOWCASE:-}" ] || { sb stop >/dev/null; still; }
+  [ -z "${KURASHI_SLINT_SHOWCASE:-}" ] || { halt; still; }
   ;;
 *) sed -n '2,8p' "$0"; exit 2 ;;
 esac
