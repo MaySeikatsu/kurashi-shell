@@ -13,6 +13,7 @@ TextField 1.0 TextField.qml
 ListEdit 1.0 ListEdit.qml
 RecordsEdit 1.0 RecordsEdit.qml
 SettingRow 1.0 SettingRow.qml
+ReasonLine 1.0 ReasonLine.qml
 ResetFlow 1.0 ResetFlow.qml
 LinkText 1.0 LinkText.qml
 FocusRing 1.0 FocusRing.qml

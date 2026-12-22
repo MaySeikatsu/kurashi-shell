@@ -62,12 +62,12 @@ Column {
     }
     onCurrentChanged: if (pg.current !== pg.picked) pg.picked = ""
 
-    readonly property int cardW: 168
-    readonly property int cols: Math.max(1, Math.floor((width + Theme.gap) / (cardW + Theme.gap)))
+    readonly property int cols: Math.max(1, Math.floor((width + Theme.gap) / (168 + Theme.gap)))
+    readonly property int cardW: Math.max(120, Math.floor((width - (cols - 1) * Theme.gap) / cols))
     // Every card as tall as the tallest one's text (the full description, never cut mid-word), so the grid stays even.
-    property real tallest: 112
+    property real tallest: 64
     function grow(h) { if (h > pg.tallest) pg.tallest = h }
-    onWidthChanged: pg.tallest = 112
+    onWidthChanged: pg.tallest = 64
     function focusIn(rep, n, i) {
         var it = rep.itemAt(Math.max(0, Math.min(n - 1, i)))
         if (it) it.forceActiveFocus()
@@ -116,7 +116,8 @@ Column {
             y: Theme.gap
             width: parent.width - 2 * Theme.gap
             spacing: 2
-            onImplicitHeightChanged: pg.grow(implicitHeight + 2 * Theme.gap)
+            // (not the one in effect: its picture and its curve are its own)
+            onImplicitHeightChanged: if (!card.on) pg.grow(implicitHeight + 2 * Theme.gap)
             // The profile in effect: a still of its opening (a panel at p = 0.5), playing once while the card is hovered or
             // focused (W59.6b); the other cards get theirs once the daemon publishes each pack's forms (CONTRACT-CHANGE 625).
             Loader {

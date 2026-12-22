@@ -2,23 +2,36 @@ import QtQuick
 import "../core"
 import "../components"
 import "groups.js" as Groups
+import "rowlayout.js" as Columns
 
-// One schema row (DESIGN-SYSTEM §7; UX brief, settings "Design"). The label and its help sit on the left. The control
-// sits on the right, and under it the provenance chip with Reset (or, while a preview is open, Keep and Put back). Then
-// the reasons the row is inert, each with a link to the setting that controls it, and any refusal. Generated from one
-// schema row: nothing here knows a particular setting (rule 3), except the preview policy in Changes.
+// One schema row (DESIGN-SYSTEM §7; UX brief, settings "Design"; docs/ux/settings-rework.md §7). The label and its help
+// sit on the left, and under them one quiet line: where the value comes from, "per output", "needs restart", and "More"
+// when the help is longer than three lines. The control sits on the right with Reset beside it once the user set it (or,
+// while a preview is open, Keep and Put back under it). Then the reasons the row is inert, each with a link to the setting
+// that controls it, and any refusal. Generated from one schema row: nothing here knows a particular setting (rule 3),
+// except the preview policy in Changes.
 Item {
     id: r
     // The key of the schema row this one shows. The row itself is read live from the schema (Store.rowOf), so a value
     // change the daemon publishes updates the row in place, without a rebuild that would lose the focus (SettingsPages).
     property string rowKey: ""
-    readonly property var row: { Store.schema; var h = Store.rowOf(r.rowKey); return h ? h.row : ({}) }
+    readonly property var row: { Store.schema; var h = Store.rowOf(r.rowKey); return h ? h.row : r.noRow }
+    // Before the schema is here (the app starting on a page with a row of its own: the motion preview's speed).
+    readonly property var noRow: ({ key: "", label: "", help: "", control: "", choices: [], couplings: [] })
     // The selected output (per_output rows); "" = all outputs.
     property string output: ""
     // A link to the setting that controls this row (a reason's "open").
     signal openKey(string key)
     // The hairline under the row; a section card leaves it off its last row.
     property bool divider: true
+    // The page's column is given to the control, under the label (a gallery: the motion profiles).
+    property bool full: false
+    // A reason the card says once for all its rows (SettingsPages, `note`): the row leaves it out. "" = none.
+    property string saidAbove: ""
+    // What the card folds away until this row's value calls for it (SettingsPages, `fold`): the lines naming it.
+    property var unfolds: []
+    // The help's whole text is shown (it is cut after three lines, its first sentence saying what the setting does).
+    property bool helpOpen: false
 
     // The offers of a choice control, replaced only when their content changes: the daemon re-publishes the schema after
     // a change, and an open dropdown must keep its highlight when the offers it shows are the same.
@@ -52,7 +65,7 @@ Item {
     property bool stacked: false
     // W77 (a sidebar's dock, a narrow window): too narrow for the label column beside the control — the label and help
     // stay, the control goes under them across the whole width.
-    readonly property bool below: stacked || (width > 0 && width < 520)
+    readonly property bool below: stacked || full || (width > 0 && width < Columns.NARROW)
     // A picker of the row's own (material cards, ink or light swatches; the page's `pickers`) takes the place of the generic
     // control: the provenance line, Reset and the reasons stay under it, and a jump's keyboard focus lands in it. It reads
     // and sets the value itself (it knows its key).
@@ -64,7 +77,11 @@ Item {
     readonly property bool previewable: Changes.previewable(row.key)
     // What the control shows: the value a preview moved to while one is open, else the daemon's.
     readonly property var value: previewing ? Changes.session.shown : (prov === undefined ? row.default : prov.value)
-    readonly property var reasons: { Store.config; Store.docs; return Store.inertReasons(row, out) }
+    readonly property var ownReasons: { Store.config; Store.docs; return Store.inertReasons(row, out) }
+    // The reasons of the setting this one hangs on, when that one has no effect itself (SettingsPages, `carried`): a night
+    // light's hours do nothing while the night light is off, though the daemon only names the schedule.
+    property var carried: []
+    readonly property var reasons: ownReasons.length > 0 ? ownReasons : carried
     // A pending restart, an offer that is gone (I9) and a mod that is off (K22) are not inertness: the value can still be
     // changed, and reset, meanwhile.
     readonly property bool inert: reasons.some(function (x) {
@@ -92,8 +109,26 @@ Item {
     readonly property bool cards: row.control === "select" && (row.choices ?? []).filter(function (c) {
         return r.looks[c.value] !== undefined
     }).length >= 2
-    readonly property bool dropdown: !cards && row.control === "select" && !!(row.choices_from || (row.choices ?? []).length > 4)
+    readonly property bool dropdown: !cards && row.control === "select"
+        && !!(row.choices_from || (row.choices ?? []).length > 4 || (row.choices ?? []).length >= 2 && !pillsFit)
+    // (its two halves are as wide as the longer name; names too long for the column make it a dropdown too)
     readonly property bool switchChoice: row.control === "select" && !dropdown && (row.choices ?? []).length === 2
+    // Pills stand in one line or not at all: names too long for it make the row a dropdown (W117).
+    readonly property bool pillsFit: !(slot.width > 0) || pillsW <= slot.width
+    readonly property real pillsW: {
+        if (row.control !== "select" || row.choices_from) return 0
+        const list = r.offers
+        let w = 0, most = 0
+        for (let i = 0; i < list.length; i++) {
+            const name = I18n.tr(list[i].label)
+            const one = (Theme.fam(name, Theme.families) === latin.font.family ? latin : kana).advanceWidth(name) + 2 * Theme.pad
+            w += one
+            most = Math.max(most, one)
+        }
+        return Math.ceil(list.length === 2 ? 2 * most + 4 : w + (list.length - 1) * Theme.gap / 2 + 2)
+    }
+    FontMetrics { id: latin; font.family: Theme.fam("a", Theme.families); font.pixelSize: Theme.fs; font.weight: Theme.wBold }
+    FontMetrics { id: kana; font.family: Theme.fam("あ", Theme.families); font.pixelSize: Theme.fs; font.weight: Theme.wBold }
     readonly property string error: Store.rowErrors[row.key] || ""
     // I351: a value the user set can be reset while its row is inert too (reduce motion makes every motion row inert;
     // the override is the user's whether it is in effect or not). A forced row's source is not the user's: no Reset there.
@@ -116,10 +151,12 @@ Item {
         return below !== null && JSON.stringify(below.value) === JSON.stringify(prov.value)
     }
     readonly property bool canReset: userSet && !resetChangesNothing
-    readonly property real labelW: Math.min(300, Math.max(180, width * 0.36))
+    readonly property real labelW: Columns.labelW(width)
     readonly property bool wide: row.control === "slider" || row.control === "pick_list" || row.control === "list"
         || row.control === "font" || row.control === "action_binding" || row.control === "text" || row.control === "number"
-        || row.control === "color" || row.control === "select" && !switchChoice || row.control === "records"
+        || row.control === "color" || dropdown || row.control === "records"
+    // Every pill in one line: the control takes what the column has.
+    readonly property bool pills: row.control === "select" && !cards && !dropdown && !switchChoice
     // A records row (K38) shows a refusal of one of its fields at that field; the row's own line keeps the rest.
     readonly property bool fieldRefusal: row.control === "records" && Store.fieldErrors[row.key] !== undefined
 
@@ -177,10 +214,10 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        implicitHeight: r.below ? labels.implicitHeight + Theme.gap + ctlCol.implicitHeight
-                                  : Math.max(labels.implicitHeight, ctlCol.implicitHeight)
+        readonly property real textH: labels.implicitHeight + (meta.implicitHeight > 0 ? meta.implicitHeight + 3 : 0)
+        implicitHeight: r.below ? textH + Theme.gap + ctlCol.implicitHeight : Math.max(textH, ctlCol.implicitHeight)
 
-        // --- label, help, and the chips that say what the row is ---------------------------------
+        // --- label and help ----------------------------------------------------------------------
         Column {
             id: labels
             width: r.below ? body.width : r.labelW
@@ -193,26 +230,38 @@ Item {
                 text: I18n.tr("settings.appearance." + (r.row.choices_from || "") + ".what")
             }
             Label {
+                id: title
                 visible: !r.stacked
-                width: parent.width
+                width: parent.width - (from.beside ? from.width + Theme.gap : 0)
                 color: r.inert ? Theme.dim : Theme.fg
                 wrapMode: Text.WordWrap
                 text: I18n.tr(r.row.label)
             }
             Label {
+                id: helpText
                 visible: text !== "" && !r.stacked
                 width: parent.width
                 dim: true
                 wrapMode: Text.WordWrap
+                maximumLineCount: r.helpOpen ? 99 : 3
+                elide: Text.ElideRight
                 font.pixelSize: Theme.fs - 2
                 text: r.row.help ? I18n.tr(r.row.help) : ""
             }
-            Row {
-                visible: !r.stacked
-                topPadding: 2
-                spacing: 4
-                Chip { visible: r.row.per_output; text: I18n.tr("settings.ui.per_output") }
-                Chip { visible: r.row.restart; text: I18n.tr("settings.ui.restart"); edge: Theme.accent }
+            // What this row's value brings with it: "When on: Gradient colours, Pattern, Angle".
+            Repeater {
+                model: r.unfolds
+                delegate: Label {
+                    required property string modelData
+                    objectName: "unfolds:" + r.row.key
+                    width: labels.width
+                    topPadding: 2
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    font.pixelSize: Theme.fs - 2
+                    text: "+ " + modelData
+                }
             }
         }
 
@@ -220,22 +269,26 @@ Item {
         Column {
             id: ctlCol
             x: r.below ? 0 : r.labelW + Theme.pad
-            y: r.below ? labels.implicitHeight + Theme.gap : 0
+            y: r.below ? body.textH + Theme.gap : 0
             width: body.width - x
             spacing: Theme.gap / 2
 
             Item {
                 id: slot
                 width: parent.width
-                height: Math.max(ctl.item ? ctl.item.implicitHeight : 0, Theme.controlH)
-                // A picker of its own dims itself while inert.
-                opacity: r.inert && r.picker === null ? 0.5 : 1
+                readonly property real ctlH: Math.max(ctl.item ? ctl.item.implicitHeight : 0, Theme.controlH)
+                // Reset stands beside its control while there is room for it, so a changed value moves nothing under it;
+                // its plan (the diff and the two keys) always opens under the control.
+                readonly property bool resetBeside: reset.phase === "idle" && ctl.width + Theme.gap + reset.buttonWidth <= slot.width
+                height: slot.ctlH + (reset.visible && !slot.resetBeside ? Theme.gap / 2 + reset.height : 0)
                 Loader {
                     id: ctl
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: (slot.ctlH - (item ? item.implicitHeight : 0)) / 2
+                    // A picker of its own dims itself while inert.
+                    opacity: r.inert && r.picker === null ? 0.5 : 1
                     width: r.row.control === "toggle" ? 40
-                        : (r.cards || r.picker !== null ? slot.width : (r.wide ? Math.min(slot.width, 360) : ctl.implicitWidth))
+                        : (r.cards || r.picker !== null ? slot.width : r.pills ? Math.min(slot.width, r.pillsW)
+                            : (r.wide ? Math.min(slot.width, 360) : ctl.implicitWidth))
                     // A picker shared by many rows (the shortcut recorder, K64) learns its row's key, and its links open
                     // rows as the reasons' do.
                     onLoaded: {
@@ -257,53 +310,37 @@ Item {
                         }
                     }
                 }
-            }
-
-            Item {
-                width: parent.width
-                height: Math.max(chipRow.height, reset.height)
-                Row {
-                    id: chipRow
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.gap
-                    ProvenanceChip {
-                        visible: !r.previewing
-                        prov: r.prov ?? ({})
-                        key: r.row.key
-                        output: r.out
-                    }
-                    Label {
-                        visible: r.previewing
-                        height: Theme.controlH
-                        verticalAlignment: Text.AlignVCenter
-                        dim: true
-                        font.pixelSize: Theme.fs - 2
-                        text: I18n.tr("settings.preview.hint")
-                    }
-                    Button {
-                        visible: r.previewing
-                        primary: true
-                        label: I18n.tr("settings.preview.keep")
-                        onClicked: Changes.keep()
-                    }
-                    Button {
-                        visible: r.previewing
-                        label: I18n.tr("settings.preview.put_back")
-                        onClicked: Changes.putBack()
-                    }
-                }
                 ResetFlow {
                     id: reset
-                    // Right after the chip, in the same line: the reset belongs to the value the chip names.
-                    anchors.left: chipRow.right
-                    anchors.leftMargin: Theme.gap
-                    anchors.verticalCenter: chipRow.verticalCenter
+                    x: slot.resetBeside ? ctl.width + Theme.gap : 0
+                    y: slot.resetBeside ? 0 : slot.ctlH + Theme.gap / 2
                     visible: r.canReset && !r.previewing
                     enabled: Store.live
                     ops: [Store.resetOp(r.row.key, r.out)]
                     tag: r.row.key + (r.out !== "" ? "@" + r.out : "")
-                    width: Math.min(parent.width - chipRow.width - Theme.gap, 420)
+                    width: slot.resetBeside ? buttonWidth : Math.min(slot.width, 420)
+                }
+            }
+
+            Flow {
+                visible: r.previewing
+                width: parent.width
+                spacing: Theme.gap
+                Label {
+                    height: Theme.controlH
+                    verticalAlignment: Text.AlignVCenter
+                    dim: true
+                    font.pixelSize: Theme.fs - 2
+                    text: I18n.tr("settings.preview.hint")
+                }
+                Button {
+                    primary: true
+                    label: I18n.tr("settings.preview.keep")
+                    onClicked: Changes.keep()
+                }
+                Button {
+                    label: I18n.tr("settings.preview.put_back")
+                    onClicked: Changes.putBack()
                 }
             }
 
@@ -311,24 +348,14 @@ Item {
             // that controls it (UX brief: "Controlled by High contrast → open").
             Repeater {
                 model: r.reasons
-                delegate: Row {
+                delegate: ReasonLine {
                     required property var modelData
                     // The settings test reads which reasons a row shows (W59.6).
                     objectName: "reason:" + r.row.key + ":" + modelData.kind
-                    spacing: Theme.gap
-                    Label {
-                        width: Math.min(implicitWidth, ctlCol.width - (link.visible ? link.width + Theme.gap : 0))
-                        wrapMode: Text.WordWrap
-                        dim: true
-                        font.pixelSize: Theme.fs - 2
-                        text: (modelData.kind === "pending" ? "↻ " : "⊘ ") + modelData.text
-                    }
-                    LinkText {
-                        id: link
-                        visible: !!modelData.key
-                        text: I18n.tr("settings.ui.open")
-                        onActivated: r.openKey(modelData.key)
-                    }
+                    visible: r.saidAbove === "" || modelData.text !== r.saidAbove
+                    reason: modelData
+                    maxWidth: ctlCol.width
+                    onOpenKey: key => r.openKey(key)
                 }
             }
             Label {
@@ -338,6 +365,42 @@ Item {
                 color: Theme.error
                 font.pixelSize: Theme.fs - 2
                 text: "✕ " + I18n.tr("settings.ui.rejected") + ": " + r.error
+            }
+        }
+
+        // --- where the value comes from; after the control, so Tab comes to the control first. A value nobody touched says so
+        // at the end of the row's name, beside the control; any other source has the line under the text (its room is kept there).
+        ProvenanceChip {
+            id: from
+            readonly property bool beside: !r.stacked && visible && !forced && kind === "default"
+            visible: !r.previewing
+            x: !beside ? 0 : r.below ? title.contentWidth + Theme.gap : labels.width - width
+            y: beside ? (title.height / Math.max(1, title.lineCount) - height) / 2 : meta.y
+            prov: r.prov ?? ({})
+            key: r.row.key
+            output: r.out
+        }
+        // --- what the row is, in one quiet line under its text -------------------------------------------------------
+        Flow {
+            id: meta
+            // (a link's words start 2 px in, for its focus ring: alone on the line it lines up with the help)
+            x: from.beside ? -2 : 0
+            y: labels.implicitHeight + 3
+            width: labels.width
+            spacing: Theme.gap
+            Item { visible: from.visible && !from.beside; width: from.width; height: from.height }
+            // (with one monitor there is nothing to tell apart)
+            Chip { visible: r.row.per_output === true && (r.output !== "" || Store.outputNames().length > 1); plain: true; text: I18n.tr("settings.ui.per_output") }
+            Chip { visible: r.row.restart === true; plain: true; fg: Theme.fg; text: "↻ " + I18n.tr("settings.ui.restart") }
+            LinkText {
+                objectName: "help:" + r.row.key
+                visible: !r.stacked && (helpText.truncated || r.helpOpen)
+                implicitHeight: from.implicitHeight
+                text: I18n.tr(r.helpOpen ? "settings.ui.help_less" : "settings.ui.help_more")
+                Accessible.role: Accessible.Button
+                Accessible.name: text + " — " + I18n.tr(r.row.label)
+                Accessible.description: helpText.text
+                onActivated: r.helpOpen = !r.helpOpen
             }
         }
     }

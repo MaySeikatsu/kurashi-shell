@@ -10,6 +10,10 @@ Item {
     property string title: ""
     property string icon: ""
     property bool header: true
+    // A link at the title's right end ("More settings (4)", for a card with nothing else to show), "" = none.
+    property string action: ""
+    property string actionName: ""
+    signal actionPressed(bool byKey)
     default property alias body: rows.data
 
     implicitHeight: face.height + Theme.shadowDy
@@ -48,24 +52,39 @@ Item {
             x: Theme.pad
             y: Theme.pad
             width: parent.width - 2 * Theme.pad
-            Row {
+            Item {
                 visible: c.header
-                spacing: Theme.gap
-                bottomPadding: Theme.gap / 2
-                Label {
-                    visible: Theme.iconFamily !== "" && c.icon !== ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    font.family: Theme.iconFamily
-                    font.pixelSize: Theme.fs + 7
-                    font.variableAxes: ({ "FILL": 1 })
-                    color: Theme.accent
-                    text: c.icon
+                width: parent.width
+                height: titleRow.height
+                Row {
+                    id: titleRow
+                    spacing: Theme.gap
+                    bottomPadding: c.action !== "" ? 0 : Theme.gap / 2
+                    Label {
+                        visible: Theme.iconFamily !== "" && c.icon !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.family: Theme.iconFamily
+                        font.pixelSize: Theme.fs + 7
+                        font.variableAxes: ({ "FILL": 1 })
+                        color: Theme.accent
+                        text: c.icon
+                    }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        font.pixelSize: Theme.fs + 1
+                        font.weight: Theme.wBold
+                        text: c.title
+                    }
                 }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: Theme.fs + 1
-                    font.weight: Theme.wBold
-                    text: c.title
+                LinkText {
+                    objectName: c.actionName
+                    visible: c.action !== ""
+                    anchors.right: parent.right
+                    anchors.verticalCenter: titleRow.verticalCenter
+                    text: c.action
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text + " — " + c.title
+                    onActivated: c.actionPressed(activeFocus)
                 }
             }
             Column {

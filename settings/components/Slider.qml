@@ -34,6 +34,13 @@ Item {
         return d
     }
 
+    // The value as it reads: a number and its unit; from a minute on, seconds are said in minutes and hours ("4 min 30 s").
+    function said(v) {
+        if (s.unit !== "s" || v < 60) return v.toFixed(s.decimals) + (s.unit ? " " + s.unit : "")
+        var h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), rest = Math.round(v % 60)
+        return [h ? h + " h" : "", m ? m + " min" : "", rest ? rest + " s" : ""].filter(function (x) { return x !== "" }).join(" ")
+    }
+
     implicitWidth: 260
     implicitHeight: Theme.controlH
     activeFocusOnTab: s.enabled
@@ -119,8 +126,9 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: 72
-        horizontalAlignment: Text.AlignRight
-        text: s.restWord !== "" && s.shown <= s.from ? s.restWord : s.shown.toFixed(s.decimals) + (s.unit ? " " + s.unit : "")
+        // (beside the track's end, and at the same place in every row)
+        horizontalAlignment: Text.AlignLeft
+        text: s.restWord !== "" && s.shown <= s.from ? s.restWord : s.said(s.shown)
     }
     MouseArea {
         // The track is 4 px tall; the hit area spans the control height and 6 px past both ends.

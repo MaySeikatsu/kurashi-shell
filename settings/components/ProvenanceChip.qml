@@ -66,6 +66,8 @@ Item {
 
     Chip {
         id: chip
+        // A value nobody touched is said in words alone; the user's and a forced one keep the pill.
+        plain: !p.forced && p.kind !== "user"
         text: p.label
         edge: p.forced ? Theme.accent : (p.kind === "user" ? Theme.fg : Theme.outline)
         fg: p.kind === "user" ? Theme.fg : Theme.dim

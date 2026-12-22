@@ -295,6 +295,13 @@
 "settings.ui.mods_manage" = "モッドの管理"
 "settings.ui.adv_more" = "その他の設定（{n}）"
 "settings.ui.adv_fewer" = "設定を減らす"
+# W117: a row's long help, and what a setting brings with it ({names}: the rows that show then).
+"settings.ui.help_more" = "続きを読む"
+"settings.ui.help_less" = "たたむ"
+"settings.ui.unfold_on" = "オンのとき：{names}"
+"settings.ui.unfold_off" = "オフのとき：{names}"
+"settings.ui.unfold_eq" = "「{value}」のとき：{names}"
+"settings.ui.unfold_ne" = "「{value}」以外のとき：{names}"
 "settings.ui.open_failed" = "開けませんでした"
 "settings.page_open.appearance" = "外観メニューを開く"
 "settings.page_open.island" = "アイランドのカードを開く"

@@ -423,6 +423,8 @@ ShellRoot {
                 return "sheet " + f.x + "," + f.y + " " + f.width + "x" + f.height + " on "
                     + (h.screen ? h.screen.name : "?") + " " + h.width + "x" + h.height
             }
+            // The height the window needs to show the open page whole (settings/shots.sh).
+            function pageHeight(): int { return Math.ceil(win.height - settingsPages.height + settingsPages.contentHeight) }
             function scrollY(): string { return "" + Math.round(settingsPages.contentY) }
             function scroll(y: int): void { settingsPages.pinKey = ""; settingsPages.contentY = y }
             function frames(): string { return "" + win.frames }
@@ -758,40 +760,10 @@ ShellRoot {
                     }
             }
 
-            // --- output picker (per_output rows) -------------------------------------------
-            Rectangle {
-                visible: Store.outputNames().length > 0
-                width: parent.width
-                height: visible ? 40 : 0
-                // On the ground (its colour, its relief).
-                color: "transparent"
-                // (narrow: the outputs run off the end rather than over the page)
-                clip: win.compact
-                Row {
-                    anchors.fill: parent
-                    anchors.margins: Theme.gap
-                    spacing: Theme.gap
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        dim: true
-                        text: I18n.tr("settings.ui.output")
-                    }
-                    Segmented {
-                        anchors.verticalCenter: parent.verticalCenter
-                        choices: [{ value: "", label: "settings.ui.all_outputs" }].concat(
-                            Store.outputNames().map(function (n) { return { value: n, label: n } }))
-                        current: win.output
-                        onPicked: v => win.output = v
-                        onPreviewed: v => win.output = v
-                        cancellable: false
-                    }
-                }
-            }
-
             Item {
                 id: bodyRow
                 width: parent.width
-                height: parent.height - header.height - (Store.outputNames().length > 0 ? 40 : 0)
+                height: parent.height - header.height
 
                 // --- sidebar -----------------------------------------------------------------
                 // Framed as the section cards are (session 17, docs/ux/settings.md): inset by the gap, the card radius,
@@ -892,7 +864,8 @@ ShellRoot {
                                     visible: navEntry.modelData.heading === true
                                     objectName: "group:" + navEntry.modelData.id.slice(1)
                                     width: parent.width
-                                    height: visible ? implicitHeight + (navEntry.index > 0 ? Theme.gap : 0) : 0
+                                    // (from the type, not from implicitHeight: an elided Text's follows its height, a loop)
+                                    height: visible ? Math.ceil(Theme.fsCaption * 1.5) + 2 + (navEntry.index > 0 ? Theme.gap : 0) : 0
                                     verticalAlignment: Text.AlignBottom
                                     leftPadding: Theme.pad
                                     bottomPadding: 2
@@ -1105,9 +1078,38 @@ ShellRoot {
                     x: win.compact ? 0 : win.navW
                     width: parent.width - (win.compact ? 0 : win.navW)
                     height: parent.height
+                    // --- output picker: over the pages that have per-output rows (W117; it stood over every page) ---
+                    Item {
+                        id: outputStrip
+                        visible: settingsPages.visible && settingsPages.perOutput && Store.outputNames().length > 0
+                        width: parent.width
+                        height: visible ? Theme.controlH + Theme.gap : 0
+                        // (narrow: the outputs run off the end rather than over the page)
+                        clip: win.compact
+                        Row {
+                            x: Theme.pad
+                            y: Theme.gap
+                            spacing: Theme.gap
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                dim: true
+                                text: I18n.tr("settings.ui.output")
+                            }
+                            Segmented {
+                                anchors.verticalCenter: parent.verticalCenter
+                                choices: [{ value: "", label: "settings.ui.all_outputs" }].concat(
+                                    Store.outputNames().map(function (n) { return { value: n, label: n } }))
+                                current: win.output
+                                onPicked: v => win.output = v
+                                onPreviewed: v => win.output = v
+                                cancellable: false
+                            }
+                        }
+                    }
                     SettingsPages {
                         id: settingsPages
                         anchors.fill: parent
+                        anchors.topMargin: outputStrip.height
                         visible: win.searching || !win.special
                         pageId: win.current
                         query: win.query
