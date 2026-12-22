@@ -104,6 +104,8 @@ case $what in
   mobile) run="KURASHI_QS=$qs sh $base/share/kurashi/frontends/mobile/launch.sh" ;;
   qs-rs)
     PATH=$pkg/bin:$PATH
+    # (its showcase shows live windows: a niri that casts them when nested, with a PipeWire of the preview's own)
+    [ -z "$show" ] || PATH=$(nix build --no-link --print-out-paths "$(flake exp/frontend-qs-rs frontends/qs-rs)#niri-nested")/bin:$PATH
     run="KURASHI_QS=$pkg/bin/qs KURASHI_IMAGE_FORMATS=all sh $base/share/kurashi/frontend/launch.sh" ;;
   gpui | pleamar | iced | slint)
     bin=$pkg/bin/kurashi-$what
