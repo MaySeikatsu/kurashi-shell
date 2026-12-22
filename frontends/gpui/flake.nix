@@ -61,11 +61,14 @@
             {
               pname = "kurashi-gpui";
               version = "0.1.0";
-              # The client crate lies beside this folder.
+              # The client crate lies beside this folder. (Only what is compiled: a word in a README builds nothing again.)
               src = nixpkgs.lib.fileset.toSource {
                 root = ../.;
                 fileset = nixpkgs.lib.fileset.unions [
-                  ./.
+                  ./Cargo.toml
+                  ./Cargo.lock
+                  ./src
+                  ./vendor
                   ../shared/kurashi-client
                   ../shared/kurashi-polkit
                 ];
