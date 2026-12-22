@@ -77,6 +77,8 @@ Scope {
     // K183: a top or bottom sidebar exists only with sections (K165).
     readonly property bool present: !horiz || sections.length > 0
     readonly property bool instant: !Theme.springOn
+    // W119: reduced motion (no springs, short fades): the column fades where it stands, as the cards do; with motion off it cuts.
+    readonly property bool fades: instant && Theme.quickMs > 0
     readonly property bool geometryLog: Quickshell.env("KURASHI_SIDEBAR_GEOMETRY") === "1"
     readonly property bool traceLog: Quickshell.env("KURASHI_SIDEBAR_TRACE") === "1"
     // Test only (frontend/test-texture.sh, the carried sheet): the column holds at this slide progress instead of moving.
@@ -389,8 +391,22 @@ Scope {
             onWantedChanged: drive()
             Component.onCompleted: if (wanted) drive()
             property var openedPress: null
+            // The fade of reduced motion (`sb.fades`): 1 but while it runs.
+            property real fade: 1
+            NumberAnimation {
+                id: fadeP
+                target: col
+                property: "fade"
+                easing.type: Easing.OutCubic
+                onFinished: col.faded()
+            }
+            function faded() {
+                if (wanted) { settled(); return }
+                held = false; p = 0; fade = 1
+            }
             function drive() {
                 timedP.stop()
+                fadeP.stop()
                 if (holding || sb.holdP >= 0) {
                     if (wanted) {
                         held = true; gate = false; p = Math.max(0, Math.min(1, sb.holdP))
@@ -416,17 +432,30 @@ Scope {
                 freezeMs = fz ? fz.ms : -1
                 freezeHoldMs = fz ? fz.hold : 1500
                 if (wanted) {
-                    if (!held) { frozen = false; p = 0; gate = !sb.instant; held = true }
-                    if (sb.instant) { p = 1; settled() }
+                    if (!held) {
+                        frozen = false
+                        p = sb.fades ? 1 : 0
+                        fade = sb.fades ? 0 : 1
+                        gate = !sb.instant || sb.fades
+                        held = true
+                    }
+                    if (sb.instant && !sb.fades) { p = 1; fade = 1; settled() }
                     else if (!gate) toward(1)
                 } else if (held) {
                     gate = false
-                    if (sb.instant) { p = 0; held = false }
+                    if (sb.instant && !sb.fades) { p = 0; held = false }
                     else { toward(0); gone() }
                 }
             }
             function toward(v) {
                 expanding = v > 0.5
+                if (sb.fades) {
+                    if (fade === v) { faded(); return }
+                    fadeP.to = v
+                    fadeP.duration = expanding ? 160 : 90
+                    fadeP.restart()
+                    return
+                }
                 if (frozen) { unfreezeTimer.stop(); frozen = false }
                 if (Theme.timed && !sb.instant) {
                     timedP.stop()
@@ -647,7 +676,7 @@ Scope {
                     readonly property real blurSX0: shX0 + col.off
                     readonly property real blurSX1: Math.min(shX1 + col.off, clipX1)
                     readonly property rect blurRect: wrect(blurSX0, Math.max(blurSX0, blurSX1), blurY0, blurY1)
-                    readonly property bool blurs: Theme.blur && !win.flyouts && !win.formBlurOff
+                    readonly property bool blurs: Theme.blur && !win.flyouts && !win.formBlurOff && col.fade >= 0.6
                     // The body's corners as they lie on screen (the canonical frame's turned: K183).
                     readonly property real cTL: sb.side === "left" ? shape.rTR : sb.side === "top" ? shape.rTR : shape.rTL
                     readonly property real cTR: sb.side === "left" ? shape.rTL : sb.side === "top" ? shape.rBR : sb.side === "bottom" ? shape.rBL : shape.rTR
@@ -958,11 +987,13 @@ Scope {
                         // neighbours are told — is its place at rest for as long as the window is there; only this
                         // translation follows the spring. Before, every tick of the slide went through all of that (about
                         // 45 ms a tick: the value changed 8 times in an opening on 144 Hz).
-                        Item {
+                        LayerBox {
                             id: slider
                             width: clipper.width
                             height: clipper.height
                             transform: Translate { x: sb.horiz ? 0 : sb.dirSign * col.off; y: sb.horiz ? sb.dirSign * col.off : 0 }
+                            opacity: col.fade
+                            layered: col.fade > 0 && col.fade < 1
 
                             // The column's shadows, in the window's frame (outside what a sheet form captures), at the body's
                             // rest rect: they fall the way the light says on every side (K67, row 421). K183: cut where the
@@ -1216,6 +1247,7 @@ Scope {
                                     Math.round(shapeRect.height))
                                 hingeY: -1e6
                                 k: sbHost.sheetFillets
+                                kEdge: sbHost.sheetShadow
                             }
                             Item {
                                 id: bodySrc

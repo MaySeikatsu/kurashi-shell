@@ -414,7 +414,7 @@ if want idle; then
     [ $fr = on ] && apply layout.frame.enabled=true
     # The bar clock's minute flip is the one idle commit the budget allows (K68): measure between two minutes.
     wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]*\.commit\(' 1.5 3; while [ "$(date +%-S)" -gt 40 ] || [ "$(date +%-S)" -lt 2 ]; do sleep 1; done
-    s=$(stat -c %s "$R/qs.log"); sleep 10; c=$(commits "$s")
+    s=$(stat -c %s "$R/qs.log"); command sleep 10; c=$(commits "$s")
     say "idle ($d, frame $fr): $c commits in 10 s"
     [ "$c" = 0 ] || fail "idle ($d, frame $fr): $c commits"
   done
@@ -425,7 +425,7 @@ if want idle; then
   for at in away edge; do
     if [ $at = away ]; then pointer move $((SW / 2)) 600; else pointer move $((SW / 2 - 200)) 0; fi
     wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]*\.commit\(' 1.5 3; while [ "$(date +%-S)" -gt 40 ] || [ "$(date +%-S)" -lt 2 ]; do sleep 1; done
-    s=$(stat -c %s "$R/qs.log"); sleep 10; c=$(commits "$s")
+    s=$(stat -c %s "$R/qs.log"); command sleep 10; c=$(commits "$s")
     say "idle (hover bar, hover dock, pinned sidebar; pointer $at): $c commits in 10 s"
     [ "$c" = 0 ] || fail "idle (hover bar, hover dock, pinned sidebar; pointer $at): $c commits"
   done

@@ -308,7 +308,7 @@ for ds in washi-paper:top kami:top kami:off; do
   # patch re-reads the layout, and that must redraw nothing.
   sleep 3; K act mock.doc '{"doc":"runtime.layout","patch":{"outputs":{"DP-9":{"frame":{"on":true}}}}}' >/dev/null
   sleep 3; K act mock.doc '{"doc":"svc.workspaces","patch":{"outputs":{"DP-9":[]}}}' >/dev/null
-  sleep 4; c=$(commits "$s")
+  command sleep 4; c=$(commits "$s")
   cp "$R/qs.log" "$W/idle-$d-$sc.log" || true; echo "$s" > "$W/idle-$d-$sc.off"   # (kept in the sandbox for a failing run)
   # Which surfaces committed, by namespace (the frame's strips must never; another surface's commit is reported).
   per=$(tail -c +"$((s + 1))" "$R/qs.log" | grep -o 'wl_surface#[0-9]*\.commit(' | sort | uniq -c | while read -r k sid; do

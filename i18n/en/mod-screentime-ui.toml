@@ -2,6 +2,7 @@
 # marks. The manifest's, the actions' and the daemon's words are in mod-screentime.toml.
 
 "mod-screentime.ui.off" = "Screen time is switched off."
+"mod-screentime.ui.loading" = "Reading the count…"
 "mod-screentime.ui.today" = "Today"
 "mod-screentime.ui.avg7" = "daily average {t}"
 "mod-screentime.ui.empty" = "Nothing counted yet."

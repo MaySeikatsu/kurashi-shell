@@ -5,7 +5,7 @@
 id = "wallpaper"
 name = "Wallpaper"
 description = "mods.wallpaper.description"
-version = "0.2.1"
+version = "0.3.0"
 tier = "native"
 kurashi = ">=0.0.1"
 provides = [
@@ -22,17 +22,10 @@ icon = "wallpaper"
 # What it reads and calls beyond its own documents and actions (K154; `?` = it works without).
 uses = ["intent:theme.colors.palette", "intent:theme.colors.scheme"]
 
-[[setting]]
-key = "backend"
-type = "string"
-default = "awww"
-choices_from = "wallpaper.backends"
-label = "mods.wallpaper.backend"
-help = "mods.wallpaper.backend.help"
-
 # A path list (I54): absolute or ~ paths, in order. A value saved before lists (one :-joined string) reads as its parts.
 [[setting]]
 key = "folders"
+section = "mods.wallpaper.section.pictures"
 type = "list"
 default = ["~/Pictures/Wallpapers"]
 unit = "path"
@@ -41,44 +34,23 @@ help = "mods.wallpaper.folders.help"
 
 [[setting]]
 key = "fit"
+section = "mods.wallpaper.section.pictures"
 type = "enum"
 default = "crop"
 choices = ["crop", "fit", "stretch", "no"]
 label = "mods.wallpaper.fit"
 
 [[setting]]
-key = "crop_anchor"
-type = "enum"
-default = "center"
-choices = ["center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
-label = "mods.wallpaper.crop_anchor"
-help = "mods.wallpaper.crop_anchor.help"
-
-[[setting]]
 key = "transition"
+section = "mods.wallpaper.section.change"
 type = "enum"
 default = "fade"
 choices = ["none", "fade", "wipe", "wave", "grow", "random"]
 label = "mods.wallpaper.transition"
 
 [[setting]]
-key = "transition_duration"
-type = "float"
-default = 1.0
-range = [0.1, 10.0]
-unit = "s"
-label = "mods.wallpaper.transition_duration"
-
-[[setting]]
-key = "transition_angle"
-type = "int"
-default = 45
-range = [0, 360]
-unit = "deg"
-label = "mods.wallpaper.transition_angle"
-
-[[setting]]
 key = "rotate"
+section = "mods.wallpaper.section.change"
 type = "int"
 default = 0
 range = [0, 1440]
@@ -88,19 +60,15 @@ help = "mods.wallpaper.rotate.help"
 
 [[setting]]
 key = "rotate_order"
+section = "mods.wallpaper.section.change"
 type = "enum"
 default = "alphabetical"
 choices = ["alphabetical", "shuffle"]
 label = "mods.wallpaper.rotate_order"
 
 [[setting]]
-key = "rotate_per_output"
-type = "bool"
-default = false
-label = "mods.wallpaper.rotate_per_output"
-
-[[setting]]
 key = "restore"
+section = "mods.wallpaper.section.pictures"
 type = "bool"
 default = true
 label = "mods.wallpaper.restore"
@@ -108,6 +76,7 @@ help = "mods.wallpaper.restore.help"
 
 [[setting]]
 key = "wallhaven"
+section = "mods.wallpaper.section.pictures"
 type = "bool"
 default = true
 label = "mods.wallpaper.wallhaven"
@@ -116,12 +85,66 @@ help = "mods.wallpaper.wallhaven.help"
 # Stored as a plain setting: the manifest has no secret type yet (CONTRACT-CHANGE row 152, BACKLOG D3).
 [[setting]]
 key = "wallhaven_api_key"
+section = "mods.wallpaper.section.pictures"
+requires = { key = "wallhaven", eq = true }
 type = "string"
 default = ""
 label = "mods.wallpaper.wallhaven_api_key"
 help = "mods.wallpaper.wallhaven_api_key.help"
 
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[setting]]
+key = "backend"
+section = "mods.wallpaper.section.pictures"
+type = "string"
+default = "awww"
+choices_from = "wallpaper.backends"
+advanced = true
+label = "mods.wallpaper.backend"
+help = "mods.wallpaper.backend.help"
+
+[[setting]]
+key = "crop_anchor"
+section = "mods.wallpaper.section.pictures"
+requires = { key = "fit", eq = "crop" }
+type = "enum"
+default = "center"
+choices = ["center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right"]
+advanced = true
+label = "mods.wallpaper.crop_anchor"
+help = "mods.wallpaper.crop_anchor.help"
+
+[[setting]]
+key = "transition_duration"
+section = "mods.wallpaper.section.change"
+requires = { key = "transition", ne = "none" }
+type = "float"
+default = 1.0
+range = [0.1, 10.0]
+unit = "s"
+advanced = true
+label = "mods.wallpaper.transition_duration"
+
+[[setting]]
+key = "transition_angle"
+section = "mods.wallpaper.section.change"
+requires = { key = "transition", ne = "none" }
+type = "int"
+default = 45
+range = [0, 360]
+unit = "deg"
+advanced = true
+label = "mods.wallpaper.transition_angle"
+
+[[setting]]
+key = "rotate_per_output"
+section = "mods.wallpaper.section.change"
+requires = { key = "rotate", ne = 0 }
+type = "bool"
+default = false
+advanced = true
+label = "mods.wallpaper.rotate_per_output"
 
 [[action]]
 id = "wallpaper.backend.restart"

@@ -30,18 +30,10 @@ Item {
         id: card
         width: nc.width
         visible: nc.wanted
+        title: I18n.tr("mod-tasks.notes.title")
         Column {
             width: parent.width
             spacing: Theme.xs
-            Text {
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.weight: Theme.wBold
-                font.letterSpacing: 1
-                font.capitalization: Font.AllUppercase
-                font.family: Theme.fam(text, Theme.families)
-                text: I18n.tr("mod-tasks.notes.title")
-            }
             Text {
                 visible: nc.failed
                 width: parent.width

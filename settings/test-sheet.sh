@@ -177,7 +177,7 @@ shot kami-light
 
 # --- 2. idle: no frame while open and still (Ma) ----------------------------------------------------------------------
 Q goto layout; sleep 2
-f0=$(Q frames); sleep 3; f1=$(Q frames)
+f0=$(Q frames); command sleep 3; f1=$(Q frames)
 [ "$f0" = "$f1" ] || fail "the open sheet drew $((f1 - f0)) frames in 3 s while still"
 echo "idle: 0 frames in 3 s with the sheet open"
 
@@ -191,7 +191,7 @@ crop w32-pen
 echo "deep link: kurashi settings theme.pen.line jumped the open sheet (scroll $(Q scrollY))"
 
 # --- 4. a live re-host keeps the page and the scroll -------------------------------------------------------------------
-Q scroll 2000; sleep 0.3   # well above the end, so neither host clamps it
+Q scroll 1000; sleep 0.3   # well above the end, so neither host clamps it (W117: the page folds what is off)
 y0=$(Q scrollY)
 K set settings.window '"window"' | grep -q '^applied' || fail "settings.window window refused"
 for _ in $(seq 50); do [ "$(Q host)" = window ] && break; sleep 0.2; done

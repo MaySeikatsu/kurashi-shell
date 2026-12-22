@@ -210,3 +210,7 @@
 "sysmon.face.no_culprit" = "目立つプロセスはありません"
 "sysmon.face.reading" = "現在 {value}。"
 "sysmon.face.open" = "システムモニターを開く"
+
+# 設定ページのカード（K189）。
+"mods.sysmon.section.shown" = "表示"
+"mods.sysmon.section.watch" = "異常の見張り"

@@ -1,4 +1,5 @@
 import QtQuick
+import ".."
 import "../../../core"
 
 // SheetForm (W59.4, K83; docs/ux/motion-engine.md §5 "sheet forms", §10, §11): the base of every sheet form — the whole
@@ -135,13 +136,10 @@ Item {
         return register ? source.mapToItem(null, 0, 0) : Qt.point(0, 0)
     }
     readonly property size winSize: Window.window ? Qt.size(Window.window.width, Window.window.height) : Qt.size(1, 1)
-    ShaderEffectSource {
+    WindowLayer {
         id: onWindow
         sourceItem: sheet.register ? sheet.source : null
         sourceRect: Qt.rect(-sheet.place.x, -sheet.place.y, sheet.winSize.width, sheet.winSize.height)
-        hideSource: true
-        live: true
-        visible: false
         width: sheet.winSize.width
         height: sheet.winSize.height
         textureSize: Qt.size(Math.ceil(width * sheet.dpr), Math.ceil(height * sheet.dpr))
@@ -158,6 +156,7 @@ Item {
             width: sheet.winSize.width
             height: sheet.winSize.height
             property var source: onWindow
+            transform: Scale { yScale: onWindow.turned ? -1 : 1; origin.y: sheet.winSize.height / 2 }
         }
     }
     ShaderEffectSource {

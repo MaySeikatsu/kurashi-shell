@@ -48,13 +48,13 @@ FaceBase {
     readonly property color variant: Theme.color("color.on_surface_variant", Theme.dim)
     // The clock's tone: Material You's light primary on a dark ground, the deep one on a light ground — the accent role.
     readonly property color clockInk: Theme.accent
-    readonly property bool moves: Theme.motionKind !== "none"
+    readonly property bool moves: Theme.springOn     // (W119: still under reduced motion too)
 
     color: Theme.color("color.surface_container_lowest", "#0f0d13")
 
     onFollowUpChanged: { input.text = ""; refocus() }
     onBusyChanged: if (!busy) refocus()
-    onErrorTextChanged: if (errorText !== "" && c.visible && c.moves) nudge.restart()
+    onErrorTextChanged: if (errorText !== "" && c.visible) nudge.restart()
     function refocus() { input.forceActiveFocus() }
     function submit() {
         if (input.text === "" || c.busy || c.waiting) return
@@ -180,14 +180,7 @@ FaceBase {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.round(320 * c.s)
             height: Math.round(56 * c.s)
-            property real nudgeX: 0
-            transform: Translate { x: field.nudgeX }
-            SequentialAnimation {
-                id: nudge
-                NumberAnimation { target: field; property: "nudgeX"; to: -10 * c.s; duration: 60; easing.type: Easing.OutCubic }
-                NumberAnimation { target: field; property: "nudgeX"; to: 8 * c.s; duration: 90; easing.type: Easing.InOutCubic }
-                NumberAnimation { target: field; property: "nudgeX"; to: 0; duration: 150; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.05, 0.7, 0.1, 1.0, 1, 1] }
-            }
+            transform: Shake { id: nudge; amount: 12 * c.s }
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2

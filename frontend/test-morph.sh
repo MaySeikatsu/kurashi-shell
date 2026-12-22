@@ -74,7 +74,7 @@ start_frontend() {
   env -u KURASHI_SOCKET KURASHI_STAGE_DEBUG=1 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   QS_PID=$!
   pids+=("$QS_PID")
-  for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
+  wait_for "$R/server.log" 'hello.*frontend' 20 || true
   grep -q 'hello.*frontend' "$R/server.log" || fail "frontend never said hello (see $R/qs.log)"
   sleep 3
 }

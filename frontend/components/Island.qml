@@ -273,6 +273,7 @@ Item {
                 provide: "island-face:" + isl.face
                 shown: isl.isModFace
                 anchors.centerIn: parent
+                onItemChanged: isl.modVertical = !!item && ("vertical" in item)
             }
             // A mod's face on a side bar that does not declare `vertical`: its glyph, the face's full text is the peek's.
             Text {
@@ -333,8 +334,9 @@ Item {
         }
     }
 
-    // A mod's face gets `vertical` when its QML declares it (ModLoader is not involved: the binding is here).
-    readonly property bool modVertical: modFace.item !== null && modFace.item !== undefined && ("vertical" in modFace.item)
+    // A mod's face gets `vertical` when its QML declares it. Set when the face is loaded, not bound: writing `vertical` below
+    // changes the pill, and a binding was asked again while it still ran (B169).
+    property bool modVertical: false
     Binding {
         target: modFace.item
         property: "vertical"

@@ -26,6 +26,7 @@ QuickTile {
     readonly property bool paused: showing && nearest.state === "paused"
     readonly property bool ended: showing && nearest.state === "ended"
 
+    icon: tile.ended ? "alarm" : "timer"
     glyph: "⏱"
     label: I18n.tr("mod-timer.tile.label")
     subtitle: !showing ? I18n.tr("mod-timer.tile.idle")

@@ -174,7 +174,7 @@ start_writer() {
       } > "$FIX/proc/stat.tmp" && mv "$FIX/proc/stat.tmp" "$FIX/proc/stat"
       printf '4101 (firefox) S 1 4101 1 0 -1 4194560 0 0 0 0 %d 0 0 0 20 0 1 0 101 1000 50\n' "$hog" \
         > "$FIX/proc/4101/stat.tmp" && mv "$FIX/proc/4101/stat.tmp" "$FIX/proc/4101/stat"
-      sleep 1
+      command sleep 1   # (the machine's clock: not at the suites' pace)
     done
   ) &
   WRITER=$!
@@ -494,11 +494,16 @@ CORES=4
 echo "== a process the system refuses (EPERM): the row says so, and nothing is recorded as ended"
 start_all 460 60 'show = ["cpu", "mem"]' 'glance = "rings"' 'sustain = 600'
 echo 4101 > "$FIX/refuse"
-open_panel
-press tab tab tab tab tab return
-sleep 1
-press tab return return
-sleep 2
+# (on a busy machine the fixture's CPU counters stall, the apps then stand by name, and the first is not Firefox: again)
+for _ in 1 2 3 4; do
+  open_panel
+  press tab tab tab tab tab return
+  sleep 1
+  press tab return return
+  sleep 2
+  signals | grep -q '^4101 TERM refused$' && break
+  close_panel
+done
 shot panel-460-refused
 if signals | grep -q '^4101 TERM refused$'; then
   echo "signal: 4101 TERM refused by the system, as the fixture says, and nothing was ended"

@@ -2,6 +2,7 @@ import QtQuick
 import "../../core"
 import ".."
 import "../island"
+import "../dnd.js" as Dnd
 
 // The expanded view of the notifications face (K24; island brief 5): the list grouped by app (the group of the newest
 // note first; ongoing notes first inside a group), each note with its actions and its dismiss, Clear all, and do not
@@ -12,6 +13,8 @@ Column {
     id: view
     width: parent.width
     spacing: Theme.gap
+    // (what lies under the notes goes with them)
+    move: rowMotion.move
 
     Watch { doc: "svc.notifications" }
     Watch { doc: "runtime.lock" }
@@ -19,12 +22,7 @@ Column {
     readonly property var items: n.items || []
     readonly property bool locked: (Store.docs["runtime.lock"] || ({})).locked === true
     readonly property bool dnd: n.dnd === true
-    // ms since the epoch; present only while timed do-not-disturb is on.
-    readonly property var dndUntil: n.dnd_until
-    readonly property string dndText: !dnd ? I18n.tr("island.notifications.dnd.off")
-        : (dndUntil !== undefined && dndUntil !== null)
-          ? I18n.tr("island.notifications.dnd.until").replace("{t}", Qt.formatTime(new Date(dndUntil), "hh:mm"))
-          : I18n.tr("island.notifications.dnd.on")
+    readonly property string dndText: Dnd.line(n, I18n.tr, function (ms) { return Qt.formatTime(new Date(ms), "hh:mm") })
     // The list's head, at most `maxCards` notes, grouped. Groups keep the order of their newest note; inside a group the
     // ongoing (resident) notes come first. The rest stays one click away in the notification center.
     readonly property int maxCards: 8
@@ -141,28 +139,47 @@ Column {
         dim: true
         text: I18n.tr("notifications.center.empty")
     }
-    Repeater {
-        model: view.locked ? [] : view.groups
-        delegate: Column {
-            id: group
-            required property var modelData
-            width: view.width
-            spacing: Theme.xs
-            Label {
-                width: parent.width
-                elide: Text.ElideRight
-                dim: true
-                font.pixelSize: Theme.fsCaption
-                text: group.modelData.app !== "" ? group.modelData.app : I18n.tr("island.notifications.app.unknown")
-            }
-            Repeater {
-                model: group.modelData.items
-                delegate: NotificationCard {
-                    required property var modelData
-                    width: group.width
-                    item: modelData
-                    onDismissed: view.act("notify.dismiss", {id: modelData.id}, "island.notifications.failed")
-                    onInvoked: key => view.act("notify.invoke", {id: modelData.id, key: key}, "island.notifications.failed")
+    // The notes by their id, so one that comes or goes makes room (W119; core/KeyedRows.qml): the whole list was made anew.
+    KeyedRows { id: rows }
+    readonly property var listed: view.locked ? [] : view.groups
+    onListedChanged: fill()
+    Component.onCompleted: fill()
+    function fill() {
+        var keys = [], map = ({})
+        listed.forEach(function (g) {
+            g.items.forEach(function (n, i) { keys.push("n" + n.id); map["n" + n.id] = { app: g.app, first: i === 0, item: n } })
+        })
+        rows.put(keys, map)
+    }
+    ListMotion { id: rowMotion; on: view.visible }
+    Column {
+        visible: rows.count > 0
+        width: view.width
+        add: rowMotion.add
+        move: rowMotion.move
+        Repeater {
+            model: rows
+            delegate: Column {
+                id: row
+                required property string k
+                required property int index
+                readonly property var entry: rows.byKey[k] || ({ app: "", first: false, item: ({}) })
+                width: view.width
+                topPadding: index === 0 ? 0 : (entry.first ? Theme.gap : Theme.xs)
+                spacing: Theme.xs
+                Label {
+                    visible: row.entry.first
+                    width: parent.width
+                    elide: Text.ElideRight
+                    dim: true
+                    font.pixelSize: Theme.fsCaption
+                    text: row.entry.app !== "" ? row.entry.app : I18n.tr("island.notifications.app.unknown")
+                }
+                NotificationCard {
+                    width: row.width
+                    item: row.entry.item
+                    onDismissed: view.act("notify.dismiss", {id: row.entry.item.id}, "island.notifications.failed")
+                    onInvoked: key => view.act("notify.invoke", {id: row.entry.item.id, key: key}, "island.notifications.failed")
                 }
             }
         }

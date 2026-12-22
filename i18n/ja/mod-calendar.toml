@@ -53,6 +53,8 @@
 "mod-calendar.tomorrow_at" = "明日 {time}"
 "mod-calendar.tomorrow" = "明日"
 "mod-calendar.min_short" = "{n} 分"
+# (a side bar, 36 px wide)
+"mod-calendar.min_tiny" = "{n}分"
 "mod-calendar.more" = "ほか {n} 件"
 "mod-calendar.untitled" = "（タイトルなし）"
 "mod-calendar.copy_from" = "{age}前のコピー"

@@ -150,9 +150,9 @@ wait_until 5 eval '[ -n "$(tail -c +"$(( since + 1 ))" "$R/qs.log" | grep -a "st
   || fail "a second right click on the bar did not move its menu"
 ui_is "\"tray\":\"bar:$OUT/top\"" || fail "the second right click on the bar closed its menu"
 ok "a right click elsewhere on the bar opens its menu there"
-# Rows (W102's order; Advanced ones left out): edges.top.bar, .visibility, .reserve, bar.height, bar.popups (5th: Enter
-# opens its choices), bar.card_max_height, .card_max_width, bar.hover. Its second choice is "At the bar's centre".
-keys down down down down down return down down return
+# Rows (W117's order; Advanced ones left out): edges.top.bar, .visibility, bar.height, bar.popups (4th: Enter opens its
+# choices), bar.hover. Its second choice is "At the bar's centre".
+keys down down down down return down down return
 centred() { K get bar.popups | grep -q centre; }
 wait_until 5 centred || fail "the bar menu's row did not set bar.popups: $(K get bar.popups)"
 ui_is "\"tray\":\"bar:$OUT/top\"" || fail "the bar's menu closed after a change"

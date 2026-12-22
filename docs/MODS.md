@@ -41,7 +41,18 @@ key = "show"
 type = "list"
 default = ["cpu", "mem"]
 choices = ["cpu", "mem", "temp", "load"]   # a pick list; without `choices` it is a free list (I54)
+
+[[setting]]                    # K189: a card of its own, and shown once the setting it waits for calls for it
+key = "sustain"
+type = "int"
+default = 30
+section = "mods.media.section.watch"         # i18n key or plain text; without one the row stands in General
+requires = { key = "watch", eq = true }      # or `ne`: a `bool`, `int`, `enum` or `string` setting of this mod
 ```
+**Order and cards (K189).** Rows stand in the manifest's order, what is changed often first; cards in the order their first row
+appears. `requires` is for a setting that has *no effect* until the other one has that value: it is then inert with its reason,
+and Settings folds it into the row it waits for, so give both the same `section`.
+
 Settings are ordinary config keys `mods.<id>.<key>` (K22): they live in the user config under
 `[mods.<id>]`, travel with provenance like core keys, get one settings page per enabled mod
 ("Mods › <name>"), and profiles snapshot them in the `mods.<id>` section. A disabled mod keeps its
@@ -235,6 +246,7 @@ instances only for the contributions that are on, three at most per cell in cont
    Return `accepted`, Ctrl+Return `acceptedHard`, `downKey` for a list under it); **Tabs** `{model; current; label(id);
    count(id); form: pill | line}` is a view's tab row (Tab reaches it, Left/Right move and open, Return/Space open,
    `Accessible.PageTab`; the owner sets `current` on `picked(id)`); **Pill** picks one of a few; **Note** is the caption line under a view (`error: true` for what went wrong); **PanelColumn** `{ready; loadingWords}` is a panel's body with the loading line until the document is served. W111 (K153): **Ring** `{share; stroke; track; lineWidth; cap}` is a share of a circle from 12 o'clock (the timer's ring, the system monitor's gauges); **Fact** `{icon; name; value; word; share; ink}` is a quiet figure with a hairline meter (the weather card's, the monitor's).
+   W118: one form for the four places a mod shows itself. **ModWidget** is a bar glance's base (`glance` the row it is as large as; `takesMiddle`, `takesWheel`), filled with **GlanceRow** (a row, a column on a side bar), **GlanceText** (its figure) and **GlanceMeter** (a hairline scale under a figure). **DeskCard** `{title; aside; asideInk; opens}` is a desk card, its title a **Caption** — also a panel's section heading. **PanelHead** `{title; sub; subInk; keys as children}` is a panel's top; its views are `Tabs { form: "line" }` under it.
 3. **Tokens:** no colour literal, no pixel font size, no duration or easing of its own: `Theme.*` and the motion profile.
 4. **Copy:** every string through `I18n.tr`, in `i18n/{en,ja}/mod-<id>.toml`.
 5. **States:** empty, loading, error, offline and unavailable are drawn; the document says which (`available`, `state`,

@@ -6,9 +6,13 @@ import "../core"
 // the strength and the direction (away from the light under follow) as they are, and nothing under off (Shōjiki: the
 // line beside it says why). Decorative: the rows carry the values, so it is left out of the accessibility tree. Static:
 // it changes only with the theme.
-Row {
+Flow {
     id: ep
     objectName: "elevation-preview"
+    readonly property real room: ep.parent ? ep.parent.width : 420
+    // (a narrow window has the words under the picture)
+    readonly property bool wide: ep.room >= 400
+    width: ep.room - 8
     spacing: Theme.pad
     Accessible.ignored: true
     Item {
@@ -36,8 +40,9 @@ Row {
         }
     }
     Label {
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.max(120, (ep.parent ? ep.parent.width : 420) - 256 - ep.spacing - 8)
+        width: ep.wide ? ep.width - 256 - ep.spacing : ep.width
+        // (centred on the picture by its padding: a height that follows implicitHeight loops)
+        topPadding: ep.wide ? Math.max(0, (72 + 2 * 48 - contentHeight) / 2) : 0
         wrapMode: Text.WordWrap
         dim: true
         font.pixelSize: Theme.fs - 1

@@ -72,6 +72,12 @@ fn pages(reg: &Registry, include_hidden: bool) -> Vec<Page<'_>> {
             None => sections.push((&m.section, vec![m])),
         }
     }
+    // W117: a row's `order` places it in its section (a stable sort: rows without one keep the declaration's order).
+    for (_, sections) in &mut out {
+        for (_, rows) in sections {
+            rows.sort_by_key(|m| m.order);
+        }
+    }
     // W102: with a catalogue, pages and sections stand in its order (a stable sort: unlisted ones keep theirs, last).
     if let Some(cat) = reg.catalogue() {
         out.sort_by_key(|(p, _)| cat.page_rank(p));
@@ -471,6 +477,12 @@ pub fn i18n_en(reg: &Registry) -> String {
                 &format!("settings.section.{section}"),
                 &section_text(reg, section),
             );
+            // W117: what else people call the section, or where its rows were before (Settings' search reads it).
+            if let Some(s) = reg.catalogue().and_then(|c| c.section(section))
+                && !s.words.is_empty()
+            {
+                push(&format!("settings.words.{section}"), s.words);
+            }
         }
     }
     for m in reg.iter() {

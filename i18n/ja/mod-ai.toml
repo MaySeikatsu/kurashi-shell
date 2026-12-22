@@ -102,3 +102,7 @@
 "mod-ai.a11y.copy_code" = "コードをコピー"
 "mod-ai.a11y.model" = "モデル: {model}。別のものを選ぶ"
 "mod-ai.a11y.think_toggle" = "思考を表示/非表示"
+
+# 設定ページのカード（K189）。
+"mods.ai.section.model" = "モデル"
+"mods.ai.section.talk" = "会話"

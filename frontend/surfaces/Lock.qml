@@ -50,12 +50,13 @@ Item {
         locked: root.locked
         WlSessionLockSurface {
             id: surf
-            color: Theme.surface
+            color: face.groundColor
             // K59: this surface's tile set, shared by its reliefs, and the pointer light's sensor.
             property var tileSheet: tilesLoader.item
             Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
             LightSense {}
             FaceHost {
+                id: face
                 anchors.fill: parent
                 focus: true
                 face: root.st.face || "plain"

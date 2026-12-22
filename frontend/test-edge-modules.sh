@@ -364,7 +364,7 @@ idle() { # idle <decor>
     # (Was a fixed 3 s: the commits after the change ended — none for 1.5 s, at most 3 s.)
     wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]*\.commit\(' 1.5 3
     between_minutes
-    s=$(stat -c %s "$R/qs.log"); sleep 10; c=$(commits "$s")
+    s=$(stat -c %s "$R/qs.log"); command sleep 10; c=$(commits "$s")
     say "idle ($d, $vis): $c commits in 10 s"
     [ "$c" = 0 ] || fail "idle ($d, $vis): $c commits at rest"
   done

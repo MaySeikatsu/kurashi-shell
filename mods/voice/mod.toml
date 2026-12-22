@@ -1,7 +1,7 @@
 id = "voice"
 name = "Voice"
 description = "mods.voice.description"
-version = "0.1.1"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Voice (W109, docs/ux/voice.md): dictation into any window or field, spoken commands over the shell's actions, a voice
@@ -67,6 +67,7 @@ desk = "the desk shows state; a recorder on the wallpaper is a control hidden un
 
 [[setting]]
 key = "language"
+section = "mods.voice.section.hearing"
 type = "enum"
 default = "auto"
 choices = ["auto", "en", "ja", "de", "fr", "es", "it", "pt", "nl", "pl", "zh", "ko", "ru"]
@@ -75,6 +76,7 @@ help = "mods.voice.language.help"
 
 [[setting]]
 key = "recognizer"
+section = "mods.voice.section.hearing"
 type = "enum"
 default = "local"
 choices = ["local", "cloud"]
@@ -83,6 +85,8 @@ help = "mods.voice.recognizer.help"
 
 [[setting]]
 key = "model"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "local" }
 type = "enum"
 default = "base"
 choices = ["tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "large-v3-turbo-q5_0", "large-v3-turbo"]
@@ -90,15 +94,8 @@ label = "mods.voice.model"
 help = "mods.voice.model.help"
 
 [[setting]]
-key = "model_file"
-type = "string"
-default = ""
-label = "mods.voice.model_file"
-help = "mods.voice.model_file.help"
-advanced = true
-
-[[setting]]
 key = "deliver"
+section = "mods.voice.section.text"
 type = "enum"
 default = "type"
 choices = ["type", "paste", "clipboard"]
@@ -107,6 +104,7 @@ help = "mods.voice.deliver.help"
 
 [[setting]]
 key = "cleanup"
+section = "mods.voice.section.text"
 type = "enum"
 default = "local"
 choices = ["off", "local", "ai"]
@@ -115,6 +113,7 @@ help = "mods.voice.cleanup.help"
 
 [[setting]]
 key = "style"
+section = "mods.voice.section.text"
 type = "enum"
 default = "plain"
 choices = ["plain", "formal", "casual", "message", "code"]
@@ -122,16 +121,8 @@ label = "mods.voice.style"
 help = "mods.voice.style.help"
 
 [[setting]]
-key = "auto_stop"
-type = "int"
-default = 2
-range = [0, 10]
-unit = "s"
-label = "mods.voice.auto_stop"
-help = "mods.voice.auto_stop.help"
-
-[[setting]]
 key = "vocabulary"
+section = "mods.voice.section.text"
 type = "list"
 default = []
 label = "mods.voice.vocabulary"
@@ -139,6 +130,7 @@ help = "mods.voice.vocabulary.help"
 
 [[setting]]
 key = "snippets"
+section = "mods.voice.section.text"
 type = "records"
 default = []
 unique = "say"
@@ -158,6 +150,7 @@ help = "mods.voice.snippets.help"
 
 [[setting]]
 key = "commands_ai"
+section = "mods.voice.section.answers"
 type = "bool"
 default = true
 label = "mods.voice.commands_ai"
@@ -165,6 +158,7 @@ help = "mods.voice.commands_ai.help"
 
 [[setting]]
 key = "confirm_all"
+section = "mods.voice.section.answers"
 type = "bool"
 default = false
 label = "mods.voice.confirm_all"
@@ -172,6 +166,7 @@ help = "mods.voice.confirm_all.help"
 
 [[setting]]
 key = "speak_replies"
+section = "mods.voice.section.answers"
 type = "bool"
 default = false
 label = "mods.voice.speak_replies"
@@ -179,26 +174,29 @@ help = "mods.voice.speak_replies.help"
 
 [[setting]]
 key = "voice"
+section = "mods.voice.section.answers"
 type = "string"
 default = "en_US-lessac-medium"
 label = "mods.voice.voice"
 help = "mods.voice.voice.help"
 
 [[setting]]
+key = "auto_transcribe"
+section = "mods.voice.section.recordings"
+type = "bool"
+default = false
+label = "mods.voice.auto_transcribe"
+help = "mods.voice.auto_transcribe.help"
+
+[[setting]]
 key = "keep_days"
+section = "mods.voice.section.recordings"
 type = "int"
 default = 0
 range = [0, 3650]
 unit = "d"
 label = "mods.voice.keep_days"
 help = "mods.voice.keep_days.help"
-
-[[setting]]
-key = "auto_transcribe"
-type = "bool"
-default = false
-label = "mods.voice.auto_transcribe"
-help = "mods.voice.auto_transcribe.help"
 
 [[setting]]
 key = "cues"
@@ -208,7 +206,29 @@ label = "mods.voice.cues"
 help = "mods.voice.cues.help"
 
 [[setting]]
+key = "auto_stop"
+section = "mods.voice.section.hearing"
+type = "int"
+default = 2
+range = [0, 10]
+unit = "s"
+advanced = true
+label = "mods.voice.auto_stop"
+help = "mods.voice.auto_stop.help"
+
+[[setting]]
+key = "model_file"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "local" }
+type = "string"
+default = ""
+label = "mods.voice.model_file"
+help = "mods.voice.model_file.help"
+advanced = true
+
+[[setting]]
 key = "apps"
+section = "mods.voice.section.text"
 type = "records"
 default = []
 unique = "app"
@@ -236,6 +256,7 @@ advanced = true
 
 [[setting]]
 key = "max_seconds"
+section = "mods.voice.section.hearing"
 type = "int"
 default = 120
 range = [10, 900]
@@ -246,6 +267,7 @@ advanced = true
 
 [[setting]]
 key = "history"
+section = "mods.voice.section.text"
 type = "int"
 default = 20
 range = [0, 200]
@@ -255,6 +277,7 @@ advanced = true
 
 [[setting]]
 key = "ai_timeout"
+section = "mods.voice.section.text"
 type = "int"
 default = 8
 range = [2, 60]
@@ -265,6 +288,8 @@ advanced = true
 
 [[setting]]
 key = "cloud_url"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "cloud" }
 type = "string"
 default = "https://api.openai.com/v1"
 label = "mods.voice.cloud_url"
@@ -273,6 +298,8 @@ advanced = true
 
 [[setting]]
 key = "cloud_model"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "cloud" }
 type = "string"
 default = "whisper-1"
 label = "mods.voice.cloud_model"
@@ -281,6 +308,8 @@ advanced = true
 
 [[setting]]
 key = "cloud_key_env"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "cloud" }
 type = "string"
 default = "OPENAI_API_KEY"
 label = "mods.voice.cloud_key_env"
@@ -289,6 +318,8 @@ advanced = true
 
 [[setting]]
 key = "cloud_key_secret"
+section = "mods.voice.section.hearing"
+requires = { key = "recognizer", eq = "cloud" }
 type = "string"
 default = ""
 label = "mods.voice.cloud_key_secret"

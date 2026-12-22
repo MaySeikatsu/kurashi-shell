@@ -4,6 +4,7 @@ singleton I18n 1.0 I18n.qml
 Link 1.0 Link.qml
 Watch 1.0 Watch.qml
 StillWindow 1.0 StillWindow.qml
+Presented 1.0 Presented.qml
 ModLoader 1.0 ModLoader.qml
 singleton Peeks 1.0 Peeks.qml
 PeekSource 1.0 PeekSource.qml
@@ -17,3 +18,4 @@ Glide 1.0 Glide.qml
 ColorBlend 1.0 ColorBlend.qml
 singleton Groups 1.0 Groups.qml
 singleton Ambient 1.0 Ambient.qml
+KeyedRows 1.0 KeyedRows.qml

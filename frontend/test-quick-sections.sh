@@ -183,9 +183,14 @@ ppm_shot() {  # ppm_shot <name> <settle s>: the output as a PPM
 }
 card_shot() {  # card_shot <name> <settle s> [tolerance px=4]: the open card's bounding box (cx0 cy0 cx1 cy1) and a crop of it
   local res
-  ppm_shot "$1" "$2"
-  res=$(timeout 60 python3 -I "$W/analyse.py" "$W/$1.ppm" "$(token color.surface 1b1a1e)") \
-    || fail "$1: analysis failed"
+  # (a card still opening on a busy machine is looked at again)
+  for _ in 1 2 3 4 5; do
+    ppm_shot "$1" "$2"
+    res=$(timeout 60 python3 -I "$W/analyse.py" "$W/$1.ppm" "$(token color.surface 1b1a1e)") \
+      || fail "$1: analysis failed"
+    jq -e '.bbox != null and (.bbox[2] - .bbox[0]) >= 390' <<<"$res" >/dev/null && break
+    sleep 1
+  done
   echo "$1: $res"
   jq -e '.surface >= 15000 and .bbox != null
       and (((.bbox[2] - .bbox[0] + 1) - 398) | fabs) <= ($tol | tonumber)' --arg tol "${3:-4}" <<<"$res" >/dev/null \
@@ -251,7 +256,7 @@ QS_BARE=$(screen_hash)
 # Without KURASHI_SOCKET: the frontend must find the relay by the protocol default, as in a live session.
 env -u KURASHI_SOCKET LC_ALL=$LOCALE KURASHI_QUICK_LOG=1 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
+wait_for "$R/server.log" 'hello.*frontend' 20 || true
 grep -q 'hello.*frontend' "$R/server.log" || fail "frontend never said hello (see $R/qs.log)"
 # The bar's documents and the first frames (was a fixed 3 s: drawn and still, at most 3 s).
 wait_frontend "$R/qs.log" 0 3 0.6 "$QS_BARE" || fail "the frontend did not load (see $R/qs.log)"

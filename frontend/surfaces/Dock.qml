@@ -1103,6 +1103,7 @@ Scope {
                             body: Qt.rect(Math.round(body.x), Math.round(body.y), Math.round(body.width), Math.round(body.height))
                             hingeY: -1e6
                             k: dkHost.sheetFillets
+                            kEdge: dkHost.sheetShadow
                         }
                         Item {
                             id: bodySrc

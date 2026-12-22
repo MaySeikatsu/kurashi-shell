@@ -99,6 +99,7 @@ Item {
         for (var i = 0; i < o.length; i++) sent[o[i].set] = o[i].value
         expect = before + (undoFirst ? 2 : 1)
         Store.apply(o, function (errs) {
+            if (!ps) return     // (the menu went before the answer came)
             if (errs) return ps.refused(errs, undoFirst)
             ps.txMade = true
             ps.awaitRev()

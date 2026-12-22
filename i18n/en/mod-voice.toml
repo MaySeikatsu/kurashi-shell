@@ -167,6 +167,9 @@
 "mod-voice.did.timers_stopped" = "All timers stopped"
 "mod-voice.did.focus" = "Focus started"
 "mod-voice.did.focus_for" = "Focus · {time}"
+"mod-voice.time.h" = "{n} h"
+"mod-voice.time.min" = "{n} min"
+"mod-voice.time.s" = "{n} s"
 "mod-voice.did.pomodoro" = "Pomodoro started"
 "mod-voice.did.dnd_on" = "Do not disturb is on"
 "mod-voice.did.dnd_off" = "Do not disturb is off"
@@ -330,3 +333,9 @@
 "mod-voice.ui.setup.mic.unknown" = "The default input of the sound server."
 "mod-voice.ui.setup.privacy" = "The microphone is open only while you talk or record, and a red dot shows it on every screen. With the recognizer on this computer, nothing you say leaves it."
 "mod-voice.ui.setup.settings" = "All settings"
+
+# The cards of its Settings page (K189).
+"mods.voice.section.hearing" = "Recognition"
+"mods.voice.section.text" = "Text"
+"mods.voice.section.answers" = "Commands and answers"
+"mods.voice.section.recordings" = "Recordings"

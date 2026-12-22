@@ -151,3 +151,9 @@
 "action.terminal.dismiss" = "ターミナルのお知らせを閉じる"
 "action.terminal.hold" = "シェルの枠がキーボードを持つ"
 "terminal.hide" = "しまう（{key}）"
+
+# 設定ページのカード（K189）。
+"mods.terminal.section.shell" = "シェル"
+"mods.terminal.section.place" = "出る場所"
+"mods.terminal.section.look" = "文字と見た目"
+"mods.terminal.section.bar" = "バー"

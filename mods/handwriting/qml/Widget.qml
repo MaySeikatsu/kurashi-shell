@@ -1,22 +1,12 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 
-// The handwriting mod's bar widget (K102): a pen; a click opens the panel (ModWidget). Nothing runs behind it: it watches no
-// document and draws once.
-Item {
-    required property var store
-    required property var theme
-    required property var i18n
+// The handwriting mod's bar widget (K102): a pen; a click opens the panel, a second one puts it away. Nothing runs behind
+// it: it watches no document of its own and draws once.
+ModWidget {
     id: w
-    property bool vertical: false
-    implicitWidth: Theme.barH
-    implicitHeight: Theme.barH
+    onActivated: Store.act("mod.panel.open", { id: "handwriting", panel: "handwriting" })
     Accessible.name: I18n.tr("mods.handwriting.widget")
-    Icon {
-        anchors.centerIn: parent
-        name: "draw"
-        color: Theme.fg
-        // (the bar's icon size, as every module's: W66)
-    }
+    Icon { anchors.centerIn: parent; name: "draw"; glyph: "✎" }
 }

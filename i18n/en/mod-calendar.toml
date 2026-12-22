@@ -54,6 +54,8 @@
 "mod-calendar.tomorrow_at" = "Tomorrow {time}"
 "mod-calendar.tomorrow" = "Tomorrow"
 "mod-calendar.min_short" = "{n} min"
+# (a side bar, 36 px wide)
+"mod-calendar.min_tiny" = "{n}m"
 "mod-calendar.more" = "+ {n} more"
 "mod-calendar.untitled" = "(No title)"
 "mod-calendar.copy_from" = "copy from {age} ago"

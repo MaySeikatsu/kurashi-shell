@@ -72,13 +72,15 @@ impl Shared {
             .values()
             .map(|m| json!({"name": m.name, "fields": m.fields, "cloze": m.cloze}))
             .collect();
-        // A new note goes where the last one went, else into the deck under review, else the first deck of the user's.
+        // A new note goes where the last one went, else into the deck under review, else the user's largest.
         let add_deck = if cfg.add_deck.is_empty() && !cfg.deck.is_empty() {
             cfg.deck.clone()
         } else if cfg.add_deck.is_empty() {
             st.decks
                 .iter()
-                .find(|d| d.depth() == 0 && d.name != "Default")
+                .filter(|d| d.depth() == 0 && d.name != "Default")
+                .rev()
+                .max_by_key(|d| d.cards)
                 .or(st.decks.first())
                 .map(|d| d.name.clone())
                 .unwrap_or_default()

@@ -2,9 +2,9 @@ import QtQuick
 import "../core"
 
 // Tabs (qs.kit, I631): a view's row of tabs. `model` is the tabs' ids, `current` the open one, `label(id)` its words,
-// `count(id)` a count beside them (-1: none). `form`: `pill` (a row of Pills) or `line` (words on the row's rule, the open
-// one underlined in the ink). Tab reaches the row, Left and Right move along it and open the next, Return, Enter or Space
-// opens one, a click too: each is `picked(id)` — the owner sets `current` (from its document or its own state). A screen
+// `count(id)` a count beside them (-1: none). `form`: `line` for a panel's views (words on the row's rule, the open one
+// underlined in the ink) or `pill` (a row of Pills) for a choice inside a view. Tab reaches the row, Left and Right move
+// along it and open the next, Return, Enter or Space opens one, a click too: each is `picked(id)` — the owner sets `current` (from its document or its own state). A screen
 // reader hears page tabs, the open one selected. `focusAt(i)` puts the keys on tab `i`.
 Item {
     id: t
@@ -21,6 +21,9 @@ Item {
     // The first tab (a view's `focusTarget`), once it is made.
     readonly property Item first: rep.count > 0 ? rep.itemAt(0) : null
 
+    // The open tab: the keys of a view with no better place for them (W118).
+    readonly property Item open: rep.count > 0 ? rep.itemAt(Math.max(0, model.indexOf(current))) : null
+
     function focusAt(i) {
         var it = rep.itemAt(i)
         if (it) it.forceActiveFocus()
@@ -29,6 +32,24 @@ Item {
         var n = (i + t.model.length) % t.model.length
         t.picked(t.model[n])
         t.focusAt(n)
+    }
+
+    // W119: the open tab's bar slides over from the tab before (off with motion off or reduced: `Theme.springOn`). A change
+    // on the way starts from where the bar is.
+    property string was: current
+    property real fromX: 0
+    property real fromW: 0
+    Glide { id: over; to: 1 }
+    onCurrentChanged: {
+        var o = rep.itemAt(t.model.indexOf(was))
+        was = current
+        if (!o || t.form !== "line" || !Theme.springOn) { over.snap(1); return }
+        var v = over.value
+        var x = o.x + (fromX - o.x) * (1 - v), w = o.width + (fromW - o.width) * (1 - v)
+        fromX = x
+        fromW = w
+        over.snap(0)
+        over.go()
     }
 
     // The row's rule under line tabs.
@@ -54,7 +75,7 @@ Item {
                 sourceComponent: t.form === "line" ? lineTab : pillTab
                 activeFocusOnTab: true
                 Accessible.role: Accessible.PageTab
-                Accessible.name: t.form === "pill" && t.count(modelData) >= 0 ? words + ", " + t.count(modelData) : words
+                Accessible.name: t.count(modelData) >= 0 ? words + ", " + t.count(modelData) : words
                 Accessible.selected: on
                 Keys.onLeftPressed: t.step(index - 1)
                 Keys.onRightPressed: t.step(index + 1)
@@ -70,13 +91,13 @@ Item {
                         activeFocusOnTab: false
                         Accessible.ignored: true
                         onPicked: t.picked(tab.modelData)
-                        FocusRing { anchors.fill: parent; anchors.margins: -2; shown: tab.activeFocus; corner: height / 2 }
+                        FocusRing { anchors.fill: parent; anchors.margins: -2; shown: tab.activeFocus; corner: Math.min(Theme.rFull, height / 2) }
                     }
                 }
                 Component {
                     id: lineTab
                     Item {
-                        implicitWidth: words.implicitWidth
+                        implicitWidth: words.implicitWidth + (num.visible ? num.implicitWidth + Theme.xs : 0)
                         implicitHeight: words.implicitHeight + Theme.gap + 3
                         Text {
                             id: words
@@ -87,12 +108,24 @@ Item {
                             font.weight: tab.on ? Theme.wMedium : Theme.wRegular
                             font.family: Theme.fam(text, Theme.families)
                         }
+                        Label {
+                            id: num
+                            visible: t.count(tab.modelData) >= 0
+                            anchors.left: words.right
+                            anchors.leftMargin: Theme.xs
+                            anchors.baseline: words.baseline
+                            text: String(t.count(tab.modelData))
+                            color: t.count(tab.modelData) > 0 ? Theme.dataColor(2) : Theme.dim
+                            font.pixelSize: Theme.fsCaption
+                            font.features: ({ "tnum": 1 })
+                        }
                         // The open tab: a short bar in the ink on the row's rule.
                         Rectangle {
                             visible: tab.on
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: -1
-                            width: parent.width
+                            x: (t.fromX - tab.x) * (1 - over.value)
+                            width: parent.width + (t.fromW - parent.width) * (1 - over.value)
                             height: 2
                             radius: 1
                             color: Theme.fg

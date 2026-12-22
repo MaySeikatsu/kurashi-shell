@@ -132,7 +132,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 44
                     height: 24
-                    radius: height / 2
+                    radius: Math.min(Theme.rFull, height / 2)
                     color: on ? Theme.accent : Theme.containerHigh
                     border.width: 1
                     border.color: on ? Theme.accent : Theme.outline
@@ -183,7 +183,7 @@ Column {
                 required property var modelData
                 required property int index
                 width: (rl.width - 2 * Theme.gap) / 3
-                implicitHeight: pcol.implicitHeight + 2 * Theme.pad + Theme.xs
+                implicitHeight: pcol.implicitHeight + 2 * Theme.pad + chromeH
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: A.put(rl.tr("mod-automations-ui.rules.add_preset_a11y"), { name: rl.tr(modelData.name) })

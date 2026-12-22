@@ -143,7 +143,7 @@ framed line on; frame_light dark "Lines chrome, On"
 # 3. idle and errors
 wait_settled 3 0.6
 commits() { grep -c 'wl_surface#[0-9]*\.commit(' "$R/qs.log" || true; }
-c0=$(commits); sleep 3
+c0=$(commits); command sleep 3
 idle=$(( $(commits) - c0 ))
 [ "$idle" = 0 ] || fail "idle: the shell committed $idle frames in 3 s under the Glow chrome"
 echo "ok: idle, 0 frames in 3 s under the Glow chrome"

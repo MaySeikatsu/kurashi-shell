@@ -50,11 +50,20 @@ Item {
         width: parent.width - 6
         height: parent.height - 6
         radius: Theme.rSm
-        color: sb.open ? Theme.accent : (ma.pressed || hover.hovered ? Theme.containerHigh : "transparent")
+        color: ma.pressed || hover.hovered ? Theme.containerHigh : "transparent"
         opacity: sb.open && (ma.pressed || hover.hovered) ? 0.85 : 1
+        // The hover eases over the quick motion; the animation runs only while the bar is shown (Ma).
         Behavior on color {
             enabled: sb.visible
             ColorAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
+        }
+        // Open: lit in one frame, before the card's form starts (B104: a fade here redrew the bar beside the card, and its
+        // glyph, which changes at once, stood light on light meanwhile).
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.accent
+            visible: sb.open
         }
     }
     Icon {

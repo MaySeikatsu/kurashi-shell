@@ -15,8 +15,8 @@ pub use contract::{
     ActionDecl, ArgDecl, ArgType, Contract, MenuRow, ReachClass, Use, UseKind, reach_class,
 };
 pub use manifest::{
-    Cost, HostProgram, HostStart, Manifest, Provide, Setting, SettingType, SettingValue, Tier,
-    ValidationError, parse,
+    Cost, HostProgram, HostStart, Manifest, Provide, Requires, Setting, SettingType, SettingValue,
+    Tier, ValidationError, parse,
 };
 pub use registry::{
     Change, Contribution, ModEntry, ModState, ModsError, Policy, Registry, Shadow, mod_dirs,

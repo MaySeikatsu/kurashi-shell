@@ -38,9 +38,13 @@ Item {
     function focusChip() { chip.forceActiveFocus() }
     readonly property bool chipFocused: chip.activeFocus
 
+    // (W119: the list rises out of its chip and goes back into it, as the shell's menus do)
+    Glide { id: rise; to: p.open ? 1 : 0 }
     Loader {
-        active: p.open
-        anchors { left: parent.left; bottom: parent.top; bottomMargin: Theme.gap }
+        active: p.open || rise.value > 0.01
+        enabled: p.open
+        opacity: Math.max(0, Math.min(1, rise.value))
+        anchors { left: parent.left; bottom: parent.top; bottomMargin: Theme.gap - (Theme.springOn ? 8 * (1 - rise.value) : 0) }
         sourceComponent: Block {
             width: Math.max(220, col.implicitWidth + 2 * Theme.gap)
             height: col.implicitHeight + 2 * Theme.gap + Theme.shadowDy

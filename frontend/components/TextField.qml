@@ -83,7 +83,8 @@ Item {
         }
         Text {
             text: f.placeholder
-            visible: input.text === "" && !input.activeFocus
+            // (a field that has the focus when its card opens still says what it is for; W118)
+            visible: input.text === "" && input.preeditText === ""
             color: Theme.dim
             font.pixelSize: Theme.fs
             font.family: Theme.fam(text, Theme.families)

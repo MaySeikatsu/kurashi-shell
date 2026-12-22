@@ -49,6 +49,18 @@ pub struct Section {
     pub text: &'static str,
     /// A Material Symbols name.
     pub icon: &'static str,
+    /// English words the search finds the section's rows by beside their own names (`settings.words.<id>`): synonyms,
+    /// and the place the rows stood at before; "" for none.
+    pub words: &'static str,
+}
+
+impl Section {
+    /// The section with its search words (W117).
+    #[must_use]
+    pub const fn words(mut self, words: &'static str) -> Self {
+        self.words = words;
+        self
+    }
 }
 
 /// Groups, pages and sections, each in the order Settings shows them.

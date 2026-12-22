@@ -31,6 +31,7 @@
 "sessions.state.folder" = "folder"
 "sessions.state.config" = "configured"
 "sessions.state.pinned" = "pinned"
+"sessions.state.project" = "one of your projects"
 
 "sessions.launcher.missing" = "Sessions need noren (programs.kurashi.sessions.enable)"
 "sessions.launcher.missing_dir" = "Folder not found"

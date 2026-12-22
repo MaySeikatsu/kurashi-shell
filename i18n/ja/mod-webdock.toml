@@ -230,3 +230,9 @@
 "webdock.launcher.open" = "Web ドックで開く"
 "webdock.launcher.search" = "Web ドックで検索"
 "action.webdock.launch" = "ピンまたはアドレスを Web ドックで開く"
+
+# 設定ページのカード（K189）。
+"mods.webdock.section.sites" = "サイト"
+"mods.webdock.section.edge" = "画面の端"
+"mods.webdock.section.bar" = "バー"
+"mods.webdock.section.keep" = "ページの保持"

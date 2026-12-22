@@ -202,6 +202,9 @@ Flow {
                 }
                 Label {
                     width: card.width - (card.on ? Theme.fs + 6 : 0)
+                    // (two lines: "Vibrancy (macOS translucent)" is a name, "Vibrancy (macOS trans…" is not)
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     text: I18n.tr(card.modelData.label)
                     font.weight: card.on ? Theme.wBold : Theme.wMedium

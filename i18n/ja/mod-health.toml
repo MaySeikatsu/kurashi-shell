@@ -180,3 +180,8 @@
 "mod-health.garmin.offline" = "Garmin Connect に接続できません（オフライン？）。"
 "mod-health.garmin.server" = "Garmin Connect でエラーが起きました。次の更新でやり直します。"
 "mod-health.garmin.shape" = "Garmin の応答が、まだ読めない形でした。"
+
+# 設定ページのカード（K189）。
+"mods.health.section.source" = "データ元"
+"mods.health.section.shown" = "表示"
+"mods.health.section.nudges" = "声かけ"

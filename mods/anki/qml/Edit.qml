@@ -48,7 +48,7 @@ Column {
         Button { primary: true; icon: "save"; label: e.tr("mod-anki.ui.save"); onClicked: e.save() }
         Button { label: e.tr("mod-anki.ui.cancel"); onClicked: e.done() }
     }
-    Text {
+    Label {
         visible: e.errorKey !== ""
         text: e.tr(e.errorKey)
         color: Theme.error

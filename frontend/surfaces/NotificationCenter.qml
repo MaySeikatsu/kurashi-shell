@@ -51,17 +51,21 @@ PanelWindow {
         }
         return order
     }
-    // The list's rows: every notification, flagged where its app's group starts. A list made anew resets the view, so
-    // the place is kept across a change (a dismissed card does not throw the list back to its top).
-    property var rows: []
+    // The list's rows: every notification, flagged where its app's group starts, by its id (W119): one that arrives or goes
+    // makes room and leaves it, where the whole list used to be made anew in one frame.
+    KeyedRows { id: rows }
     onGroupsChanged: {
-        var out = []
+        var keys = [], map = ({})
         for (var g = 0; g < groups.length; g++)
-            for (var i = 0; i < groups[g].items.length; i++)
-                out.push({ app: groups[g].app, first: i === 0, item: groups[g].items[i] })
-        var y = list.contentY
-        rows = out
-        if (y > 0) Qt.callLater(function () { list.contentY = Math.max(0, Math.min(y, list.contentHeight - list.height)) })
+            for (var i = 0; i < groups[g].items.length; i++) {
+                var it = groups[g].items[i], k = "n" + it.id
+                keys.push(k)
+                map[k] = { app: groups[g].app, first: i === 0, item: it }
+            }
+        // (at its top it stays there, so a new one is seen; scrolled, it keeps its place)
+        var top = list.atYBeginning
+        rows.put(keys, map)
+        if (top) Qt.callLater(list.positionViewAtBeginning)
     }
 
     // Clears this output's bar, as Toasts does (the slide); the morph hangs from it.
@@ -156,7 +160,8 @@ PanelWindow {
             border.width: !chrome ? 0 : Theme.surfaceLineW
             border.color: Theme.surfaceLineColor
             SoftShadow { anchors.fill: parent; radius: card.radius; amount: card.chrome ? 1 : 0 }
-            Elevation { anchors.fill: parent; radius: card.radius; level: 3 }
+            // (W119: only where the card draws itself — under the see-through card of the morph it lay on the paper as grey)
+            Elevation { visible: card.chrome; anchors.fill: parent; radius: card.radius; level: 3 }
             // K59: the card is a material area; the relief lies under the content (over it with texture.text).
             Loader {
                 z: Theme.texText ? 2 : 0
@@ -287,11 +292,21 @@ PanelWindow {
                 cacheBuffer: 240
                 // Cards keep their focus across list updates; Tab walks the cards' own controls (as the sidebar's list).
                 keyNavigationEnabled: false
-                model: win.rows
+                model: rows
+                ListMotion { id: rowMotion; view: list; on: win.shown }
+                add: rowMotion.add
+                remove: rowMotion.remove
+                move: rowMotion.move
+                displaced: rowMotion.move
                 delegate: Column {
                     id: row
-                    required property var modelData
+                    required property string k
                     required property int index
+                    // (latched: a card that leaves keeps its face while it fades)
+                    property var modelData: ({ app: "", first: false, item: ({}) })
+                    readonly property var fresh: rows.byKey[k]
+                    onFreshChanged: if (fresh !== undefined) modelData = fresh
+                    Component.onCompleted: if (fresh !== undefined) modelData = fresh
                     width: list.width
                     spacing: Theme.gap
                     // Groups stand a pad apart, a group's cards a gap.

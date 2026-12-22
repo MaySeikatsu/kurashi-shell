@@ -60,11 +60,11 @@ focus() {
   echo "focused $1: alpha $(ms_of st.alpha) ms, beta $(ms_of st.beta) ms"
 }
 focus st.alpha
-sleep 4
+command sleep 4   # (measured: not at the machine's pace)
 focus st.beta
-sleep 3
+command sleep 3
 focus st.alpha
-sleep 2
+command sleep 2
 # (a running stretch reaches the document on the minute; the change of focus credits it at once)
 focus st.beta
 A=$(ms_of st.alpha) B=$(ms_of st.beta)

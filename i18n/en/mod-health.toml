@@ -182,3 +182,8 @@
 "mod-health.garmin.offline" = "Garmin Connect cannot be reached (offline?)."
 "mod-health.garmin.server" = "Garmin Connect had an error; the mod tries again at the next refresh."
 "mod-health.garmin.shape" = "Garmin answered in a form the mod does not read yet."
+
+# The cards of its Settings page (K189).
+"mods.health.section.source" = "Source"
+"mods.health.section.shown" = "What it shows"
+"mods.health.section.nudges" = "Nudges"

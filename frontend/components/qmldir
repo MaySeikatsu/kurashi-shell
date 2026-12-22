@@ -67,5 +67,12 @@ Pill 1.0 Pill.qml
 Note 1.0 Note.qml
 Ring 1.0 Ring.qml
 Fact 1.0 Fact.qml
+Caption 1.0 Caption.qml
+PanelHead 1.0 PanelHead.qml
+GlanceText 1.0 GlanceText.qml
+GlanceRow 1.0 GlanceRow.qml
+GlanceMeter 1.0 GlanceMeter.qml
 PanelColumn 1.0 PanelColumn.qml
 ModWidget 1.0 ModWidget.qml
+Shake 1.0 Shake.qml
+ListMotion 1.0 ListMotion.qml

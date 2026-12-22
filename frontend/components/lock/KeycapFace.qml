@@ -44,7 +44,7 @@ FaceBase {
 
     onFollowUpChanged: { input.text = ""; refocus() }
     onBusyChanged: if (!busy) refocus()
-    onErrorTextChanged: if (errorText !== "" && c.visible && Theme.springOn) shake.restart()
+    onErrorTextChanged: if (errorText !== "" && c.visible) shake.restart()
     function refocus() { input.forceActiveFocus() }
     function submit() {
         if (input.text === "" || c.busy || c.waiting) return
@@ -198,15 +198,7 @@ FaceBase {
                 id: field
                 width: Math.round(380 * c.s)
                 height: Math.round(56 * c.s) + Theme.shadowDy
-                property real shakeX: 0
-                transform: Translate { x: field.shakeX }
-                SequentialAnimation {
-                    id: shake
-                    NumberAnimation { target: field; property: "shakeX"; to: -14 * c.s; duration: 60; easing.type: Easing.OutQuad }
-                    NumberAnimation { target: field; property: "shakeX"; to: 12 * c.s; duration: 90; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: field; property: "shakeX"; to: -6 * c.s; duration: 80; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: field; property: "shakeX"; to: 0; duration: 140; easing.type: Easing.OutBack; easing.overshoot: Theme.overshoot }
-                }
+                transform: Shake { id: shake; amount: 16 * c.s }
                 Block {
                     anchors.fill: parent
                     radius: Theme.rFull

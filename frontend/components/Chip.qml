@@ -10,6 +10,18 @@ Rectangle {
     property color fg: Theme.dim
     property color bg: Theme.ringW > 0 ? Theme.ring : Theme.surface
     property color edge: Theme.outlineW > 0 ? Theme.outlineColor : Theme.outline
+    // An ink the pill's own ground would swallow (a light ink on a keycap's light ring colour) gives way to the ground's
+    // own: WCAG's contrast for a mark, 3:1.
+    function lum(k) {
+        function part(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * part(k.r) + 0.7152 * part(k.g) + 0.0722 * part(k.b)
+    }
+    readonly property bool legible: {
+        var a = lum(c.fg), b = lum(c.bg)
+        return c.bg.a < 1 || (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3
+    }
+    readonly property color ink: legible ? c.fg : Theme.ringW > 0 && Qt.colorEqual(c.bg, Theme.ring) ? Theme.line
+        : Math.abs(lum(Theme.fg) - lum(c.bg)) > Math.abs(lum(Theme.surface) - lum(c.bg)) ? Theme.fg : Theme.surface
     // K61 (docs/ux/texture.md "Controls"): an opaque pill carries the relief over its fill, under its label (over the
     // label while texture.text is on, as Block), in a window that shares its sheet.
     readonly property var qsw: Window.window ? QsWindow.window : null
@@ -34,7 +46,7 @@ Rectangle {
         antialiasing: !Theme.pixelType
         font.hintingPreference: Theme.pixelType ? Font.PreferFullHinting : Font.PreferDefaultHinting
         anchors.centerIn: parent
-        color: Theme.ringW > 0 && c.fg === Theme.dim ? Theme.line : c.fg
+        color: c.ink
         font.pixelSize: Theme.fsCaption
         font.weight: Theme.wMedium
         font.family: Theme.fam(text, Theme.families)

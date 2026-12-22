@@ -55,7 +55,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             width: wipText.implicitWidth + 2 * Theme.gap
             height: wipText.implicitHeight + 4
-            radius: height / 2
+            radius: Math.min(Theme.rFull, height / 2)
             color: "transparent"
             border.width: 1
             border.color: Theme.dim

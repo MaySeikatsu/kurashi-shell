@@ -34,6 +34,10 @@ Item {
         id: card
         visible: dc.wanted
         width: dc.width
+        title: dc.d.place ? dc.d.place.name : I18n.tr("mods.weather.name")
+        aside: dc.dim ? I18n.tr("mod-weather.tier.stale") : ""
+        opens: true
+        onOpened: Store.act("mod.panel.open", { id: "weather", panel: "weather" }, function () {})
 
         Column {
             width: parent.width
@@ -52,14 +56,6 @@ Item {
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    Label {
-                        dim: true
-                        font.pixelSize: Theme.fsCaption
-                        font.weight: Theme.wBold
-                        font.letterSpacing: 1
-                        font.capitalization: Font.AllUppercase
-                        text: dc.d.place ? dc.d.place.name : ""
-                    }
                     Label {
                         font.pixelSize: 34
                         font.weight: Font.Black
@@ -101,17 +97,6 @@ Item {
                 hours: dc.d.hours || []
                 locale: dc.locale
             }
-            Note {
-                visible: dc.dim
-                text: I18n.tr("mod-weather.tier.stale")
-            }
-        }
-
-        // Under nothing clickable: the whole card opens the panel.
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Store.act("mod.panel.open", { id: "weather", panel: "weather" }, function () {})
         }
     }
 }

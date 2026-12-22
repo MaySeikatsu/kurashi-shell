@@ -472,3 +472,6 @@ tests, *UX ✅* only after their brief in `docs/ux/` is met (lead review against
 | S39.3 | Daemon: B41, B66, B67, B88, B130, B81, B162; Settings I643, I638, I644, I645 | ✅ functional | feat/s39 |
 | S39.4 | W113: the red suites (B92, B113, B145, B154, B155, B158, B159, B165) | the merge's gate line; test-controls and test-launcher are outside the merge set or need a quiet machine | feat/s39 |
 | S39.5 | Mobile shell (W115 plan, W116 build) | on `exp/mobile`, not merged (the user: a separate experimental branch) | exp/mobile |
+| S40.1 | W117 + K189: Settings sorted, folded, searchable by place; mods' pages with cards and dependents | ✅ functional · ✅ UX (docs/ux/settings-rework.md §7.9) · 🟡 not heard with a screen reader | feat/s40 |
+| S40.2 | W118: cards, widgets and mod panels from one kit, the sidebar's picker sorted | ✅ functional · ✅ UX for the shots (docs/ux/cards-review.md) · 🟡 peeks and Island faces not reviewed as a set | feat/s40 |
+| S40.3 | W119: openings, reversals, lists and paper forms refined; `tools/bench/motion_film.py` | ✅ functional · 🟡 UX (one to three slow frames in an opening, B173) | feat/s40 |

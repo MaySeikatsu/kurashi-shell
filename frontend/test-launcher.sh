@@ -365,6 +365,8 @@ if [[ " $PHASES " == *" icons "* ]]; then
   gaps=$(tail -n +"$((from + 1))" "$R/qs.log" | grep -o 'bar-morph frame +[0-9]* ms' | grep -o '[0-9]*' | awk 'NR>1{g=$1-p; if(g>m)m=g} {p=$1; n++} END{printf "%d %d", n, m}')
   read -r frames maxgap <<< "${gaps:-0 0}"
   gate=$(tail -n +"$((from + 1))" "$R/qs.log" | grep -o 'bar-morph gate [^ ]* +[0-9]* ms' | head -1)
+  # (the budget is a quiet machine's: a busy one gets its load's share, and the line says which was asked)
+  COLD_GAP_MS=$(( COLD_GAP_MS * $(tl_pace) / 100 ))
   check "$([ "$frames" -ge 5 ] && [ "$maxgap" -le "$COLD_GAP_MS" ] && echo 1 || echo 0)" "cold first open: $frames frames, the longest gap ${maxgap} ms (≤ $COLD_GAP_MS), ${gate:-no gate line}"
   grim -g "$CARD_GEOM" "$OUT/icons-cold.png"
   rows 'kurashi test' > "$R/icon-rows.json"

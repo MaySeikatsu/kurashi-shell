@@ -1,5 +1,6 @@
 import QtQuick
 import "../../core"
+import ".."
 
 // Module `keyboard` (K47): the keyboard layout's short name (svc.keyboard), present only while the compositor names more
 // than one layout; a click switches to the next (`keyboard.next`). In a column the chip is the column's width less a margin
@@ -25,16 +26,9 @@ ModuleBase {
         radius: Theme.rSm
         color: kbHover.hovered ? Theme.containerHigh : "transparent"
     }
-    Text {
+    GlanceText {
         id: kbText
-        renderType: Theme.pixelType ? Text.NativeRendering : Text.QtRendering
-        antialiasing: !Theme.pixelType
-        font.hintingPreference: Theme.pixelType ? Font.PreferFullHinting : Font.PreferDefaultHinting
         anchors.centerIn: parent
-        color: Theme.fg
-        font.pixelSize: Theme.fsCaption
-        font.weight: Theme.wBold
-        font.family: Theme.fam(text, Theme.families)
         text: m.cur ? String(m.cur.short).toUpperCase().substring(0, m.vertical ? 3 : 8) : ""
     }
     HoverHandler { id: kbHover }

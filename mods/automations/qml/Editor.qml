@@ -68,7 +68,7 @@ Item {
             // ---- The rule as a sentence, and its name.
             Block {
                 width: page.width
-                implicitHeight: head.implicitHeight + 2 * Theme.pad
+                implicitHeight: head.implicitHeight + 2 * Theme.pad + chromeH
                 Column {
                     id: head
                     x: Theme.pad
@@ -203,7 +203,7 @@ Item {
         property bool canAdd: true
         signal add()
         width: host.colW
-        implicitHeight: col.implicitHeight + 2 * Theme.pad + Theme.xs
+        implicitHeight: col.implicitHeight + 2 * Theme.pad + chromeH
         Column {
             id: col
             x: Theme.pad

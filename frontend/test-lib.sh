@@ -7,6 +7,11 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then echo "test-lib: a library the suites sou
 # slower than before, only faster. A fixed sleep stays where a suite measures time itself (an idle window, a dwell, a
 # reveal's duration).
 
+# (the pace: deadlines grow with the machine's load)
+command -v tl_pace > /dev/null || . "${BASH_SOURCE[0]%/*}/../tools/testkit/pace.sh"
+# _tl_max <seconds>: a deadline in milliseconds at the machine's pace.
+_tl_max() { awk -v s="$1" -v p="$(tl_pace)" 'BEGIN { printf "%d", s * p * 10 }'; }
+
 # _tl_ms <seconds>: whole milliseconds (decimals allowed).
 _tl_ms() { awk -v s="$1" 'BEGIN { printf "%d", s * 1000 }'; }
 _tl_now() { echo $(( $(date +%s%N) / 1000000 )); }
@@ -16,7 +21,7 @@ _tl_now() { echo $(( $(date +%s%N) / 1000000 )); }
 now_ms() { _tl_now; }
 sleep_rest() {
   local left; left=$(( $1 + $(_tl_ms "$2") - $(_tl_now) ))
-  [ "$left" -gt 0 ] && sleep "$(awk -v l="$left" 'BEGIN { printf "%.3f", l / 1000 }')"
+  [ "$left" -gt 0 ] && command sleep "$(awk -v l="$left" 'BEGIN { printf "%.3f", l / 1000 }')"
   return 0
 }
 
@@ -27,7 +32,7 @@ log_size() { stat -c %s "$1" 2>/dev/null || echo 0; }
 # 1 after the timeout.
 wait_for() {
   local f=$1 pat=$2 end since=${4:-0}
-  end=$(( $(_tl_now) + $(_tl_ms "${3:-10}") ))
+  end=$(( $(_tl_now) + $(_tl_max "${3:-10}") ))
   while :; do
     # (Not a pipe: grep -q leaves early and a big log's tail would die of SIGPIPE under pipefail.)
     grep -qE -- "$pat" < <(tail -c +"$(( since + 1 ))" "$f" 2>/dev/null) && return 0
@@ -38,7 +43,7 @@ wait_for() {
 
 # wait_until <timeout s> <command …>: 0 once the command succeeds, 1 after the timeout.
 wait_until() {
-  local end; end=$(( $(_tl_now) + $(_tl_ms "$1") )); shift
+  local end; end=$(( $(_tl_now) + $(_tl_max "$1") )); shift
   while :; do
     "$@" >/dev/null 2>&1 && return 0
     [ "$(_tl_now)" -ge "$end" ] && return 1
@@ -64,7 +69,7 @@ _tl_screen() {
 # A change that starts later than `quiet` after the call (a hover dwell, a timer) is not waited for: use wait_for there.
 wait_settled() {
   local max quiet g=${3:-} t0 now last="" h since
-  max=$(_tl_ms "${1:-10}"); quiet=$(_tl_ms "${2:-0.6}")
+  max=$(_tl_max "${1:-10}"); quiet=$(_tl_ms "${2:-0.6}")
   t0=$(_tl_now); since=$t0
   while :; do
     h=$(_tl_screen "$g")
@@ -94,7 +99,7 @@ wait_frontend() {
   wait_for "$log" 'Configuration Loaded' "${TL_LOAD_S:-60}" "$since" || return 1
   _tl_trace loaded "$max" $(( $(_tl_now) - t0 ))
   if [ -n "$bare" ]; then
-    end=$(( $(_tl_now) + $(_tl_ms "$max") ))
+    end=$(( $(_tl_now) + $(_tl_max "$max") ))
     while [ "$(_tl_screen)" = "$bare" ] && [ "$(_tl_now)" -lt "$end" ]; do sleep 0.05; done
   fi
   wait_settled "$max" "$quiet"
@@ -104,7 +109,7 @@ wait_frontend() {
 # commit) was written for `quiet` seconds, or after `max`. Always 0 (a start-up wait before an idle window).
 wait_log_quiet() {
   local f=$1 pat=$2 quiet max t0 off size n since now
-  quiet=$(_tl_ms "$3"); max=$(_tl_ms "${4:-10}")
+  quiet=$(_tl_ms "$3"); max=$(_tl_max "${4:-10}")
   t0=$(_tl_now); since=$t0; off=$(log_size "$f")
   while :; do
     size=$(log_size "$f")

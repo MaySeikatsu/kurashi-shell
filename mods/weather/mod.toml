@@ -1,7 +1,7 @@
 id = "weather"
 name = "Weather"
 description = "mods.weather.description"
-version = "0.2.1"
+version = "0.2.2"
 tier = "native"
 kurashi = ">=0.0.1"
 # Bar widget, panel, rain-soon face (Island), clock aside and clock day marks (K28 slots), saved-place choices,
@@ -43,15 +43,6 @@ choices = ["auto", "metric", "imperial"]
 label = "mods.weather.units"
 
 [[setting]]
-key = "refresh"
-type = "int"
-default = 30
-range = [10, 180]
-unit = "min"
-label = "mods.weather.refresh"
-help = "mods.weather.refresh.help"
-
-[[setting]]
 key = "rain_alerts"
 type = "bool"
 default = false
@@ -74,9 +65,20 @@ label = "mods.weather.daymarks"
 help = "mods.weather.daymarks.help"
 
 [[setting]]
+key = "refresh"
+type = "int"
+default = 30
+range = [10, 180]
+unit = "min"
+advanced = true
+label = "mods.weather.refresh"
+help = "mods.weather.refresh.help"
+
+[[setting]]
 key = "bar_template"
 type = "string"
 default = "{glyph} {temp}"
+advanced = true
 label = "mods.weather.bar_template"
 help = "mods.weather.bar_template.help"
 

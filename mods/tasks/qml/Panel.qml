@@ -69,53 +69,10 @@ Item {
         p.act("tasks.add", { text: text }, function (done, err) { if (!err) addField.text = "" })
     }
 
-    component Caption: Text {
-        color: Theme.dim
-        font.pixelSize: Theme.fsCaption
-        font.weight: Theme.wBold
-        font.letterSpacing: 1
-        font.capitalization: Font.AllUppercase
-        font.family: Theme.fam(text, Theme.families)
-    }
     component Line: Text {
         color: Theme.dim
         font.pixelSize: Theme.fsCaption
         font.family: Theme.fam(text, Theme.families)
-    }
-    // A tab of the header: a flat label with the accent underline while chosen.
-    component Tab: Item {
-        id: tb
-        property string key: ""
-        property string label: ""
-        readonly property bool chosen: p.tab === key
-        implicitWidth: tl.implicitWidth + 2 * Theme.gap
-        implicitHeight: Theme.controlH
-        activeFocusOnTab: true
-        Keys.onSpacePressed: p.tab = tb.key
-        Keys.onReturnPressed: p.tab = tb.key
-        Accessible.role: Accessible.PageTab
-        Accessible.name: tb.label
-        Accessible.selected: tb.chosen
-        Text {
-            id: tl
-            anchors.centerIn: parent
-            color: tb.chosen ? Theme.fg : Theme.dim
-            font.pixelSize: Theme.fsLabel
-            font.weight: tb.chosen ? Theme.wBold : Theme.wMedium
-            font.family: Theme.fam(text, Theme.families)
-            text: tb.label
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: tl.implicitWidth
-            height: 3
-            radius: 1.5
-            color: Theme.accent
-            visible: tb.chosen
-        }
-        MouseArea { anchors.fill: parent; onClicked: p.tab = tb.key }
-        FocusRing { anchors.fill: parent; shown: tb.activeFocus; corner: Theme.rSm }
     }
     // A one-line text field on the surface colour (the add field, the in-place edit).
     component Field: Rectangle {
@@ -167,24 +124,14 @@ Item {
         spacing: Theme.gap
 
         // ---- header: the title and the tabs ----
-        Row {
-            width: parent.width
-            spacing: Theme.xs
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - tabs.width - parent.spacing
-                elide: Text.ElideRight
-                color: Theme.fg
-                font.pixelSize: Theme.fsTitle
-                font.weight: Theme.wBold
-                font.family: Theme.fam(text, Theme.families)
-                text: I18n.tr("mod-tasks.panel.title")
-            }
-            Row {
-                id: tabs
-                anchors.verticalCenter: parent.verticalCenter
-                Tab { key: "tasks"; label: I18n.tr("mod-tasks.tab.tasks") }
-                Tab { key: "notes"; label: I18n.tr("mod-tasks.tab.notes") }
+        PanelHead {
+            title: I18n.tr("mod-tasks.panel.title")
+            Tabs {
+                form: "line"
+                model: ["tasks", "notes"]
+                current: p.tab
+                label: id => I18n.tr("mod-tasks.tab." + id)
+                onPicked: id => p.tab = id
             }
         }
 

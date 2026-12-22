@@ -2272,3 +2272,14 @@ listed or copied; code that waits without a binding uses `Store.docChanged(doc)`
 shows nothing moving holds a `StillWindow` and binds `updatesEnabled` to it: Qt's render loop otherwise draws every window of the
 process whenever an animation starts in one.
 **Rejected.** Another render loop (B119): the user's decision, and it moves the cost to the main thread.
+
+## K189 — Settings: order by attribute, dependents folded into their setting; a mod's page the same (session 40, W117, row 898)
+**Decision.** A key's place in its card is `#[kurashi(order = n)]` (100 where nothing is said); a section carries the words people know it
+by, which the search reads (`settings.words.<id>`). A row whose `requires` names a setting of its own card is folded away while that does
+not hold, and the setting names what it would bring; a row that waits for another card's setting stays, greyed, with its reason. Help
+is cut at three lines with "More". A mod's `[[setting]]` says the same with `section` and `requires = { key, eq | ne }`: published as
+the row's section and coupling, so Settings and the provenance treat a guest's key as a core one.
+**Why.** docs/ux/settings-rework.md §7: Power stood 2638 px tall, most of it rows that could do nothing; Windows' and KDE's guidelines
+ask for both. AI showed three providers' addresses and keys at once.
+**Rejected.** Hiding every inert row (who looks for *Shadows* must find out that the block style draws none); a page for all Advanced
+options (away from what they tune); an order kept in QML (rule 3).

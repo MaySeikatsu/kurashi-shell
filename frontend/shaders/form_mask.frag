@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float axis;   // 1: the frame's y is the item's x
     float below;  // alpha past the strip
     float reach;  // frame y past which nothing is drawn
+    float turn;   // 1: the layer lies upside down (LayerBox)
 };
 layout(binding = 1) uniform sampler2D source;
 
@@ -35,5 +36,6 @@ void main() {
         a *= clamp(iris.z - length(q - iris.xy) + 0.5, 0.0, 1.0);
     if (q.y < keep)
         a = 1.0;
-    fragColor = texture(source, qt_TexCoord0) * (a * qt_Opacity);
+    vec2 uv = turn > 0.5 ? vec2(qt_TexCoord0.x, 1.0 - qt_TexCoord0.y) : qt_TexCoord0;
+    fragColor = texture(source, uv) * (a * qt_Opacity);
 }

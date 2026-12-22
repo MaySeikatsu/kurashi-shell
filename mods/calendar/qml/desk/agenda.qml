@@ -50,32 +50,11 @@ Item {
         id: card
         width: dc.width
         visible: dc.loaded
+        title: I18n.tr("mod-calendar.title")
+        aside: new Date(C.dayStart(dc.todayKey) * 1000).toLocaleDateString(dc.loc, dc.lang === "ja" ? "M月d日（ddd）" : "ddd d MMM")
         Column {
             width: parent.width
             spacing: Theme.xs + 2
-
-            // ---- title: the caption and today's date ----
-            Item {
-                width: parent.width
-                height: cap.implicitHeight
-                Text {
-                    id: cap
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.weight: Theme.wBold
-                    font.letterSpacing: 1
-                    font.capitalization: Font.AllUppercase
-                    font.family: Theme.fam(text, Theme.families)
-                    text: I18n.tr("mod-calendar.title")
-                }
-                Text {
-                    anchors.right: parent.right
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
-                    text: new Date(C.dayStart(dc.todayKey) * 1000).toLocaleDateString(dc.loc, dc.lang === "ja" ? "M月d日（ddd）" : "ddd d MMM")
-                }
-            }
 
             // ---- no calendar set ----
             Column {
@@ -106,9 +85,9 @@ Item {
                     model: dc.none ? [] : dc.allDay
                     delegate: Rectangle {
                         required property var modelData
-                        width: Math.min(chipText.implicitWidth + 2 * Theme.gap, card.width - 2 * Theme.pad)
+                        width: Math.min(chipText.implicitWidth + 2 * Theme.gap, parent.width)
                         height: chipText.implicitHeight + Theme.xs
-                        radius: height / 2
+                        radius: Math.min(Theme.rFull, height / 2)
                         color: Qt.alpha(modelData.color || Theme.accent, 0.22)
                         border.width: 1
                         border.color: Qt.alpha(modelData.color || Theme.accent, 0.6)
@@ -248,7 +227,7 @@ Item {
                 model: dc.none ? [] : dc.notes
                 delegate: Text {
                     required property var modelData
-                    width: card.width - 2 * Theme.pad
+                    width: parent.width
                     wrapMode: Text.WordWrap
                     textFormat: Text.PlainText
                     color: modelData.error ? Theme.error : Theme.dim

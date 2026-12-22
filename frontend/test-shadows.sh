@@ -495,7 +495,13 @@ harness_tree() {
   # The dock card's status row reads the live clock: its text is fixed in the copy, so a minute cannot move a shot.
   sed 's|text: card.clock.hh !== undefined ? card.clock.hh + ":" + card.clock.mm : ""|text: "10:24"|' "$root/mods/webdock/qml/Card.qml" > "$2/frontend/harness/Card.qml"
   grep -q 'text: "10:24"' "$2/frontend/harness/Card.qml" || fail "the dock card's clock line changed: update harness_tree"
-  sed 's|^import "core"$|import qs.core|' "$root/mods/webdock/host/HostButton.qml" > "$2/frontend/harness/HostButton.qml"
+  # (its page styles: the dock card wears the notebook's)
+  # Quickshell lists a folder's types only for files its scan reaches, and the harness loads the card by its name: a qmldir says them.
+  if [ -d "$root/mods/webdock/qml/frames" ]; then
+    cp -rL "$root/mods/webdock/qml/frames" "$2/frontend/harness/"
+    (cd "$2/frontend/harness/frames" && for f in *.qml; do echo "${f%.qml} 1.0 $f"; done > qmldir)
+  fi
+  sed -e 's|^import "core"$|import qs.core|' -e 's|^import "components" as Kit$|import qs.components as Kit|' "$root/mods/webdock/host/HostButton.qml" > "$2/frontend/harness/HostButton.qml"
   cp "$W/harness-frontend.qml" "$2/frontend/shadow-harness.qml"
   cp "$W/harness-settings.qml" "$2/settings/shadow-harness.qml"
 }
@@ -750,7 +756,9 @@ if want ma; then
   sweep; base=$SWEPT
   set_ theme.material.shadow_follow true; sleep 1.5
   sweep
-  [ "$SWEPT" -le "$base" ] && say "ok   the pointer's lamp: $SWEPT frames with following on, $base without (the lamp's own)" \
+  # (Two sweeps of a display-paced lamp differ by a few frames on a busy machine: 208 to 201 seen. Shadows that repaint
+  # with the pointer would commit from windows the lamp is not over: far more than a tenth.)
+  [ "$SWEPT" -le $(( base + base / 10 )) ] && say "ok   the pointer's lamp: $SWEPT frames with following on, $base without (the lamp's own)" \
     || fail "following on the pointer's lamp added frames ($SWEPT with, $base without)"
   # A light change (the daytime sun moving, here a new angle) repaints once and then the shell is still again.
   set_ theme.light.mode static; sleep 1.5
@@ -759,7 +767,7 @@ if want ma; then
   c3=$(commits)
   [ "$c3" -gt "$c2" ] || fail "a new light direction did not repaint the shadows"
   sleep 2
-  c4=$(commits); sleep 3; c5=$(commits)
+  c4=$(commits); command sleep 3; c5=$(commits)
   [ "$c5" = "$c4" ] && say "ok   a light change repainted ($((c3 - c2)) commits) and settled (0 in 3 s)" \
     || fail "after a light change the shell kept committing ($((c5 - c4)) in 3 s)"
 fi

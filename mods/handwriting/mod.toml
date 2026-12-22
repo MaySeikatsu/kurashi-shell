@@ -1,7 +1,7 @@
 id = "handwriting"
 name = "Handwriting"
 description = "mods.handwriting.description"
-version = "1.0.1"
+version = "1.0.2"
 tier = "native"
 kurashi = ">=0.0.1"
 # Make your own font by drawing it (K94, I415, docs/ux/handwriting.md). The panel asks for letters one at a time, in a box with the letter's
@@ -15,15 +15,6 @@ provides = [
 capabilities = ["fs:scoped", "exec:fc-cache"]
 cost = "low"
 icon = "draw"
-
-# Where the panel opens (K102, docs/ux/handwriting.md): any mod can name `panel_place`, the Stage reads it.
-[[setting]]
-key = "panel_place"
-type = "enum"
-default = "opened"
-choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
-label = "mods.handwriting.panel_place"
-help = "mods.handwriting.panel_place.help"
 
 [[setting]]
 key = "letters"
@@ -71,6 +62,15 @@ label = "mods.handwriting.next_letter"
 help = "mods.handwriting.next_letter.help"
 
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+# Where the panel opens (K102, docs/ux/handwriting.md): any mod can name `panel_place`, the Stage reads it.
+[[setting]]
+key = "panel_place"
+type = "enum"
+default = "opened"
+choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
+label = "mods.handwriting.panel_place"
+help = "mods.handwriting.panel_place.help"
 
 [[action]]
 id = "handwriting.font.create"

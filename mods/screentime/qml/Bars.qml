@@ -92,7 +92,7 @@ Item {
         y: plot.height - plot.height * Math.min(1, chart.avg / chart.peak)
         spacing: 3
         Repeater {
-            model: Math.floor(chart.width / 7)
+            model: Math.max(0, Math.floor(chart.width / 7))
             Rectangle { width: 4; height: 1; color: Theme.dim }
         }
     }
@@ -103,7 +103,7 @@ Item {
         spacing: chart.barGap
         Repeater {
             model: chart.bars
-            Text {
+            Label {
                 required property var modelData
                 required property int index
                 width: (labels.width - chart.barGap * (chart.bars.length - 1)) / Math.max(1, chart.bars.length)

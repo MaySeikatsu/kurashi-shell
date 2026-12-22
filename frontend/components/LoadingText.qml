@@ -17,6 +17,8 @@ Text {
     antialiasing: !Theme.pixelType
     font.hintingPreference: Theme.pixelType ? Font.PreferFullHinting : Font.PreferDefaultHinting
     font.family: Theme.fam(text, Theme.families)
+    font.pixelSize: Theme.fs
+    color: Theme.dim
     text: loading && form === "dots" ? I18n.tr("frontend.loading.line") + ".".repeat(dots) + " ".repeat(3 - dots) : words
     Timer {
         running: lt.moving && lt.form === "dots"

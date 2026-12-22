@@ -18,6 +18,8 @@ Column {
     // The refusal of the last End, as an i18n key ("" when it worked or none was sent).
     property string refusal: ""
     property string pending: ""   // "term" | "kill" while the question is open
+    // Room kept free at the headline's end (the panel's keys); the culprit's box below has the whole width.
+    property real reserve: 0
     spacing: Theme.gap
 
     readonly property var culprit: trouble && trouble.culprit ? trouble.culprit : null
@@ -38,7 +40,7 @@ Column {
     }
 
     Row {
-        width: h.width
+        width: h.width - h.reserve
         spacing: Theme.pad
         Rectangle {
             id: badge
@@ -56,7 +58,7 @@ Column {
             }
         }
         Column {
-            width: h.width - badge.width - Theme.pad
+            width: parent.width - badge.width - Theme.pad
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Label {
@@ -64,7 +66,7 @@ Column {
                 wrapMode: Text.Wrap
                 text: h.title
                 font.pixelSize: Theme.fsTitle
-                font.weight: Theme.wMedium
+                font.weight: Theme.wBold
                 font.features: { "tnum": 1 }
                 Accessible.role: Accessible.Heading
                 Accessible.name: text

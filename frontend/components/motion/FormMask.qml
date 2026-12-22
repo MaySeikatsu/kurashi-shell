@@ -1,7 +1,7 @@
 import QtQuick
 
-// The layer effect of a masked shape form (ShapeForm.masked; shaders/form_mask.frag): set it as `layer.effect` of the
-// item that holds the surface's shape and card, with `layer.enabled` only while the form moves (Ma: no layer at rest).
+// The layer effect of a masked shape form (ShapeForm.masked; shaders/form_mask.frag): set it as `mask` of the LayerBox
+// that holds the surface's shape and card, `layered` only while the form moves (Ma: no layer at rest).
 // The form's numbers are in its frame (y away from the edge the surface comes from): `flipped` for a bottom or right
 // edge, `transposed` for a left or right one. `keep`: the frame px drawn whole (a bar's strip, the island's head);
 // `cut`: expand's foot cuts what lies past it (where no morph draws the reveal) — `pad` px further once the form is
@@ -14,6 +14,9 @@ ShaderEffect {
     property bool transposed: false
     property bool cut: false
     property real pad: 0
+    // The layer lies upside down (LayerBox.turned).
+    property bool turned: false
+    readonly property real turn: turned ? 1 : 0
     property rect frame: Qt.rect(0, 0, width, height)
     readonly property size size: Qt.size(width, height)
     readonly property vector4d iris: form && form.irisR >= 0 ? Qt.vector4d(form.irisX, form.irisY, form.irisR, 0)

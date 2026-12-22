@@ -337,7 +337,7 @@ Item {
                         visible: thumb.status !== Image.Ready
                         color: (cell.modelData.colors && cell.modelData.colors.length > 0) ? cell.modelData.colors[0] : "transparent"
                     }
-                    Text {
+                    Label {
                         anchors.centerIn: parent
                         visible: thumb.status !== Image.Ready
                         color: Theme.dim

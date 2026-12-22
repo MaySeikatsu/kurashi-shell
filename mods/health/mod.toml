@@ -1,7 +1,7 @@
 id = "health"
 name = "Health"
 description = "mods.health.description"
-version = "0.2.0"
+version = "0.3.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Health (K168, docs/ux/health.md): a watch's figures where the user works. The crate (`kurashi-mod-health`) registers
@@ -53,6 +53,7 @@ preview = true
 
 [[setting]]
 key = "source"
+section = "mods.health.section.source"
 type = "enum"
 default = "demo"
 choices = ["demo", "garmin"]
@@ -61,6 +62,7 @@ help = "mods.health.source.help"
 
 [[setting]]
 key = "glance"
+section = "mods.health.section.shown"
 type = "list"
 default = ["hr", "body_battery"]
 choices = ["hr", "body_battery", "stress", "sleep_score", "sleep_duration", "resting_hr", "hrv", "steps", "vo2max", "spo2", "respiration", "training_status", "last_activity"]
@@ -69,6 +71,7 @@ help = "mods.health.glance.help"
 
 [[setting]]
 key = "card"
+section = "mods.health.section.shown"
 type = "list"
 default = ["sleep_score", "body_battery", "stress", "resting_hr", "hrv", "steps"]
 choices = ["hr", "body_battery", "stress", "sleep_score", "sleep_duration", "resting_hr", "hrv", "steps", "vo2max", "spo2", "respiration", "training_status", "last_activity"]
@@ -77,6 +80,7 @@ help = "mods.health.card.help"
 
 [[setting]]
 key = "live_auto"
+section = "mods.health.section.source"
 type = "bool"
 default = false
 label = "mods.health.live_auto"
@@ -84,6 +88,8 @@ help = "mods.health.live_auto.help"
 
 [[setting]]
 key = "live_hours"
+section = "mods.health.section.source"
+requires = { key = "live_auto", eq = true }
 type = "string"
 default = "09:00-17:00"
 label = "mods.health.live_hours"
@@ -91,6 +97,7 @@ help = "mods.health.live_hours.help"
 
 [[setting]]
 key = "breaks"
+section = "mods.health.section.nudges"
 type = "bool"
 default = false
 label = "mods.health.breaks"
@@ -98,6 +105,8 @@ help = "mods.health.breaks.help"
 
 [[setting]]
 key = "break_stress"
+section = "mods.health.section.nudges"
+requires = { key = "breaks", eq = true }
 type = "int"
 default = 60
 range = [40, 90]
@@ -107,6 +116,8 @@ advanced = true
 
 [[setting]]
 key = "break_minutes"
+section = "mods.health.section.nudges"
+requires = { key = "breaks", eq = true }
 type = "int"
 default = 30
 range = [10, 120]
@@ -117,6 +128,8 @@ advanced = true
 
 [[setting]]
 key = "break_hr_margin"
+section = "mods.health.section.nudges"
+requires = { key = "breaks", eq = true }
 type = "int"
 default = 20
 range = [10, 50]
@@ -127,6 +140,8 @@ advanced = true
 
 [[setting]]
 key = "break_cooldown"
+section = "mods.health.section.nudges"
+requires = { key = "breaks", eq = true }
 type = "int"
 default = 90
 range = [30, 240]
@@ -137,6 +152,7 @@ advanced = true
 
 [[setting]]
 key = "brief"
+section = "mods.health.section.nudges"
 type = "bool"
 default = true
 label = "mods.health.brief"
@@ -144,6 +160,7 @@ help = "mods.health.brief.help"
 
 [[setting]]
 key = "walk"
+section = "mods.health.section.nudges"
 type = "bool"
 default = false
 label = "mods.health.walk"
@@ -151,6 +168,8 @@ help = "mods.health.walk.help"
 
 [[setting]]
 key = "walk_steps"
+section = "mods.health.section.nudges"
+requires = { key = "walk", eq = true }
 type = "int"
 default = 4000
 range = [1000, 10000]
@@ -160,6 +179,7 @@ advanced = true
 
 [[setting]]
 key = "winddown"
+section = "mods.health.section.nudges"
 type = "bool"
 default = false
 label = "mods.health.winddown"
@@ -167,6 +187,8 @@ help = "mods.health.winddown.help"
 
 [[setting]]
 key = "bedtime"
+section = "mods.health.section.nudges"
+requires = { key = "winddown", eq = true }
 type = "string"
 default = "23:00"
 label = "mods.health.bedtime"
@@ -174,6 +196,7 @@ help = "mods.health.bedtime.help"
 
 [[setting]]
 key = "daymarks"
+section = "mods.health.section.shown"
 type = "bool"
 # W110 (docs/MODS.md "Day marks"): off by default, like every mod's marks but the calendar's events.
 default = false
@@ -182,6 +205,7 @@ help = "mods.health.daymarks.help"
 
 [[setting]]
 key = "hide_when_sharing"
+section = "mods.health.section.shown"
 type = "bool"
 default = true
 label = "mods.health.hide_when_sharing"
@@ -189,6 +213,7 @@ help = "mods.health.hide_when_sharing.help"
 
 [[setting]]
 key = "max_hr"
+section = "mods.health.section.source"
 type = "int"
 default = 190
 range = [120, 230]
@@ -199,6 +224,7 @@ advanced = true
 
 [[setting]]
 key = "refresh"
+section = "mods.health.section.source"
 type = "int"
 default = 15
 range = [5, 60]
@@ -209,6 +235,7 @@ advanced = true
 
 [[setting]]
 key = "keep_days"
+section = "mods.health.section.source"
 type = "int"
 default = 0
 range = [0, 3650]
@@ -219,6 +246,7 @@ advanced = true
 
 [[setting]]
 key = "backfill_days"
+section = "mods.health.section.source"
 type = "int"
 default = 365
 range = [30, 730]

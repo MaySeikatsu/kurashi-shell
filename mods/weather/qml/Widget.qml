@@ -1,6 +1,6 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 import "Weather.js" as W
 
 // Bar widget of the weather mod (docs/ux/weather.md, Design): the glyph and temperature in the
@@ -9,14 +9,14 @@ import "Weather.js" as W
 // 0 degrees (Shōjiki). With no place, a click opens the place setting (K32); otherwise a click opens
 // the panel, middle click asks for a refresh (the daemon allows one a minute) and scroll moves to the
 // next saved place. Visible = subscribed (Ma): hidden, it holds nothing.
-Item {
-    // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
-    required property var store
-    required property var theme
-    required property var i18n
+ModWidget {
     id: w
-    // A side bar hands this over (the bar's Binding): the widget is then the glyph over the temperature, in the bar's 36 px.
-    property bool vertical: false
+    glance: row
+    takesMiddle: true
+    takesWheel: true
+    onActivated: w.primary()
+    onMiddleClicked: w.refresh()
+    onNotched: Store.act("weather.place.next", {})
 
     property bool live: visible
     Watch { doc: "mod.weather"; active: w.live }
@@ -37,24 +37,20 @@ Item {
         ? W.fill(I18n.tr("mod-weather.very_stale"), { time: W.hm(d.updated_local) })
         : I18n.tr(d.reason || "mod-weather.loading")
 
-    readonly property string label: {
-        if (!loaded) return "…"
-        if (!hasPlace) return I18n.tr("mod-weather.set_place")
-        if (!ok) return d.reason === "mod-weather.loading" ? "…" : "—"
-        if (!hasNow) return "—"
-        return W.fill(d.template || "{glyph} {temp}", {
-            glyph: W.glyph(now.code, now.is_day),
-            temp: W.deg(now.temp),
-            feels: W.deg(now.feels)
-        })
+    // The mark: the condition's icon (W110: the card's own), a storm's or rain's when it matters; without values, the
+    // cloud while the forecast loads, a struck cloud when there is none, a pin when no place is set. It is drawn where
+    // the template says {glyph}; the template's other text stands around it (`pre`, `post`).
+    readonly property string tpl: d.template || "{glyph} {temp}"
+    readonly property bool marked: !w.hasNow || w.vertical || w.compact || tpl.indexOf("{glyph}") >= 0
+    readonly property string mark: !loaded || d.reason === "mod-weather.loading" ? "cloud" : !hasPlace ? "location_on"
+        : !hasNow ? "cloud_off" : alertIcon !== "" ? alertIcon : W.icon(now.code, now.is_day)
+    function part(s) {
+        return W.fill(s, { temp: W.deg(now.temp), feels: W.deg(now.feels), glyph: "" }).trim()
     }
-
-    // A side bar: the glyph over the temperature. The template's full text is the accessible name's and the peek's; these
-    // are the short marks of the same states: "+" for no place (the click opens its setting), "…" loading, "—" no value.
-    readonly property string vGlyph: !loaded ? "…" : !hasPlace ? "+"
-        : !ok ? (d.reason === "mod-weather.loading" ? "…" : "—")
-        : !hasNow ? "—" : W.glyph(now.code, now.is_day)
-    readonly property string vTemp: hasNow ? W.deg(now.temp) : ""
+    readonly property string pre: !w.hasNow || w.vertical ? "" : tpl.indexOf("{glyph}") < 0 ? part(tpl) : part(tpl.substring(0, tpl.indexOf("{glyph}")))
+    readonly property string post: w.vertical ? (w.hasNow ? W.deg(now.temp) : "")
+        : !loaded || d.reason === "mod-weather.loading" ? "…" : !hasPlace ? I18n.tr("mod-weather.set_place")
+        : !hasNow ? "" : tpl.indexOf("{glyph}") < 0 ? "" : part(tpl.substring(tpl.indexOf("{glyph}") + 7))
 
     readonly property string ageText: {
         var p = W.ageParts(d.age_s)
@@ -77,38 +73,21 @@ Item {
         Store.act("weather.refresh", {})
     }
 
-    // B48 (docs/ux/bar-fit.md, the widget's fit): compact — a crowded bar — the condition's glyph alone; the temperature
-    // stays the accessible name. Both widths from metrics (a hidden text is not laid out).
-    property bool compact: false
-    readonly property string shownText: w.compact && w.hasNow ? w.vGlyph : w.label
-    TextMetrics { id: fullM; text: w.iconic ? w.pre + w.post : w.label; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families) }
-    TextMetrics { id: glyphM; text: w.hasNow ? w.vGlyph : w.label; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families) }
-    readonly property real fullWidth: Math.ceil(fullM.advanceWidth) + Theme.gap * 2
-        + (w.iconic ? Theme.iconSize + Theme.xs * ((w.pre !== "" ? 1 : 0) + (w.post !== "" ? 1 : 0)) : 0)
-    readonly property real compactWidth: (w.iconic ? Theme.iconSize : Math.ceil(glyphM.advanceWidth)) + Theme.gap * 2
-    implicitWidth: w.vertical ? Theme.barH : label_t.implicitWidth + Theme.gap * 2
-    implicitHeight: w.vertical ? col.implicitHeight : Theme.controlH
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    // B48 (docs/ux/bar-fit.md, the widget's fit): compact — a crowded bar — the mark alone; the temperature stays the
+    // accessible name. Both widths from metrics (a hidden text is not laid out).
+    TextMetrics { id: preM; text: w.pre; font: postT.font }
+    TextMetrics { id: postM; text: w.post; font: postT.font }
+    readonly property real markW: Math.round(Theme.iconSize * Theme.iconScale)
+    readonly property real compactWidth: markW + Theme.gap * 2
+    readonly property real fullWidth: (!w.hasNow || tpl.indexOf("{glyph}") >= 0 ? compactWidth : Theme.gap)
+        + (w.pre !== "" ? Math.ceil(preM.advanceWidth) + Theme.xs : 0) + (w.post !== "" ? Math.ceil(postM.advanceWidth) + Theme.xs : 0)
     Accessible.name: !loaded ? I18n.tr("mod-weather.loading")
         : !hasPlace ? I18n.tr("mod-weather.a11y.widget_none")
         : hasNow
             ? W.fill(I18n.tr("mod-weather.a11y.widget"), { place: placeName, temp: W.deg(now.temp), condition: I18n.tr("mod-weather.condition." + now.code), age: ageText })
             : W.fill(I18n.tr("mod-weather.a11y.widget_state"), { place: placeName, state: stateText })
 
-    Keys.onReturnPressed: w.primary()
-    Keys.onEnterPressed: w.primary()
-    Keys.onSpacePressed: w.primary()
 
-    // W110: the condition is the card's icon (one visual language), drawn where the template says {glyph}; the template's
-    // other text stays text around it. States without values (no place, loading, none) are words, as before.
-    readonly property string tpl: d.template || "{glyph} {temp}"
-    readonly property bool iconic: w.hasNow && tpl.indexOf("{glyph}") >= 0
-    function part(s) {
-        return W.fill(s, { temp: W.deg(now.temp), feels: W.deg(now.feels), glyph: "" })
-    }
-    readonly property string pre: iconic ? part(tpl.substring(0, tpl.indexOf("{glyph}"))).trim() : ""
-    readonly property string post: iconic ? part(tpl.substring(tpl.indexOf("{glyph}") + 7)).trim() : ""
     // W110 (docs/ux/time-and-weather.md "The module recolours"; the user: "… or the bar's module recolours. Same for
     // weather"): when it matters — rain within the hour, a thunderstorm in the next hours — the widget's ground takes the
     // rain colour (or the warning colour) and its icon is the umbrella or the storm; the peek and the accessible name say
@@ -124,85 +103,18 @@ Item {
         radius: Theme.rSm
         color: Qt.alpha(w.alertColor, 0.18)
     }
-    Row {
-        id: label_t
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
-        opacity: w.dim ? Theme.staleOpacity : 1
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !w.iconic || (w.pre !== "" && !w.compact)
-            text: w.iconic ? w.pre : w.shownText
-        }
+    GlanceRow {
+        id: row
+        vertical: w.vertical
+        opacity: w.dim || (w.loaded && w.hasPlace && !w.hasNow) ? Theme.staleOpacity : 1
+        GlanceText { visible: w.pre !== "" && !w.compact; text: w.pre }
         Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: w.iconic
-            name: w.alertIcon !== "" ? w.alertIcon : w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
+            visible: w.marked
+            name: w.mark
+            glyph: w.hasNow ? W.glyph(w.now.code, w.now.is_day) : "☁"
             color: w.alertIcon !== "" ? w.alertColor : Theme.fg
-            glyph: w.hasNow ? W.glyph(w.now.code, w.now.is_day) : ""
-            size: Theme.iconSize
-            filled: true
+            filled: w.hasNow
         }
-        Label {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: w.iconic && w.post !== "" && !w.compact
-            text: w.post
-            font.features: { "tnum": 1 }
-        }
+        GlanceText { id: postT; visible: w.post !== "" && !w.compact; text: w.post }
     }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        opacity: w.dim ? Theme.staleOpacity : 1
-        Icon {
-            visible: w.hasNow
-            width: Theme.barH
-            name: w.alertIcon !== "" ? w.alertIcon : w.hasNow ? W.icon(w.now.code, w.now.is_day) : ""
-            color: w.alertIcon !== "" ? w.alertColor : Theme.fg
-            glyph: w.vGlyph
-            size: Theme.iconSize
-            filled: true
-        }
-        Text {
-            visible: !w.hasNow
-            width: Theme.barH
-            horizontalAlignment: Text.AlignHCenter
-            text: w.vGlyph
-            color: Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-        }
-        Text {
-            visible: w.vTemp !== ""
-            width: Theme.barH
-            horizontalAlignment: Text.AlignHCenter
-            text: w.vTemp
-            color: Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-            font.features: ({"tnum": 1})
-        }
-    }
-
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-
-    MouseArea {
-        id: area
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: function (mouse) {
-            if (mouse.button === Qt.MiddleButton) w.refresh()
-            else w.primary()
-        }
-        onWheel: function (wheel) {
-            // One saved place per wheel notch (120 units), not per pixel of a touchpad swipe.
-            if (Math.abs(wheel.angleDelta.y) >= 120) Store.act("weather.place.next", {})
-            wheel.accepted = true
-        }
-    }
-
 }

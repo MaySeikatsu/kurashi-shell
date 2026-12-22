@@ -13,7 +13,7 @@ use syn::{
 };
 
 const FIELD_ATTRS: &str = "default, range, step, unit, choices, choices_from, label, help, page, section, \
-    per_output, requires, capability, overridden_by, module, appearance, restart, advanced, hidden, since, nested";
+    per_output, requires, capability, overridden_by, module, appearance, restart, advanced, hidden, order, since, nested";
 const CONTAINER_ATTRS: &str = "page, section, input_slots";
 const SLOTS: &[&str] = &[
     "left",
@@ -82,6 +82,7 @@ struct FieldAttrs {
     overridden_by: Vec<OverriddenBy>,
     module: Vec<LitStr>,
     appearance: Vec<LitStr>,
+    order: Option<LitInt>,
     since: Option<LitInt>,
     /// Span of every attribute that only makes sense on a leaf (for the `nested` check).
     leaf_only: Vec<(proc_macro2::Span, &'static str)>,
@@ -201,6 +202,12 @@ fn parse_field_attrs(attrs: &[Attribute]) -> syn::Result<FieldAttrs> {
                     leaf_only(&mut a, n);
                 }
                 "nested" => a.nested = true,
+                "order" => {
+                    leaf_only(&mut a, "order");
+                    let lit: LitInt = meta.value()?.parse()?;
+                    lit.base10_parse::<u32>()?;
+                    set_once(&mut a.order, lit, span, "order")?;
+                }
                 "since" => {
                     leaf_only(&mut a, "since");
                     let lit: LitInt = meta.value()?.parse()?;
@@ -583,6 +590,9 @@ fn expand_struct(input: &DeriveInput, fields: &Fields) -> syn::Result<Ts> {
             body.push(quote! {
                 __m.couplings.push(::kurashi_schema::__private::overridden_by_except(#key, #forces, &[#(#except),*]));
             });
+        }
+        if let Some(order) = &a.order {
+            body.push(quote!(__m.order = #order;));
         }
         if let Some(since) = &a.since {
             body.push(quote!(__m.since = #since;));

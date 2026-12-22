@@ -8,15 +8,9 @@ import "Voice.js" as V
 // red dot and its clock. A click (Return, Enter, Space) starts or ends dictation; Shift+click a command; a click while
 // recording ends the recording. The module menu (right-click) has Dictate · Command · Record · Recordings · Stop speaking.
 // Visible = subscribed (Ma); the recording's clock ticks only while a recording shows.
-Item {
-    // Handed in by ModLoader (K26 loader contract).
-    required property var store
-    required property var theme
-    required property var i18n
+ModWidget {
     id: w
-    // Set by the bar (B48): a crowded bar's short form, and a side bar's column.
-    property bool compact: false
-    property bool vertical: false
+    glance: row
 
     Watch { doc: "mod.voice"; active: w.visible }
     Watch { doc: "mod.voice.recordings"; active: w.visible && w.recording }
@@ -38,21 +32,15 @@ Item {
         else Store.act("voice.listen", { mode: command ? "command" : "dictate" }, function () {})
     }
 
-    TextMetrics { id: clockM; text: "00:00"; font.pixelSize: Theme.fs; font.features: ({"tnum": 1}); font.family: Theme.fam(text, Theme.families) }
+    TextMetrics { id: clockM; text: "00:00"; font: clockT.font }
     readonly property real markW: Math.round(Theme.iconSize * Theme.iconScale)
     readonly property real barsW: bars.implicitWidth
     readonly property real fullWidth: markW + (w.live || w.busy ? Theme.xs + barsW : 0) + (w.recording ? Theme.xs + Math.ceil(clockM.advanceWidth) : 0) + Theme.gap * 2
     readonly property real compactWidth: markW + Theme.gap * 2
-    implicitWidth: w.vertical ? Theme.barH : (w.compact ? compactWidth : fullWidth)
-    implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
+    onActivated: mods => w.primary((mods & Qt.ShiftModifier) !== 0)
     Accessible.name: w.recording ? V.put(tr("mod-voice.ui.glance.recording"), { time: w.clockText })
         : w.live ? tr("mod-voice.ui.mic.on") + ", " + V.phaseWord(tr, w.d)
         : !w.ready ? tr("mod-voice.ui.glance.setup") : tr("mod-voice.ui.glance.idle")
-    Keys.onReturnPressed: w.primary(false)
-    Keys.onEnterPressed: w.primary(false)
-    Keys.onSpacePressed: w.primary(false)
 
     // The live ground: the error colour's wash behind the glance while the microphone is open.
     Rectangle {
@@ -65,12 +53,10 @@ Item {
         color: Qt.alpha(Theme.error, 0.16)
     }
 
-    Row {
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
+    GlanceRow {
+        id: row
+        vertical: w.vertical
         Icon {
-            anchors.verticalCenter: parent.verticalCenter
             name: w.recording ? "fiber_manual_record" : w.live ? "mic" : w.busy ? "graphic_eq" : w.ready ? "mic_none" : "mic_off"
             glyph: "●"
             color: w.live || w.recording ? Theme.error : w.ready ? Theme.fg : Theme.dim
@@ -78,51 +64,19 @@ Item {
         Bars {
             id: bars
             visible: (w.live || w.busy) && !w.compact
-            anchors.verticalCenter: parent.verticalCenter
-            barH: Theme.fs
+            height: barH
+            barH: w.vertical ? Theme.fs - 2 : Theme.fs
+            count: w.vertical ? 3 : 5
             live: w.live
             busy: w.busy && !w.live
             level: w.live ? (w.d.mic.level || 0) : 0
             tint: w.live ? Theme.error : Theme.accent
         }
-        Text {
-            visible: w.recording && !w.compact
-            anchors.verticalCenter: parent.verticalCenter
+        GlanceText {
+            id: clockT
+            visible: w.recording && !w.compact && !w.vertical
             text: w.clockText
             color: Theme.error
-            font.pixelSize: Theme.fs
-            font.features: ({"tnum": 1})
-            font.family: Theme.fam(text, Theme.families)
         }
-    }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
-        Icon {
-            anchors.horizontalCenter: parent.horizontalCenter
-            name: w.recording ? "fiber_manual_record" : w.live ? "mic" : w.ready ? "mic_none" : "mic_off"
-            glyph: "●"
-            color: w.live || w.recording ? Theme.error : w.ready ? Theme.fg : Theme.dim
-        }
-        Bars {
-            visible: w.live || w.busy
-            anchors.horizontalCenter: parent.horizontalCenter
-            barH: Theme.fs - 2
-            count: 3
-            live: w.live
-            busy: w.busy && !w.live
-            level: w.live ? (w.d.mic.level || 0) : 0
-            tint: w.live ? Theme.error : Theme.accent
-        }
-    }
-
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => w.primary((mouse.modifiers & Qt.ShiftModifier) !== 0)
     }
 }

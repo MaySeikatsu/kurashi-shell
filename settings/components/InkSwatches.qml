@@ -27,7 +27,9 @@ Column {
     spacing: Theme.gap
     objectName: "ink-swatches"
 
-    Row {
+    // (a narrow window puts them on two lines)
+    Flow {
+        width: parent.width
         spacing: Theme.pad
         Repeater {
             id: rep
@@ -95,7 +97,8 @@ Column {
         }
     }
     // A Latin and a Japanese sample, each in its own family (one Text takes one family).
-    Row {
+    Flow {
+        width: parent.width
         spacing: Theme.pad
         Repeater {
             model: I18n.tr("settings.ink.sample").split(" · ")

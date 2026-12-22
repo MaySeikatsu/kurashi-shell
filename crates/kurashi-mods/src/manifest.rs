@@ -280,6 +280,21 @@ pub struct Setting {
     /// K166: shown only in Settings' Advanced view (`advanced = true`): a tuning knob, not an everyday choice.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub advanced: bool,
+    /// K189: the card the row stands in on the mod's page (an i18n key or plain text); none = General.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
+    /// K189: the setting of the same mod this one waits for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requires: Option<Box<Requires>>,
+}
+
+/// A setting that has an effect only while another of the mod's settings is, or is not, at a value (K189).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Requires {
+    pub key: String,
+    /// `eq` (true) or `ne`.
+    pub equal: bool,
+    pub value: SettingValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -453,6 +468,34 @@ struct RawSetting {
     /// Shown only in Settings' Advanced view (K166).
     #[serde(default)]
     advanced: bool,
+    /// The card on the mod's Settings page (K189).
+    section: Option<String>,
+    /// `{ key = "<own setting>", eq = <value> }` or `ne` (K189).
+    requires: Option<RawRequires>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRequires {
+    key: String,
+    eq: Option<toml::Value>,
+    ne: Option<toml::Value>,
+}
+
+/// The value a `requires` names, when the setting it waits for can take it (K189).
+fn required_value(s: &Setting, v: &toml::Value) -> Option<SettingValue> {
+    let in_range = |x: f64| s.range.is_none_or(|(lo, hi)| (lo..=hi).contains(&x));
+    match (s.ty, v) {
+        (SettingType::Bool, toml::Value::Boolean(b)) => Some(SettingValue::Bool(*b)),
+        (SettingType::Int, toml::Value::Integer(n)) if in_range(*n as f64) => {
+            Some(SettingValue::Int(*n))
+        }
+        (SettingType::Enum, toml::Value::String(t)) if s.choices.contains(t) => {
+            Some(SettingValue::Str(t.clone()))
+        }
+        (SettingType::String, toml::Value::String(t)) => Some(SettingValue::Str(t.clone())),
+        _ => None,
+    }
 }
 
 /// One `[[setting.field]]` (MODS.md "Records").
@@ -1064,6 +1107,8 @@ pub fn parse(
                 label: s.label.clone(),
                 help: s.help.clone(),
                 advanced: s.advanced,
+                section: s.section.clone(),
+                requires: None,
             });
             if let Some((spec, _)) = records {
                 record_specs.push((s.key.clone(), spec));
@@ -1080,6 +1125,40 @@ pub fn parse(
                     launcher_prefixes.insert(name.clone(), s.key.clone());
                 }
             }
+        }
+    }
+
+    // K189: what a setting waits for, read once every setting is known.
+    for (i, s) in raw.settings.iter().enumerate() {
+        let Some(r) = &s.requires else { continue };
+        let at = |f: &str| format!("setting[{i}].requires.{f}");
+        let Some(on) = settings
+            .iter()
+            .find(|o| o.key == r.key && o.key != s.key)
+            .cloned()
+        else {
+            err("setting_requires_unknown", &at("key"), &r.key);
+            continue;
+        };
+        let (equal, value) = match (&r.eq, &r.ne) {
+            (Some(v), None) => (true, v),
+            (None, Some(v)) => (false, v),
+            _ => {
+                err("setting_requires_value", &at("eq"), "one of eq and ne");
+                continue;
+            }
+        };
+        let Some(value) = required_value(&on, value) else {
+            let field = if equal { "eq" } else { "ne" };
+            err("setting_requires_value", &at(field), &value.to_string());
+            continue;
+        };
+        if let Some(own) = settings.iter_mut().find(|o| o.key == s.key) {
+            own.requires = Some(Box::new(Requires {
+                key: r.key.clone(),
+                equal,
+                value,
+            }));
         }
     }
 
@@ -1365,6 +1444,41 @@ mod tests {
             codes(&text(r#""launcher:run""#, &twice)),
             ["setting_launcher_duplicate"]
         );
+    }
+
+    /// K189: a setting names its card and the setting it waits for; both are checked against the mod's own settings.
+    #[test]
+    fn a_setting_may_stand_in_a_card_and_wait_for_another() {
+        let with = |requires: &str| {
+            text(
+                "",
+                &format!(
+                    "[[setting]]\nkey = \"place\"\ntype = \"enum\"\nchoices = [\"bar\", \"edge\"]\ndefault = \"bar\"\n\
+                     [[setting]]\nkey = \"edge\"\ntype = \"bool\"\ndefault = true\nsection = \"Where\"\n\
+                     requires = {requires}\n"
+                ),
+            )
+        };
+        let good = with(r#"{ key = "place", ne = "bar" }"#);
+        let m = parse("demo", &good, &Version::new(0, 1, 0)).unwrap();
+        assert_eq!(m.settings[1].section.as_deref(), Some("Where"));
+        let r = m.settings[1].requires.as_deref().unwrap();
+        assert_eq!((r.key.as_str(), r.equal), ("place", false));
+        assert_eq!(r.value, SettingValue::Str("bar".into()));
+        for unknown in [
+            r#"{ key = "other", eq = true }"#,
+            r#"{ key = "edge", eq = true }"#,
+        ] {
+            assert_eq!(codes(&with(unknown)), ["setting_requires_unknown"]);
+        }
+        for value in [
+            r#"{ key = "place", eq = "sky" }"#,
+            r#"{ key = "place", eq = 1 }"#,
+            r#"{ key = "place" }"#,
+            r#"{ key = "place", eq = "bar", ne = "edge" }"#,
+        ] {
+            assert_eq!(codes(&with(value)), ["setting_requires_value"]);
+        }
     }
 
     #[test]

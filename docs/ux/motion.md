@@ -99,6 +99,43 @@ come with the shape.
   (machine A at load ~8) its visible growth starts ~100 ms after the first commit even with a cached size; the first
   open of a session holds at the button until the view is made (≥ 120 ms). A lighter QuickPanel is the real fix.
 
+## Of one hand (W119, session 40)
+Every surface was filmed on nested niri frame by frame (`tools/bench/motion_film.py`: open, close, reversal; a contact
+strip and the frames that stood still or jumped). What came out of it holds for a new surface too; each rule has one place:
+- **Start on a frame of the window's own size** (`core/Presented.qml`). A layer window's new size arrives a frame or more
+  after it was asked for; a card that moves before that is cut off with a hard edge, then jumps.
+- **The first growth waits for its view** (`stands` in the Stage): a card opened for the first time grew while its view was
+  still finding its size, and content showed cut off. It starts once the size stood still for 64 ms, after 400 ms at the
+  latest. A swap between a card in the bar and one that stands apart (the appearance menu) comes as a fresh opening.
+- **Known gap:** a card swapped for one further left (quick → session) is gone for one configure round trip, two frames on
+  nested niri: a layer window that grows to the left moves at once and gets its width later. A window as wide as the output
+  from the start would close it, for three buffers of that size.
+- **A picture of a card lies as its window does** (`WindowLayer`, `LayerBox`). The paper's dots and grain are placed by the
+  window's pixel; in a layer on OpenGL they lay mirrored, so every sheet form showed another part of the sheet and jumped
+  as it landed (part of I694). `test-motion.sh` landings: 189 to 640 px off before, 0 to 196 now (slack 300).
+- **A sheet form's own line and shadow come as it lands** (`SheetRest`): they stood round the empty place ahead of the paper.
+- **A look's shape form needs a shape** (`formed` in BarMorph): stamp, iris, outline and expand draw the morph from the bar;
+  a launcher standing free of it had no motion at all with them (sekai). It takes the fallback's fade and settle.
+- **Leave an empty window.** The last frame before a window is given back shows nothing (`spent` in the Stage, BarMorph):
+  the compositor moves or drops the window at once and showed the last picture at the wrong place for a frame.
+- **A reversal keeps its speed.** `Glide` and the timed MorphSprings start the new curve at the velocity they had.
+- **One host moves the whole card,** its shadow and chrome with it: a shadow under a see-through card shows as a grey plate.
+- **A list makes room** (`core/KeyedRows.qml` + `components/ListMotion.qml`): rows by key, so one that stays slides, one that
+  comes fades in, one that goes fades out. Launcher, notification centre, the sidebar's notifications.
+- **One shake** (`components/Shake.qml`) for a refused password: seven copies before, each with its own time.
+- **Cover, then show.** The lock covers the screen at once and its face fades in over the look's own ground
+  (`FaceHost.groundColor`); the keyboard is its own from the first frame. The greeter's wallpaper and list the same.
+- **A key that opens a card is lit in one frame** (B104): fading it kept the bar drawing beside the card, and two windows
+  drawing at once each got every second frame on nested niri. Hover still fades.
+- **Reduced motion:** a shake, a slide or a list's travel asks `Theme.springOn`; what tells something (a surface that comes)
+  stays a short fade of the whole of it, where it stands (160 ms in, 90 ms out; `fadesWhole` in the Stage and BarMorph,
+  `fades` in the sidebar), begun once its view is made and its window has its size. The paper used to stand there at once,
+  cut off at the window's old size, and the sidebar cut. The bar keeps its pill meanwhile. Motion off cuts.
+- **Reading a film.** Nested niri sends frame callbacks 33 ms apart while an animation of its own runs (a workspace switch)
+  or while two layer windows move at once, so "every second frame still" there is the nesting. `motion_film.py times` tells
+  the two apart: its "answer" lines are the shell's own time (0.3 ms for most frames, but 17–45 ms for one to three of an
+  opening: docs/BENCH.md, W119).
+
 ## The expressive profile (K74, session 15)
 User: "in dynamic they should look and feel like they do in caelestia shell" — grow out of the border, fillets that track
 the motion, Caelestia's curves; the springs stay as a setting of their own and adapt where they conflict.

@@ -270,6 +270,33 @@ async fn profiles_carry_mod_values_with_their_source() {
     );
 }
 
+/// K189: a mod's rows stand in the cards its manifest names, and one that waits for another setting is inert until it has
+/// the value, as a core key is.
+#[test]
+fn a_mods_rows_have_cards_and_wait_for_each_other() {
+    let (store, hub, mut reg) = open(None);
+    turn(&store, &mut reg, "terminal", true);
+    let page = page(&hub, "mods.terminal").unwrap();
+    let sections = page["sections"].as_array().unwrap();
+    assert_eq!(sections[1]["label"], "mods.terminal.section.place");
+    assert_eq!(sections[1]["rows"][0]["key"], "mods.terminal.place");
+    let edge = "mods.terminal.edge";
+    let waits = &row(&page, edge)["couplings"][0];
+    assert_eq!(
+        (&waits["kind"], &waits["key"], &waits["value"]),
+        (
+            &json!("requires"),
+            &json!("mods.terminal.place"),
+            &json!("edge")
+        )
+    );
+    let p = store.get(edge, None).unwrap();
+    assert_eq!(p.reason.as_deref(), Some("settings.inert.requires"));
+    assert_eq!(p.inert_by.as_deref(), Some("mods.terminal.place"));
+    set(&store, "mods.terminal.place", json!("edge")).unwrap();
+    assert_eq!(store.get(edge, None).unwrap().reason, None);
+}
+
 /// I54: the wallpaper's `folders` is a free path list. A value saved before (one `:`-joined string)
 /// reads as its parts; the row is a list with the path unit; an entry that is not a path is refused.
 #[test]

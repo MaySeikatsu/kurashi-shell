@@ -25,7 +25,13 @@ Item {
         cache: false
         sourceSize.width: width
         sourceSize.height: height
-        visible: status === Image.Ready
+        // (it comes in over the ground once it is read, W119: it used to stand there in one frame)
+        opacity: status === Image.Ready ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            enabled: Theme.motionKind !== "none"
+            NumberAnimation { duration: Theme.effectsMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.effectsCurve }
+        }
     }
 
     // W53.0b (K80): the lock face the user's cache names (`lock_face`, resolved by kurashid), the plain one without.

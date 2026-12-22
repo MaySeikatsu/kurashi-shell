@@ -210,3 +210,7 @@
 "sysmon.face.no_culprit" = "no single process stands out"
 "sysmon.face.reading" = "Now {value}."
 "sysmon.face.open" = "Open the system monitor"
+
+# The cards of its Settings page (K189).
+"mods.sysmon.section.shown" = "What it shows"
+"mods.sysmon.section.watch" = "Watching for trouble"

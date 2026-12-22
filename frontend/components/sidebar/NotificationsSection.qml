@@ -5,6 +5,7 @@ import ".."
 import "../expanded"
 import "../island"
 import "../decor" as Decor
+import "../dnd.js" as Dnd
 
 // The right sidebar's `notifications` (docs/ux/sidebar.md; ii `sidebarRight/CenterWidgetGroup.qml`): the title with Clear
 // all, do not disturb (the daemon's state; off: a one-hour choice), then every notification, newest first, as the shared
@@ -25,7 +26,6 @@ Item {
     readonly property var items: (n.items || []).slice().sort(function (a, b) { return (b.time ?? 0) - (a.time ?? 0) })
     readonly property bool locked: (Store.docs["runtime.lock"] || ({})).locked === true
     readonly property bool dnd: n.dnd === true
-    readonly property var dndUntil: n.dnd_until
     property string errText: ""
     Refusal { id: refusal }
     function act(action, args) {
@@ -109,10 +109,7 @@ Item {
                         color: Theme.dim
                         font.pixelSize: Theme.fsCaption
                         font.family: Theme.fam(text, Theme.families)
-                        text: !ns.dnd ? I18n.tr("island.notifications.dnd.off")
-                            : (ns.dndUntil !== undefined && ns.dndUntil !== null)
-                                ? I18n.tr("island.notifications.dnd.until").replace("{t}", Qt.formatTime(new Date(ns.dndUntil), "hh:mm"))
-                            : I18n.tr("island.notifications.dnd.on")
+                        text: Dnd.line(ns.n, I18n.tr, function (ms) { return Qt.formatTime(new Date(ms), "hh:mm") })
                     }
                 }
                 KeyButton {
@@ -150,9 +147,24 @@ Item {
         y: list.y
         stepPx: 40
     }
+    // The cards by their id, so one that arrives or goes makes room (W119; core/KeyedRows.qml, components/ListMotion.qml).
+    KeyedRows { id: rows }
+    readonly property var listed: ns.locked ? [] : ns.items
+    function fill() {
+        var keys = [], map = ({}), top = list.atYBeginning
+        listed.forEach(function (n) { keys.push("n" + n.id); map["n" + n.id] = n })
+        rows.put(keys, map)
+        if (top) Qt.callLater(list.positionViewAtBeginning)
+    }
+    onListedChanged: fill()
+    ListMotion { id: rowMotion; view: list; on: ns.visible }
     // The list, scrolled inside the section.
     ListView {
         id: list
+        add: rowMotion.add
+        remove: rowMotion.remove
+        move: rowMotion.move
+        displaced: rowMotion.move
         KineticWheel { view: list }
         FocusFollow { view: list }
         y: head.height + Theme.gap
@@ -161,11 +173,16 @@ Item {
         clip: true
         spacing: Theme.gap
         boundsBehavior: Flickable.StopAtBounds
-        model: ns.locked ? [] : ns.items
+        model: rows
         // Cards keep their focus across list updates; Tab walks the cards' own controls.
         keyNavigationEnabled: false
         delegate: NotificationCard {
-            required property var modelData
+            required property string k
+            // (latched: a card that leaves keeps its face while it fades)
+            property var modelData: ({})
+            readonly property var fresh: rows.byKey[k]
+            onFreshChanged: if (fresh !== undefined) modelData = fresh
+            Component.onCompleted: if (fresh !== undefined) modelData = fresh
             width: list.width
             // Concentric with the column, as the section plates beside it (I269).
             radius: QsWindow.window && QsWindow.window.sectionR !== undefined ? QsWindow.window.sectionR : Theme.rLg

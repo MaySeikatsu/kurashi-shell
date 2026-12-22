@@ -54,7 +54,7 @@ Column {
     Timer { id: pause; interval: 450; onTriggered: if (ad.firstText().trim() !== "") Store.act("anki.check", { deck: ad.deck, model: ad.model, fields: ad.values() }, function () {}) }
     onDeckChanged: pause.restart()
 
-    Text {
+    Label {
         visible: ad.models.length === 0
         width: ad.width
         wrapMode: Text.Wrap
@@ -62,7 +62,7 @@ Column {
         color: Theme.dim
         font.pixelSize: Theme.fs
     }
-    Text { text: ad.tr("mod-anki.ui.add.deck"); color: Theme.dim; font.pixelSize: Theme.fsCaption }
+    Label { text: ad.tr("mod-anki.ui.add.deck"); color: Theme.dim; font.pixelSize: Theme.fsCaption }
     Flow {
         width: ad.width
         spacing: Theme.xs + 2
@@ -76,7 +76,7 @@ Column {
             }
         }
     }
-    Text { text: ad.tr("mod-anki.ui.add.type"); color: Theme.dim; font.pixelSize: Theme.fsCaption }
+    Label { text: ad.tr("mod-anki.ui.add.type"); color: Theme.dim; font.pixelSize: Theme.fsCaption }
     Flow {
         width: ad.width
         spacing: Theme.xs + 2
@@ -142,7 +142,7 @@ Column {
             font.family: Theme.fam(text, Theme.families)
         }
     }
-    Text {
+    Label {
         visible: ad.errorKey !== ""
         width: ad.width
         wrapMode: Text.Wrap

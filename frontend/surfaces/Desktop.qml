@@ -192,7 +192,9 @@ PanelWindow {
             for (var i = 0; i < l.length; i++)
                 if (available.indexOf(l[i]) >= 0 && !seen[l[i]]) { seen[l[i]] = true; out[side].push(l[i]) }
         }
-        for (var j = 0; j < available.length; j++) if (!seen[available[j]]) out[mainSide].push(available[j])
+        // (the shown ones first, so the edit mode's hidden cards stand together at the end; W118)
+        var rest = available.filter(function (id) { return !seen[id] })
+        out[mainSide] = out[mainSide].concat(rest.filter(function (id) { return !hiddenIn(id) }), rest.filter(function (id) { return hiddenIn(id) }))
         return out
     }
     function modelOf(side) { return side === "left" ? leftModel : rightModel }
@@ -333,31 +335,9 @@ PanelWindow {
     readonly property int cardW: 300
     // A card: a Block with the panel's padding; keycap chrome outlines it and drops its hard shadow. `hasContent` false =
     // nothing to show now (the column skips it; edit mode shows a placeholder instead).
-    component Card: Block {
-        default property alias body: inner.data
+    component Card: DeskCard {
         property bool hasContent: true
         width: desk.cardW
-        height: inner.childrenRect.height + 2 * Theme.pad + 2 * inset + Theme.shadowDy
-        radius: Theme.rWidget
-        fill: Theme.surfaceAlpha
-        flatBorder: Theme.surfaceHair
-        // Inside the Block's fill (its default property), which already sits within the outline and ring.
-        Item {
-            id: inner
-            x: Theme.pad
-            y: Theme.pad
-            width: parent.width - 2 * Theme.pad
-            height: childrenRect.height
-        }
-    }
-    component Caption: Text {
-        color: Theme.dim
-        font.pixelSize: Theme.fsCaption
-        font.weight: Theme.wBold
-        font.letterSpacing: 1
-        font.capitalization: Font.AllUppercase
-        font.family: Theme.fam(text, Theme.families)
-        TextFx { title: true }
     }
 
     // ---- clock: four keys, the date, the day's progress ----

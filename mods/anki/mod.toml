@@ -1,7 +1,7 @@
 id = "anki"
 name = "Anki"
 description = "mods.anki.description"
-version = "0.2.0"
+version = "0.3.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Anki (W101, docs/ux/anki.md): the day's cards reviewed from the bar, the sidebar, a card of its own or the Island, into
@@ -46,6 +46,7 @@ quick-tile = "quick settings holds toggles and levels; a review is neither, and 
 
 [[setting]]
 key = "deck"
+section = "mods.anki.section.review"
 type = "string"
 default = ""
 choices_from = "anki.decks"
@@ -54,6 +55,7 @@ help = "mods.anki.deck.help"
 
 [[setting]]
 key = "start"
+section = "mods.anki.section.app"
 type = "enum"
 default = "auto"
 choices = ["auto", "ask", "service"]
@@ -61,15 +63,16 @@ label = "mods.anki.start"
 help = "mods.anki.start.help"
 
 [[setting]]
-key = "window"
-type = "enum"
-default = "hidden"
-choices = ["hidden", "shown"]
-label = "mods.anki.window"
-help = "mods.anki.window.help"
+key = "autoplay"
+section = "mods.anki.section.review"
+type = "bool"
+default = true
+label = "mods.anki.autoplay"
+help = "mods.anki.autoplay.help"
 
 [[setting]]
 key = "close_after"
+section = "mods.anki.section.app"
 type = "int"
 default = 10
 range = [0, 240]
@@ -79,43 +82,58 @@ help = "mods.anki.close_after.help"
 
 [[setting]]
 key = "sync_after"
+section = "mods.anki.section.app"
 type = "bool"
 default = true
 label = "mods.anki.sync_after"
 help = "mods.anki.sync_after.help"
 
 [[setting]]
-key = "autoplay"
-type = "bool"
-default = true
-label = "mods.anki.autoplay"
-help = "mods.anki.autoplay.help"
-
-[[setting]]
 key = "glance_streak"
+section = "mods.anki.section.glance"
 type = "bool"
 default = true
 label = "mods.anki.glance_streak"
 help = "mods.anki.glance_streak.help"
 
+[[setting]]
+key = "island_due"
+section = "mods.anki.section.glance"
+type = "bool"
+default = false
+label = "mods.anki.island_due"
+help = "mods.anki.island_due.help"
+
 # W110 (docs/MODS.md "Day marks"): the reviews in the clock's month — off by default, the month shows events.
 [[setting]]
 key = "daymarks"
+section = "mods.anki.section.glance"
 type = "bool"
 default = false
 label = "mods.anki.daymarks"
 help = "mods.anki.daymarks.help"
 
 [[setting]]
-key = "island_due"
+key = "window"
+section = "mods.anki.section.review"
+type = "enum"
+default = "hidden"
+choices = ["hidden", "shown"]
+label = "mods.anki.window"
+help = "mods.anki.window.help"
+
+[[setting]]
+key = "large"
+section = "mods.anki.section.review"
 type = "bool"
 default = false
-label = "mods.anki.island_due"
-help = "mods.anki.island_due.help"
+label = "mods.anki.large"
+help = "mods.anki.large.help"
 
 # Where the panel opens (K102): under the bar, or a card of its own on the screen.
 [[setting]]
 key = "panel_place"
+section = "mods.anki.section.review"
 type = "enum"
 default = "opened"
 choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
@@ -123,22 +141,18 @@ label = "mods.anki.panel_place"
 help = "mods.anki.panel_place.help"
 
 [[setting]]
-key = "large"
-type = "bool"
-default = false
-label = "mods.anki.large"
-help = "mods.anki.large.help"
-
-[[setting]]
 key = "launcher_prefix"
+section = "mods.anki.section.review"
 type = "string"
 default = ""
 launcher = "anki"
+advanced = true
 label = "mods.anki.launcher_prefix"
 help = "mods.anki.launcher_prefix.help"
 
 [[setting]]
 key = "refresh"
+section = "mods.anki.section.app"
 type = "int"
 default = 5
 range = [1, 60]
@@ -149,6 +163,7 @@ advanced = true
 
 [[setting]]
 key = "url"
+section = "mods.anki.section.app"
 type = "string"
 default = "http://127.0.0.1:8765"
 label = "mods.anki.url"
@@ -157,6 +172,7 @@ advanced = true
 
 [[setting]]
 key = "rollover"
+section = "mods.anki.section.review"
 type = "int"
 default = 4
 range = [0, 23]
@@ -167,6 +183,7 @@ advanced = true
 
 [[setting]]
 key = "learn_ahead"
+section = "mods.anki.section.review"
 type = "int"
 default = 20
 range = [0, 120]
@@ -177,6 +194,7 @@ advanced = true
 
 [[setting]]
 key = "add_deck"
+section = "mods.anki.section.review"
 type = "string"
 default = ""
 choices_from = "anki.decks"
@@ -186,6 +204,7 @@ advanced = true
 
 [[setting]]
 key = "add_model"
+section = "mods.anki.section.review"
 type = "string"
 default = ""
 label = "mods.anki.add_model"
@@ -194,6 +213,7 @@ advanced = true
 
 [[setting]]
 key = "add_tags"
+section = "mods.anki.section.review"
 type = "string"
 default = ""
 label = "mods.anki.add_tags"

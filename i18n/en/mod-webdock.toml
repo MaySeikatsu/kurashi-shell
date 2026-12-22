@@ -230,3 +230,9 @@
 "webdock.launcher.open" = "Open in the web dock"
 "webdock.launcher.search" = "Search in the web dock"
 "action.webdock.launch" = "Open a pin or an address in the web dock"
+
+# The cards of its Settings page (K189).
+"mods.webdock.section.sites" = "Sites"
+"mods.webdock.section.edge" = "At the edge"
+"mods.webdock.section.bar" = "On the bar"
+"mods.webdock.section.keep" = "Keeping pages open"

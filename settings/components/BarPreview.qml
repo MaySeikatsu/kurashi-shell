@@ -60,10 +60,6 @@ Column {
     Accessible.name: I18n.tr("settings.groups.preview")
 
     Label {
-        font.bold: true
-        text: I18n.tr("settings.groups.preview")
-    }
-    Label {
         width: bp.width
         wrapMode: Text.WordWrap
         color: Theme.dim

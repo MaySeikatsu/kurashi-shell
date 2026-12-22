@@ -45,6 +45,11 @@ Item {
     // The card at rest.
     property real cardW: 360
     property real cardH: 200
+    // Sliding in: the height the window is to have room for while the card's own runs to it (0: the card's), and whether
+    // the card keeps its foot in that room instead of its top.
+    property real roomH: 0
+    property bool foot: false
+    readonly property real spare: morph ? 0 : Math.max(0, roomH - cardH)
     // The slide's travel and the window's room round the card in the fallback (the soft shadow).
     property int slide: 12
     property int shade: Theme.softR
@@ -61,14 +66,22 @@ Item {
     // W53.5 (`[decor] surface.join = false`): the look keeps its cards apart from the bar (they slide in as blocks).
     readonly property bool morph: onBar && Theme.surfaceJoin
     // The look moves the sliding card in a form of its own (Entrance: slide, zoom, fade, flip): the slide here steps aside.
-    readonly property bool formed: !morph && form.form !== "grow" && form.form !== "none"
+    // (W119: a shape form — stamp, iris, outline … — draws the morph's shape; this card has none, so it takes the
+    // fallback's fade and settle: it stood there at once)
+    readonly property bool formed: !morph && form.form !== "none" && (form.family === "sheet" || form.transformComp !== "")
+    // (W119: such a form moves the whole card from the card-level host below, its shadow with it — in the content's own box
+    // the shadow was cut off until the card stood; a sheet form keeps its own ways: `runSheet`, else the inner host)
+    readonly property bool hostForms: formed && form.family !== "sheet"
     // On screen: opening, open or folding back.
     property bool shown: false
     property bool gate: false
     // The fallback's progress (0 hidden … 1 in), on today's curve — a Driver since K83 (row 655): scrubbed in tests too.
-    readonly property real p: pDrv.value
-    // The content's fade (late in, first out).
+    readonly property real p: pDrv.value    // The content's fade (late in, first out).
     property real contentP: 0
+    // W119: reduced motion (no springs, short fades): the whole card fades where it stands. Its paper used to stand there at
+    // once with only its content fading on it, and it was cut away as soon as the content had half gone. The bar keeps its
+    // pill meanwhile: the shape's head lies over it with the same face.
+    readonly property bool fadesWhole: morph && !Theme.springOn && Theme.quickMs > 0
     // At rest open: the springs have arrived and the content is in (the owner turns its blur on only then: the shape
     // changes size every frame).
     readonly property bool settled: !morph ? (shown && p >= 1 && !run.busy)
@@ -76,6 +89,9 @@ Item {
     // How far the card's body is from its rest place, in output axes (K61: the owner publishes it as its window's carry
     // while the card slides; the shape's own relief carries `shapeCarry`).
     readonly property point carry: morph ? Qt.point(0, 0) : Qt.point(0, -slide * (1 - p))
+    // I180: and the card's scale, about its pivot at rest (this item's px).
+    readonly property alias carryScale: card.scale
+    readonly property point carryPivot: Qt.point(card.x + card.width / 2, card.y - carry.y + (flip ? card.height : 0))
     signal hidden()
 
     // ---- origin: the island pill on this output (read on open, followed only while shown, Ma), else the bar's centre.
@@ -111,7 +127,7 @@ Item {
     readonly property real cardCx: morphW / 2
     readonly property real closedFoot: pillTop + pillH
     readonly property real cardFoot: cardTop + cardH
-    readonly property bool extended: shown && !gate && (open || contentP > 0.4)
+    readonly property bool extended: shown && !gate && (open || contentP > (fadesWhole ? 0 : 0.4))
     // K83 (W59.3, as the Stage): while a shape or sheet form moves the card the springs stand where it rests (the form
     // draws the shape) and take over once it is in; folding in a form they stand at the pill.
     readonly property bool formHolds: run.formed && (run.busy || !open)
@@ -246,13 +262,14 @@ Item {
         if (open) follow(); else m.hidden()
     }
     // W53.5: a stepped look (`motion.kind = stepped`) moves on its own staircases and times: opening on the open curve,
-    // folding on the close one (K74's enter curve otherwise).
+    // folding on the close one (the profile's curves otherwise, W119).
     readonly property bool stepped: Theme.motionKind === "stepped"
-    readonly property var enterCurve: ({ kind: "cubic", ms: Theme.stdMs, points: Theme.enterCurve })
     // S21 (the user: the launcher "flashes" before its animation): sliding in (no morph), a sheet form (genie, fold …) is
     // the whole reveal — the card's own slide, fade and scale stay out of it, and it runs on the profile's curves at the
     // form's pace, as every other surface's form does.
     readonly property bool entranceSheet: !morph && form.family === "sheet"
+    // The fallback's own reveal: the card fades, slides and settles.
+    readonly property bool fades: !morph && !formed && !entranceSheet
     readonly property var sheetCurves: {
         var c = Theme.motionCurves, mt = Theme.formMeta(form.form), f = mt && mt.pace > 0 ? mt.pace : 1
         return { open: C.stretch(c.open, f), close: C.stretch(c.close, f) }
@@ -264,21 +281,21 @@ Item {
         id: pDrv
         curves: m.stepped ? ({ open: { kind: "cubic", ms: Theme.openMs, points: Theme.openCurve },
                                close: { kind: "cubic", ms: Theme.closeMs, points: Theme.closeCurve } })
-            : m.entranceSheet ? m.sheetCurves : ({ open: m.enterCurve, close: m.enterCurve })
-        keepVelocity: false
+            : m.entranceSheet ? m.sheetCurves : Theme.motionCurves
         onLanded: if (m.p <= 0 && !m.open) { m.shown = false; m.hidden() }
     }
     function runP(t) { if (pDrv.to !== t) pDrv.to = t; else pDrv.go() }
     // The growth starts on the first presented frame (the window is mapped and sized by then), not on the request. The
     // start is read again then: the pill may have been reported after the request.
-    Connections {
-        target: m.gate ? m.Window.window : null
-        function onFrameSwapped() {
-            if (!m.gate) return
+    Presented {
+        waiting: m.gate
+        wantW: m.width
+        wantH: m.height
+        onReady: {
             if (m.morph) springs.place(m.pillCx, m.pillW, m.closedFoot)
             m.gate = false
             if (m.debugLog) console.log("bar-morph gate " + m.outName + " +" + (Date.now() - m.openedAt) + " ms")
-            if (m.morph) m.take()
+            if (m.morph && !m.fadesWhole) m.take()
             // (a sheet form opens the card standing at its rest: `run` starts with the gate's fall)
             else if (m.sheetFor("open")) { m.runSheet = true; pDrv.snap(1) }
             else m.runP(1)
@@ -370,14 +387,14 @@ Item {
     // stand outside it; it returns as the card stands)
     // The card's fill as the form has it now (I694): an owner that draws the sliding card itself takes its colour from here.
     function solid(c) { return cardHost.solid(c) }
-    readonly property bool blurOn: shown && !cardHost.sheetBlurOff
-        && (morph ? shapeW > 2 && bodyH > 2 && (!sf || (sf.below >= 0.999 && sf.irisR < 0)) : p > 0)
+    readonly property bool blurOn: shown && !cardHost.sheetBlurOff && !(fadesWhole && contentP < 0.6)
+        && (morph ? shapeW > 2 && bodyH > 2 && (!sf || (sf.below >= 0.999 && sf.irisR < 0)) : p >= 0.6)
     readonly property real blurX: morph ? shapeCx - shapeW / 2 : shade
     // (I309, as the Stage's `blurTop`: never over the bar's row — niri paints a layer's blur region over the layers under
     // it, and the head stood in the bar as a bare strip of blurred wallpaper)
     readonly property real blurTop: Math.max(bodyTop, barHt)
     readonly property real blurBodyH: Math.max(0, bodyTop + bodyH - blurTop)
-    readonly property real blurY: morph ? (flip ? morphH - blurTop - blurBodyH : blurTop) : shade - (formed ? 0 : slide * (1 - p))
+    readonly property real blurY: morph ? (flip ? morphH - blurTop - blurBodyH : blurTop) : shade + (foot ? spare : 0) - (fades ? slide * (1 - p) : 0)
     readonly property real blurW: morph ? shapeW : cardW
     readonly property real blurH: morph ? blurBodyH : cardH
     readonly property real blurRTop: morph ? (flip ? shape.rBot : shape.rTop) : (flip ? cardRFar : cardRNear)
@@ -386,7 +403,7 @@ Item {
     // The bar's strip and the slack only while the shape is out (K16); idle, the card's size (the owner's window keeps no strip).
     readonly property bool layout: morph && shown
     width: layout ? morphW : cardW + 2 * shade
-    height: layout ? morphH : cardH + 2 * shade
+    height: layout ? morphH : cardH + spare + 2 * shade
 
     // ---- K83 (W59.3): the card-level form host — the whole card as drawn (shape, material, head and face, content) in one
     // item, so a sheet form (W59.4) captures all of it while it moves; progress 1 (identity) unless a sheet form is
@@ -399,23 +416,29 @@ Item {
         edge: m.flip ? "bottom" : "top"
         origin: m.morph ? Qt.rect(m.pillCx - m.pillW / 2, m.flip ? m.morphH - m.closedFoot : m.pillTop, m.pillW, m.pillH)
             : m.formOrigin
-        direction: run.dir
-        progress: run.sheet ? run.p : 1
+        direction: m.morph || run.sheet ? run.dir : m.open ? "open" : "close"
+        progress: run.sheet ? run.p : m.hostForms ? m.p : 1
         // (W59.9a: the sheet captures the body's box of the card at rest — `bodySrc`; SheetRest draws the rest)
         source: run.sheet ? bodySrc : card
         aligned: true
         drawsSolid: true
         visible: !run.sheet || run.p > 0 || run.pending
         run: run
-    Item {
+    LayerBox {
         id: formLayer
         width: m.width
         height: m.height
-        layer.enabled: run.masked && m.morph
-        layer.effect: FormMask {
-            form: run.shape
-            keep: m.barHt - (Theme.outlineW > 0 || m.joined ? 0 : 1)
-            flipped: m.flip
+        // (W119: and the card that fades in the fallback, as one picture)
+        opacity: m.fades ? Math.max(0, Math.min(1, m.p)) : m.fadesWhole ? m.contentP : 1
+        layered: (run.masked && m.morph) || (opacity > 0 && opacity < 1)
+        // (one effect for both, LayerBox)
+        mask: Component {
+            FormMask {
+                form: run.masked && m.morph ? run.shape : null
+                keep: m.barHt - (Theme.outlineW > 0 || m.joined ? 0 : 1)
+                flipped: m.flip
+                turned: formLayer.turned
+            }
         }
     // W59.9a: the whole drawing (the shape, its material and face, the card); SheetRest takes it into one layer while a
     // sheet form warps the card, and the sheet captures the body's box of it (`bodySrc`).
@@ -522,6 +545,7 @@ Item {
                 anchors.fill: parent
                 mask: shapeMask
                 carry: m.shapeCarry
+                carryScale: 1
                 bandEdge: m.joined ? shape.hy0 + shape.hh : shape.edgeY
                 bandWeight: m.joined ? 1 : Theme.panel.a
             }
@@ -530,7 +554,9 @@ Item {
     // The island's face in the shape's head, where the pill was (only while this shape holds the island).
     CompactFace {
         id: headFace
-        active: m.shown && m.morph && m.holds
+        // (W119: from the shape's first frame to its last — the shape's fill covers the bar's pill before it is taken and
+        // for the moment after it is given back; the pill stood empty there)
+        active: m.shown && m.morph && (m.holds || IslandGeom.takenOn === "")
         visible: active
         face: m.pillGeom ? (m.pillGeom.face || "clock") : "clock"
         animate: m.shown
@@ -548,10 +574,10 @@ Item {
         height: m.cardH
         x: m.morph ? Math.round((m.morphW - width) / 2) : m.shade
         y: m.morph ? (m.flip ? m.morphH - m.cardTop - height : m.cardTop)
-            : m.shade - (m.formed || m.entranceSheet ? 0 : m.slide * (1 - m.p))
-        opacity: m.morph ? (m.sf ? m.sf.content : m.contentP) : (m.formed || m.entranceSheet ? 1 : Math.min(1, m.p * 1.6))
-        scale: m.morph ? (m.sf ? 1 : 0.98 + 0.02 * m.contentP)
-            : (m.formed || m.entranceSheet ? 1 : m.slideScale + (1 - m.slideScale) * m.p)
+            : m.shade + (m.foot ? m.spare : 0) - (m.fades ? m.slide * (1 - m.p) : 0)
+        opacity: m.morph && !m.fadesWhole ? (m.sf ? m.sf.content : m.contentP) : 1
+        scale: m.morph ? (m.sf || m.fadesWhole ? 1 : 0.98 + 0.02 * m.contentP)
+            : (m.fades ? m.slideScale + (1 - m.slideScale) * m.p : 1)
         transformOrigin: m.flip ? Item.Bottom : Item.Top
         // K83 (stamp): the card scales with its shape about the bar's edge.
         transform: Scale {
@@ -587,7 +613,9 @@ Item {
                 width: card.width
                 height: card.height
                 surface: m.surface
-                progress: m.morph ? 1 : m.p
+                // (told, not derived from the progress: what the form is decides whether it gets one)
+                direction: m.open ? "open" : "close"
+                progress: m.morph || !m.entranceSheet ? 1 : m.p
                 edge: m.flip ? "bottom" : "top"
                 origin: m.formOrigin.width > 0 ? Qt.rect(m.formOrigin.x - card.x, m.formOrigin.y - card.y,
                     m.formOrigin.width, m.formOrigin.height) : Qt.rect(0, 0, 0, 0)
@@ -611,6 +639,7 @@ Item {
         hingeY: !m.morph ? (m.flip ? m.height : 0) : (m.flip ? m.morphH - m.hingeY : m.hingeY)
         barAbove: !m.flip
         k: cardHost.sheetFillets
+        kEdge: cardHost.sheetShadow
     }
     Item {
         id: bodySrc

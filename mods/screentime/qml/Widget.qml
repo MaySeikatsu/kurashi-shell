@@ -10,6 +10,7 @@ import "ScreenTime.js" as S
 // shows (Ma); the daemon republishes on the minute while use is counted.
 ModWidget {
     id: w
+    glance: row
     Watch { doc: "mod.screentime"; active: w.visible }
     readonly property var d: Store.docs["mod.screentime"] || ({})
     readonly property bool ok: d.available === true
@@ -36,8 +37,6 @@ ModWidget {
 
     readonly property real fullWidth: Theme.gap * 2 + row.implicitWidth
     readonly property real compactWidth: Theme.gap * 2 + time.implicitWidth
-    implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
-    implicitWidth: w.vertical ? Theme.barH : (w.compact ? compactWidth : fullWidth)
     onActivated: w.primary()
     Accessible.name: {
         var parts = [w.tr("mod-screentime.ui.name")]
@@ -49,67 +48,23 @@ ModWidget {
         return parts.join(", ")
     }
 
-    Row {
+    GlanceRow {
         id: row
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs + 1
+        vertical: w.vertical
         Icon {
             visible: !w.compact
-            anchors.verticalCenter: parent.verticalCenter
             name: w.paused ? "pause_circle" : "hourglass_top"
             glyph: "⧗"
-            size: Math.round(Theme.iconSize * 0.9)
             color: w.paused ? Theme.dim : (w.share >= 1 ? Theme.warning : w.ink)
         }
-        Item {
-            anchors.verticalCenter: parent.verticalCenter
-            width: time.implicitWidth
-            height: time.implicitHeight + (w.limitMin > 0 ? 4 : 0)
-            Text {
-                id: time
-                visible: w.ok
-                text: S.short(w.shownMs, w.tr)
-                color: w.ink
-                opacity: w.counting ? 1 : Theme.staleOpacity + 0.25
-                font.pixelSize: Theme.fs
-                font.features: ({ "tnum": 1 })
-            }
-            Rectangle {
-                visible: w.limitMin > 0
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 2
-                radius: 1
-                color: Qt.alpha(Theme.outline, 0.5)
-                Rectangle {
-                    width: parent.width * Math.min(1, w.share)
-                    height: 2
-                    radius: 1
-                    color: w.share >= 1 ? Theme.warning : Theme.accent
-                }
-            }
-        }
-    }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        spacing: 1
-        Icon {
-            anchors.horizontalCenter: parent.horizontalCenter
-            name: w.paused ? "pause_circle" : "hourglass_top"
-            glyph: "⧗"
-            size: Math.round(Theme.iconSize * 0.85)
-            color: w.paused ? Theme.dim : (w.share >= 1 ? Theme.warning : w.ink)
-        }
-        Text {
+        GlanceText {
+            id: time
             visible: w.ok
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: S.fill(w.tr("mod-screentime.ui.dur.h_short"), { h: Math.floor(w.shownMs / 3600000) })
+            text: w.vertical ? S.fill(w.tr("mod-screentime.ui.dur.h_short"), { h: Math.floor(w.shownMs / 3600000) }) : S.short(w.shownMs, w.tr)
             color: w.ink
-            font.pixelSize: Theme.fsCaption
-            font.features: ({ "tnum": 1 })
+            opacity: w.counting ? 1 : Theme.staleOpacity + 0.25
+            // The day against its limit: a hairline under the figure, which stays on the bar's line.
+            GlanceMeter { visible: w.limitMin > 0 && !w.vertical; share: w.share; ink: w.share >= 1 ? Theme.warning : Theme.accent }
         }
     }
 }
