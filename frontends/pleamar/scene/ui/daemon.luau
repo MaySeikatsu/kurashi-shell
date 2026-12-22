@@ -221,6 +221,12 @@ end
 
 -- Now, in milliseconds.
 function D.now() return os.time() * 1000 end
+-- The same to the millisecond: the system's clock counts seconds here, the steady one tells how far into it we are.
+local ahead = 0
+function D.clock()
+    ahead = math.max(ahead, os.time() - os.clock())
+    return (ahead + os.clock()) * 1000
+end
 
 D.changed = {}
 -- (a null is not told from "not there", so the bridge has a word for "taken away")

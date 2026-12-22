@@ -14,10 +14,12 @@ local function fresh()
         dock = nil,           -- the dock tile whose menu is open: { output, key }
         crowd = nil,          -- the modules a bar had no room for: { output, edge, zone }
         armed = "",           -- what waits for its second press
+        own = {},             -- what each mod's card remembers while it is open
+        writing = "",         -- the field that is written in
     }
 end
 local S = fresh()
-S.tabs, S.scope, S.requests = {}, "", {}
+S.tabs, S.scope, S.requests = {}, "", {}   -- a sidebar's section; the output Settings is on; what waits
 H.press = nil                 -- the last press on a module: { output, edge, x, y, w, h, at }
 
 -- Read in a view, it draws the view again when something of it changes.
@@ -55,7 +57,7 @@ function H.failed(key)
     return type(r) == "string" and r or nil
 end
 
-local function refusal(err, fallback)
+function H.refusal(err, fallback)
     local msg = err and err.msg or ""
     if msg ~= "" and D.has_word(msg) then return D.tr(msg) end
     if msg ~= "" and D.has_word("settings.err." .. msg) then return D.tr("settings.err." .. msg) end
@@ -64,7 +66,7 @@ end
 local function settle(key, fallback, after_it)
     return function(ok, got)
         S.requests[key] = nil
-        if not ok then S.requests[key] = refusal(got, fallback) end
+        if not ok then S.requests[key] = H.refusal(got, fallback) end
         H.set({})
         if after_it then after_it(ok, got) end
     end

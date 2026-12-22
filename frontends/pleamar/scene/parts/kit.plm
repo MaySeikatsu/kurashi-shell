@@ -82,8 +82,8 @@ part Kit {
               color: rgb(floor(c.bf / 65536) / 255, floor(mod(c.bf / 256, 256)) / 255, mod(c.bf, 256) / 255); show: c.bw > 0 and c.bf >= 0; opacity: if(c.off, 0.5, 1) }
         ellipse { at: c.bx + c.br + (c.bw - 2 * c.br) * clamp(val, -0.05, 1.05), mid; radius: c.br * if(c.sw, 0.72, 1)
                   color: rgb(floor(c.bk / 65536) / 255, floor(mod(c.bk / 256, 256)) / 255, mod(c.bk, 256) / 255); show: c.br > 0 }
-        arc { at: wide / 2, mid; radius: c.rr; span: 360deg; width: c.rw; color: c_track; show: c.rr > 0 }
-        arc { at: wide / 2, mid; radius: c.rr; span: clamp(val, 0.001, 1) * 360deg; rotate: clamp(val, 0.001, 1) * 180deg; width: c.rw
+        arc { at: if(c.rx > 0, c.rx, wide / 2), mid; radius: c.rr; span: 360deg; width: c.rw; color: c_track; show: c.rr > 0 }
+        arc { at: if(c.rx > 0, c.rx, wide / 2), mid; radius: c.rr; span: clamp(val, 0.001, 1) * 360deg; rotate: clamp(val, 0.001, 1) * 180deg; width: c.rw
               color: rgb(floor(c.bf / 65536) / 255, floor(mod(c.bf / 256, 256)) / 255, mod(c.bf, 256) / 255); show: c.rr > 0 }
 
         image c.pic { at: c.ix, c.iy - c.is / 2; size: c.is, c.is; fit: contain; show: c.picture; opacity: if(c.off, 0.5, 1) }
@@ -111,9 +111,13 @@ part Kit {
 
     //  One row of a sheet: its cells beside each other, or a paragraph.
     component Line(r: record, sheet: number, wide: number) {
-        size: wide, if(r.para, if(r.tall > 0, r.tall, para.height + r.top), r.h + r.top)
+        size: wide, if(r.para, if(r.tall > 0, r.tall, if(r.md, marked.height, para.height) + r.top), r.h + r.top)
         measure para
-        text r.p { at: r.x, r.top; size: r.ps; lines: r.pl; width: wide - r.x; family: r.fam; color: rgb(floor(r.pink / 65536) / 255, floor(mod(r.pink / 256, 256)) / 255, mod(r.pink, 256) / 255); measure: para; show: r.para }
+        measure marked
+        text r.p { at: r.x, r.top; size: r.ps; lines: r.pl; width: wide - r.x; family: r.fam; color: rgb(floor(r.pink / 65536) / 255, floor(mod(r.pink / 256, 256)) / 255, mod(r.pink, 256) / 255); measure: para; show: r.para and not r.md }
+        text r.p { at: r.x, r.top; size: r.ps; lines: r.pl; width: wide - r.x; family: r.fam; color: rgb(floor(r.pink / 65536) / 255, floor(mod(r.pink / 256, 256)) / 255, mod(r.pink, 256) / 255); measure: marked; markdown: true; show: r.para and r.md }
+        image r.img { at: r.x, r.top; size: r.iw, r.ih; show: r.iw > 0 }
+        image r.draw { at: r.x, r.top; size: r.iw, r.ih; show: r.iw > 0 }
         row { at: r.x, r.top + r.h / 2; anchor: left center; gap: r.gap; align: center
             for c in r.cells { Cell(c, sheet, r.id) }
         }

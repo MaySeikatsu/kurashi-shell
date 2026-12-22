@@ -49,10 +49,10 @@ local function origin(open, output, k)
         return { edge = edge, x = at - 20, y = r.y, w = 40, h = r.h }
     end
     if press and press.output == output then
-        if not press.edge then return { x = press.x, y = press.y, w = 10, h = 10 } end
+        if not press.edge then return { x = press.x, y = press.y, w = 10, h = 10, free = true } end
         return on_bar(press.edge, (press.edge == "left" or press.edge == "right") and press.y or press.x)
     end
-    if open.panel == "session" or open.panel == "popup" then return { x = w / 2, y = h / 2, w = 0, h = 0 } end
+    if open.panel == "session" or open.panel == "popup" then return { x = w / 2, y = h / 2, w = 0, h = 0, free = true } end
     local bar = open.tray:match("^bar:.*/(%a+)$")
     if bar then
         local r = S.rect(o, bar, k)
@@ -79,11 +79,9 @@ D.view("stage", function()
     if not open then
         if was then
             was = nil
-            last.up = false
-            model.card = { last }
+            K.fold(0)
             if last.edge_name then B.touch(last.edge_name) end
             after(1, H.closed)
-            if K.at_sheet == 0 then K.leave() end
         end
         return
     end
@@ -99,6 +97,8 @@ D.view("stage", function()
         if T.entered then T.entered(open) end
         Q.output = output
     end
+    -- (at the start the bars, and with them the modules' places, are drawn after this)
+    if not new and not from.edge and not from.free then from = origin(open, output, S.index(output)) end
     local k = S.index(output)
     local w, h = S.size(k)
     local gap = D.doc("runtime.layout").gap or 8
@@ -124,10 +124,13 @@ D.view("stage", function()
     else rec.ox, rec.oy, rec.ow, rec.oh = rec.x + width * 0.04, rec.edge == 2 and rec.y - s.h * 0.45 or rec.y, width * 0.92, s.h * 0.9 end
     text.stage_on = output
     last = s:show(rec)
-    model.card = { last }
+    K.put(0, last)
 end)
 
-on("shut", function(p) if (p.sheet or p) == 0 then T.close() end end)
+on("shut", function(p)
+    local n = type(p) == "table" and p.sheet or p
+    if n == 0 then T.close() elseif n == 5 then D.act("ui.close") end
+end)
 function T.escape() if not A.back() then T.close() end end
 
 return T

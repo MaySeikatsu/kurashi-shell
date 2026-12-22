@@ -1,7 +1,11 @@
 -- Cells and sheets: what every view is made of. A cell is a table with the fields of parts/kit.plm's Cell, and what to do
 -- when it is pressed (`go`), dragged (`slide`) or turned (`wheel`); a sheet is rows of them, one under another.
 local L = require("ui/look")
-local K = { sheets = {} }
+local H = require("ui/here")
+local K = {}
+
+-- The sheets by number: the model that holds each, and the field that can be typed into on it.
+K.NAMES = { [0] = "card", "lefts", "rights", "flats", "notes", "finder", "deskl", "deskr", "tip", "dock", "osd", [20] = "pages", [21] = "page" }
 
 local ICONS, FILLED = "Kurashi Icons", "Kurashi Icons Filled"
 
@@ -110,9 +114,34 @@ function K.file(url)
     end
     return (url:sub(1, 1) == "/" or url:sub(1, 5) == "data:") and url or ""
 end
-function K.svg(body, w, h)
-    local s = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>'):format(w, h, w, h, body)
-    return "data:image/svg+xml," .. s:gsub("[%%#<>\"{}|\\^`]", function(c) return ("%%%02X"):format(c:byte()) end)
+-- A drawing of ours as a picture. The same drawing keeps its name; a new one takes the name of the one not asked for
+-- longest, so what is kept in memory stays bounded.
+local POOL, drawn, names, turn = 96, {}, {}, 0
+-- A row's picture is made as big as its place in the scene (state.plm, `draw` and `img`) and pulled to its size there; a
+-- cell's (`cell`) keeps its shape.
+local STRIP = 140
+function K.svg(body, w, h, cell)
+    local s = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %.1f %.1f" preserveAspectRatio="%s">%s</svg>'):format(
+        cell and w or 960, cell and h or h <= STRIP and 120 or 480, w, h, cell and "xMidYMid" or "none", body
+    )
+    turn += 1
+    local at = drawn[s]
+    if not at then
+        local old = nil
+        if #names < POOL then
+            at = { key = "own" .. #names + 1 }
+            names[#names + 1] = at
+        else
+            for _, n in names do if not old or n.seen < old.seen then old = n end end
+            drawn[old.body] = nil
+            at = old
+        end
+        at.body, at.name = s, ("data:%s?%d"):format(at.key, turn)
+        sys.call("image.data", at.key, s)
+        drawn[s] = at
+    end
+    at.seen = turn
+    return at.name
 end
 
 -- What its width leaves for the words, once that is known.
@@ -120,6 +149,7 @@ local function fit(c)
     if c.hug or c.below or c.bw or c.rr then
         if c.hug then
             c.tw = c.most or 9999
+            c.al = 0
             c.w = c.w or 0
         end
         return
@@ -217,13 +247,13 @@ function K.meter(v, o)
 end
 function K.ring(v, side, o)
     o = o or {}
-    o.w, o.h, o.val = side, side, math.clamp(v or 0, 0, 1)
+    o.w, o.h, o.val = o.w or side, o.h or side, math.clamp(v or 0, 0, 1)
     o.rw = o.thick or 5
     o.rr = side / 2 - o.rw / 2 - 1
     o.bf = o.ink or L.accent
     o.t, o.ts, o.wt = o.t or "", o.ts or L.label, L.bold
     o.tink = o.tink or L.fg
-    o.tx, o.ty, o.tw, o.al = 0, side / 2, side, 0.5
+    o.tx, o.ty, o.tw, o.al = 0, o.h / 2, o.w, 0.5
     o.rad = side / 2
     return base(o)
 end
@@ -244,8 +274,22 @@ function K.app(D, name, label, side, o)
     return K.cell(o)
 end
 
+-- A place to write. Only one of a sheet is a field at a time: the others show what is in them, and a press writes there.
+--   key, value, hint, icon, secret · done(text) on Enter · typed(text) at each letter · always: it has the keyboard
+function K.field(o)
+    local on = o.always or H.of().writing == o.key
+    local value = o.value or ""
+    local c = K.cell({
+        icon = o.icon, iink = L.dim, t = on and "" or value ~= "" and (o.secret and ("•"):rep(utf8.len(value) or 1) or value) or o.hint or "", tink = value ~= "" and L.fg or L.dim,
+        fill = L.field_bg, fa = 1, line = on and L.accent or 0, h = o.h or 36, w = o.w, grow = o.w == nil, off = o.off, label = o.label or o.hint,
+        go = not on and function() H.set({ writing = o.key }) end or nil,
+    })
+    c.write = on and o or nil
+    return c
+end
+
 -- Takes what a press does out of the cells: the scene gets what is drawn, `tap` finds the rest.
-local WORDS = { "go", "slide", "wheel", "hover", "also", "middle", "tip", "module" }
+local WORDS = { "write", "go", "slide", "wheel", "hover", "also", "middle", "tip", "module" }
 local function hands_of(cells)
     local hands = {}
     for i, c in cells do
@@ -270,7 +314,7 @@ end
 local Sheet = {}
 Sheet.__index = Sheet
 
--- `n`: its place in `model.sheets`, from 0. `w`: the width of a row.
+-- `n`: its number. `w`: the width of a row.
 K.hands = {}
 function K.sheet(n, w, o)
     o = o or {}
@@ -295,10 +339,13 @@ function Sheet:line(cells, o)
         h = math.max(h, c.h)
     end
     local row = put(self, { id = o.id, h = h, x = x, gap = gap, top = o.top, cells = cells })
+    local along = x
     for _, c in cells do
         if c.grow then c.w = math.max(left, 0) * (type(c.grow) == "number" and c.grow or 1) / growing end
         if c.track and not c.bw then c.bw = c.w end
         fit(c)
+        if c.write then self.ask = { o = c.write, x = along + c.tx, y = self.h - self.gap - h / 2, w = c.tw } end
+        along += guess(c) + gap
     end
     self.hands[row.id] = hands_of(cells)
     return self
@@ -335,8 +382,23 @@ function Sheet:para(t, o)
     })
     -- (its real height is the renderer's to say; on a ground, whose height is said here, the row keeps to this one)
     local tall = math.min(K.lines(t, size, self.w - (o.x or 0)), o.lines or 4) * size * 1.35 + (o.top or 0)
-    row.h, row.tall = nil, (o.fixed or self.fixed) and tall or nil
+    row.h, row.est, row.tall = nil, tall, (o.fixed or self.fixed) and tall or nil
     self.h += tall
+    return self
+end
+-- A picture as wide as it is said to be: a file, which is fitted in a place twice as wide as it is tall, or a drawing of
+-- ours (`K.svg`).
+function Sheet:picture(img, w, h, o)
+    o = o or {}
+    local row = { h = h, x = o.x or 0, iw = w, ih = h, top = o.top or 0, cells = {} }
+    if img:sub(1, 8) == "data:own" then
+        if h <= STRIP then row.draw = img else row.img = img end
+    else
+        row.img, row.iw = img, math.min(w, 2 * h)
+        row.ih = row.iw / 2
+        row.x += (w - row.iw) / 2
+    end
+    put(self, row)
     return self
 end
 function Sheet:title(t, icon, ...)
@@ -378,11 +440,129 @@ function Sheet:empty(icon, t)
 end
 
 -- Writes it out: `o` is what the surface around it needs (parts/state.plm's sheets).
+local asked = {}
 function Sheet:show(o)
     K.hands[self.n] = self.hands
     o = o or {}
     o.rows, o.grounds, o.gap = self.rows, self.grounds, self.gap
+    local ask = self.ask
+    local key = ask and ask.o.key
+    if ask then
+        -- (the field stands where this says, so the words above it must be as tall as was reckoned)
+        for _, r in self.rows do if r.para then r.tall = r.est end end
+        o.ask, o.ax, o.ay, o.aw, o.hint, o.secret = true, ask.x, ask.y - 9, ask.w, ask.o.hint or "", ask.o.secret == true
+    end
+    K.asks = K.asks or {}
+    K.asks[self.n] = ask and ask.o
+    if asked[self.n] ~= key then
+        asked[self.n] = key
+        if key then
+            local name = ask.o.secret and "ask_secret" or "ask_" .. K.NAMES[self.n]
+            text[name] = ask.o.value or ""
+            after(30, function() if asked[self.n] == key then focus(name) end end)
+        else focus() end
+    end
+    for _, r in self.rows do r.est = nil end
     return o
+end
+
+-- Hands a sheet's record to the scene.
+function K.put(n, rec)
+    K.last[n] = rec
+    model[K.NAMES[n]] = { rec }
+end
+K.last = {}
+-- It folds back into where it came from; what was on it goes with it.
+function K.fold(n)
+    local rec = K.last[n]
+    if not rec or not rec.up then return false end
+    rec.up, rec.ask = false, false
+    asked[n] = nil
+    K.leave(n)
+    K.put(n, rec)
+    return true
+end
+function K.typed(n) return text[(K.asks[n] or {}).secret and "ask_secret" or "ask_" .. K.NAMES[n]] or "" end
+
+local function typed(name, n)
+    on("text:" .. name, function(v)
+        local o = K.asks and K.asks[n]
+        if o and o.typed then o.typed(v) end
+    end)
+    on("submit:" .. name, function(v)
+        local o = K.asks and K.asks[n]
+        if not o then return end
+        if not o.always then H.set({ writing = "" }) end
+        if o.done then o.done(v) end
+    end)
+end
+for _, n in { 0, 1, 2, 3, 5, 20, 21 } do typed("ask_" .. K.NAMES[n], n) end
+typed("ask_secret", 0)
+
+-- ── the keyboard ────────────────────────────────────────────────────────
+-- Tab walks over what can be pressed on a sheet, Enter presses it, the arrows move a slider.
+
+local at = nil   -- { n, id, cell }
+local function show_at()
+    fact["at.sheet"], fact["at.id"], fact["at.cell"] = at and at.n or -1, at and at.id or -1, at and at.cell or -1
+end
+function K.leave(n)
+    if at and (n == nil or at.n == n) then
+        at = nil
+        show_at()
+    end
+end
+function K.step(n, by)
+    local rec, hands = K.last[n], K.hands[n]
+    if not rec or not rec.up then return end
+    local list, now, y = {}, nil, 0
+    for _, r in rec.rows or {} do
+        for i = 0, #(r.cells or {}) - 1 do
+            local h = hands[r.id] and hands[r.id][i]
+            if h and (h.go or h.slide) and not r.cells[i + 1].off then
+                list[#list + 1] = { n = n, id = r.id, cell = i, y = y }
+                if at and at.n == n and at.id == r.id and at.cell == i then now = #list end
+            end
+        end
+        y += (r.h or r.tall or 20) + (r.top or 0) + (rec.gap or 0)
+    end
+    if #list == 0 then return end
+    at = list[now and (now - 1 + by) % #list + 1 or by > 0 and 1 or #list]
+    show_at()
+    rec.to = math.max(at.y - 120, 0)
+    K.put(n, rec)
+end
+function K.enter()
+    local h = at and K.hands[at.n] and K.hands[at.n][at.id] and K.hands[at.n][at.id][at.cell]
+    if h and h.go then
+        h.go({ button = 0, x = 0, y = 0 })
+        return true
+    end
+    return false
+end
+function K.nudge(by)
+    if not at then return false end
+    local h = K.hands[at.n][at.id] and K.hands[at.n][at.id][at.cell]
+    if not (h and h.slide) then return false end
+    for _, r in K.last[at.n].rows do
+        if r.id == at.id then h.slide(math.clamp((r.cells[at.cell + 1].val or 0) + by, 0, 1), true) end
+    end
+    return true
+end
+-- The keys of an open sheet. True when one was for it.
+function K.key_down(n, name)
+    local writing = K.asks and K.asks[n] ~= nil
+    if name == "Tab" then K.step(n, held("Shift_L") and -1 or 1)
+    elseif name == "ISO_Left_Tab" then K.step(n, -1)
+    elseif writing then return false
+    elseif n == 0 and K.first_key and K.first_key(name) then return true
+    elseif name == "Down" then K.step(n, 1)
+    elseif name == "Up" then K.step(n, -1)
+    elseif name == "Left" then return K.nudge(-0.05)
+    elseif name == "Right" then return K.nudge(0.05)
+    elseif name == "Return" or name == "KP_Enter" or name == "space" then return K.enter()
+    else return false end
+    return true
 end
 
 local function hand(p)

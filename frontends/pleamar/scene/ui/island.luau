@@ -97,9 +97,8 @@ function I.cells(at)
     if f.level and not at.side then c.t = c.t == "" and C.percent(f.level) or c.t end
     local cells = { K.cell(c) }
     if f.ring then
+        c.rr, c.rw, c.rx, c.val, c.bf = L.icon / 2 - 1, 2.5, c.pad + L.icon / 2, f.ring, f.ink or L.accent
         c.tx = c.pad + L.icon + L.sm
-        c.ring_ink = f.ring_ink
-        cells = { K.ring(f.ring, h, { ink = f.ring_ink or L.accent, thick = 3, go = c.go, label = c.label }), cells[1] }
     end
     return cells
 end

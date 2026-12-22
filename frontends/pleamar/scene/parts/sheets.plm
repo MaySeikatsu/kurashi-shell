@@ -1,55 +1,69 @@
-// The surfaces that hold a sheet: rows of cells the logic lays out.
+// The surfaces that hold a sheet. Each covers its output's edge or all of it, and takes the pointer only where it draws.
 
 part Sheets {
-    //  A sheet between where it comes from (`ox oy ow oh`: the module that was pressed, or its place past the edge) and
-    //  where it stands. `edge` says which side of it stays put while its height follows what is in it.
-    component Panel(s: record, n: number, high: number, typed: text, letter: number = 14) {
-        size: s.w, 10
-        prop p = 0 ~opening
-        follow p = s.up
-        prop tall = 80 ~opening
-        follow tall = if(s.tall > 0, s.tall, min(list.height + 2 * s.pad, s.most))
-        prop roll = 0 ~fast
-        let inner = s.w - 2 * s.pad
-        let room = tall - 2 * s.pad
-        let past = max(list.height - room, 0)
-        let ty = if(s.edge == 1, s.y - tall, if(s.edge == 0, s.y, clamp(s.y - tall / 2, 8, max(high - tall - 8, 8))))
-        let w = s.ow + (s.w - s.ow) * p
-        let h = s.oh + (tall - s.oh) * p
-        on change s.to { roll: clamp(s.to, 0, past) }
-        on change s.up while s.up { roll: 0 ~spring(9000, 200) }
-        group {
-            move: s.ox + (s.x - s.ox) * p, s.oy + (ty - s.oy) * p
-            opacity: if(s.fade, clamp(p * 1.5, 0, 1), 1); show: s.there and p > 0.002
-            group { show: s.bare == false; Ground(w, h, s.radius, s.tone, s.alpha, s.glass) }
-            zone box felt { from: 0, 0; size: w, h; active: s.bare == false }
-            on scroll felt { roll: clamp(roll - wheel * 72, 0, past) }
-            on press felt { emit tap(n, -1, 0, 0, 0, 0) }
-            clip box { from: 0, 0; size: w, h; corner: if(s.bare, 0, s.radius) }
-            group {
-                move: s.pad, s.pad - min(roll, past)
-                for g in s.grounds { group { move: 0 - 12, g.y - 12; Ground(inner + 24, g.h + 24, s.radius, g.tone, s.alpha, s.glass) } }
-                column list { at: 0, 0; gap: s.gap
-                    for r in s.rows { Line(r, n, inner) }
-                }
-                input typed { at: s.ax, s.ay; width: s.aw; size: letter; color: c_fg; family: face; placeholder: s.hint; show: s.ask and s.secret == false }
-                children
-            }
-        }
-    }
-
+    //  Cards, menus, quick settings: one at a time, over everything, with the keyboard.
     surface stage { size: full, full; anchor: top_left; level: overlay; reserve: -1; screens: stage_on
                     keyboard: exclusive while card.0.up; open: card.0.there
         zone box beside { from: 0, 0; size: stage.width, stage.height; active: card.0.up }
         on press beside { emit shut(0) }
         on press right beside { emit shut(0) }
         Panel(card.0, 0, stage.height, ask_card) {
-            input ask_secret { at: card.0.ax, card.0.ay; width: card.0.aw; size: 14; color: c_fg; family: face; secret: true; show: card.0.ask and card.0.secret }
+            input ask_secret { at: card.0.pad + card.0.ax, card.0.pad + card.0.ay; width: card.0.aw; size: 14; color: c_fg; family: face; secret: true; show: card.0.ask and card.0.secret }
+        }
+    }
+
+    //  The launcher: what is typed stays, the answers scroll under it.
+    surface seek { size: full, full; anchor: top_left; level: overlay; reserve: -1; screens: finder_on
+                   keyboard: exclusive while finder.0.up; open: finder.0.there
+        zone box around { from: 0, 0; size: seek.width, seek.height; active: finder.0.up }
+        on press around { emit shut(5) }
+        Panel(finder.0, 5, seek.height, ask_finder, 17) {
+            text "search" { at: 18, 34; anchor: left center; size: 22; family: icons; color: c_ring }
+            text finder_foot { at: finder.0.w / 2, 60; anchor: center top; size: 11; family: face; color: c_fg; opacity: 0.6; lines: 1; width: finder.0.w - 32; align: center }
         }
     }
 
     //  The toasts: each on a ground of its own, and only they take the pointer.
     surface toasts { size: full, full; anchor: top_left; level: overlay; reserve: -1; screens: toasts_on; keyboard: none; open: notes.0.there
         Panel(notes.0, 4, toasts.height, ask_notes)
+    }
+
+    //  The sidebars, in a strip wide enough for the widest; what is pressed beside an open one closes it.
+    surface away { size: full, full; anchor: top_left; level: top; reserve: -1; screens: away_on; keyboard: none; open: away_up
+        zone box out { from: 0, 0; size: away.width, away.height }
+        on press out { emit shut(1) }
+        on press right out { emit shut(1) }
+    }
+    surface side_left { size: 640, full; anchor: left; level: overlay; reserve: -1; screens: left_on; keyboard: on_demand; open: lefts.0.there
+        Panel(lefts.0, 1, side_left.height, ask_lefts)
+    }
+    surface side_right { size: 640, full; anchor: right; level: overlay; reserve: -1; screens: right_on; keyboard: on_demand; open: rights.0.there
+        Panel(rights.0, 2, side_right.height, ask_rights)
+    }
+    surface side_flat { size: full, 640; anchor: top; margin: flat_y, 0, 0, 0; level: overlay; reserve: -1; screens: flat_on; keyboard: on_demand; open: flats.0.there
+        Panel(flats.0, 3, side_flat.height, ask_flats)
+    }
+
+    //  The desk: cards on the wallpaper, one strip a side.
+    surface desk_left { size: 372, full; anchor: left; level: bottom; reserve: -1; screens: deskl_on; keyboard: none; open: deskl.0.there
+        Panel(deskl.0, 6, desk_left.height, ask_deskl)
+    }
+    surface desk_right { size: 372, full; anchor: right; level: bottom; reserve: -1; screens: deskr_on; keyboard: none; open: deskr.0.there
+        Panel(deskr.0, 7, desk_right.height, ask_deskr)
+    }
+
+    surface shelf_flat { size: full, 144; anchor: top; margin: shelf_y, 0, 0, 0; level: top; reserve: -1; screens: dock_on; keyboard: none; open: dock.0.there and dock.0.edge < 2
+        Panel(dock.0, 9, 144, ask_dock)
+    }
+    surface shelf_tall { size: 144, full; anchor: left; margin: 0, 0, 0, shelf_x; level: top; reserve: -1; screens: dock_on; keyboard: none; open: dock.0.there and dock.0.edge > 1
+        Panel(dock.0, 9, shelf_tall.height, ask_dock)
+    }
+
+    //  What only shows: a module's preview, and the level that was changed.
+    surface hint { size: 380, 260; anchor: top_left; margin: tip_y, 0, 0, tip_x; level: overlay; reserve: -1; screens: tip_on; keyboard: none; open: tip.0.there
+        Panel(tip.0, 8, 260, ask_tip)
+    }
+    surface show_osd { size: 380, 240; anchor: top_left; margin: osd_y, 0, 0, osd_x; level: overlay; reserve: -1; screens: osd_on; keyboard: none; open: osd.0.there
+        Panel(osd.0, 10, 240, ask_osd)
     }
 }

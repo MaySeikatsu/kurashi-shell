@@ -39,7 +39,7 @@ part Bars {
         follow out = b.out
         let wide = 128
         let thick = b.thick
-        let high = hold_left.height
+        let high = gauge.height
         let long = high - b.from - b.till
         let near = if(edge == 2, b.inset, wide - b.inset - thick)
         let x = near + (1 - out) * (thick + b.inset + 4) * if(edge == 2, -1, 1)
@@ -64,31 +64,83 @@ part Bars {
         }
     }
 
+    //  The frame: one very wide line whose inside is the hole, so its corners are round. Each edge draws what it can see
+    //  of it; the upright ones leave the corners to the others.
+    component Hole(f: record, dx: number, dy: number, from: number, till: number) {
+        size: 10, 10
+        let wide = screen.width - f.left - f.right
+        let high = gauge.height - f.top - f.bottom
+        group {
+            show: f.there; move: f.left - dx, f.top - dy
+            clip box { from: 0 - f.left, from - f.top; size: screen.width, till - from }
+            box { from: -80, -80; size: wide + 160, high + 160; corner: f.r + 80; stroke: 160
+                  color: rgb(floor(f.tone / 65536) / 255, floor(mod(f.tone / 256, 256)) / 255, mod(f.tone, 256) / 255); opacity: f.alpha }
+            box { from: 0, 0; size: wide, high; corner: f.r; stroke: max(f.line, 1); show: f.line > 0
+                  color: rgb(floor(f.ink / 65536) / 255, floor(mod(f.ink / 256, 256)) / 255, mod(f.ink, 256) / 255) }
+        }
+    }
+
     //  The scene's own surface: its copies say which monitor is which.
     surface { size: full, 128; anchor: top; level: top; screens: each; keyboard: none; reserve: -1 }
+    Hole(frames.$screen, 0, 0, 0, 128)
     Flat(tops.$screen, 0)
 
-    surface foot { size: full, 128; anchor: bottom; level: top; screens: each; keyboard: none; reserve: -1; open: foots[screen.index].there
+    surface foot { size: full, 128; anchor: bottom; level: top; screens: each; keyboard: none; reserve: -1; open: foots[screen.index].there or frames[screen.index].there
+        Hole(frames.$screen, 0, gauge.height - 128, gauge.height - 128, gauge.height)
         Flat(foots.$screen, 1)
     }
-    surface port { size: 128, full; anchor: left; level: top; screens: each; keyboard: none; reserve: -1; open: ports[screen.index].there
+    surface port { size: 128, full; anchor: left; level: top; screens: each; keyboard: none; reserve: -1; open: ports[screen.index].there or frames[screen.index].there
+        Hole(frames.$screen, 0, 0, 128, gauge.height - 128)
         Tall(ports.$screen, 2)
     }
-    surface star { size: 128, full; anchor: right; level: top; screens: each; keyboard: none; reserve: -1; open: stars[screen.index].there
+    surface star { size: 128, full; anchor: right; level: top; screens: each; keyboard: none; reserve: -1; open: stars[screen.index].there or frames[screen.index].there
+        Hole(frames.$screen, screen.width - 128, 0, 128, gauge.height - 128)
         Tall(stars.$screen, 3)
     }
 
     event monitor(k, w, h) ->
     event measure_again
+    //  Always there and as high as the monitor, whatever is reserved: `screen.height` is the first surface's.
+    surface gauge { size: 1, full; anchor: left; level: bottom; screens: each; keyboard: none; reserve: -1
+        on change gauge.height { emit monitor(screen.index, screen.width, gauge.height) }
+        on measure_again { emit monitor(screen.index, screen.width, gauge.height) }
+        on change screen.width { emit monitor(screen.index, screen.width, gauge.height) }
+    }
     //  The room each edge keeps, whoever stands there: the sum is the logic's.
     surface hold_top { size: full, 1; anchor: top; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].top; open: room[screen.index].top > 0 }
     surface hold_bottom { size: full, 1; anchor: bottom; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].bottom; open: room[screen.index].bottom > 0 }
-    surface hold_left { size: 1, full; anchor: left; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].left
-        //  (always there: `screen.height` is the first surface's, and this one is as high as the monitor)
-        on change hold_left.height { emit monitor(screen.index, screen.width, hold_left.height) }
-        on measure_again { emit monitor(screen.index, screen.width, hold_left.height) }
-        on change screen.width { emit monitor(screen.index, screen.width, hold_left.height) }
-    }
+    surface hold_left { size: 1, full; anchor: left; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].left; open: room[screen.index].left > 0 }
 
     surface hold_right { size: 1, full; anchor: right; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].right; open: room[screen.index].right > 0 }
+
+    //  Black corners over everything: the monitor itself is round.
+    surface round_top { size: full, 64; anchor: top; level: overlay; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].corner > 0
+        box { from: -40, -40; size: screen.width + 80, gauge.height + 80; corner: frames.$screen.corner + 40; stroke: 80; color: #000000 }
+    }
+    surface round_bottom { size: full, 64; anchor: bottom; level: overlay; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].corner > 0
+        box { from: -40, 24 - gauge.height; size: screen.width + 80, gauge.height + 80; corner: frames.$screen.corner + 40; stroke: 80; color: #000000 }
+    }
+
+    //  Where a surface that is folded away feels the pointer: sheets 1 and 2 are the sidebars, 3 the one along the top or
+    //  the bottom, 9 the dock.
+    surface feel_left { size: 2, full; anchor: left; level: top; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].feel_l
+        zone box at_left { from: 0, 0; size: 2, gauge.height }
+        on enter at_left { emit over(-12, screen.index, 0, 1, 0) }
+        on leave at_left { emit over(-12, screen.index, 0, 0, 0) }
+    }
+    surface feel_right { size: 2, full; anchor: right; level: top; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].feel_r
+        zone box at_right { from: 0, 0; size: 2, gauge.height }
+        on enter at_right { emit over(-13, screen.index, 0, 1, 0) }
+        on leave at_right { emit over(-13, screen.index, 0, 0, 0) }
+    }
+    surface feel_top { size: full, 2; anchor: top; level: top; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].feel_t
+        zone box at_top { from: 0, 0; size: screen.width, 2 }
+        on enter at_top { emit over(-10, screen.index, 0, 1, 0) }
+        on leave at_top { emit over(-10, screen.index, 0, 0, 0) }
+    }
+    surface feel_bottom { size: full, 2; anchor: bottom; level: top; screens: each; keyboard: none; reserve: -1; open: frames[screen.index].feel_b
+        zone box at_bottom { from: 0, 0; size: screen.width, 2 }
+        on enter at_bottom { emit over(-11, screen.index, 0, 1, 0) }
+        on leave at_bottom { emit over(-11, screen.index, 0, 0, 0) }
+    }
 }

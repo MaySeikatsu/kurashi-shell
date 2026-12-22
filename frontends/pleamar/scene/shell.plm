@@ -10,5 +10,6 @@ scene Shell {
     include "parts/kit.plm"
     include "parts/state.plm"
     include "parts/bars.plm"
+    include "parts/panel.plm"
     include "parts/sheets.plm"
 }

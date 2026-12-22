@@ -1,0 +1,48 @@
+// A sheet: rows of cells the logic lays out, on a ground that grows and folds away.
+
+part Panels {
+    //  A sheet between where it comes from (`ox oy ow oh`: the module that was pressed, or its place past the edge) and
+    //  where it stands. `edge` says which side of it stays put while its height follows what is in it; the first `head`
+    //  pixels do not scroll. `from` and `till`: nothing of it is seen above and below them.
+    component Panel(s: record, n: number, high: number, typed: text, letter: number = 14) {
+        size: s.w, 10
+        prop p = 0 ~opening
+        follow p = s.up
+        prop tall = 80 ~opening
+        follow tall = if(s.tall > 0, s.tall, min(list.height + 2 * s.pad + s.head, s.most))
+        prop roll = 0 ~fast
+        let inner = s.w - 2 * s.pad
+        let room = tall - 2 * s.pad - s.head
+        let past = max(list.height - room, 0)
+        let ty = if(s.edge == 1, s.y - tall, if(s.edge == 0, s.y, clamp(s.y - tall / 2, 8, max(high - tall - 8, 8))))
+        let w = s.ow + (s.w - s.ow) * p
+        let h = s.oh + (tall - s.oh) * p
+        let line = s.pad + s.ay - if(s.head > 0, 0, min(roll, past))
+        on change s.to { roll: clamp(s.to, 0, past) }
+        on change s.up while s.up { roll: 0 ~spring(9000, 200) }
+        clip box { from: 0 - 4000, if(s.till > 0, s.from, 0 - 4000); size: 9000, if(s.till > 0, s.till - s.from, 9000) }
+        group {
+            move: s.ox + (s.x - s.ox) * p, s.oy + (ty - s.oy) * p
+            opacity: if(s.fade, clamp(p * 1.5, 0, 1), 1); show: s.there and p > 0.002
+            group { show: s.bare == false; Ground(w, h, s.radius, s.tone, s.alpha, s.glass) }
+            zone box felt { from: 0, 0; size: w, h; active: s.bare == false and n != 10 }
+            on scroll felt { roll: clamp(roll - wheel * 72, 0, past) }
+            on press felt { emit tap(n, -1, 0, 0, 0, 0) }
+            on enter felt { emit over(n, -1, 0, 1, 0) }
+            on leave felt { emit over(n, -1, 0, 0, 0) }
+            group {
+                clip box { from: 0, s.head; size: w, h - s.head; corner: if(s.bare, 0, s.radius) }
+                group {
+                    move: s.pad, s.pad + s.head - min(roll, past)
+                    for g in s.grounds { group { move: 0 - 12, g.y - 12; Ground(inner + 24, g.h + 24, s.radius, g.tone, s.alpha, s.glass) } }
+                    column list { at: 0, 0; gap: s.gap
+                        for r in s.rows { Line(r, n, inner) }
+                    }
+                }
+            }
+            input typed { at: s.pad + s.ax, line; width: s.aw; size: letter; color: c_fg; family: face; placeholder: s.hint
+                          show: s.ask and s.secret == false and line > 0 and line < h - 16 }
+            children
+        }
+    }
+}

@@ -9,7 +9,7 @@ local I = require("ui/island")
 local Q = require("ui/quick")
 local N = require("ui/notes")
 local tr = D.tr
-local A = { slot = function() end, days = {} }   -- slot(name, sheet, day): what mods set there; days: marks by date
+local A = { slot = function() end, marks = function() return {} end }   -- slot(name, sheet, day): what mods set there; marks(): by date
 
 -- ── days ────────────────────────────────────────────────────────────────
 -- A day as a number (0: 1970-01-01), so that weeks and months need no clock.
@@ -77,6 +77,7 @@ function A.calendar(s)
     if numbers then cells[1] = K.space(24) end
     for i = 0, 6 do cells[#cells + 1] = K.text(tr("clock.weekday." .. ((i - lead) % 7 + 1)), { ts = L.caption, tink = L.dim, w = side, h = 18, al = 0.5 }) end
     s:line(cells, { gap = 0 })
+    local marks = A.marks()
     for week = 0, 5 do
         cells = {}
         local a = from + week * 7
@@ -88,7 +89,7 @@ function A.calendar(s)
             local now = n == today
             local lit = here.day == "" and now or here.day == iso
             local wd = Day.weekday(n)
-            local mark = A.days[iso]
+            local mark = marks[iso]
             local c = K.cell({
                 t = tostring(d), ts = L.label, wt = now and L.bold or L.regular, w = side, h = 30, al = 0.5, pad = 0, rad = math.min(15, L.r_full),
                 tink = now and L.on_accent or month ~= m and L.mix(L.dim, L.popup_bg, 0.5) or wd >= 5 and L.dim or L.fg,
