@@ -1027,17 +1027,20 @@ PanelWindow {
         drawsSolid: true
         progress: peekRun.sheet ? peekRun.p : 1
         visible: !peekRun.sheet || peekRun.p > 0
-    Item {
+    LayerBox {
         id: peekForm
         width: stage.peekBoxR - stage.peekBoxL
         height: stage.peekBoxH
         // (the peek's lines are inside too: an expand cuts them at its foot, an iris shows them through its circle)
-        layer.enabled: stage.peekSf !== null && stage.peekMorph
-        layer.effect: FormMask {
-            form: peekRun.shape
-            keep: stage.peekEdgeY - (Theme.outlineW > 0 || stage.peekJoined ? 0 : Theme.surfaceLineW)
-            flipped: stage.peekFlip
-            cut: peekRun.form === "expand"
+        layered: stage.peekSf !== null && stage.peekMorph
+        mask: Component {
+            FormMask {
+                form: peekRun.shape
+                keep: stage.peekEdgeY - (Theme.outlineW > 0 || stage.peekJoined ? 0 : Theme.surfaceLineW)
+                flipped: stage.peekFlip
+                cut: peekRun.form === "expand"
+                turned: peekForm.turned
+            }
         }
     Item {
         id: peekShapeBox
@@ -1766,22 +1769,22 @@ PanelWindow {
         // opening, unseen)
         visible: !run.sheet || run.p > 0 || run.pending
         run: run
-    Item {
+    LayerBox {
         id: formLayer
         anchors.fill: parent
         // (W119: and a card that fades does it as one picture; without it every part shines through the next)
-        layer.enabled: (run.masked && stage.morphMode) || (stage.cardIn > 0 && stage.cardIn < 1)
+        layered: (run.masked && stage.morphMode) || (stage.cardIn > 0 && stage.cardIn < 1)
         opacity: stage.cardIn
         // (kept whole: the bar's strip up to its edge, less the 1-px band a strip's card lays over the bar's edge in its
         // own fill — it comes with the card; a ruled strip's band is the rule itself, which the bar leaves to the shape)
-        layer.effect: run.masked && stage.morphMode ? stageMask : null
-        Component {
-            id: stageMask
-        FormMask {
-            form: run.shape
-            keep: stage.barEdgeY - (Theme.outlineW > 0 || stage.joined ? 0 : Theme.surfaceLineW)
-            flipped: stage.flip
-        }
+        // (one effect for both, LayerBox)
+        mask: Component {
+            FormMask {
+                form: run.masked && stage.morphMode ? run.shape : null
+                keep: stage.barEdgeY - (Theme.outlineW > 0 || stage.joined ? 0 : Theme.surfaceLineW)
+                flipped: stage.flip
+                turned: formLayer.turned
+            }
         }
     // W59.9a: the whole drawing (the shape, its material and face, the card): while a sheet form warps the card on a morph,
     // SheetRest takes it into one layer at its rest geometry, and the sheet captures the body's box of it (`bodySrc`).

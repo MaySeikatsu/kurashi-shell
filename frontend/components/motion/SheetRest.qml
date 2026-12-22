@@ -22,15 +22,12 @@ ShaderEffect {
     visible: on
     readonly property size size: Qt.size(width, height)
     readonly property vector4d hole: Qt.vector4d(body.x, body.y, body.x + body.width, body.y + body.height)
-    readonly property vector4d hinge: Qt.vector4d(hingeY, barAbove ? 1 : -1, k, 0)
+    readonly property vector4d hinge: Qt.vector4d(hingeY, barAbove ? 1 : -1, k, tex.turned ? 1 : 0)
     readonly property alias texture: tex
     property var source: tex
-    ShaderEffectSource {
+    WindowLayer {
         id: tex
         sourceItem: sr.on ? sr.draw : null
-        live: true
-        hideSource: true
-        visible: false
         width: sr.width
         height: sr.height
     }
@@ -46,5 +43,6 @@ ShaderEffect {
         width: rest ? rest.width : 0
         height: rest ? rest.height : 0
         property var source: rest ? rest.texture : null
+        transform: Scale { yScale: rest && rest.texture.turned ? -1 : 1; origin.y: height / 2 }
     }
 }

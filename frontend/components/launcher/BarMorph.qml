@@ -423,20 +423,20 @@ Item {
         drawsSolid: true
         visible: !run.sheet || run.p > 0 || run.pending
         run: run
-    Item {
+    LayerBox {
         id: formLayer
         width: m.width
         height: m.height
         // (W119: and the card that fades in the fallback, as one picture)
         opacity: m.fades ? Math.max(0, Math.min(1, m.p)) : m.fadesWhole ? m.contentP : 1
-        layer.enabled: (run.masked && m.morph) || (opacity > 0 && opacity < 1)
-        layer.effect: run.masked && m.morph ? cardMask : null
-        Component {
-            id: cardMask
+        layered: (run.masked && m.morph) || (opacity > 0 && opacity < 1)
+        // (one effect for both, LayerBox)
+        mask: Component {
             FormMask {
-                form: run.shape
+                form: run.masked && m.morph ? run.shape : null
                 keep: m.barHt - (Theme.outlineW > 0 || m.joined ? 0 : 1)
                 flipped: m.flip
+                turned: formLayer.turned
             }
         }
     // W59.9a: the whole drawing (the shape, its material and face, the card); SheetRest takes it into one layer while a

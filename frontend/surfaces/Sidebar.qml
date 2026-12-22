@@ -987,13 +987,13 @@ Scope {
                         // neighbours are told — is its place at rest for as long as the window is there; only this
                         // translation follows the spring. Before, every tick of the slide went through all of that (about
                         // 45 ms a tick: the value changed 8 times in an opening on 144 Hz).
-                        Item {
+                        LayerBox {
                             id: slider
                             width: clipper.width
                             height: clipper.height
                             transform: Translate { x: sb.horiz ? 0 : sb.dirSign * col.off; y: sb.horiz ? sb.dirSign * col.off : 0 }
                             opacity: col.fade
-                            layer.enabled: col.fade > 0 && col.fade < 1
+                            layered: col.fade > 0 && col.fade < 1
 
                             // The column's shadows, in the window's frame (outside what a sheet form captures), at the body's
                             // rest rect: they fall the way the light says on every side (K67, row 421). K183: cut where the
