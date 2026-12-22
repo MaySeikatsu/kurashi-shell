@@ -37,5 +37,17 @@ if [ "${1:-}" = start ]; then
   chmod +x "$shim/qs/qs" "$shim/bin/kurashid"
   export PATH="$shim/qs:$PATH"
 fi
+# Two more than the shell's: `keys <key>…` (tools/bench/wl_keys.py) and `press <x> <y> <left|middle|right>`.
+case "${1:-}" in
+keys | press)
+  what=$1
+  shift
+  export XDG_RUNTIME_DIR=/tmp/kurashi-sb-$KURASHI_NIRI_SB_NAME WAYLAND_DISPLAY=wayland-1
+  if [ "$what" = keys ]; then
+    exec python3 -I "$SHELL_ROOT/tools/bench/wl_keys.py" "$@"
+  fi
+  exec python3 -I "$SHELL_ROOT/tools/bench/wl_pointer.py" click "$@"
+  ;;
+esac
 export KURASHI_BIN_DIR=$KURASHI_NIRI_SB_OUT/shim/bin
 exec "$SHELL_ROOT/tools/bench/niri-sandbox.sh" "$@"

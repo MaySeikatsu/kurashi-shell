@@ -1,24 +1,34 @@
 //! Kurashi's shell in GPUI: a thin view over the daemon's documents (W120.1). What it draws, what it lacks and why:
 //! PARITY.md; what was found out about gpui on the way: NOTES.md.
 
+mod apps;
 mod bar;
 mod blur;
 mod cards;
 mod controls;
+mod decor;
+mod desk;
+mod dock;
 mod field;
+mod frame;
 mod gallery;
 mod icons;
 mod island;
 mod keys;
 mod kit;
+mod launcher;
 mod local;
 mod look;
+mod menu;
 mod mods;
 mod modules;
 mod motion;
 mod notes;
 mod osd;
 mod quick;
+mod reveal;
+mod schema;
+mod sidebar;
 mod stage;
 mod store;
 mod ui;

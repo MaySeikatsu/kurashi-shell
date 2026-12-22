@@ -39,14 +39,8 @@ pub fn face(name: &str, ui: &mut Ui) -> Face {
         "media" => {
             let d = ui.doc("svc.media");
             let title = if d.on("available") { d.text("title") } else { "" };
-            face.icon = if title.is_empty() {
-                "music_note"
-            } else if d.on("playing") {
-                "music_note"
-            } else {
-                "pause"
-            }
-            .into();
+            let paused = !title.is_empty() && !d.on("playing");
+            face.icon = if paused { "pause" } else { "music_note" }.into();
             face.lit = !title.is_empty();
             face.text = match (title, d.text("artist")) {
                 ("", _) => ui.tr("island.media.idle"),

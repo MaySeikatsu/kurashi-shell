@@ -43,7 +43,7 @@ impl Ui<'_> {
 
     /// A setting in effect, Null when the config does not name it.
     pub fn setting(&mut self, key: &str) -> Value {
-        setting(key, self.cx)
+        setting_on(key, self.output, self.cx)
     }
 
     /// What a surface is filled with: see-through only where the compositor blurs what is behind it.
@@ -54,9 +54,10 @@ impl Ui<'_> {
     }
 }
 
-pub fn setting(key: &str, cx: &mut App) -> Value {
+/// The same for one output, which may have a value of its own.
+pub fn setting_on(key: &str, output: &str, cx: &mut App) -> Value {
     let config = store::doc("config", cx);
-    config.get("values").and_then(|v| v.get(key)).and_then(|v| v.get("value")).cloned().unwrap_or(Value::Null)
+    kurashi_client::theme::Setting::of(&config, key, Some(output)).map(|s| s.value().clone()).unwrap_or(Value::Null)
 }
 
 /// A press that is one action.

@@ -62,12 +62,11 @@ fn slot(id: &str, inner: AnyElement, at: Place, ui: &Ui) -> AnyElement {
     let rect = Rc::new(Cell::new(Bounds::default()));
     let id = SharedString::from(id.to_owned());
     let note = {
-        let (rect, id, output) = (rect.clone(), id.clone(), SharedString::from(ui.output.to_owned()));
+        let (rect, output) = (rect.clone(), SharedString::from(ui.output.to_owned()));
         move |cx: &mut App| {
             let rect = rect.get();
             let press = Press {
                 output: output.clone(),
-                module: id.clone(),
                 edge: at.edge,
                 rect: Bounds::new(rect.origin + at.origin, rect.size),
                 at: Instant::now(),

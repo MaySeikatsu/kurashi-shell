@@ -42,7 +42,30 @@ pub fn panel(ui: &mut Ui) -> AnyElement {
     tiles(ui)
 }
 
-/// The tiles and rows, as the card and the right sidebar show them.
+/// The tiles alone, as a sidebar shows them; a tile's page takes their place.
+pub fn toggles(ui: &mut Ui) -> AnyElement {
+    let page_now = local::of(ui.cx).page.clone();
+    if !page_now.is_empty() {
+        return page(&page_now, ui);
+    }
+    let mut el = kit::col().gap(px(ui.l.md));
+    for pair in saved(ui).iter().filter(|id| TILES.contains(&id.as_str())).collect::<Vec<_>>().chunks(2) {
+        el = el.child(pair_row(pair, false, ui));
+    }
+    el.into_any_element()
+}
+
+fn pair_row(pair: &[&String], editing: bool, ui: &mut Ui) -> gpui::Div {
+    let mut row = kit::row().w_full().gap(px(ui.l.sm));
+    for id in pair {
+        if let Some(c) = control(id, ui) {
+            row = row.child(tile(&c, editing, ui));
+        }
+    }
+    row.when(pair.len() == 1, |el| el.child(div().flex_1()))
+}
+
+/// The tiles and rows, as the card shows them.
 pub fn tiles(ui: &mut Ui) -> AnyElement {
     let l = ui.l;
     let edit = local::of(ui.cx).edit.clone();
@@ -58,16 +81,7 @@ pub fn tiles(ui: &mut Ui) -> AnyElement {
     }
     let small: Vec<&String> = list.iter().filter(|id| TILES.contains(&id.as_str())).collect();
     for pair in small.chunks(2) {
-        let mut row = kit::row().w_full().gap(px(l.sm));
-        for id in pair {
-            if let Some(c) = control(id, ui) {
-                row = row.child(tile(&c, editing, ui));
-            }
-        }
-        if pair.len() == 1 {
-            row = row.child(div().flex_1());
-        }
-        card = card.child(row);
+        card = card.child(pair_row(pair, editing, ui));
     }
     for id in list.iter().filter(|id| WIDE.contains(&id.as_str())) {
         let body = match id.as_str() {
@@ -141,7 +155,7 @@ fn status(editing: bool, ui: &mut Ui) -> AnyElement {
             |_, window, cx| {
                 let _ = window;
                 let list = {
-                    let set = ui::setting("quick.tiles", cx);
+                    let set = ui::setting_on("quick.tiles", "", cx);
                     let known = |id: &str| TILES.contains(&id) || WIDE.contains(&id);
                     match set.as_array() {
                         Some(list) => {
@@ -166,7 +180,7 @@ fn status(editing: bool, ui: &mut Ui) -> AnyElement {
             let list = local::of(cx).edit.clone().unwrap_or_default();
             // Ids this frontend does not know stay in the list: another one may draw them.
             let mut all = list.clone();
-            if let Some(set) = ui::setting("quick.tiles", cx).as_array() {
+            if let Some(set) = ui::setting_on("quick.tiles", "", cx).as_array() {
                 all.extend(
                     set.iter()
                         .filter_map(Value::as_str)
@@ -242,6 +256,8 @@ fn tile(c: &Control, editing: bool, ui: &mut Ui) -> AnyElement {
         .h(px(56.0))
         .rounded(px(radius))
         .bg(ground)
+        .relative()
+        .children(crate::decor::over("button", radius, lit, l))
         .when(c.inert(), |el| el.opacity(0.55))
         .when(busy, |el| el.opacity(0.7));
     if editing {

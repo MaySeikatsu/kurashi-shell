@@ -15,7 +15,6 @@ use crate::{store, ui};
 #[derive(Debug, Clone)]
 pub struct Press {
     pub output: SharedString,
-    pub module: SharedString,
     pub edge: Edge,
     /// In the output's coordinates.
     pub rect: Bounds<Pixels>,
@@ -36,10 +35,20 @@ pub struct Local {
     pub edit: Option<Vec<String>>,
     /// The months the clock's card is turned by.
     pub month: i32,
+    /// The tab each sidebar is on.
+    pub tabs: HashMap<String, usize>,
+    /// The list that is unfolded, in a menu or a page of Settings.
+    pub unfolded: SharedString,
+    /// A tray item's menu: whose, and the tree or why there is none.
+    pub menu: Option<(SharedString, Result<Value, SharedString>)>,
+    /// The dock tile whose menu is open: its output and its key.
+    pub dock: Option<(SharedString, SharedString)>,
     /// What waits for its second press.
     pub armed: SharedString,
     pub press: Option<Press>,
     requests: HashMap<String, Request>,
+    /// Edits that came while one of the same key was on its way: only the last is sent, after it (a slider that is dragged).
+    waiting: HashMap<String, Value>,
 }
 
 struct Handle(Entity<Local>);
@@ -73,14 +82,18 @@ pub fn recent(cx: &App) -> Option<&Press> {
     of(cx).press.as_ref().filter(|p| p.at.elapsed() < Duration::from_millis(1500))
 }
 
+/// The edge the open card was pressed on.
+pub fn press_edge(output: &str, cx: &App) -> Option<Edge> {
+    of(cx).press.as_ref().filter(|p| p.output == output).map(|p| p.edge)
+}
+
 /// The card closed: its page, its edit and what failed in it are over.
 pub fn closed(cx: &mut App) {
-    let l = of(cx);
-    if l.page.is_empty() && l.edit.is_none() && l.month == 0 && l.armed.is_empty() && l.requests.is_empty() {
-        return;
-    }
     change(cx, |l| {
         l.page = Default::default();
+        l.unfolded = Default::default();
+        l.menu = None;
+        l.dock = None;
         l.by = Default::default();
         l.edit = None;
         l.month = 0;
@@ -131,15 +144,21 @@ pub fn request(key: &str, action: &str, args: Value, fallback: &'static str, cx:
 }
 
 /// A setting, written as an edit of the user's config.
-pub fn set(config_key: &'static str, value: Value, key: &str, fallback: &'static str, cx: &mut App) {
-    if pending(key, cx) {
+pub fn set(config_key: &str, value: Value, key: &str, fallback: &'static str, cx: &mut App) {
+    apply(json!([{ "set": config_key, "value": value }]), key, fallback, cx);
+}
+
+pub fn apply(ops: Value, key: &str, fallback: &'static str, cx: &mut App) {
+    let key = key.to_owned();
+    if pending(&key, cx) {
+        change(cx, |l| {
+            l.waiting.insert(key, ops);
+        });
         return;
     }
-    let key = key.to_owned();
     change(cx, |l| {
         l.requests.insert(key.clone(), Request::Pending);
     });
-    let ops = json!([{ "set": config_key, "value": value }]);
     store::apply(
         ops,
         move |reply, cx| {
@@ -149,7 +168,12 @@ pub fn set(config_key: &'static str, value: Value, key: &str, fallback: &'static
                 }
                 failure
             });
-            settle(key, reply, fallback, cx);
+            let mut next = None;
+            change(cx, |l| next = l.waiting.remove(&key));
+            settle(key.clone(), reply, fallback, cx);
+            if let Some(ops) = next {
+                apply(ops, &key, fallback, cx);
+            }
         },
         cx,
     );

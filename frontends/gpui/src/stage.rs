@@ -7,14 +7,12 @@ use gpui::{
     Bounds, Context, FocusHandle, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point,
     Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
-    point,
-    prelude::FluentBuilder,
-    px, size,
+    point, px, size,
 };
 use kurashi_client::{Edge, Look as _, OutputLayout, Role, json};
 
 use crate::{
-    bar, cards, keys, local,
+    bar, cards, decor, keys, local,
     store::{self, Base},
     ui::{Ui, measure},
     windows::{self, Kind, Spec},
@@ -46,12 +44,24 @@ pub fn open(cx: &mut gpui::App) -> Option<Open> {
     let text = |k| SharedString::from(ui.text(k).to_owned());
     let mut open = Open { panel: text("panel"), face: text("face"), tray: text("tray") };
     if open.panel.is_empty() {
+        if let Some((_, key)) = &local::of(cx).dock {
+            return Some(Open { panel: "dock".into(), face: "".into(), tray: key.clone() });
+        }
         if !ui.on("popup") {
             return None;
         }
         open.panel = "popup".into();
     }
     Some(open)
+}
+
+/// Closes what is open: the daemon's card, and the dock's menu, which only this frontend knows.
+pub fn close(cx: &mut gpui::App) {
+    if local::of(cx).dock.is_some() {
+        local::change(cx, |l| l.dock = None);
+        windows::reconcile(cx);
+    }
+    store::act("ui.close", json!({}), cx);
 }
 
 /// Where the card comes from, and which edge it hangs from.
@@ -93,6 +103,9 @@ impl Stage {
     fn enter(&mut self, open: Open, cx: &mut Context<Self>) {
         let layout = store::layout(cx).of(&self.output);
         self.origin = origin(&open, &self.output, &layout, cx);
+        if &*open.panel == "tray" {
+            crate::menu::load(open.tray.clone(), cx);
+        }
         self.open = open;
     }
 }
@@ -106,6 +119,7 @@ fn origin(open: &Open, output: &str, layout: &OutputLayout, cx: &mut gpui::App) 
         return Origin { rect: Bounds::default(), edge: None };
     };
     let whole = size(px(out.width), px(out.height));
+    // A press on the desktop's own menu, or a card with no module.
     let centre = Origin {
         rect: Bounds::centered_at(point(whole.width / 2.0, whole.height / 2.0), Size::default()),
         edge: None,
@@ -117,17 +131,29 @@ fn origin(open: &Open, output: &str, layout: &OutputLayout, cx: &mut gpui::App) 
     let own = |id: &str| match &*open.panel {
         "island" => id == "island",
         "quick" => id == "quick",
-        "tray" => id == "tray" || open.tray.strip_prefix("module:") == Some(id),
+        "tray" => match open.tray.split_once(':') {
+            Some(("module", of)) => id == of,
+            Some(_) => false,
+            None => id == "tray" && !open.tray.starts_with("desktop"),
+        },
         "notifications" => id == "island",
+        "dock" => false,
         panel => panel
             .strip_prefix("mod:")
             .is_some_and(|p| id.starts_with(&format!("mod:{}", p.split(':').next().unwrap_or(p)))),
     };
+    if let Some(edge) = open.tray.strip_prefix("bar:").and_then(|b| Edge::parse(b.rsplit('/').next()?)) {
+        let bar = bar::rect(edge, layout, &store::layout(cx), whole);
+        return Origin {
+            rect: Bounds::centered_at(bar.center(), size(px(40.0), px(40.0)).min(&bar.size)),
+            edge: Some(edge),
+        };
+    }
     for edge in Edge::ALL {
-        let Some(at) = layout.bar(edge) else { continue };
+        let Some(at) = bar::stands(edge, layout) else { continue };
         let zones = [(&at.zones.start, 0.08), (&at.zones.center, 0.5), (&at.zones.end, 0.94)];
         let Some((_, part)) = zones.iter().find(|(zone, _)| zone.iter().any(|m| own(&m.id))) else { continue };
-        let bar = bar::rect(edge, layout, store::layout(cx).gap, whole);
+        let bar = bar::rect(edge, layout, &store::layout(cx), whole);
         let at = if edge.is_side() {
             point(bar.center().x, bar.top() + bar.size.height * *part)
         } else {
@@ -182,29 +208,11 @@ impl Render for Stage {
             self.enter(open, cx);
         }
         let layout = store::layout(cx).of(&self.output);
-        let gap = store::layout(cx).gap;
+        let layouts = store::layout(cx);
+        let gap = layouts.gap;
         let whole = window.viewport_size();
         // Open, it takes every press beside the bars (one outside the card closes it); closing, none.
-        let input = if closing {
-            vec![Bounds::default()]
-        } else {
-            let mut free = Bounds::new(Point::default(), whole);
-            for edge in Edge::ALL {
-                if layout.bar(edge).is_none() {
-                    continue;
-                }
-                let bar = bar::rect(edge, &layout, gap, whole);
-                let (mut a, mut b) = (free.origin, free.bottom_right());
-                match edge {
-                    Edge::Top => a.y = a.y.max(bar.bottom()),
-                    Edge::Bottom => b.y = b.y.min(bar.top()),
-                    Edge::Left => a.x = a.x.max(bar.right()),
-                    Edge::Right => b.x = b.x.min(bar.left()),
-                }
-                free = Bounds::from_corners(a, b);
-            }
-            vec![free]
-        };
+        let input = if closing { vec![Bounds::default()] } else { vec![bar::free(&layout, &layouts, whole)] };
         if input != self.input {
             window.set_input_region(Some(&input));
             self.input = input;
@@ -279,43 +287,41 @@ impl Render for Stage {
             .on_key_down(|e, window, cx| match e.keystroke.key.as_str() {
                 "escape" => {
                     if !cards::back(cx) {
-                        store::act("ui.close", json!({}), cx);
+                        close(cx);
                     }
                 }
                 _ => keys::tab(e, window, cx),
             })
-            .on_mouse_down(MouseButton::Left, |_, _, cx| store::act("ui.close", json!({}), cx))
-            .on_mouse_down(MouseButton::Right, |_, _, cx| store::act("ui.close", json!({}), cx))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| close(cx))
+            .on_mouse_down(MouseButton::Right, |_, _, cx| close(cx))
             .child(
-                div()
-                    .id("card")
-                    .absolute()
-                    .left(rect.left())
-                    .top(rect.top())
-                    .w(rect.size.width)
-                    .h(rect.size.height)
-                    .overflow_hidden()
-                    .rounded(px(corner))
-                    .bg(ground)
-                    .border_1()
-                    .border_color(l.c("popup.border", l.line))
-                    .when(!see, |el| el.shadow(l.shadow()))
-                    .opacity(seen)
-                    // (a press inside is the card's)
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        div()
-                            .id("card-scroll")
-                            .absolute()
-                            .left((rect.size.width - px(wide)) / 2.0)
-                            .top_0()
-                            .w(px(wide))
-                            .h(px(tall.max(0.0)))
-                            .overflow_y_scroll()
-                            .p(px(pad))
-                            .child(div().relative().w_full().child(card.body).child(measure(self.body.clone()))),
-                    ),
+                decor::surface(
+                    div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height),
+                    "frame",
+                    ground,
+                    see,
+                    corner,
+                    l,
+                )
+                .id("card")
+                .overflow_hidden()
+                .opacity(seen)
+                .children(decor::over("frame", corner, false, l))
+                // (a press inside is the card's)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .id("card-scroll")
+                        .absolute()
+                        .left((rect.size.width - px(wide)) / 2.0)
+                        .top_0()
+                        .w(px(wide))
+                        .h(px(tall.max(0.0)))
+                        .overflow_y_scroll()
+                        .p(px(pad))
+                        .child(div().relative().w_full().child(card.body).child(measure(self.body.clone()))),
+                ),
             )
     }
 }

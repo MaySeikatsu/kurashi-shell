@@ -13,7 +13,7 @@ use crate::{
     controls::{self, control},
     icons::icon,
     island::{face, face_name},
-    kit, local, notes, quick,
+    kit, local, menu, notes, quick,
     stage::Open,
     store,
     ui::{self, Ui, act, app_icon},
@@ -39,7 +39,15 @@ pub fn card(open: &Open, ui: &mut Ui) -> Card {
         "quick" => (400.0, quick::panel(ui)),
         "notifications" => (420.0, notifications(ui)),
         "session" => (540.0, session(ui)),
-        _ => (300.0, title(ui)),
+        "tray" => (if open.tray.contains(':') { 380.0 } else { 300.0 }, menu::card(&open.tray, ui)),
+        "dock" => (260.0, crate::dock::menu(&open.tray, ui)),
+        name if name.starts_with("appearance") => {
+            (400.0, menu::appearance(name.split_once(':').map_or("", |(_, pane)| pane), ui))
+        }
+        name => match name.strip_prefix("mod:") {
+            Some(part) => (420.0, crate::mods::panel(part, ui)),
+            None => (300.0, title(ui)),
+        },
     };
     Card { width, body }
 }
@@ -49,6 +57,10 @@ pub fn back(cx: &mut App) -> bool {
     let l = local::of(cx);
     if l.edit.is_some() {
         local::change(cx, |l| l.edit = None);
+        return true;
+    }
+    if !l.unfolded.is_empty() {
+        local::change(cx, |l| l.unfolded = "".into());
         return true;
     }
     if !l.page.is_empty() && l.by.is_empty() {
@@ -99,10 +111,7 @@ fn month_title(day: Date, locale: &str) -> String {
 fn clock(ui: &mut Ui) -> AnyElement {
     let l = ui.l;
     let d = ui.doc("svc.clock");
-    let today: Option<Date> = d.text("date").parse().ok();
     let part = |k| if d.has(k) { d.text(k).to_owned() } else { "--".into() };
-    let locale = store::strings(ui.cx).locale().to_owned();
-    let turned = local::of(ui.cx).month;
     let head = kit::row()
         .gap(px(l.md))
         .items_end()
@@ -119,7 +128,17 @@ fn clock(ui: &mut Ui) -> AnyElement {
                 .child(kit::text(d.text("weekday").to_owned(), l.body, l.fg).font_weight(l.medium()))
                 .child(kit::text(d.text("date").to_owned(), l.label, l.dim)),
         );
-    let mut card = kit::col().gap(px(l.md)).child(head);
+    let (month, agenda) = (calendar(ui), crate::mods::agenda(ui));
+    kit::col().gap(px(l.md)).child(head).child(month).child(kit::separator(l)).child(agenda).into_any_element()
+}
+
+/// One month, turned by its keys; today is marked.
+pub fn calendar(ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let today: Option<Date> = ui.doc("svc.clock").text("date").parse().ok();
+    let locale = store::strings(ui.cx).locale().to_owned();
+    let turned = local::of(ui.cx).month;
+    let mut card = kit::col().gap(px(l.sm));
     if let Some(today) = today {
         let first = today.first_of_month();
         let first = first.saturating_add(jiff::Span::new().months(turned as i64));
@@ -184,8 +203,7 @@ fn clock(ui: &mut Ui) -> AnyElement {
         }
         card = card.child(bar).child(grid);
     }
-    let agenda = crate::mods::agenda(ui);
-    card.child(kit::separator(l)).child(agenda).into_any_element()
+    card.into_any_element()
 }
 
 /// Where the player is now, in seconds: the daemon reads it only when something about it changes.

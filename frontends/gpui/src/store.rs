@@ -229,6 +229,7 @@ pub struct Base {
     watches: HashMap<Arc<str>, Watch>,
     pub m: Motion,
     region: Region,
+    blurred: bool,
     timer: Option<(Rc<Cell<bool>>, Task<()>)>,
     ticked: bool,
 }
@@ -251,6 +252,10 @@ impl Base {
             self.watches.entry(doc).or_insert_with_key(|doc| client.watch(doc));
         }
         self.m.end(window);
+        // A look without blur leaves none behind.
+        if !std::mem::take(&mut self.blurred) {
+            self.region.set(&[], window);
+        }
         if !std::mem::take(&mut self.ticked) {
             self.timer = None;
         }
@@ -274,6 +279,7 @@ impl Base {
 
     /// Blur behind these shapes of the window; it is applied with the frame that is being drawn.
     pub fn blur(&mut self, shapes: &[(Bounds<Pixels>, f32)], window: &Window) {
+        self.blurred = true;
         self.region.set(shapes, window);
     }
 }

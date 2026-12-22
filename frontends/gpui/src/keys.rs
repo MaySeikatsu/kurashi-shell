@@ -2,10 +2,11 @@
 
 use gpui::{App, KeyDownEvent, Window};
 
-/// Tab and Shift+Tab walk the stops.
+/// Tab and Shift+Tab walk the stops, and so do Down and Up where no control took them.
 pub fn tab(e: &KeyDownEvent, window: &mut Window, cx: &mut App) {
-    if e.keystroke.key == "tab" {
-        if e.keystroke.modifiers.shift {
+    let key = e.keystroke.key.as_str();
+    if matches!(key, "tab" | "down" | "up") {
+        if e.keystroke.modifiers.shift || key == "up" {
             window.focus_prev(cx);
         } else {
             window.focus_next(cx);

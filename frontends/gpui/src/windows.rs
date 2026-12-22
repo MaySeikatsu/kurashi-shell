@@ -16,17 +16,27 @@ use crate::store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Kind {
+    /// Under every window.
+    Desk(Edge),
+    Frame(Edge),
     Bar(Edge),
+    Dock,
+    /// Under an open sidebar: a press beside it closes it.
+    Away,
+    Sidebar(Edge),
+    Launcher,
     Stage,
     Toasts,
     Osd,
+    /// At the foot, or at the top.
+    Corners(bool),
     Kit,
 }
 
 impl Kind {
     /// Those that fold away before they go: no longer wanted, they are told, and leave through `gone`.
     fn leaves(&self) -> bool {
-        matches!(self, Kind::Stage | Kind::Toasts | Kind::Osd)
+        matches!(self, Kind::Stage | Kind::Launcher | Kind::Sidebar(_) | Kind::Toasts | Kind::Osd)
     }
 }
 
@@ -77,7 +87,9 @@ impl Global for Windows {}
 pub fn start(kit: bool, cx: &mut App) {
     cx.set_global(Windows { kit, ..Default::default() });
     crate::osd::start(cx);
-    for doc in ["runtime.layout", "runtime.ui", "svc.notifications"] {
+    crate::apps::start(cx);
+    // (the config says which surfaces are on: the desk's cards, the sidebars' sections, the dock's size)
+    for doc in ["runtime.layout", "runtime.ui", "svc.notifications", "config"] {
         let entity = store::entity(doc, cx);
         cx.observe(&entity, |_, cx| reconcile(cx)).detach();
     }
@@ -129,8 +141,39 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
     }
     let layout = store::layout(cx).of(&output.name);
     for edge in Edge::ALL {
-        if let Some(spec) = crate::bar::spec(edge, &layout, store::layout(cx).gap) {
+        if let Some(spec) = crate::frame::spec(edge, &layout) {
+            out.push((Kind::Frame(edge), spec));
+        }
+        if let Some(spec) = crate::bar::spec(edge, &layout, &store::layout(cx)) {
             out.push((Kind::Bar(edge), spec));
+        }
+    }
+    for side in [Edge::Left, Edge::Right] {
+        if let Some(spec) = crate::desk::spec(side, &output.name, cx) {
+            out.push((Kind::Desk(side), spec));
+        }
+    }
+    if let Some(spec) = crate::dock::spec(&layout, &output.name, cx) {
+        out.push((Kind::Dock, spec));
+    }
+    let ui = store::doc("runtime.ui", cx);
+    if let Some(side) = Edge::parse(ui.text("sidebar")) {
+        // Which output it is on decides only where it is drawn: a press on any of them closes it.
+        if !crate::sidebar::stays(side, &layout, &output.name, cx) {
+            out.push((Kind::Away, crate::sidebar::Away::spec()));
+        }
+    }
+    for side in Edge::ALL {
+        if let Some(spec) = crate::sidebar::spec(side, &layout, output, cx) {
+            out.push((Kind::Sidebar(side), spec));
+        }
+    }
+    if launcher_on(cx).as_ref() == Some(&output.name) {
+        out.push((Kind::Launcher, crate::launcher::spec()));
+    }
+    for foot in [false, true] {
+        if let Some(spec) = crate::frame::Corners::spec(foot, layout.frame.screen_radius) {
+            out.push((Kind::Corners(foot), spec));
         }
     }
     if stage_on(cx).as_ref() == Some(&output.name) {
@@ -146,6 +189,10 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         }
     }
     out
+}
+
+pub fn launcher_on(cx: &App) -> Option<SharedString> {
+    cx.global::<Windows>().held.get(&Kind::Launcher).cloned()
 }
 
 pub fn stage_on(cx: &App) -> Option<SharedString> {
@@ -186,7 +233,17 @@ fn settle(cx: &mut App) {
     }
     let toasts = !crate::notes::wanted(cx).is_empty();
     let osd = crate::osd::up(cx);
+    let launcher = crate::launcher::open(cx);
     let on = focused(cx);
+    if launcher && launcher_on(cx).is_none() {
+        // Where its key in a bar was pressed, else where the user is.
+        let pressed = crate::local::recent(cx).map(|p| p.output.clone());
+        if let Some(on) = pressed.or(on.clone()) {
+            cx.global_mut::<Windows>().held.insert(Kind::Launcher, on);
+        }
+    } else if !launcher {
+        cx.global_mut::<Windows>().held.remove(&Kind::Launcher);
+    }
     let held = &mut cx.global_mut::<Windows>().held;
     for (kind, up) in [(Kind::Toasts, toasts), (Kind::Osd, osd)] {
         match on.clone().filter(|_| up) {
@@ -275,6 +332,23 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Bar(edge) => {
             open(slot, spec, out, move |window, cx| crate::bar::Bar::new(edge, name, window, cx), cx)
         }
+        Kind::Desk(side) => {
+            open(slot, spec, out, move |window, cx| crate::desk::Desk::new(side, name, window, cx), cx)
+        }
+        Kind::Frame(edge) => {
+            open(slot, spec, out, move |window, cx| crate::frame::Frame::new(edge, name, window, cx), cx)
+        }
+        Kind::Corners(foot) => {
+            open(slot, spec, out, move |window, cx| crate::frame::Corners::new(foot, name, window, cx), cx)
+        }
+        Kind::Dock => open(slot, spec, out, move |window, cx| crate::dock::Dock::new(name, window, cx), cx),
+        Kind::Away => open(slot, spec, out, move |window, cx| crate::sidebar::Away::new(name, window, cx), cx),
+        Kind::Sidebar(side) => {
+            open(slot, spec, out, move |window, cx| crate::sidebar::Sidebar::new(side, name, window, cx), cx)
+        }
+        Kind::Launcher => {
+            open(slot, spec, out, move |window, cx| crate::launcher::Launcher::new(name, window, cx), cx)
+        }
         Kind::Stage => open(slot, spec, out, move |window, cx| crate::stage::Stage::new(name, window, cx), cx),
         Kind::Toasts => open(slot, spec, out, move |window, cx| crate::notes::Toasts::new(name, window, cx), cx),
         Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
@@ -291,6 +365,13 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
 fn namespace(kind: &Kind) -> &'static str {
     match kind {
         Kind::Bar(_) => "kurashi-bar",
+        Kind::Desk(_) => "kurashi-desktop",
+        Kind::Frame(_) => "kurashi-frame",
+        Kind::Corners(_) => "kurashi-corners",
+        Kind::Dock => "kurashi-dock",
+        Kind::Away => "kurashi-clickaway",
+        Kind::Sidebar(_) => "kurashi-sidebar",
+        Kind::Launcher => "kurashi-launcher",
         Kind::Stage => "kurashi-stage",
         Kind::Toasts => "kurashi-toasts",
         Kind::Osd => "kurashi-osd",

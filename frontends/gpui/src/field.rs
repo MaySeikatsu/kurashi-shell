@@ -1,7 +1,7 @@
 //! A line of text the user writes: selection, clipboard, input methods. gpui brings the protocol (`EntityInputHandler`),
 //! not the control.
 
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use gpui::{
     App, Bounds, ClipboardItem, Context, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler,
@@ -33,7 +33,11 @@ pub struct Field {
     pub secret: bool,
     /// Its own ground and border; without them it stands in one the caller drew.
     pub bare: bool,
+    /// Told the text after each change, and with true at Enter.
+    pub on: Option<OnText>,
 }
+
+pub type OnText = Rc<dyn Fn(&str, bool, &mut App)>;
 
 impl EventEmitter<Edited> for Field {}
 
@@ -59,6 +63,7 @@ impl Field {
             selecting: false,
             secret: false,
             bare: false,
+            on: None,
         }
     }
 
@@ -73,6 +78,15 @@ impl Field {
             self.selected = text.len()..text.len();
             self.marked = None;
             cx.notify();
+        }
+    }
+
+    /// Tells the owner once this field is no longer borrowed: it may set the text in turn.
+    fn tell(&self, done: bool, cx: &mut Context<Self>) {
+        cx.emit(if done { Edited::Done } else { Edited::Changed });
+        if let Some(on) = self.on.clone() {
+            let text = self.text.clone();
+            cx.defer(move |cx| on(&text, done, cx));
         }
     }
 
@@ -119,7 +133,7 @@ impl Field {
         self.selected = at..at;
         self.reversed = false;
         self.marked = None;
-        cx.emit(Edited::Changed);
+        self.tell(false, cx);
         cx.notify();
     }
 
@@ -165,7 +179,7 @@ impl Field {
                     self.replace(self.selected.clone(), &text, cx);
                 }
             }
-            "enter" if self.marked.is_none() => cx.emit(Edited::Done),
+            "enter" if self.marked.is_none() => self.tell(true, cx),
             // (up, down, tab and escape are the owner's)
             _ => return,
         }
@@ -314,7 +328,7 @@ impl EntityInputHandler for Field {
             };
             at(s.start)..at(s.end)
         });
-        cx.emit(Edited::Changed);
+        self.tell(false, cx);
         cx.notify();
     }
 

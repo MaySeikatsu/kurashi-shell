@@ -3,12 +3,13 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y, SharedString, Stateful,
+    App, Bounds, DispatchPhase, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
 
 use crate::{
+    decor,
     icons::icon,
     look::{Look, shadow},
 };
@@ -79,6 +80,8 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, primary:
         .h(px(l.t.num("control.height", 36.0) - 4.0))
         .px(px(l.md))
         .rounded(px(l.r_sm))
+        .relative()
+        .children(decor::over("button", l.r_sm, false, l))
         .child(text(label, l.label, fg).font_weight(l.medium()))
 }
 
@@ -129,6 +132,7 @@ pub fn toggle(
         .h(px(h))
         .rounded(px((h / 2.0).min(l.r_full)))
         .bg(track)
+        .children(decor::over("button", h / 2.0, true, l))
         .child(
             div()
                 .absolute()
@@ -136,7 +140,8 @@ pub fn toggle(
                 .left(px(3.0 + (w - side - 6.0) * p))
                 .size(px(side))
                 .rounded(px((side / 2.0).min(l.r_full)))
-                .bg(thumb),
+                .bg(thumb)
+                .children(decor::over("button", side / 2.0, false, l)),
         );
     if inert { el.opacity(0.45) } else { focusable(el.cursor_pointer(), l) }
 }
@@ -397,13 +402,11 @@ pub fn chip(id: impl Into<ElementId>, label: impl Into<SharedString>, lit: bool,
         .px(px(l.sm + 2.0))
         .h(px(26.0))
         .rounded(px(13.0_f32.min(l.r_full)))
+        .relative()
+        .children(decor::over("button", 13.0, lit, l))
         .child(text(label, l.label, if lit { l.on_accent } else { l.fg }))
 }
 
 pub fn separator(l: &Look) -> Div {
     div().h(px(1.0)).w_full().bg(l.line.opacity(0.7))
-}
-
-pub fn any(el: impl IntoElement) -> AnyElement {
-    el.into_any_element()
 }
