@@ -26,15 +26,26 @@ Median of three rounds, all three in brackets.
 | From frame to frame while the island opens, ms, median (load!) | 17.1 (16.9, 17.1, 18.1) | 19.5 (18.4, 19.6, 19.5) |
 | Start to first frame, ms (load!) | 7842 (8531, 5540, 7842) | 4601 (3180, 9536, 4601) |
 
-What holds: **qs-rs takes about 40 MiB less with one output and 67 MiB less with three**; the two hosts' ranges do not touch in any
+What holds: **a shell at rest takes about 40 MiB less on qs-rs with one output and 67 MiB less with three** (in steady use
+the two are level, below); the two hosts' ranges do not touch in any
 of the memory rows. Another output costs it 12–13 MiB, Quickshell 23–29. Both rest at 0 commits but for the clock. In one of three
 rounds qs-rs sent two commits each for three hidden windows; not explained.
 What does not: every row marked "load!". An earlier look at the time to load the configuration (load 17) had them level: Quickshell
 337–431 ms, qs-rs 419–460 ms.
 
 ## Memory over use
-Not run yet: `SOAK=<minutes> tools/bench.sh`. In `measure.py`'s 20 openings and closings neither host grew (Quickshell 253 → 223, qs-rs
-199 → 177 MiB, medians; the machine swapped meanwhile).
+`tools/bench/soak.py`, 20 minutes each (`SOAK=20`), one after the other, load 20–50: about ten rounds a minute through panels,
+workspaces, notices, wallpapers and materials without a pause. Pss + swapped, MiB.
+
+| Minute | 0 | 2 | 4 | 5 | 10 | 14 | 15 | 19 | after the warm-up |
+|---|---|---|---|---|---|---|---|---|---|
+| Quickshell | 138 | 217 | 240 | 283 | 272 | 267 | 327 | 318 | 272 → 318 |
+| qs-rs | 107 | 179 | 219 | 278 | 258 | 270 | 323 | 319 | 258 → 319 |
+
+**In steady use qs-rs's lead is gone.** Its giving back waits for a teardown followed by quiet, and here there is none. Both miss the
+budget (2 MiB an hour) by far, and in the same way: flat for ten minutes, then about 50 MiB at once, in the same minutes (5 and
+15). So the growth comes with our QML or Qt, not with a host. An hour's soak at rest (docs/BENCH.md "Soak") must say whether the
+steps go on; 20 minutes cannot.
 
 ## Its optimisations, one by one
 **The host's own** (nothing asked of our QML): one shared GL context with every window on the GUI thread; no wait for the screen in a
