@@ -44,7 +44,7 @@ workspaces, notices, wallpapers and materials without a pause. Pss + swapped, Mi
 
 **In steady use qs-rs's lead is gone.** Its giving back waits for a teardown followed by quiet, and here there is none. Both miss the
 budget (2 MiB an hour) by far, and in the same way: flat for ten minutes, then about 50 MiB at once, in the same minutes (5 and
-15). So the growth comes with our QML or Qt, not with a host. An hour's soak at rest (docs/BENCH.md "Soak") must say whether the
+15). So the growth comes with our QML or Qt, not with a host. An hour's soak on a quiet machine (docs/BENCH.md "Soak") must say whether the
 steps go on; 20 minutes cannot.
 
 ## Its optimisations, one by one
