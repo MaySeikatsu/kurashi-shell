@@ -43,12 +43,20 @@ Item {
         height: parent.height - 6
         radius: Theme.rSm
         // The same theme roles as Button (primary when open), no colour of its own (rule 4).
-        color: q.open ? Theme.accent : (ma.pressed || hover.hovered ? Theme.containerHigh : "transparent")
+        color: ma.pressed || hover.hovered ? Theme.containerHigh : "transparent"
         opacity: q.open && (ma.pressed || hover.hovered) ? 0.85 : 1
-        // The colour eases over the quick motion; the animation runs only while the bar is shown (Ma).
+        // The hover eases over the quick motion; the animation runs only while the bar is shown (Ma).
         Behavior on color {
             enabled: q.visible
             ColorAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
+        }
+        // Open: lit in one frame, before the card's form starts (B104: a fade here redrew the bar beside the card, and its
+        // glyph, which changes at once, stood light on light meanwhile).
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: Theme.accent
+            visible: q.open
         }
     }
     // W66: the sliders of quick settings (what the panel holds), as a control centre reads elsewhere; the half disc was a
