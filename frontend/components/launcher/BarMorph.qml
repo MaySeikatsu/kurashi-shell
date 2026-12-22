@@ -66,7 +66,9 @@ Item {
     // W53.5 (`[decor] surface.join = false`): the look keeps its cards apart from the bar (they slide in as blocks).
     readonly property bool morph: onBar && Theme.surfaceJoin
     // The look moves the sliding card in a form of its own (Entrance: slide, zoom, fade, flip): the slide here steps aside.
-    readonly property bool formed: !morph && form.form !== "grow" && form.form !== "none"
+    // (W119: a shape form — stamp, iris, outline … — draws the morph's shape; this card has none, so it takes the
+    // fallback's fade and settle: it stood there at once)
+    readonly property bool formed: !morph && form.form !== "none" && (form.family === "sheet" || form.transformComp !== "")
     // (W119: such a form moves the whole card from the card-level host below, its shadow with it — in the content's own box
     // the shadow was cut off until the card stood; a sheet form keeps its own ways: `runSheet`, else the inner host)
     readonly property bool hostForms: formed && form.family !== "sheet"
@@ -74,8 +76,7 @@ Item {
     property bool shown: false
     property bool gate: false
     // The fallback's progress (0 hidden … 1 in), on today's curve — a Driver since K83 (row 655): scrubbed in tests too.
-    readonly property real p: pDrv.value
-    // The content's fade (late in, first out).
+    readonly property real p: pDrv.value    // The content's fade (late in, first out).
     property real contentP: 0
     // W119: reduced motion (no springs, short fades): the whole card fades where it stands. Its paper used to stand there at
     // once with only its content fading on it, and it was cut away as soon as the content had half gone. The bar keeps its
