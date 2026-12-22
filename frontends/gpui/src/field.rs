@@ -458,7 +458,7 @@ impl Element for Line {
         let field = self.0.read(cx);
         let style = window.text_style();
         let (shown, color): (SharedString, _) = if field.text.is_empty() {
-            (field.placeholder.clone(), l.dim.opacity(0.8))
+            (field.placeholder.clone(), l.dim.opacity(if crate::showcase::on() { 1.0 } else { 0.8 }))
         } else {
             (field.drawn().into(), style.color)
         };
