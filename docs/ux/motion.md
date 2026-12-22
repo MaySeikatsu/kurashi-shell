@@ -99,6 +99,28 @@ come with the shape.
   (machine A at load ~8) its visible growth starts ~100 ms after the first commit even with a cached size; the first
   open of a session holds at the button until the view is made (≥ 120 ms). A lighter QuickPanel is the real fix.
 
+## Of one hand (W119, session 40)
+Every surface was filmed on nested niri frame by frame (`tools/bench/motion_film.py`: open, close, reversal; a contact
+strip and the frames that stood still or jumped). What came out of it holds for a new surface too; each rule has one place:
+- **Start on a frame of the window's own size** (`core/Presented.qml`). A layer window's new size arrives a frame or more
+  after it was asked for; a card that moves before that is cut off with a hard edge, then jumps.
+- **Leave an empty window.** The last frame before a window is given back shows nothing (`spent` in the Stage, BarMorph):
+  the compositor moves or drops the window at once and showed the last picture at the wrong place for a frame.
+- **A reversal keeps its speed.** `Glide` and the timed MorphSprings start the new curve at the velocity they had.
+- **One host moves the whole card,** its shadow and chrome with it: a shadow under a see-through card shows as a grey plate.
+- **A list makes room** (`core/KeyedRows.qml` + `components/ListMotion.qml`): rows by key, so one that stays slides, one that
+  comes fades in, one that goes fades out. Launcher, notification centre, the sidebar's notifications.
+- **One shake** (`components/Shake.qml`) for a refused password: seven copies before, each with its own time.
+- **Cover, then show.** The lock covers the screen at once and its face fades in over the look's own ground
+  (`FaceHost.groundColor`); the keyboard is its own from the first frame. The greeter's wallpaper and list the same.
+- **A key that opens a card is lit in one frame** (B104): fading it kept the bar drawing beside the card, and two windows
+  drawing at once each got every second frame on nested niri. Hover still fades.
+- **Reduced motion:** a shake, a slide or a list's travel asks `Theme.springOn`; what tells something (a surface that comes)
+  stays a short fade.
+- **Reading a film.** Nested niri sends frame callbacks 33 ms apart while an animation of its own runs (a workspace switch)
+  or while two layer windows move at once. The shell answers each within about a millisecond, so "every second frame
+  still" there is the nesting, not the shell: `motion_film.py times` reads the commits and tells the two apart.
+
 ## The expressive profile (K74, session 15)
 User: "in dynamic they should look and feel like they do in caelestia shell" — grow out of the border, fillets that track
 the motion, Caelestia's curves; the springs stay as a setting of their own and adapt where they conflict.

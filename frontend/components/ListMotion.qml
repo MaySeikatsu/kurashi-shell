@@ -7,6 +7,7 @@ import "../core"
 // into view from past an edge does not travel the whole way — several would start stacked at the edge and slide over each
 // other — but fades in over the last `nudge` px. For a view on a KeyedRows model:
 //   ListMotion { id: lm; view: list; on: … }   ListView { id: list; add: lm.add; remove: lm.remove; move: lm.move; displaced: lm.move }
+// A Column or a Grid of a Repeater takes `add` and `move` (no `view`: nothing is scrolled out; what leaves is gone at once).
 // Off with motion off or reduced (`Theme.springOn`): the rows cut. Nothing runs at rest (Ma).
 QtObject {
     id: lm
@@ -35,7 +36,8 @@ QtObject {
     }
     // (read once per row, when its transition starts)
     function entry(it, d, p) {
-        if (!it || !view) return p === "opacity" ? 1 : 0
+        if (!it) return p === "opacity" ? 1 : 0
+        if (!view) return it[p]
         var out = it.y >= view.contentY + view.height - 1 || it.y + it.height <= view.contentY + 1
         if (p === "opacity") return out ? 0 : it.opacity
         if (!out) return it[p]
