@@ -58,6 +58,10 @@ act launcher.toggle; sleep 1.5; shot launcher; act ui.close; sleep 0.6
 act session.menu; sleep 1.5; shot session-menu; act ui.close; sleep 0.6
 act appearance.open; sleep 2; shot appearance; act ui.close; sleep 0.6
 act sidebar.toggle '{"side":"left"}'; sleep 1.5; shot sidebar; act sidebar.close; sleep 0.6
+# (only ever on the sandbox's own bus: refused when the address is not the one the sandbox wrote down)
+"$SB" spawn sh -c '[ "$DBUS_SESSION_BUS_ADDRESS" = "$(cat "$0/dbus.addr")" ] && exec gdbus call --session --dest org.freedesktop.Notifications \
+  --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify Example 0 "" "A toast" "Sent inside the sandbox" "[]" "{}" 6000' "$R"
+sleep 1.5; shot toast; sleep 6
 act osd.show '{"label":"Volume","icon":"volume_up","value":0.6}'; sleep 0.4; shot osd; sleep 2
 for m in ai anki automations handwriting health screentime sessions sysmon tasks terminal timer voice wallpaper weather; do panel "$m"; done
 panel webdock 8   # (its host starts with the first page)
@@ -65,5 +69,9 @@ act settings.open '{"page":"keys"}'; sleep 5; shot settings
 "$SB" niri action close-window > /dev/null 2>&1; sleep 1
 act session.lock; sleep 2; shot lock
 cp "$KURASHI_NIRI_SB_OUT"/shots/*.png "$DEST/"
+# (the monitor's list names the programs of the machine the shots are made on: pixels instead)
+if [ -f "$DEST/mod-sysmon.png" ]; then
+  magick "$DEST/mod-sysmon.png" \( +clone -crop 236x166+526+124 +repage -scale 8% -scale 236x166! \) -geometry +526+124 -composite "$DEST/mod-sysmon.png"
+fi
 grep -aE 'WARN|ERROR|TypeError|ReferenceError|Unable' "$R/qs.log" | sed -E 's/\x1b\[[0-9;]*m//g' | sort | uniq -c | sort -rn > "$DEST/warnings.txt"
 echo "shots: $(ls "$DEST"/*.png | wc -l) in $DEST; $(wc -l < "$DEST/warnings.txt") kinds of warning"
