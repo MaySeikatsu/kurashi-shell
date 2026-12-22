@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, Div, ElementId, Hsla, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y,
-    SharedString, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    AnyElement, App, Bounds, DispatchPhase, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
 
 use crate::{
@@ -50,30 +50,11 @@ pub fn focusable(el: Stateful<Div>, l: &Look) -> Stateful<Div> {
 }
 
 /// The ground every pressable thing shares: its rest, hovered and pressed fills.
-pub fn press(
-    id: impl Into<ElementId>,
-    rest: Hsla,
-    hover: Hsla,
-    down: Hsla,
-    l: &Look,
-) -> Stateful<Div> {
-    focusable(
-        row()
-            .id(id)
-            .bg(rest)
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(down)),
-        l,
-    )
+pub fn press(id: impl Into<ElementId>, rest: Hsla, hover: Hsla, down: Hsla, l: &Look) -> Stateful<Div> {
+    focusable(row().id(id).bg(rest).cursor_pointer().hover(move |s| s.bg(hover)).active(move |s| s.bg(down)), l)
 }
 
-pub fn button(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    primary: bool,
-    l: &Look,
-) -> Stateful<Div> {
+pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, primary: bool, l: &Look) -> Stateful<Div> {
     let label = label.into();
     let (rest, hover, down, fg) = if primary {
         (
@@ -111,11 +92,8 @@ pub fn icon_button(
     l: &Look,
 ) -> Stateful<Div> {
     let clear = l.high.opacity(0.0);
-    let (rest, hover, fg) = if lit {
-        (l.accent, l.accent.opacity(0.85), l.on_accent)
-    } else {
-        (clear, l.high, l.fg)
-    };
+    let (rest, hover, fg) =
+        if lit { (l.accent, l.accent.opacity(0.85), l.on_accent) } else { (clear, l.high, l.fg) };
     press(id, rest, hover, if lit { l.accent } else { l.highest }, l)
         .role(A11y::Button)
         .aria_label(a11y)
@@ -138,11 +116,7 @@ pub fn toggle(
     let (w, h) = (40.0, 22.0);
     let off = l.c("toggle.track.off", l.highest);
     let track = off.blend(l.c("toggle.track.on", l.accent).opacity(p.clamp(0.0, 1.0)));
-    let thumb = if on {
-        l.c("toggle.thumb", l.on_accent)
-    } else {
-        l.dim
-    };
+    let thumb = if on { l.c("toggle.thumb", l.on_accent) } else { l.dim };
     let side = h - 6.0;
     let el = div()
         .id(id)
@@ -164,11 +138,7 @@ pub fn toggle(
                 .rounded(px((side / 2.0).min(l.r_full)))
                 .bg(thumb),
         );
-    if inert {
-        el.opacity(0.45)
-    } else {
-        focusable(el.cursor_pointer(), l)
-    }
+    if inert { el.opacity(0.45) } else { focusable(el.cursor_pointer(), l) }
 }
 
 pub type OnValue = Rc<dyn Fn(f32, &mut Window, &mut App)>;
@@ -199,16 +169,8 @@ pub fn slider(
     let track_h = l.t.num("slider.height", 6.0);
     let knob = 14.0;
     let track = l.c("slider.track", l.highest);
-    let fill = if inert {
-        l.dim
-    } else {
-        l.c("slider.fill", l.accent)
-    };
-    let thumb = if inert {
-        l.dim
-    } else {
-        l.c("slider.thumb", l.accent)
-    };
+    let fill = if inert { l.dim } else { l.c("slider.fill", l.accent) };
+    let thumb = if inert { l.dim } else { l.c("slider.thumb", l.accent) };
     let el = div()
         .id(id)
         .role(A11y::Slider)
@@ -222,86 +184,78 @@ pub fn slider(
         .h(px(24.0))
         .rounded(px(l.r_sm))
         .child(
-            canvas(
-                move |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal),
-                {
-                    let (drag, on) = (drag.clone(), on.clone());
-                    let r = l.r_full;
-                    move |bounds, hitbox: gpui::Hitbox, window, cx| {
-                        let (x, w) = (bounds.origin.x, bounds.size.width);
-                        let mid = bounds.origin.y + bounds.size.height / 2.0;
-                        let at = x + px(knob / 2.0) + (w - px(knob)) * shown;
-                        let bar = |from: Pixels, to: Pixels| {
-                            Bounds::from_corners(
-                                gpui::point(from, mid - px(track_h / 2.0)),
-                                gpui::point(to, mid + px(track_h / 2.0)),
-                            )
-                        };
-                        let round = px((track_h / 2.0).min(r));
-                        window.paint_quad(gpui::fill(bar(x, x + w), track).corner_radii(round));
-                        window.paint_quad(gpui::fill(bar(x, at), fill).corner_radii(round));
-                        window.paint_quad(
-                            gpui::fill(
-                                Bounds::centered_at(
-                                    gpui::point(at, mid),
-                                    gpui::size(px(knob), px(knob)),
-                                ),
-                                thumb,
-                            )
-                            .corner_radii(px((knob / 2.0).min(r))),
-                        );
-                        if inert {
-                            return;
-                        }
-                        drag.update(cx, |drag, _| drag.bounds = bounds);
-                        let under = move |p: Pixels| {
-                            ((p - x - px(knob / 2.0)) / (w - px(knob))).clamp(0.0, 1.0)
-                        };
-                        window.on_mouse_event({
-                            let (drag, on) = (drag.clone(), on.clone());
-                            move |e: &MouseDownEvent, phase, window, cx| {
-                                if phase == DispatchPhase::Bubble
-                                    && e.button == MouseButton::Left
-                                    && hitbox.is_hovered(window)
-                                {
-                                    let v = under(e.position.x);
-                                    drag.update(cx, |drag, cx| {
-                                        drag.at = Some(v);
-                                        cx.notify();
-                                    });
-                                    on(v, window, cx);
-                                    cx.stop_propagation();
-                                }
-                            }
-                        });
-                        window.on_mouse_event({
-                            let (drag, on) = (drag.clone(), on.clone());
-                            move |e: &MouseMoveEvent, _, window, cx| {
-                                let Some(was) = drag.read(cx).at else { return };
-                                let v = under(e.position.x);
-                                if (v - was).abs() >= 0.005 {
-                                    drag.update(cx, |drag, cx| {
-                                        drag.at = Some(v);
-                                        cx.notify();
-                                    });
-                                    on(v, window, cx);
-                                }
-                            }
-                        });
-                        window.on_mouse_event({
-                            let drag = drag.clone();
-                            move |_: &MouseUpEvent, _, _, cx| {
-                                if drag.read(cx).at.is_some() {
-                                    drag.update(cx, |drag, cx| {
-                                        drag.at = None;
-                                        cx.notify();
-                                    });
-                                }
-                            }
-                        });
+            canvas(move |bounds, window, _| window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal), {
+                let (drag, on) = (drag.clone(), on.clone());
+                let r = l.r_full;
+                move |bounds, hitbox: gpui::Hitbox, window, cx| {
+                    let (x, w) = (bounds.origin.x, bounds.size.width);
+                    let mid = bounds.origin.y + bounds.size.height / 2.0;
+                    let at = x + px(knob / 2.0) + (w - px(knob)) * shown;
+                    let bar = |from: Pixels, to: Pixels| {
+                        Bounds::from_corners(
+                            gpui::point(from, mid - px(track_h / 2.0)),
+                            gpui::point(to, mid + px(track_h / 2.0)),
+                        )
+                    };
+                    let round = px((track_h / 2.0).min(r));
+                    window.paint_quad(gpui::fill(bar(x, x + w), track).corner_radii(round));
+                    window.paint_quad(gpui::fill(bar(x, at), fill).corner_radii(round));
+                    window.paint_quad(
+                        gpui::fill(
+                            Bounds::centered_at(gpui::point(at, mid), gpui::size(px(knob), px(knob))),
+                            thumb,
+                        )
+                        .corner_radii(px((knob / 2.0).min(r))),
+                    );
+                    if inert {
+                        return;
                     }
-                },
-            )
+                    drag.update(cx, |drag, _| drag.bounds = bounds);
+                    let under = move |p: Pixels| ((p - x - px(knob / 2.0)) / (w - px(knob))).clamp(0.0, 1.0);
+                    window.on_mouse_event({
+                        let (drag, on) = (drag.clone(), on.clone());
+                        move |e: &MouseDownEvent, phase, window, cx| {
+                            if phase == DispatchPhase::Bubble
+                                && e.button == MouseButton::Left
+                                && hitbox.is_hovered(window)
+                            {
+                                let v = under(e.position.x);
+                                drag.update(cx, |drag, cx| {
+                                    drag.at = Some(v);
+                                    cx.notify();
+                                });
+                                on(v, window, cx);
+                                cx.stop_propagation();
+                            }
+                        }
+                    });
+                    window.on_mouse_event({
+                        let (drag, on) = (drag.clone(), on.clone());
+                        move |e: &MouseMoveEvent, _, window, cx| {
+                            let Some(was) = drag.read(cx).at else { return };
+                            let v = under(e.position.x);
+                            if (v - was).abs() >= 0.005 {
+                                drag.update(cx, |drag, cx| {
+                                    drag.at = Some(v);
+                                    cx.notify();
+                                });
+                                on(v, window, cx);
+                            }
+                        }
+                    });
+                    window.on_mouse_event({
+                        let drag = drag.clone();
+                        move |_: &MouseUpEvent, _, _, cx| {
+                            if drag.read(cx).at.is_some() {
+                                drag.update(cx, |drag, cx| {
+                                    drag.at = None;
+                                    cx.notify();
+                                });
+                            }
+                        }
+                    });
+                }
+            })
             .size_full(),
         );
     if inert {
@@ -338,23 +292,13 @@ pub fn slider(
 /// A level that is only shown.
 pub fn meter(value: f32, width: f32, height: f32, color: Hsla, l: &Look) -> Div {
     let r = px((height / 2.0).min(l.r_full));
-    div()
-        .w(px(width))
-        .h(px(height))
-        .flex_none()
-        .rounded(r)
-        .bg(l.c("slider.track", l.highest))
-        .child(
-            div()
-                .h_full()
-                .w(px((width * value.clamp(0.0, 1.0)).max(if value > 0.0 {
-                    height
-                } else {
-                    0.0
-                })))
-                .rounded(r)
-                .bg(color),
-        )
+    div().w(px(width)).h(px(height)).flex_none().rounded(r).bg(l.c("slider.track", l.highest)).child(
+        div()
+            .h_full()
+            .w(px((width * value.clamp(0.0, 1.0)).max(if value > 0.0 { height } else { 0.0 })))
+            .rounded(r)
+            .bg(color),
+    )
 }
 
 /// A ring that fills clockwise from the top.
@@ -367,10 +311,7 @@ pub fn ring(value: f32, side: f32, stroke: f32, color: Hsla, l: &Look) -> impl I
             let mut arc = |part: f32, color: Hsla| {
                 let at = |t: f32| {
                     let a = (t - 0.25) * std::f32::consts::TAU;
-                    gpui::point(
-                        bounds.center().x + px(r * a.cos()),
-                        bounds.center().y + px(r * a.sin()),
-                    )
+                    gpui::point(bounds.center().x + px(r * a.cos()), bounds.center().y + px(r * a.sin()))
                 };
                 let mut path = gpui::PathBuilder::stroke(px(stroke));
                 path.move_to(at(0.0));
@@ -403,36 +344,22 @@ pub fn line(
 ) -> Stateful<Div> {
     let (title, detail) = (title.into(), detail.into());
     let clear = l.high.opacity(0.0);
-    press(
-        id,
-        if lit { l.selected } else { clear },
-        l.high,
-        l.highest,
-        l,
-    )
-    .role(A11y::ListItem)
-    .aria_label(title.clone())
-    .w_full()
-    .gap(px(l.sm))
-    .px(px(l.sm))
-    .py(px(l.xs + 2.0))
-    .rounded(px(l.r_sm))
-    .children(lead.map(|name| {
-        icon(
-            name,
-            l.icon + 2.0,
-            if lit { l.accent } else { l.dim },
-            lit,
-            l,
+    press(id, if lit { l.selected } else { clear }, l.high, l.highest, l)
+        .role(A11y::ListItem)
+        .aria_label(title.clone())
+        .w_full()
+        .gap(px(l.sm))
+        .px(px(l.sm))
+        .py(px(l.xs + 2.0))
+        .rounded(px(l.r_sm))
+        .children(lead.map(|name| icon(name, l.icon + 2.0, if lit { l.accent } else { l.dim }, lit, l)))
+        .child(
+            col()
+                .flex_1()
+                .min_w_0()
+                .child(text(title, l.body, l.fg))
+                .children((!detail.is_empty()).then(|| text(detail, l.caption, l.dim))),
         )
-    }))
-    .child(
-        col()
-            .flex_1()
-            .min_w_0()
-            .child(text(title, l.body, l.fg))
-            .children((!detail.is_empty()).then(|| text(detail, l.caption, l.dim))),
-    )
 }
 
 /// The inside of a card: a raised block on a surface.
@@ -461,27 +388,16 @@ pub fn empty(name: &str, s: impl Into<SharedString>, l: &Look) -> Div {
         .child(text(s, l.body, l.dim))
 }
 
-pub fn chip(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    lit: bool,
-    l: &Look,
-) -> Stateful<Div> {
+pub fn chip(id: impl Into<ElementId>, label: impl Into<SharedString>, lit: bool, l: &Look) -> Stateful<Div> {
     let label = label.into();
-    press(
-        id,
-        if lit { l.accent } else { l.high },
-        if lit { l.accent } else { l.highest },
-        l.highest,
-        l,
-    )
-    .role(A11y::Button)
-    .aria_label(label.clone())
-    .aria_selected(lit)
-    .px(px(l.sm + 2.0))
-    .h(px(26.0))
-    .rounded(px(13.0_f32.min(l.r_full)))
-    .child(text(label, l.label, if lit { l.on_accent } else { l.fg }))
+    press(id, if lit { l.accent } else { l.high }, if lit { l.accent } else { l.highest }, l.highest, l)
+        .role(A11y::Button)
+        .aria_label(label.clone())
+        .aria_selected(lit)
+        .px(px(l.sm + 2.0))
+        .h(px(26.0))
+        .rounded(px(13.0_f32.min(l.r_full)))
+        .child(text(label, l.label, if lit { l.on_accent } else { l.fg }))
 }
 
 pub fn separator(l: &Look) -> Div {

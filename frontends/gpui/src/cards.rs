@@ -1,0 +1,479 @@
+//! The cards the stage shows: the island's faces, quick settings, the notification centre and the power menu.
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, IntoElement, ParentElement, Role as A11y, SharedString, StatefulInteractiveElement, Styled,
+    div, prelude::FluentBuilder, px,
+};
+use jiff::civil::{Date, Weekday};
+use kurashi_client::{Look as _, Role, Value, json};
+
+use crate::{
+    controls::{self, control},
+    icons::icon,
+    island::{face, face_name},
+    kit, local, notes, quick,
+    stage::Open,
+    store,
+    ui::{self, Ui, act, app_icon},
+};
+
+pub struct Card {
+    pub width: f32,
+    pub body: AnyElement,
+}
+
+pub fn card(open: &Open, ui: &mut Ui) -> Card {
+    let (width, body) = match &*open.panel {
+        "island" => match &*open.face {
+            "clock" | "" => (340.0, clock(ui)),
+            "media" => (400.0, media(ui)),
+            "volume" => (380.0, volume(ui)),
+            "brightness" => (360.0, brightness(ui)),
+            "notifications" => (420.0, notifications(ui)),
+            "power" => (360.0, quick::page("power", ui)),
+            "bluetooth" => (360.0, quick::page("bluetooth", ui)),
+            name => (340.0, generic(name, ui)),
+        },
+        "quick" => (400.0, quick::panel(ui)),
+        "notifications" => (420.0, notifications(ui)),
+        "session" => (540.0, session(ui)),
+        _ => (300.0, title(ui)),
+    };
+    Card { width, body }
+}
+
+/// Escape inside a card: one step back, before it closes. True when there was one.
+pub fn back(cx: &mut App) -> bool {
+    let l = local::of(cx);
+    if l.edit.is_some() {
+        local::change(cx, |l| l.edit = None);
+        return true;
+    }
+    if !l.page.is_empty() && l.by.is_empty() {
+        local::change(cx, |l| l.page = "".into());
+        return true;
+    }
+    false
+}
+
+fn title(ui: &mut Ui) -> AnyElement {
+    let name = ui.tr("frontend.stage.title");
+    kit::text(name, ui.l.title, ui.l.fg).into_any_element()
+}
+
+/// The line under a control that failed.
+pub fn error(key: &str, ui: &mut Ui) -> Option<AnyElement> {
+    let why = local::failed(key, ui.cx)?;
+    Some(kit::para(why, ui.l.label, ui.l.error, 3).into_any_element())
+}
+
+fn heading(name: &str, title: SharedString, ui: &Ui) -> gpui::Div {
+    kit::row()
+        .gap(px(ui.l.sm))
+        .child(icon(name, ui.l.icon + 3.0, ui.l.accent, true, ui.l))
+        .child(kit::text(title, ui.l.title, ui.l.fg).font_weight(ui.l.bold()).flex_1())
+}
+
+/// A face without a card of its own: what the daemon says of it.
+fn generic(name: &str, ui: &mut Ui) -> AnyElement {
+    let title = face_name(name, ui);
+    let f = face(name, ui);
+    kit::col()
+        .gap(px(ui.l.sm))
+        .child(heading(&f.icon, title, ui))
+        .child(kit::para(f.text, ui.l.body, ui.l.dim, 4))
+        .into_any_element()
+}
+
+/// The month's name and year as the locale writes them.
+fn month_title(day: Date, locale: &str) -> String {
+    if locale.starts_with("ja") {
+        format!("{}年{}月", day.year(), day.month())
+    } else {
+        day.strftime("%B %Y").to_string()
+    }
+}
+
+fn clock(ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let d = ui.doc("svc.clock");
+    let today: Option<Date> = d.text("date").parse().ok();
+    let part = |k| if d.has(k) { d.text(k).to_owned() } else { "--".into() };
+    let locale = store::strings(ui.cx).locale().to_owned();
+    let turned = local::of(ui.cx).month;
+    let head = kit::row()
+        .gap(px(l.md))
+        .items_end()
+        .child(
+            kit::text(format!("{}:{}", part("hh"), part("mm")), l.display * 1.5, l.fg)
+                .font_weight(l.bold())
+                .flex_none(),
+        )
+        .child(
+            kit::col()
+                .flex_1()
+                .min_w_0()
+                .pb(px(l.xs))
+                .child(kit::text(d.text("weekday").to_owned(), l.body, l.fg).font_weight(l.medium()))
+                .child(kit::text(d.text("date").to_owned(), l.label, l.dim)),
+        );
+    let mut card = kit::col().gap(px(l.md)).child(head);
+    if let Some(today) = today {
+        let first = today.first_of_month();
+        let first = first.saturating_add(jiff::Span::new().months(turned as i64));
+        let start = first.saturating_sub(jiff::Span::new().days(first.weekday().to_monday_zero_offset() as i64));
+        let prev = ui.tr("island.clock.prev_month");
+        let next = ui.tr("island.clock.next_month");
+        let back = ui.tr("island.clock.today");
+        let bar = kit::row()
+            .gap(px(l.xs))
+            .child(kit::text(month_title(first, &locale), l.body, l.fg).font_weight(l.bold()).flex_1())
+            .when(turned != 0, |el| {
+                el.child(kit::chip("today", back, false, l).on_click(|_, _, cx| local::change(cx, |l| l.month = 0)))
+            })
+            .child(
+                kit::icon_button("prev", "chevron_left", prev, 28.0, false, l)
+                    .on_click(|_, _, cx| local::change(cx, |l| l.month -= 1)),
+            )
+            .child(
+                kit::icon_button("next", "chevron_right", next, 28.0, false, l)
+                    .on_click(|_, _, cx| local::change(cx, |l| l.month += 1)),
+            );
+        let mut names = kit::row().child(div().w(px(24.0)));
+        for i in 1..=7 {
+            let name = ui.tr(&format!("clock.weekday.{i}"));
+            names = names.child(div().flex_1().flex().justify_center().child(kit::text(name, l.caption, l.dim)));
+        }
+        let mut grid = kit::col().gap(px(2.0)).child(names);
+        for week in 0..6 {
+            let monday = start.saturating_add(jiff::Span::new().days(week * 7));
+            let mut line = kit::row().child(div().w(px(24.0)).child(kit::text(
+                monday.iso_week_date().week().to_string(),
+                l.caption,
+                l.dim,
+            )));
+            for i in 0..7 {
+                let day = monday.saturating_add(jiff::Span::new().days(i));
+                let inside = day.month() == first.month();
+                let now = day == today;
+                let ink = match () {
+                    _ if now => l.on_accent,
+                    _ if !inside => l.dim.opacity(0.5),
+                    _ if matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday) => l.dim,
+                    _ => l.fg,
+                };
+                line = line.child(
+                    div().flex_1().flex().justify_center().child(
+                        div()
+                            .size(px(30.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(15.0_f32.min(l.r_full)))
+                            .when(now, |el| el.bg(l.accent))
+                            .child(
+                                kit::text(day.day().to_string(), l.label, ink)
+                                    .when(now, |el| el.font_weight(l.bold())),
+                            ),
+                    ),
+                );
+            }
+            grid = grid.child(line);
+        }
+        card = card.child(bar).child(grid);
+    }
+    let agenda = crate::mods::agenda(ui);
+    card.child(kit::separator(l)).child(agenda).into_any_element()
+}
+
+/// Where the player is now, in seconds: the daemon reads it only when something about it changes.
+pub fn position(d: &Value) -> Option<f64> {
+    let at = d.maybe("position_us")?;
+    let since = if d.on("playing") {
+        (ui::now_ms() - d.maybe("position_at_ms").unwrap_or_else(ui::now_ms))
+            * 1000.0
+            * d.maybe("rate").unwrap_or(1.0)
+    } else {
+        0.0
+    };
+    let end = d.maybe("length_us").unwrap_or(f64::MAX);
+    Some((at + since).clamp(0.0, end) / 1e6)
+}
+
+/// Previous, play or pause, next. Each greys where the player does not allow it.
+pub fn transport(d: &Value, side: f32, ui: &mut Ui) -> gpui::Div {
+    let l = ui.l;
+    let playing = d.on("playing");
+    let keys = [
+        ("media.prev", "skip_previous", "island.media.prev", d.on("can.prev")),
+        (
+            "media.play_pause",
+            if playing { "pause" } else { "play_arrow" },
+            if playing { "island.media.pause" } else { "island.media.play" },
+            d.on("can.play") || d.on("can.pause"),
+        ),
+        ("media.next", "skip_next", "island.media.next", d.on("can.next")),
+    ];
+    let mut row = kit::row().gap(px(l.xs)).flex_none();
+    for (action, name, label, can) in keys {
+        let label = ui.tr(label);
+        let middle = action == "media.play_pause";
+        let key = kit::icon_button(action, name, label, if middle { side + 6.0 } else { side }, middle && can, l)
+            .rounded(px(((side + 6.0) / 2.0).min(l.r_full)));
+        row = row.child(if can {
+            key.on_click(move |_, _, cx| local::request("media", action, json!({}), "island.media.failed", cx))
+        } else {
+            key.opacity(0.35)
+        });
+    }
+    row
+}
+
+pub fn media(ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let d = ui.doc("svc.media");
+    if !d.on("available") {
+        let line = ui.tr("island.media.unavailable");
+        return kit::col()
+            .child(kit::empty("music_off", "", l))
+            .child(kit::para(line, l.body, l.dim, 3))
+            .into_any_element();
+    }
+    if d.text("title").is_empty() {
+        let line = ui.tr("island.media.idle");
+        return kit::empty("music_note", line, l).into_any_element();
+    }
+    let art = ui::picture(d.text("art_url"), 96.0, l.r_md).unwrap_or_else(|| {
+        div()
+            .size(px(96.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(l.r_md))
+            .bg(l.high)
+            .child(icon("music_note", 40.0, l.accent, true, l))
+            .into_any_element()
+    });
+    let names = kit::col()
+        .flex_1()
+        .min_w_0()
+        .gap(px(2.0))
+        .child(kit::text(d.text("title").to_owned(), l.title, l.fg).font_weight(l.bold()))
+        .child(kit::text(d.text("artist").to_owned(), l.body, l.dim))
+        .when(!d.text("album").is_empty(), |el| el.child(kit::text(d.text("album").to_owned(), l.label, l.dim)));
+    let mut card = kit::col().gap(px(l.md)).child(kit::row().gap(px(l.md)).child(art).child(names));
+
+    let length = d.maybe("length_us").filter(|v| *v > 0.0).map(|v| v / 1e6);
+    card = match (position(&d), length) {
+        (Some(at), Some(length)) => {
+            if d.on("playing") {
+                ui.tick = Some(1000);
+            }
+            let seek: kit::OnValue = Rc::new(move |v, _, cx| {
+                store::act("media.set_position", json!({ "us": (v as f64 * length * 1e6) as i64 }), cx)
+            });
+            let label = ui.tr("island.media.position");
+            let bar =
+                kit::slider("seek", (at / length) as f32, !d.on("can.seek"), label, seek, l, ui.window, ui.cx);
+            card.child(
+                kit::row()
+                    .gap(px(l.sm))
+                    .child(kit::text(ui::span(at), l.caption, l.dim).flex_none())
+                    .child(bar)
+                    .child(kit::text(ui::span(length), l.caption, l.dim).flex_none()),
+            )
+        }
+        (at, _) => {
+            let line = ui.tr(if at.is_some() { "island.media.live" } else { "island.media.position.none" });
+            card.child(kit::text(line, l.caption, l.dim))
+        }
+    };
+    card = card.child(kit::row().justify_center().child(transport(&d, 34.0, ui))).children(error("media", ui));
+    let players = d.list("players");
+    if players.len() > 1 {
+        let mut row = kit::row().flex_wrap().gap(px(l.xs));
+        for p in players {
+            let id = p.text("id").to_owned();
+            row = row.child(
+                kit::chip(SharedString::from(id.clone()), p.text("name").to_owned(), p.on("active"), l)
+                    .on_click(act("media.player.select", json!({ "id": id }))),
+            );
+        }
+        card = card.child(row);
+    }
+    let audio = ui.doc("svc.audio");
+    let sink = ui::first(audio.list("sinks"), "default").map(|s| s.text("description").to_owned());
+    let line = match sink {
+        Some(name) => ui.trf("island.media.output", &[("name", &name)]),
+        None => ui.tr("island.media.output.none"),
+    };
+    card.child(
+        kit::line("media-out", Some("speaker"), line, "", false, l)
+            .on_click(|_, _, cx| local::page("audio", "".into(), cx)),
+    )
+    .into_any_element()
+}
+
+/// A glyph that mutes, a slider and the number.
+pub fn level_row(which: &'static str, ui: &mut Ui) -> Option<AnyElement> {
+    let l = ui.l;
+    let (control_id, intent, label) = match which {
+        "volume_level" => ("volume", "audio.volume", "island.quick.level.volume"),
+        _ => ("brightness", "brightness.set", "island.brightness.heading"),
+    };
+    let c = control(control_id, ui)?;
+    let v = if control_id == "volume" {
+        controls::level(&ui.doc("svc.audio"))
+    } else {
+        (ui.doc("svc.brightness").num("percent") / 100.0) as f32
+    };
+    let set: kit::OnValue = Rc::new(move |v, _, cx| store::intent(intent, v as f64, cx));
+    let name = ui.tr(label);
+    let turn = c.switch();
+    let slider = kit::slider(which, v, c.inert(), name, set, l, ui.window, ui.cx);
+    let number = if c.inert() { c.reason.clone() } else { controls::percent(v) };
+    let glyph =
+        kit::icon_button(SharedString::from(format!("{which}-key")), &c.glance, c.label.clone(), 32.0, false, l);
+    Some(
+        kit::row()
+            .w_full()
+            .gap(px(l.sm))
+            .child(if c.can_switch() { glyph.on_click(move |_, _, cx| turn(cx)) } else { glyph })
+            .child(slider)
+            .child(kit::text(number, l.label, l.dim).flex_none().when(!c.inert(), |el| el.w(px(44.0)).text_right()))
+            .into_any_element(),
+    )
+}
+
+fn volume(ui: &mut Ui) -> AnyElement {
+    let title = ui.tr("island.volume.heading");
+    let l = ui.l;
+    let row = level_row("volume_level", ui);
+    kit::col()
+        .gap(px(l.md))
+        .child(heading("volume_up", title, ui))
+        .children(row)
+        .children(error("volume", ui))
+        .child(quick::sound(ui))
+        .into_any_element()
+}
+
+fn brightness(ui: &mut Ui) -> AnyElement {
+    let title = ui.tr("island.brightness.heading");
+    let l = ui.l;
+    let name = ui.tr("island.brightness.builtin");
+    let row = level_row("brightness_level", ui);
+    let night = control("nightlight", ui).map(|c| quick::switch_row(&c, ui));
+    let others = ui.tr("island.brightness.others");
+    kit::col()
+        .gap(px(l.md))
+        .child(heading("light_mode", title, ui))
+        .child(kit::heading(name, l))
+        .children(row)
+        .children(night)
+        .child(kit::para(others, l.caption, l.dim, 3))
+        .into_any_element()
+}
+
+pub fn notifications(ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let d = ui.doc("svc.notifications");
+    let items = d.list("items");
+    let title = ui.tr("notifications.center.title");
+    let clear = ui.tr("notifications.center.clear_all");
+    let head = heading("notifications", title, ui).when(!items.is_empty(), |el| {
+        el.child(kit::button("clear", clear, false, l).on_click(|_, _, cx| {
+            local::request("notes", "notify.dismiss", json!({}), "island.notifications.failed", cx)
+        }))
+    });
+    let quiet = control("focus", ui).map(|c| quick::switch_row(&c, ui));
+    let mut card = kit::col().gap(px(l.sm)).child(head).children(quiet).children(error("notes", ui));
+    if items.is_empty() {
+        return card.child(notes::none(ui)).into_any_element();
+    }
+    // Grouped by the application, in the order of each one's newest.
+    let mut groups: Vec<(&str, Vec<&Value>)> = Vec::new();
+    let mut sorted: Vec<&Value> = items.iter().collect();
+    sorted.sort_by(|a, b| b.num("time").total_cmp(&a.num("time")));
+    for item in sorted {
+        let app = item.text("app_name");
+        match groups.iter_mut().find(|(name, _)| *name == app) {
+            Some((_, list)) => list.push(item),
+            None => groups.push((app, vec![item])),
+        }
+    }
+    for (app, list) in groups {
+        if list.len() > 1 {
+            card = card.child(
+                kit::row()
+                    .pt(px(l.xs))
+                    .gap(px(l.xs))
+                    .child(app_icon(list[0].text("app_icon"), app, 16.0, l))
+                    .child(kit::heading(format!("{app} · {}", list.len()), l)),
+            );
+        }
+        for item in list {
+            card = card.child(notes::note(item, false, ui));
+        }
+    }
+    card.into_any_element()
+}
+
+fn session(ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let gated = ui.doc("svc.session").at("available") == Some(&Value::Bool(false));
+    let keys = [
+        ("session.lock", "action.session.lock", "", "lock"),
+        ("session.suspend", "action.session.suspend", "frontend.session.confirm.suspend", "bedtime"),
+        ("session.logout", "action.session.logout", "frontend.session.confirm.logout", "logout"),
+        ("session.reboot", "action.session.reboot", "frontend.session.confirm.reboot", "restart_alt"),
+        ("session.poweroff", "action.session.poweroff", "frontend.session.confirm.poweroff", "power_settings_new"),
+    ];
+    let mut row = kit::row().w_full().gap(px(l.sm));
+    for (action, label, confirm, name) in keys {
+        let armed = local::of(ui.cx).armed == action;
+        let lit = ui.m.on(("session", action), armed);
+        let label = ui.tr(if armed { confirm } else { label });
+        let ground = l.low.blend(l.error.opacity(lit.clamp(0.0, 1.0)));
+        let ink = if armed { l.c("color.on_error", l.on_accent) } else { l.fg };
+        let key = kit::press(action, ground, if armed { ground } else { l.high }, l.highest, l)
+            .role(A11y::Button)
+            .aria_label(label.clone())
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h(px(96.0))
+            .px(px(l.xs))
+            .justify_center()
+            .gap(px(l.sm))
+            .rounded(px(l.r_md))
+            .child(icon(name, 26.0, ink, true, l))
+            .child(kit::para(label, l.caption, ink, 2).text_center());
+        row = row.child(if gated {
+            key.opacity(0.4)
+        } else {
+            key.on_click(move |_, _, cx| {
+                if confirm.is_empty() {
+                    local::request("session", action, json!({}), "frontend.session.failed", cx);
+                } else if local::armed(action, cx) {
+                    local::request("session", action, json!({ "confirm": true }), "frontend.session.failed", cx);
+                }
+            })
+        });
+    }
+    let note = ui.tr(if gated { "frontend.session.unavailable" } else { "frontend.session.hint" });
+    kit::col()
+        .gap(px(l.md))
+        .child(row)
+        .children(error("session", ui))
+        .child(kit::para(note, l.caption, l.dim, 2).text_center())
+        .into_any_element()
+}
+
+/// The room a value in motion has left, for a caller that draws a shape after it.
+pub fn eased(key: &'static str, v: f32, ui: &mut Ui) -> f32 {
+    ui.m.to(key, v, Role::Fast)
+}

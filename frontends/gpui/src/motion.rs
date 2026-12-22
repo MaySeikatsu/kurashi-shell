@@ -34,9 +34,7 @@ impl Motion {
     pub fn begin(&mut self, look: &Look) {
         self.curves = look.curves.clone();
         let now = Instant::now();
-        let ms = self
-            .last
-            .map_or(0.0, |last| (now - last).as_secs_f64() * 1000.0);
+        let ms = self.last.map_or(0.0, |last| (now - last).as_secs_f64() * 1000.0);
         for entry in self.entries.values_mut() {
             entry.seen = false;
             if entry.travel.running() {
@@ -67,15 +65,18 @@ impl Motion {
 
     /// As `to`; a value seen for the first time starts at `start`.
     pub fn enter(&mut self, key_: impl Hash, start: f32, target: f32, role: Role) -> f32 {
-        let entry = self.entries.entry(key(key_)).or_insert_with(|| Entry {
-            travel: Travel::at(start as f64),
-            seen: true,
-        });
+        let entry =
+            self.entries.entry(key(key_)).or_insert_with(|| Entry { travel: Travel::at(start as f64), seen: true });
         entry.seen = true;
         if entry.travel.target() != target as f64 {
             entry.travel.go(target as f64, &self.curves, role);
         }
         entry.travel.value() as f32
+    }
+
+    /// Whether the value has arrived (or is not known).
+    pub fn still(&self, key_: impl Hash) -> bool {
+        self.entries.get(&key(key_)).is_none_or(|entry| !entry.travel.running())
     }
 
     /// 0 → 1 while `on`.

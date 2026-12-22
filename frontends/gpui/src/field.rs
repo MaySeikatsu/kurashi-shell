@@ -4,12 +4,11 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, Element, ElementId, ElementInputHandler, Entity,
-    EntityInputHandler, EventEmitter, FocusHandle, Focusable, GlobalElementId, InteractiveElement,
-    IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ParentElement, Pixels, Render, Role, ShapedLine, SharedString, StatefulInteractiveElement,
-    Style, Styled, TextRun, UTF16Selection, UnderlineStyle, Window, div, fill, point, px, relative,
-    size,
+    App, Bounds, ClipboardItem, Context, Element, ElementId, ElementInputHandler, Entity, EntityInputHandler,
+    EventEmitter, FocusHandle, Focusable, GlobalElementId, InteractiveElement, IntoElement, KeyDownEvent, LayoutId,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ShapedLine, SharedString,
+    StatefulInteractiveElement, Style, Styled, TextRun, UTF16Selection, UnderlineStyle, Window, div, fill, point,
+    px, relative, size,
 };
 
 use crate::{look::shadow, store};
@@ -78,20 +77,12 @@ impl Field {
     }
 
     fn cursor(&self) -> usize {
-        if self.reversed {
-            self.selected.start
-        } else {
-            self.selected.end
-        }
+        if self.reversed { self.selected.start } else { self.selected.end }
     }
 
     fn go(&mut self, to: usize, select: bool, cx: &mut Context<Self>) {
         if select {
-            let anchor = if self.reversed {
-                self.selected.end
-            } else {
-                self.selected.start
-            };
+            let anchor = if self.reversed { self.selected.end } else { self.selected.start };
             self.reversed = to < anchor;
             self.selected = to.min(anchor)..to.max(anchor);
         } else {
@@ -102,17 +93,11 @@ impl Field {
     }
 
     fn before(&self, at: usize) -> usize {
-        self.text[..at]
-            .char_indices()
-            .next_back()
-            .map_or(0, |(i, _)| i)
+        self.text[..at].char_indices().next_back().map_or(0, |(i, _)| i)
     }
 
     fn after(&self, at: usize) -> usize {
-        self.text[at..]
-            .chars()
-            .next()
-            .map_or(at, |c| at + c.len_utf8())
+        self.text[at..].chars().next().map_or(at, |c| at + c.len_utf8())
     }
 
     fn word_before(&self, at: usize) -> usize {
@@ -123,9 +108,7 @@ impl Field {
     fn word_after(&self, at: usize) -> usize {
         let rest = &self.text[at..];
         let lead = rest.len() - rest.trim_start().len();
-        rest[lead..]
-            .find(char::is_whitespace)
-            .map_or(self.text.len(), |i| at + lead + i)
+        rest[lead..].find(char::is_whitespace).map_or(self.text.len(), |i| at + lead + i)
     }
 
     fn replace(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
@@ -145,30 +128,10 @@ impl Field {
         let word = m.control || m.alt;
         let (at, select) = (self.cursor(), m.shift);
         match e.keystroke.key.as_str() {
-            "left" if !select && !self.selected.is_empty() => {
-                self.go(self.selected.start, false, cx)
-            }
-            "right" if !select && !self.selected.is_empty() => {
-                self.go(self.selected.end, false, cx)
-            }
-            "left" => self.go(
-                if word {
-                    self.word_before(at)
-                } else {
-                    self.before(at)
-                },
-                select,
-                cx,
-            ),
-            "right" => self.go(
-                if word {
-                    self.word_after(at)
-                } else {
-                    self.after(at)
-                },
-                select,
-                cx,
-            ),
+            "left" if !select && !self.selected.is_empty() => self.go(self.selected.start, false, cx),
+            "right" if !select && !self.selected.is_empty() => self.go(self.selected.end, false, cx),
+            "left" => self.go(if word { self.word_before(at) } else { self.before(at) }, select, cx),
+            "right" => self.go(if word { self.word_after(at) } else { self.after(at) }, select, cx),
             "home" => self.go(0, select, cx),
             "end" => self.go(self.text.len(), select, cx),
             "backspace" | "delete" => {
@@ -176,17 +139,9 @@ impl Field {
                 let range = if !self.selected.is_empty() {
                     self.selected.clone()
                 } else if back {
-                    (if word {
-                        self.word_before(at)
-                    } else {
-                        self.before(at)
-                    })..at
+                    (if word { self.word_before(at) } else { self.before(at) })..at
                 } else {
-                    at..(if word {
-                        self.word_after(at)
-                    } else {
-                        self.after(at)
-                    })
+                    at..(if word { self.word_after(at) } else { self.after(at) })
                 };
                 if !range.is_empty() {
                     self.replace(range, "", cx);
@@ -199,9 +154,7 @@ impl Field {
             }
             "c" | "x" if m.control => {
                 if !self.selected.is_empty() && !self.secret {
-                    cx.write_to_clipboard(ClipboardItem::new_string(
-                        self.text[self.selected.clone()].to_owned(),
-                    ));
+                    cx.write_to_clipboard(ClipboardItem::new_string(self.text[self.selected.clone()].to_owned()));
                     if e.keystroke.key == "x" {
                         self.replace(self.selected.clone(), "", cx);
                     }
@@ -221,27 +174,16 @@ impl Field {
 
     /// The text as drawn, and where a byte of the text is in it.
     fn drawn(&self) -> String {
-        if self.secret {
-            self.text.chars().map(|_| DOT).collect()
-        } else {
-            self.text.clone()
-        }
+        if self.secret { self.text.chars().map(|_| DOT).collect() } else { self.text.clone() }
     }
 
     fn drawn_index(&self, at: usize) -> usize {
-        if self.secret {
-            self.text[..at].chars().count() * DOT.len_utf8()
-        } else {
-            at
-        }
+        if self.secret { self.text[..at].chars().count() * DOT.len_utf8() } else { at }
     }
 
     fn text_index(&self, at: usize) -> usize {
         if self.secret {
-            self.text
-                .char_indices()
-                .nth(at / DOT.len_utf8())
-                .map_or(self.text.len(), |(i, _)| i)
+            self.text.char_indices().nth(at / DOT.len_utf8()).map_or(self.text.len(), |(i, _)| i)
         } else {
             at
         }
@@ -323,16 +265,8 @@ impl EntityInputHandler for Field {
         Some(self.text[range].to_owned())
     }
 
-    fn selected_text_range(
-        &mut self,
-        _: bool,
-        _: &mut Window,
-        _: &mut Context<Self>,
-    ) -> Option<UTF16Selection> {
-        Some(UTF16Selection {
-            range: self.to_utf16(&self.selected),
-            reversed: self.reversed,
-        })
+    fn selected_text_range(&mut self, _: bool, _: &mut Window, _: &mut Context<Self>) -> Option<UTF16Selection> {
+        Some(UTF16Selection { range: self.to_utf16(&self.selected), reversed: self.reversed })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
@@ -350,10 +284,8 @@ impl EntityInputHandler for Field {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let range = range
-            .map(|range| self.to_utf8(&range))
-            .or(self.marked.clone())
-            .unwrap_or(self.selected.clone());
+        let range =
+            range.map(|range| self.to_utf8(&range)).or(self.marked.clone()).unwrap_or(self.selected.clone());
         self.replace(range, text, cx);
     }
 
@@ -365,10 +297,8 @@ impl EntityInputHandler for Field {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let range = range
-            .map(|range| self.to_utf8(&range))
-            .or(self.marked.clone())
-            .unwrap_or(self.selected.clone());
+        let range =
+            range.map(|range| self.to_utf8(&range)).or(self.marked.clone()).unwrap_or(self.selected.clone());
         self.text.replace_range(range.clone(), text);
         let end = range.start + text.len();
         self.marked = (!text.is_empty()).then_some(range.start..end);
@@ -398,10 +328,7 @@ impl EntityInputHandler for Field {
         let line = self.line.as_ref()?;
         let range = self.to_utf8(&range);
         let x = |at: usize| bounds.left() + line.x_for_index(self.drawn_index(at));
-        Some(Bounds::from_corners(
-            point(x(range.start), bounds.top()),
-            point(x(range.end), bounds.bottom()),
-        ))
+        Some(Bounds::from_corners(point(x(range.start), bounds.top()), point(x(range.end), bounds.bottom())))
     }
 
     fn character_index_for_point(
@@ -432,14 +359,8 @@ impl Render for Field {
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::pressed))
             .on_mouse_move(cx.listener(Self::moved))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|field, _, _, _| field.selecting = false),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|field, _, _, _| field.selecting = false),
-            );
+            .on_mouse_up(MouseButton::Left, cx.listener(|field, _, _, _| field.selecting = false))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|field, _, _, _| field.selecting = false));
         if !self.bare {
             el = el
                 .h(px(l.t.num("control.height", 36.0)))
@@ -511,28 +432,20 @@ impl Element for Line {
             font: style.font(),
             color,
             background_color: None,
-            underline: underline.then_some(UnderlineStyle {
-                color: Some(color),
-                thickness: px(1.0),
-                wavy: false,
-            }),
+            underline: underline.then_some(UnderlineStyle { color: Some(color), thickness: px(1.0), wavy: false }),
             strikethrough: None,
         };
         let runs: Vec<TextRun> = match &field.marked {
-            Some(marked) if !field.secret => vec![
-                run(marked.start, false),
-                run(marked.len(), true),
-                run(shown.len() - marked.end, false),
-            ],
+            Some(marked) if !field.secret => {
+                vec![run(marked.start, false), run(marked.len(), true), run(shown.len() - marked.end, false)]
+            }
             _ => vec![run(shown.len(), false)],
         }
         .into_iter()
         .filter(|run| run.len > 0)
         .collect();
         let font_size = style.font_size.to_pixels(window.rem_size());
-        let line = window
-            .text_system()
-            .shape_line(shown, font_size, &runs, None);
+        let line = window.text_system().shape_line(shown, font_size, &runs, None);
         let x = |at: usize| bounds.left() + line.x_for_index(field.drawn_index(at));
         let selection = (!field.selected.is_empty()).then(|| {
             fill(
@@ -544,19 +457,9 @@ impl Element for Line {
             )
         });
         let caret = field.selected.is_empty().then(|| {
-            fill(
-                Bounds::new(
-                    point(x(field.cursor()), bounds.top()),
-                    size(px(1.5), bounds.size.height),
-                ),
-                l.accent,
-            )
+            fill(Bounds::new(point(x(field.cursor()), bounds.top()), size(px(1.5), bounds.size.height)), l.accent)
         });
-        Some(Drawn {
-            line,
-            caret,
-            selection,
-        })
+        Some(Drawn { line, caret, selection })
     }
 
     fn paint(
@@ -576,14 +479,7 @@ impl Element for Line {
             window.paint_quad(selection);
         }
         let height = window.line_height();
-        if let Err(error) = drawn.line.paint(
-            bounds.origin,
-            height,
-            gpui::TextAlign::Left,
-            None,
-            window,
-            cx,
-        ) {
+        if let Err(error) = drawn.line.paint(bounds.origin, height, gpui::TextAlign::Left, None, window, cx) {
             log::warn!("a field's text: {error:#}");
         }
         // The caret does not blink: a blink is a wake every half second (Ma).

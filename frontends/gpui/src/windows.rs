@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Render, SharedString,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Render, SharedString, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
     layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
     point, px, size,
 };
@@ -17,7 +17,17 @@ use crate::store;
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Kind {
     Bar(Edge),
+    Stage,
+    Toasts,
+    Osd,
     Kit,
+}
+
+impl Kind {
+    /// Those that fold away before they go: no longer wanted, they are told, and leave through `gone`.
+    fn leaves(&self) -> bool {
+        matches!(self, Kind::Stage | Kind::Toasts | Kind::Osd)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,17 +65,19 @@ pub struct Windows {
     open: HashMap<Slot, Open>,
     outputs: Vec<Output>,
     turn: u64,
+    /// The output the open card is on, and which card that was decided for.
+    stage: Option<(crate::stage::Open, SharedString)>,
+    /// The output the toasts and the OSD came up on; they stay there while they are up.
+    held: HashMap<Kind, SharedString>,
     pub kit: bool,
 }
 
 impl Global for Windows {}
 
 pub fn start(kit: bool, cx: &mut App) {
-    cx.set_global(Windows {
-        kit,
-        ..Default::default()
-    });
-    for doc in ["runtime.layout", "runtime.ui"] {
+    cx.set_global(Windows { kit, ..Default::default() });
+    crate::osd::start(cx);
+    for doc in ["runtime.layout", "runtime.ui", "svc.notifications"] {
         let entity = store::entity(doc, cx);
         cx.observe(&entity, |_, cx| reconcile(cx)).detach();
     }
@@ -102,11 +114,7 @@ fn outputs(cx: &mut App) -> Vec<Output> {
 }
 
 pub fn output(name: &str, cx: &App) -> Option<Output> {
-    cx.global::<Windows>()
-        .outputs
-        .iter()
-        .find(|o| o.name == name)
-        .cloned()
+    cx.global::<Windows>().outputs.iter().find(|o| o.name == name).cloned()
 }
 
 fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
@@ -125,37 +133,124 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
             out.push((Kind::Bar(edge), spec));
         }
     }
+    if stage_on(cx).as_ref() == Some(&output.name) {
+        out.push((Kind::Stage, crate::stage::spec()));
+    }
+    for kind in [Kind::Toasts, Kind::Osd] {
+        if cx.global::<Windows>().held.get(&kind) == Some(&output.name) {
+            let spec = match kind {
+                Kind::Toasts => crate::notes::spec(&layout, &store::look(cx)),
+                _ => crate::osd::spec(cx),
+            };
+            out.push((kind, spec));
+        }
+    }
     out
+}
+
+pub fn stage_on(cx: &App) -> Option<SharedString> {
+    cx.global::<Windows>().stage.as_ref().map(|(_, output)| output.clone())
+}
+
+/// The output the user is on.
+pub fn focused(cx: &mut App) -> Option<SharedString> {
+    let doc = store::doc("svc.workspaces", cx);
+    let on = doc.at("outputs").and_then(|o| o.as_object()).and_then(|outputs| {
+        outputs
+            .iter()
+            .find(|(name, pills)| {
+                *name != "*" && pills.as_array().is_some_and(|p| p.iter().any(|p| p.on("focused")))
+            })
+            .map(|(name, _)| name.clone())
+    });
+    let outputs = &cx.global::<Windows>().outputs;
+    outputs.iter().find(|o| Some(&*o.name) == on.as_deref()).or(outputs.first()).map(|o| o.name.clone())
+}
+
+/// Decides, once for each time something comes up, where it does.
+fn settle(cx: &mut App) {
+    let open = crate::stage::open(cx);
+    let same = match (&open, &cx.global::<Windows>().stage) {
+        (Some(open), Some((was, _))) => open == was,
+        (None, None) => true,
+        _ => false,
+    };
+    if !same {
+        let pressed = crate::local::recent(cx).map(|p| p.output.clone());
+        let on = pressed.or_else(|| focused(cx));
+        let closed = open.is_none();
+        cx.global_mut::<Windows>().stage = open.zip(on);
+        if closed {
+            crate::local::closed(cx);
+        }
+    }
+    let toasts = !crate::notes::wanted(cx).is_empty();
+    let osd = crate::osd::up(cx);
+    let on = focused(cx);
+    let held = &mut cx.global_mut::<Windows>().held;
+    for (kind, up) in [(Kind::Toasts, toasts), (Kind::Osd, osd)] {
+        match on.clone().filter(|_| up) {
+            Some(on) => {
+                held.entry(kind).or_insert(on);
+            }
+            None => {
+                held.remove(&kind);
+            }
+        }
+    }
 }
 
 pub fn reconcile(cx: &mut App) {
     let outputs = outputs(cx);
     cx.global_mut::<Windows>().outputs = outputs.clone();
+    settle(cx);
     let mut keep = Vec::new();
     for output in &outputs {
         for (kind, spec) in wanted(output, cx) {
             let slot = (kind, output.name.clone());
             keep.push(slot.clone());
-            if cx
-                .global::<Windows>()
-                .open
-                .get(&slot)
-                .is_none_or(|open| open.spec != spec)
-            {
+            if cx.global::<Windows>().open.get(&slot).is_none_or(|open| open.spec != spec) {
                 show(slot, spec, output, cx);
             }
         }
     }
-    let old: Vec<Slot> = cx
-        .global::<Windows>()
-        .open
-        .keys()
-        .filter(|slot| !keep.contains(slot))
-        .cloned()
-        .collect();
+    let old: Vec<Slot> = cx.global::<Windows>().open.keys().filter(|slot| !keep.contains(slot)).cloned().collect();
     for slot in old {
-        close(&slot, cx);
+        let there = outputs.iter().any(|o| o.name == slot.1);
+        if !(there && slot.0.leaves() && redraw_slot(&slot, cx)) {
+            close(&slot, cx);
+        }
     }
+}
+
+/// Tells a window that what it draws from has changed. False where it is not open yet.
+fn redraw_slot(slot: &Slot, cx: &mut App) -> bool {
+    let window = cx.global::<Windows>().open.get(slot).and_then(|open| open.window);
+    if let Some(window) = window {
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| window.refresh());
+        });
+    }
+    window.is_some()
+}
+
+/// Something outside the documents changed for a kind of window.
+pub fn redraw(kind: Kind, cx: &mut App) {
+    let slots: Vec<Slot> = cx.global::<Windows>().open.keys().filter(|s| s.0 == kind).cloned().collect();
+    for slot in slots {
+        redraw_slot(&slot, cx);
+    }
+}
+
+/// A window that has folded away. Kept where it is wanted again by now.
+pub fn gone(kind: Kind, output: SharedString, cx: &mut App) {
+    cx.defer(move |cx| {
+        settle(cx);
+        let Some(out) = self::output(&output, cx) else { return };
+        if !wanted(&out, cx).iter().any(|(k, _)| *k == kind) {
+            close(&(kind, output), cx);
+        }
+    });
 }
 
 fn close(slot: &Slot, cx: &mut App) {
@@ -172,25 +267,17 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         let windows = cx.global_mut::<Windows>();
         windows.turn += 1;
         let turn = windows.turn;
-        windows.open.insert(
-            slot.clone(),
-            Open {
-                spec: spec.clone(),
-                window: None,
-                turn,
-            },
-        )
+        windows.open.insert(slot.clone(), Open { spec: spec.clone(), window: None, turn })
     };
     let out = output.clone();
     let name = output.name.clone();
     match slot.0.clone() {
-        Kind::Bar(edge) => open(
-            slot,
-            spec,
-            out,
-            move |window, cx| crate::bar::Bar::new(edge, name, window, cx),
-            cx,
-        ),
+        Kind::Bar(edge) => {
+            open(slot, spec, out, move |window, cx| crate::bar::Bar::new(edge, name, window, cx), cx)
+        }
+        Kind::Stage => open(slot, spec, out, move |window, cx| crate::stage::Stage::new(name, window, cx), cx),
+        Kind::Toasts => open(slot, spec, out, move |window, cx| crate::notes::Toasts::new(name, window, cx), cx),
+        Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
         Kind::Kit => open(slot, spec, out, crate::gallery::Gallery::new, cx),
     }
     // (the old one goes after the new one is asked for, so an edge is never empty for longer than it takes to map)
@@ -204,6 +291,9 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
 fn namespace(kind: &Kind) -> &'static str {
     match kind {
         Kind::Bar(_) => "kurashi-bar",
+        Kind::Stage => "kurashi-stage",
+        Kind::Toasts => "kurashi-toasts",
+        Kind::Osd => "kurashi-osd",
         Kind::Kit => "kurashi-kit",
     }
 }

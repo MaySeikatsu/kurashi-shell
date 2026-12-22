@@ -3,23 +3,31 @@
 
 mod bar;
 mod blur;
+mod cards;
+mod controls;
 mod field;
 mod gallery;
 mod icons;
+mod island;
 mod keys;
 mod kit;
+mod local;
 mod look;
+mod mods;
+mod modules;
 mod motion;
+mod notes;
+mod osd;
+mod quick;
+mod stage;
 mod store;
+mod ui;
 mod windows;
 
 use gpui::{App, QuitMode};
 
 fn main() {
-    env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("warn,kurashi_gpui=info"),
-    )
-    .init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,kurashi_gpui=info")).init();
     let kit = std::env::args().any(|arg| arg == "--kit");
     gpui_platform::application()
         .with_assets(icons::Icons)
@@ -27,6 +35,7 @@ fn main() {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx: &mut App| {
             store::start(cx);
+            local::start(cx);
             windows::start(kit, cx);
         });
 }

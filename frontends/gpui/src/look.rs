@@ -2,20 +2,11 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    BoxShadow, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, SharedString, point,
-    px,
-};
+use gpui::{BoxShadow, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, SharedString, point, px};
 use kurashi_client::{Curves, Rgba, Tokens, Value};
 
 pub fn hsla(c: Rgba) -> Hsla {
-    gpui::Rgba {
-        r: c.r,
-        g: c.g,
-        b: c.b,
-        a: c.a,
-    }
-    .into()
+    gpui::Rgba { r: c.r, g: c.g, b: c.b, a: c.a }.into()
 }
 
 pub struct Look {
@@ -75,15 +66,11 @@ impl Look {
                 ),
             ))
         };
-        let families: Vec<String> = [
-            t.text("font.family_jp", "Noto Sans CJK JP"),
-            "Noto Sans",
-            "Noto Color Emoji",
-        ]
-        .into_iter()
-        .filter(|f| !f.is_empty())
-        .map(str::to_owned)
-        .collect();
+        let families: Vec<String> = [t.text("font.family_jp", "Noto Sans CJK JP"), "Noto Sans", "Noto Color Emoji"]
+            .into_iter()
+            .filter(|f| !f.is_empty())
+            .map(str::to_owned)
+            .collect();
         let font = Font {
             family: t.text("font.family", "Inter").to_owned().into(),
             features: FontFeatures(Arc::new(vec![("tnum".into(), 1)])),
@@ -151,10 +138,7 @@ impl Look {
     }
 
     pub fn mono(&self) -> SharedString {
-        self.t
-            .text("font.family_mono", "monospace")
-            .to_owned()
-            .into()
+        self.t.text("font.family_mono", "monospace").to_owned().into()
     }
 
     /// The nested corner: what fits inside a corner of `outer` with `gap` between them.
@@ -168,13 +152,7 @@ impl Look {
         let soft = self.t.num("chrome.soft", 0.0);
         let mut out = Vec::new();
         if dx != 0.0 || dy != 0.0 {
-            out.push(shadow(
-                dx,
-                dy,
-                0.0,
-                0.0,
-                self.c("popup.shadow", gpui::black()),
-            ));
+            out.push(shadow(dx, dy, 0.0, 0.0, self.c("popup.shadow", gpui::black())));
         }
         if soft > 0.0 {
             let ink = self.c("chrome.soft_color", gpui::black());

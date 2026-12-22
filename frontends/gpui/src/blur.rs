@@ -11,9 +11,7 @@ use wayland_backend::client::{Backend, ObjectId};
 use wayland_client::{
     Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
     globals::{GlobalListContents, registry_queue_init},
-    protocol::{
-        wl_compositor::WlCompositor, wl_region::WlRegion, wl_registry, wl_surface::WlSurface,
-    },
+    protocol::{wl_compositor::WlCompositor, wl_region::WlRegion, wl_registry, wl_surface::WlSurface},
 };
 use wayland_protocols::ext::background_effect::v1::client::{
     ext_background_effect_manager_v1::{self, ExtBackgroundEffectManagerV1},
@@ -74,16 +72,9 @@ impl Effects {
         let compositor = globals.bind(&qh, 1..=6, ()).ok()?;
         let manager = globals.bind(&qh, 1..=1, ()).ok();
         if manager.is_none() {
-            log::info!(
-                "the compositor has no ext-background-effect-v1: surfaces are drawn without blur"
-            );
+            log::info!("the compositor has no ext-background-effect-v1: surfaces are drawn without blur");
         }
-        Some(Effects {
-            conn,
-            qh,
-            compositor,
-            manager: manager?,
-        })
+        Some(Effects { conn, qh, compositor, manager: manager? })
     }
 }
 
@@ -118,12 +109,7 @@ fn rows(bounds: &Bounds<Pixels>, radius: f32, out: &mut Vec<[i32; 4]>) {
     }
     let middle = (h - 2.0 * r).floor() as i32;
     if middle > 0 {
-        out.push([
-            x.ceil() as i32,
-            (y + r).ceil() as i32,
-            w.floor() as i32,
-            middle,
-        ]);
+        out.push([x.ceil() as i32, (y + r).ceil() as i32, w.floor() as i32, middle]);
     }
 }
 
@@ -141,11 +127,8 @@ impl Region {
                 return;
             };
             if self.effect.is_none() {
-                self.effect = surface(effects, window).map(|surface| {
-                    effects
-                        .manager
-                        .get_background_effect(&surface, &effects.qh, ())
-                });
+                self.effect = surface(effects, window)
+                    .map(|surface| effects.manager.get_background_effect(&surface, &effects.qh, ()));
             }
             let Some(effect) = &self.effect else { return };
             let region = effects.compositor.create_region(&effects.qh, ());
@@ -168,13 +151,11 @@ impl Drop for Region {
 }
 
 fn surface(effects: &Effects, window: &Window) -> Option<WlSurface> {
-    let RawWindowHandle::Wayland(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw()
-    else {
+    let RawWindowHandle::Wayland(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw() else {
         return None;
     };
     // SAFETY: the wl_surface of a window that is being drawn, so it is alive; from_ptr checks its interface.
-    let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), handle.surface.as_ptr().cast()) }
-        .ok()?;
+    let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), handle.surface.as_ptr().cast()) }.ok()?;
     WlSurface::from_id(&effects.conn, id).ok()
 }
 
@@ -186,23 +167,12 @@ mod tests {
     #[test]
     fn a_rounded_shape_is_covered_inside_its_corners() {
         let mut out = Vec::new();
-        rows(
-            &Bounds::new(point(px(10.0), px(20.0)), size(px(100.0), px(40.0))),
-            8.0,
-            &mut out,
-        );
+        rows(&Bounds::new(point(px(10.0), px(20.0)), size(px(100.0), px(40.0))), 8.0, &mut out);
         let area: i32 = out.iter().map(|r| r[2] * r[3]).sum();
         assert!(area < 4000 && area > 3900, "{area}");
-        assert!(
-            out.iter()
-                .all(|r| r[0] >= 10 && r[0] + r[2] <= 110 && r[1] >= 20 && r[1] + r[3] <= 60)
-        );
+        assert!(out.iter().all(|r| r[0] >= 10 && r[0] + r[2] <= 110 && r[1] >= 20 && r[1] + r[3] <= 60));
         out.clear();
-        rows(
-            &Bounds::new(point(px(0.0), px(0.0)), size(px(0.4), px(9.0))),
-            8.0,
-            &mut out,
-        );
+        rows(&Bounds::new(point(px(0.0), px(0.0)), size(px(0.4), px(9.0))), 8.0, &mut out);
         assert!(out.is_empty());
     }
 }

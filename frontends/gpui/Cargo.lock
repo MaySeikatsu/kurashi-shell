@@ -2610,10 +2610,12 @@ name = "kurashi-gpui"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64",
  "env_logger",
  "futures",
  "gpui",
  "gpui_platform",
+ "jiff",
  "kurashi-client",
  "log",
  "memmap2",

@@ -3,28 +3,29 @@
 //! subscribed (Ma).
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeSet, HashMap},
     rc::Rc,
     sync::{Arc, OnceLock},
 };
 
 use futures::{StreamExt, channel::mpsc, channel::oneshot};
-use gpui::{App, AppContext, Bounds, Entity, Global, Pixels, SharedString, Window};
-use kurashi_client::{
-    Client, Event, Layout, LinkState, Options, Strings, Value, Watch, client::Reply,
-};
+use gpui::{App, AppContext, Bounds, Entity, EntityId, Global, Pixels, SharedString, Task, Window};
+use kurashi_client::{Client, Event, Layout, LinkState, Options, Strings, Value, Watch, client::Reply};
 
 use crate::{blur::Region, look::Look, motion::Motion};
 
 /// The documents every surface needs, held for as long as the shell runs.
-const HELD: [&str; 6] = [
+const HELD: [&str; 9] = [
     "theme",
     "i18n",
     "runtime.layout",
     "runtime.ui",
     "mods",
     "config",
+    "svc.workspaces",
+    "svc.notifications",
+    "runtime.osd",
 ];
 
 pub struct Doc(Option<Arc<Value>>);
@@ -52,16 +53,9 @@ fn null() -> Arc<Value> {
 
 pub fn start(cx: &mut App) {
     let (tx, rx) = mpsc::unbounded::<Event>();
-    let client = Client::start(
-        Options {
-            socket: None,
-            name: "frontend-gpui".into(),
-            scope: None,
-        },
-        move |event| {
-            let _ = tx.unbounded_send(event);
-        },
-    );
+    let client = Client::start(Options { socket: None, name: "frontend-gpui".into(), scope: None }, move |event| {
+        let _ = tx.unbounded_send(event);
+    });
     let held = HELD.iter().map(|doc| client.watch(doc)).collect();
     let link = cx.new(|_| LinkState::Down);
     cx.set_global(Shell {
@@ -118,9 +112,7 @@ pub fn entity(name: &str, cx: &mut App) -> Entity<Doc> {
     }
     let value = cx.global::<Shell>().client.doc(name);
     let entity = cx.new(|_| Doc(value));
-    cx.global_mut::<Shell>()
-        .docs
-        .insert(name.into(), entity.clone());
+    cx.global_mut::<Shell>().docs.insert(name.into(), entity.clone());
     entity
 }
 
@@ -209,11 +201,9 @@ fn answered(rx: oneshot::Receiver<Reply>, then: impl FnOnce(Reply, &mut App) + '
 
 pub fn act_then(action: &str, args: Value, then: impl FnOnce(Reply, &mut App) + 'static, cx: &App) {
     let (tx, rx) = oneshot::channel();
-    cx.global::<Shell>()
-        .client
-        .act_then(action, args, move |reply| {
-            let _ = tx.send(reply);
-        });
+    cx.global::<Shell>().client.act_then(action, args, move |reply| {
+        let _ = tx.send(reply);
+    });
     answered(rx, then, cx);
 }
 
@@ -239,6 +229,8 @@ pub struct Base {
     watches: HashMap<Arc<str>, Watch>,
     pub m: Motion,
     region: Region,
+    timer: Option<(Rc<Cell<bool>>, Task<()>)>,
+    ticked: bool,
 }
 
 impl Base {
@@ -256,11 +248,28 @@ impl Base {
         self.watches.retain(|doc, _| used.contains(doc));
         let client = &cx.global::<Shell>().client;
         for doc in used {
-            self.watches
-                .entry(doc)
-                .or_insert_with_key(|doc| client.watch(doc));
+            self.watches.entry(doc).or_insert_with_key(|doc| client.watch(doc));
         }
         self.m.end(window);
+        if !std::mem::take(&mut self.ticked) {
+            self.timer = None;
+        }
+    }
+
+    /// Draws the view again in `ms`: asked for by a frame that shows running time, so nothing ticks once it is gone.
+    pub fn tick(&mut self, ms: u64, view: EntityId, cx: &App) {
+        self.ticked = true;
+        if self.timer.as_ref().is_some_and(|(done, _)| !done.get()) {
+            return;
+        }
+        let done = Rc::new(Cell::new(false));
+        let told = done.clone();
+        let task = cx.spawn(async move |cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
+            told.set(true);
+            cx.update(|cx| cx.notify(view));
+        });
+        self.timer = Some((done, task));
     }
 
     /// Blur behind these shapes of the window; it is applied with the frame that is being drawn.

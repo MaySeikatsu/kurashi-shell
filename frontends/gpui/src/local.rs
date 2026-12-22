@@ -1,0 +1,192 @@
+//! What only this frontend knows: which page of quick settings is shown, what was pressed where, which request is still
+//! waiting. Everything else is a document.
+
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
+
+use gpui::{App, AppContext, Bounds, Entity, Global, Pixels, SharedString};
+use kurashi_client::{Edge, Value, client::Reply, json};
+
+use crate::{store, ui};
+
+/// The last press on a bar's module: a card opens out of it.
+#[derive(Debug, Clone)]
+pub struct Press {
+    pub output: SharedString,
+    pub module: SharedString,
+    pub edge: Edge,
+    /// In the output's coordinates.
+    pub rect: Bounds<Pixels>,
+    pub at: Instant,
+}
+
+enum Request {
+    Pending,
+    Failed(SharedString),
+}
+
+#[derive(Default)]
+pub struct Local {
+    /// The page of quick settings, empty for its tiles, and the module that opened it there.
+    pub page: SharedString,
+    pub by: SharedString,
+    /// The tiles while they are edited.
+    pub edit: Option<Vec<String>>,
+    /// The months the clock's card is turned by.
+    pub month: i32,
+    /// What waits for its second press.
+    pub armed: SharedString,
+    pub press: Option<Press>,
+    requests: HashMap<String, Request>,
+}
+
+struct Handle(Entity<Local>);
+impl Global for Handle {}
+
+pub fn start(cx: &mut App) {
+    let local = cx.new(|_| Local::default());
+    cx.set_global(Handle(local));
+}
+
+/// Read in a render, it redraws the window when it changes.
+pub fn of(cx: &App) -> &Local {
+    cx.global::<Handle>().0.read(cx)
+}
+
+pub fn change(cx: &mut App, f: impl FnOnce(&mut Local)) {
+    let local = cx.global::<Handle>().0.clone();
+    local.update(cx, |local, cx| {
+        f(local);
+        cx.notify();
+    });
+}
+
+/// Nothing is drawn from a press itself, so it wakes nothing.
+pub fn note(press: Press, cx: &mut App) {
+    let local = cx.global::<Handle>().0.clone();
+    local.update(cx, |local, _| local.press = Some(press));
+}
+
+pub fn recent(cx: &App) -> Option<&Press> {
+    of(cx).press.as_ref().filter(|p| p.at.elapsed() < Duration::from_millis(1500))
+}
+
+/// The card closed: its page, its edit and what failed in it are over.
+pub fn closed(cx: &mut App) {
+    let l = of(cx);
+    if l.page.is_empty() && l.edit.is_none() && l.month == 0 && l.armed.is_empty() && l.requests.is_empty() {
+        return;
+    }
+    change(cx, |l| {
+        l.page = Default::default();
+        l.by = Default::default();
+        l.edit = None;
+        l.month = 0;
+        l.armed = Default::default();
+        l.requests.retain(|_, r| matches!(r, Request::Pending));
+    });
+}
+
+pub fn pending(key: &str, cx: &App) -> bool {
+    matches!(of(cx).requests.get(key), Some(Request::Pending))
+}
+
+pub fn failed(key: &str, cx: &App) -> Option<SharedString> {
+    match of(cx).requests.get(key) {
+        Some(Request::Failed(why)) => Some(why.clone()),
+        _ => None,
+    }
+}
+
+pub fn fail(key: &str, why: SharedString, cx: &mut App) {
+    change(cx, |l| {
+        l.requests.insert(key.to_owned(), Request::Failed(why));
+    });
+}
+
+fn settle(key: String, reply: Reply, fallback: &'static str, cx: &mut App) {
+    match reply {
+        Ok(_) => change(cx, |l| {
+            l.requests.remove(&key);
+        }),
+        Err(failure) => {
+            let why = ui::refusal(&failure, fallback, cx);
+            fail(&key, why, cx);
+        }
+    }
+}
+
+/// An action whose answer the pressed control shows: pending until the daemon answers, then nothing, or why not.
+pub fn request(key: &str, action: &str, args: Value, fallback: &'static str, cx: &mut App) {
+    if pending(key, cx) {
+        return;
+    }
+    let key = key.to_owned();
+    change(cx, |l| {
+        l.requests.insert(key.clone(), Request::Pending);
+    });
+    store::act_then(action, args, move |reply, cx| settle(key, reply, fallback, cx), cx);
+}
+
+/// A setting, written as an edit of the user's config.
+pub fn set(config_key: &'static str, value: Value, key: &str, fallback: &'static str, cx: &mut App) {
+    if pending(key, cx) {
+        return;
+    }
+    let key = key.to_owned();
+    change(cx, |l| {
+        l.requests.insert(key.clone(), Request::Pending);
+    });
+    let ops = json!([{ "set": config_key, "value": value }]);
+    store::apply(
+        ops,
+        move |reply, cx| {
+            let reply = reply.map_err(|mut failure| {
+                if let Some(code) = failure.errors.first().and_then(|e| e.get("code")).and_then(Value::as_str) {
+                    failure.msg = code.to_owned();
+                }
+                failure
+            });
+            settle(key, reply, fallback, cx);
+        },
+        cx,
+    );
+}
+
+/// A destructive press: the first arms it for 3 s, the second within them is it.
+pub fn armed(key: &'static str, cx: &mut App) -> bool {
+    if of(cx).armed == key {
+        change(cx, |l| l.armed = Default::default());
+        return true;
+    }
+    change(cx, |l| l.armed = key.into());
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_secs(3)).await;
+        cx.update(|cx| {
+            if of(cx).armed == key {
+                change(cx, |l| l.armed = Default::default());
+            }
+        });
+    })
+    .detach();
+    false
+}
+
+/// Opens quick settings on a page, or closes them where that page is already the one shown for the same module.
+pub fn page(page: &'static str, by: SharedString, cx: &mut App) {
+    let open = store::doc("runtime.ui", cx).get("panel").and_then(Value::as_str) == Some("quick");
+    let same = open && of(cx).page == page && of(cx).by == by;
+    if !same {
+        change(cx, |l| {
+            l.page = page.into();
+            l.by = by;
+        });
+    }
+    if same {
+        store::act("ui.close", json!({}), cx);
+    } else if !open {
+        store::act("quick.toggle", json!({}), cx);
+    }
+}
