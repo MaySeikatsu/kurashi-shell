@@ -419,10 +419,11 @@ PanelWindow {
     // the rows shown by a stable key, and only the moves, inserts and removes are applied, so a row that stays keeps its
     // delegate and slides to its new place (Caelestia's AppList, there through ScriptModel; here the daemon sends fresh
     // objects each time, so the key is ours). `results` stays the plain list every other binding reads.
-    ListModel { id: rowModel }
+    // (core/KeyedRows.qml)
+    KeyedRows { id: rowModel }
     // key → row of the latest reply (a delegate reads its data here and latches it, so a leaving row keeps its face).
-    property var byKey: ({})
-    property var shownKeys: []
+    readonly property var byKey: rowModel.byKey
+    readonly property var shownKeys: rowModel.keys
     // Whether `sel` names a row of this list (the start menu's grid and system menu count their own items).
     property bool listSel: false
     // Whether the user moved the selection (arrows, Page keys) since the open or since the chosen row left the list.
@@ -456,19 +457,7 @@ PanelWindow {
             keys.push(k)
             map[k] = items[i]
         }
-        byKey = map
-        var cur = shownKeys.slice()
-        // Leaving rows first (from the end), then each place in turn: the row that belongs there moves up, or comes in.
-        for (i = cur.length - 1; i >= 0; i--)
-            if (map[cur[i]] === undefined) { rowModel.remove(i, 1); cur.splice(i, 1) }
-        for (i = 0; i < keys.length; i++) {
-            if (cur[i] === keys[i]) continue
-            var j = cur.indexOf(keys[i], i + 1)
-            if (j >= 0) { rowModel.move(j, i, 1); cur.splice(j, 1) }
-            else rowModel.insert(i, { k: keys[i] })
-            cur.splice(i, 0, keys[i])
-        }
-        shownKeys = cur
+        rowModel.put(keys, map)
         results = items
         primed = true
     }
@@ -479,9 +468,7 @@ PanelWindow {
         // (the list first, then its rows: with the rows emptied first, the scroll host once reported a binding loop on
         // `overflows` — seen with this order changed among other fixes, so the order is a guess at the cause)
         results = []
-        rowModel.clear()
-        shownKeys = []
-        byKey = ({})
+        rowModel.reset()
     }
     // The views' current row follows `sel` by hand: a move or remove inside the model shifts a view's currentIndex on
     // its own, and a bound `currentIndex: sel` would not re-fire when `sel` keeps its value.
@@ -1077,32 +1064,12 @@ PanelWindow {
                 // W67 (docs/ux/launcher.md "Results while typing", Caelestia's AppList): a row that stays slides to its new
                 // place, a new one fades and grows in, a dropped one fades out. Interrupted, a row continues from where it
                 // is (and an interrupted arrival still ends whole: the slides take opacity and scale to 1 too).
-                add: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                    NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                }
-                remove: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 0.94; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                // A row that comes into view from past an edge does not travel the whole way: several would start stacked at
-                // the edge and slide in over each other. It fades in over the last few pixels instead (read once per row,
-                // when its transition starts).
-                move: Transition { id: slide
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "y"; from: list.entryY(slide.ViewTransition.item, slide.ViewTransition.destination); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "opacity"; from: list.entryOpacity(slide.ViewTransition.item); to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                displaced: slide
-                function outside(it) { return !!it && (it.y >= contentY + height - 1 || it.y + it.height <= contentY + 1) }
-                function entryY(it, d) {
-                    if (!it) return 0
-                    return outside(it) ? d.y + (it.y > d.y ? 1 : -1) * Math.min(8, Math.abs(it.y - d.y)) : it.y
-                }
-                function entryOpacity(it) { return !it ? 1 : (outside(it) ? 0 : it.opacity) }
+                // (components/ListMotion.qml)
+                ListMotion { id: rowMotion; view: list; on: lp.listMotion }
+                add: rowMotion.add
+                remove: rowMotion.remove
+                move: rowMotion.move
+                displaced: rowMotion.move
                 // The selected row's highlight is one tonal block that springs to the row (keycap: outlined).
                 highlight: Block {
                     visible: !ms.has && ms.highlight === "capsule"
@@ -1560,31 +1527,11 @@ PanelWindow {
                 Accessible.role: Accessible.List
                 // W67: the cells re-sort as the rows do (x and y); the selected cell carries its own block, so the
                 // selection travels with its emoji instead of jumping ahead of it.
-                add: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                    NumberAnimation { property: "scale"; from: 0.8; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                }
-                remove: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 0.8; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                // (a cell that comes in from past the edge fades in at its place, as a list row does)
-                move: Transition { id: cellSlide
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "x"; from: grid.entry(cellSlide.ViewTransition.item, cellSlide.ViewTransition.destination, "x"); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "y"; from: grid.entry(cellSlide.ViewTransition.item, cellSlide.ViewTransition.destination, "y"); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "opacity"; from: grid.entry(cellSlide.ViewTransition.item, null, "opacity"); to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                displaced: cellSlide
-                function entry(it, d, p) {
-                    if (!it) return p === "opacity" ? 1 : 0
-                    var out = it.y >= contentY + height - 1 || it.y + it.height <= contentY + 1
-                    if (p === "opacity") return out ? 0 : it.opacity
-                    return out ? d[p] : it[p]
-                }
+                ListMotion { id: cellMotion; view: grid; on: lp.listMotion; small: 0.8; nudge: 0 }
+                add: cellMotion.add
+                remove: cellMotion.remove
+                move: cellMotion.move
+                displaced: cellMotion.move
                 delegate: Item {
                     id: cell
                     required property string k

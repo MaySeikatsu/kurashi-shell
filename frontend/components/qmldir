@@ -70,3 +70,4 @@ Fact 1.0 Fact.qml
 PanelColumn 1.0 PanelColumn.qml
 ModWidget 1.0 ModWidget.qml
 Shake 1.0 Shake.qml
+ListMotion 1.0 ListMotion.qml

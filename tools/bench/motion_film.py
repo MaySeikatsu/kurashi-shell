@@ -207,10 +207,8 @@ def clock_like(ms_log):
     now = time.time()
     if ms_log > 86400000 or ms_log < 0:
         return (int(now * 1e6) % (1 << 32)) / 1000
-    lt = time.localtime(now)
-    day = (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec + now % 1) * 1000
-    wrap = (int(now * 1e6) % (1 << 32)) / 1000
-    return day if abs(day - ms_log) < abs(wrap - ms_log) else wrap
+    days = [(t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec + now % 1) * 1000 for t in (time.localtime(now), time.gmtime(now))]
+    return min(days + [(int(now * 1e6) % (1 << 32)) / 1000], key=lambda c: abs(c - ms_log))
 
 
 def times(args):
@@ -249,6 +247,10 @@ def times(args):
                         run_ = []
                     run_.append(x)
                 ts = max(best, run_, key=len)
+                # (the window given back after a close: its last commits follow an empty picture, not a motion)
+                if step != "open":
+                    late = [i for i in range(max(1, len(ts) - 4), len(ts)) if ts[i] - ts[i - 1] > 40]
+                    ts = ts[:late[0]] if late else ts
                 gaps = [y - x for x, y in zip(ts, ts[1:])]
                 if len(gaps) < 3:
                     continue
