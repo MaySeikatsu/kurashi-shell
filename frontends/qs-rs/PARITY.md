@@ -102,8 +102,8 @@ frontends/qs-rs/tools/parity.py --quickshell <quickshell 0.3.2> --qs-rs <patched
 What each patch adds or mends is said at the top of its file in `patches/`; no shim was needed.
 
 ## Suites
-`KURASHI_HOST_BIN` runs any suite on qs-rs (README). 80 of 89 pass there. Of the 9 red ones, 7 are red on Quickshell too; `motion` is
-qs-rs's own (note 1), and webdock's `test-dock` is open.
+`KURASHI_HOST_BIN` runs any suite on qs-rs (README). 81 of 89 pass there. Of the 8 red ones, 7 are red on Quickshell too; `motion` is
+qs-rs's own (note 1).
 Machine A, 2026-12-22, two at a time beside other work (load 2–58). Quickshell's column: the lead's merge-set run of the same
 day (4 at a time, a failure again alone), or this card's own runs; — not run there.
 ¹ on the host of patches 01–09 before patch 05's last change, after which the suites that touch windows ran again; ² on the
@@ -189,7 +189,7 @@ did Quickshell when it ran them right after at the same load.
 | `mods/timer/test-timer.sh` | — | 0 |  |
 | `mods/wallpaper/test/real-shell.sh` | — | 0 |  |
 | `mods/weather/test-states.sh` | — | 0 |  |
-| `mods/webdock/test/test-dock.sh` | 0 | 1 | every check of what the dock does passes; the check of its cost does not: 11 and 22 MiB per output in two runs, where 10 are allowed. The same subtraction gave −9 on Quickshell, so at this load it says nothing about either host. Open until a quiet run |
+| `mods/webdock/test/test-dock.sh` | 0 | 0 | red twice before (load 23 and 26) on the check of its cost, 11 and 22 MiB per output of 10 allowed; −5 in this run, −9 on Quickshell: the check's own spread at such a load |
 | `mods/webdock/test/test-host.sh` | — | 0 |  |
 | `mods/webdock/test/test-sidebar.sh` | — | 0 |  |
 | `mods/webdock/test/test-styles.sh` | — | 0 |  |

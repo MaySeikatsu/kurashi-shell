@@ -64,7 +64,7 @@ was missed, on a machine that also ran builds and a render. It needs one quiet r
 
 ## How it is switched
 `KURASHI_SHOWCASE=<this folder>`; unset, `qs` starts qs-rs as it is and nothing here is read (`../tools/qs.sh`). Set, the shell's
-QML is copied into the runtime directory and `frontend/` here laid over it (`../tools/overlay.sh`): two new files, none replaced. The
+QML is copied into the runtime directory and `frontend/` here laid over it (`../tools/overlay.sh`): a frame, a line for the bar and the water they draw with, all new files, none replaced. The
 look and the palette are ordinary user files (`config/`), the pond an ordinary mod (`mods/`). What would make the switch
 needless is asked for in docs/CONTRACT-CHANGE.md, rows 899–901.
 
