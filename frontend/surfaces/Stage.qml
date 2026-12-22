@@ -506,7 +506,7 @@ PanelWindow {
         : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf && !peekHost.sheetBlurOff ? peekShapeBlur : emptyRegion) : peekHost.sheetBlurOff ? emptyRegion : peekBlur) : (!shown ? emptyRegion : (ownChrome && !cardHost.sheetBlurOff && (morphMode ? !shapeBox.visible : p >= 1) ? chromeBlur : morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff || (cardComes && p < 0.6) ? emptyRegion : cardBlur)))
     // K83: a shape form that fades its card in (stamp) or draws only an outline keeps the blur off until the card stands
     // (a blurred box before its card would show); an iris blurs inside its circle (shapeBlur's ellipse).
-    readonly property bool formBlurs: !sf || sf.below >= 0.999
+    readonly property bool formBlurs: (!sf || sf.below >= 0.999) && !(fadesWhole && contentP < 0.6)
     Region { id: cardRegion; item: card }
     Region { id: peekRegion; item: peekCard }
     // (rounded as the cards are drawn: a square region showed the blur past their corners, I276)
@@ -625,7 +625,7 @@ PanelWindow {
                     + Math.round(stage.origin.w) + "," + stage.origin.kind + " t0=" + Date.now() + " " + stage.firstLog())
             }
             stage.gate = false
-            if (stage.morphMode) stage.taken = stage.headMode
+            if (stage.morphMode) stage.taken = stage.headMode && !stage.fadesWhole
             else stage.runP(1)
         }
     }
@@ -1412,7 +1412,7 @@ PanelWindow {
     // The springs (MorphSprings): the shape's centre along the bar, its width and its foot, towards the card while the
     // panel is open and has shown its first frame, else towards the origin.
     // A view's first open holds the growth until the view is made (I192: else the size it had last time).
-    readonly property bool extended: shown && !gate && (open || contentP > 0.4) && sizeKnown
+    readonly property bool extended: shown && !gate && (open || contentP > (fadesWhole ? 0 : 0.4)) && sizeKnown
     // K83 (W59.3): while a shape or sheet form moves the card (`run`), the springs stand at its rest place (they snap: the
     // form draws the shape), and once it is in they take over again, so a retarget to another panel still morphs. Folding
     // in a form, they stand at the origin (the shape that is left when the form has gone: the pill).
@@ -1511,7 +1511,7 @@ PanelWindow {
     readonly property bool handedToView: ownChrome && contentP >= 0.99
     // The open card turns into the island's (the quick card gave way to a face's view): its head takes the pill now; the
     // other way round the pill goes back to the bar.
-    onHeadModeChanged: taken = headMode && shown && open && !gate
+    onHeadModeChanged: taken = headMode && shown && open && !gate && !fadesWhole
     // Folded back: the pill is handed back to the bar first, and the shape goes a moment later, so neither surface ever
     // shows no island. A headless shape just goes once it is back in the bar.
     Connections {
@@ -1632,16 +1632,25 @@ PanelWindow {
     // Once in, the view stays while the card only grows or shrinks a little (a slot filling): `reached` latches until the
     // panel closes or swaps.
     readonly property bool near: Math.abs(springs.hTo - cardFoot) < 1 && Math.abs(springs.wTo - card.width) < 1 && springs.pw > 0.92 && springs.ph > 0.6 && (springs.pcx > 0.97 || Math.abs(springs.cx - springs.cxTo) < 16)
+    // W119: reduced motion (no springs, short fades): the whole card fades where it stands, once its view is made and the
+    // window has its size. Its paper stood there at once, cut off at the window's size before, and only the content faded.
+    // The bar keeps its pill meanwhile: the shape's head lies over it with the same face.
+    readonly property bool fadesWhole: morphMode && !Theme.springOn && Theme.quickMs > 0
+    readonly property bool arrived: near && (!fadesWhole
+        || (!steady.running && width >= implicitWidth - 1 && height >= implicitHeight - 1))
+    // (a view made for the first time grows for a few frames as its parts come: the fade waits until it stands)
+    Timer { id: steady; interval: 80 }
+    onImplicitHeightChanged: if (fadesWhole && open && !reached) steady.restart()
     property bool reached: false
-    onNearChanged: if (near && open && shown && !gate && !swapping && viewReady) reached = true
-    onViewReadyChanged: if (viewReady && near && open && shown && !gate && !swapping) reached = true
+    onArrivedChanged: if (arrived && open && shown && !gate && !swapping && viewReady) reached = true
+    onViewReadyChanged: if (viewReady && arrived && open && shown && !gate && !swapping) reached = true
     onReachedChanged: recordSize()
     onSwappingChanged: reached = false
     onGateChanged: reached = false
     // S21 (the user): a sheet form folds the card closed WITH its content on the pages, as it unfolded it — the content
     // stays until the form has landed (the capture is live: a content cut at the close's start folded empty paper).
     readonly property bool sheetCloses: run.sheet && run.dir === "close" && run.busy && viewReady
-    readonly property bool contentWanted: (open && shown && !gate && !swapping && viewReady && (reached || near)) || sheetCloses
+    readonly property bool contentWanted: (open && shown && !gate && !swapping && viewReady && (reached || arrived)) || sheetCloses
     property real contentP: 0
     onContentWantedChanged: {
         contentP = contentWanted ? 1 : 0
@@ -1693,9 +1702,9 @@ PanelWindow {
     // the card stands free on the output — where a travel would be cut at its window's edge — it fades, rises and settles.
     readonly property bool cardComes: !morphMode && !stepped && !run.formed
     readonly property bool cardFades: cardComes && (placed || cardHost.family === "shape" || cardHost.family === "none")
-    readonly property real cardIn: cardFades ? Math.max(0, Math.min(1, p)) : 1
+    readonly property real cardIn: cardFades ? Math.max(0, Math.min(1, p)) : fadesWhole ? contentP : 1
     // A view with its own chrome: the shape dissolves into it (all of it but the bar's rule copy, I161).
-    readonly property real shapeFade: ownChrome ? 1 - contentP : 1
+    readonly property real shapeFade: ownChrome ? (fadesWhole ? 0 : 1 - contentP) : 1
 
     // ---- K83 (W59.3): the card-level form host — the WHOLE card as drawn (the shape: fill, material, outline, ring,
     // shadows, the head and its face; the card: its view, and its own fill and frame where it does not morph) in one item,
@@ -2008,8 +2017,8 @@ PanelWindow {
             : stage.roomT + (stage.cardFades && !stage.placed && Theme.springOn ? (stage.fromFoot ? 1 : -1) * stage.slide * (1 - stage.p) : 0)
         // (K83: a shape form shows the content as its form says — revealed, through the iris, landing with the stamp, or
         // not until the outline has stepped out; the 0.98 → 1 settle is the grow's)
-        opacity: stage.morphMode ? (stage.sf ? stage.sf.content : stage.contentP) : 1
-        scale: stage.morphMode ? (stage.sf ? 1 : 0.98 + 0.02 * stage.contentP) : stage.cardFades && Theme.springOn ? 0.96 + 0.04 * stage.p : 1
+        opacity: stage.morphMode && !stage.fadesWhole ? (stage.sf ? stage.sf.content : stage.contentP) : 1
+        scale: stage.morphMode ? (stage.sf || stage.fadesWhole ? 1 : 0.98 + 0.02 * stage.contentP) : stage.cardFades && Theme.springOn ? 0.96 + 0.04 * stage.p : 1
         transformOrigin: !stage.morphMode ? (stage.placed ? Item.Center : stage.fromFoot ? Item.Bottom : Item.Top) : stage.flip ? Item.Bottom : Item.Top
         // W53.5: a stepped look's card grows out of its middle in held steps (FF6's boxes open from the centre strip).
         // K83 (stamp): the card scales with its shape about the bar's edge.

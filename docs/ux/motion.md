@@ -116,7 +116,9 @@ strip and the frames that stood still or jumped). What came out of it holds for 
 - **A key that opens a card is lit in one frame** (B104): fading it kept the bar drawing beside the card, and two windows
   drawing at once each got every second frame on nested niri. Hover still fades.
 - **Reduced motion:** a shake, a slide or a list's travel asks `Theme.springOn`; what tells something (a surface that comes)
-  stays a short fade.
+  stays a short fade of the whole of it, where it stands (160 ms in, 90 ms out; `fadesWhole` in the Stage and BarMorph,
+  `fades` in the sidebar), begun once its view is made and its window has its size. The paper used to stand there at once,
+  cut off at the window's old size, and the sidebar cut. The bar keeps its pill meanwhile. Motion off cuts.
 - **Reading a film.** Nested niri sends frame callbacks 33 ms apart while an animation of its own runs (a workspace switch)
   or while two layer windows move at once. The shell answers each within about a millisecond, so "every second frame
   still" there is the nesting, not the shell: `motion_film.py times` reads the commits and tells the two apart.

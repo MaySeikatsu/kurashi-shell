@@ -77,6 +77,10 @@ Item {
     readonly property real p: pDrv.value
     // The content's fade (late in, first out).
     property real contentP: 0
+    // W119: reduced motion (no springs, short fades): the whole card fades where it stands. Its paper used to stand there at
+    // once with only its content fading on it, and it was cut away as soon as the content had half gone. The bar keeps its
+    // pill meanwhile: the shape's head lies over it with the same face.
+    readonly property bool fadesWhole: morph && !Theme.springOn && Theme.quickMs > 0
     // At rest open: the springs have arrived and the content is in (the owner turns its blur on only then: the shape
     // changes size every frame).
     readonly property bool settled: !morph ? (shown && p >= 1 && !run.busy)
@@ -122,7 +126,7 @@ Item {
     readonly property real cardCx: morphW / 2
     readonly property real closedFoot: pillTop + pillH
     readonly property real cardFoot: cardTop + cardH
-    readonly property bool extended: shown && !gate && (open || contentP > 0.4)
+    readonly property bool extended: shown && !gate && (open || contentP > (fadesWhole ? 0 : 0.4))
     // K83 (W59.3, as the Stage): while a shape or sheet form moves the card the springs stand where it rests (the form
     // draws the shape) and take over once it is in; folding in a form they stand at the pill.
     readonly property bool formHolds: run.formed && (run.busy || !open)
@@ -290,7 +294,7 @@ Item {
             if (m.morph) springs.place(m.pillCx, m.pillW, m.closedFoot)
             m.gate = false
             if (m.debugLog) console.log("bar-morph gate " + m.outName + " +" + (Date.now() - m.openedAt) + " ms")
-            if (m.morph) m.take()
+            if (m.morph && !m.fadesWhole) m.take()
             // (a sheet form opens the card standing at its rest: `run` starts with the gate's fall)
             else if (m.sheetFor("open")) { m.runSheet = true; pDrv.snap(1) }
             else m.runP(1)
@@ -382,7 +386,7 @@ Item {
     // stand outside it; it returns as the card stands)
     // The card's fill as the form has it now (I694): an owner that draws the sliding card itself takes its colour from here.
     function solid(c) { return cardHost.solid(c) }
-    readonly property bool blurOn: shown && !cardHost.sheetBlurOff
+    readonly property bool blurOn: shown && !cardHost.sheetBlurOff && !(fadesWhole && contentP < 0.6)
         && (morph ? shapeW > 2 && bodyH > 2 && (!sf || (sf.below >= 0.999 && sf.irisR < 0)) : p >= 0.6)
     readonly property real blurX: morph ? shapeCx - shapeW / 2 : shade
     // (I309, as the Stage's `blurTop`: never over the bar's row — niri paints a layer's blur region over the layers under
@@ -424,7 +428,7 @@ Item {
         width: m.width
         height: m.height
         // (W119: and the card that fades in the fallback, as one picture)
-        opacity: m.fades ? Math.max(0, Math.min(1, m.p)) : 1
+        opacity: m.fades ? Math.max(0, Math.min(1, m.p)) : m.fadesWhole ? m.contentP : 1
         layer.enabled: (run.masked && m.morph) || (opacity > 0 && opacity < 1)
         layer.effect: run.masked && m.morph ? cardMask : null
         Component {
@@ -570,8 +574,8 @@ Item {
         x: m.morph ? Math.round((m.morphW - width) / 2) : m.shade
         y: m.morph ? (m.flip ? m.morphH - m.cardTop - height : m.cardTop)
             : m.shade + (m.foot ? m.spare : 0) - (m.fades ? m.slide * (1 - m.p) : 0)
-        opacity: m.morph ? (m.sf ? m.sf.content : m.contentP) : 1
-        scale: m.morph ? (m.sf ? 1 : 0.98 + 0.02 * m.contentP)
+        opacity: m.morph && !m.fadesWhole ? (m.sf ? m.sf.content : m.contentP) : 1
+        scale: m.morph ? (m.sf || m.fadesWhole ? 1 : 0.98 + 0.02 * m.contentP)
             : (m.fades ? m.slideScale + (1 - m.slideScale) * m.p : 1)
         transformOrigin: m.flip ? Item.Bottom : Item.Top
         // K83 (stamp): the card scales with its shape about the bar's edge.

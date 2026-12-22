@@ -64,6 +64,8 @@ def run(c, env):
 
 def parse_case(c):
     if "=" not in c:
+        if c not in CASES:
+            sys.exit(f"motion_film: no case '{c}' (one of: {', '.join(CASES)}; or name=open;close;x,y wxh)")
         return (c,) + CASES[c]
     name, rest = c.split("=", 1)
     p = rest.split(";")
