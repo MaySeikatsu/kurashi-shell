@@ -14,8 +14,12 @@ fn var(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// The scene's springs, from a daemon that answers soon; one that does not leaves the defaults, and the bridge corrects them.
-fn first_conf(dir: &std::path::Path) -> std::io::Result<()> {
+/// How long a first start waits for the daemon's theme. Nothing can be shown without one, and the springs that come after it
+/// would have the scene read again (B177). On a busy machine the daemon took twelve seconds.
+const FIRST_THEME: Duration = Duration::from_secs(60);
+
+/// The scene's springs, from the daemon; if there is none, the defaults, and the bridge corrects them.
+fn first_conf(dir: &std::path::Path, patience: Duration) -> std::io::Result<()> {
     let (tx, rx) = channel();
     let options = Options { name: "frontend-pleamar".into(), ..Default::default() };
     let client = Client::start(options, move |event| {
@@ -24,7 +28,7 @@ fn first_conf(dir: &std::path::Path) -> std::io::Result<()> {
         }
     });
     let _held = client.watch("theme");
-    let until = Instant::now() + Duration::from_millis(1500);
+    let until = Instant::now() + patience;
     let mut theme = None;
     while theme.is_none() {
         let left = until.saturating_duration_since(Instant::now());
@@ -36,7 +40,7 @@ fn first_conf(dir: &std::path::Path) -> std::io::Result<()> {
     conf::write(dir, theme).map(|_| ())
 }
 
-fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
+fn prepare(scene: &str, showcase: bool, patience: Duration) -> Result<(Command, PathBuf), String> {
     let say = |what: &str| format!("{what} is not set");
     let scenes = var("KURASHI_PLEAMAR_SCENES").ok_or(say("KURASHI_PLEAMAR_SCENES"))?;
     let run = var("XDG_RUNTIME_DIR").ok_or(say("XDG_RUNTIME_DIR"))?.join("kurashi-pleamar");
@@ -47,7 +51,7 @@ fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
     }
     // The springs of the last time stand until the bridge finds others: they seldom are, and the scene is read once.
     if !conf::path(&state).exists() {
-        first_conf(&state).map_err(|e| format!("{}: {e}", state.display()))?;
+        first_conf(&state, patience).map_err(|e| format!("{}: {e}", state.display()))?;
     }
     // How long its lists became, which it keeps itself; at first what a usual shell needs.
     let rows = state.join(format!("rows-{scene}"));
@@ -89,11 +93,13 @@ fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
         // Its command socket could set the fact that holds the lock screen up.
         cmd.env("PLEAMAR_NO_SOCKET", "1");
     }
-    Ok((cmd, scenes.join(format!("{scene}.plm"))))
+    // The showcase is a scene of its own beside the shell's: without the switch nothing of it is read.
+    let file = if showcase { "shio" } else { scene };
+    Ok((cmd, scenes.join(format!("{file}.plm"))))
 }
 
 pub fn run(scene: &str, page: Option<&str>) -> Result<(), String> {
-    let (mut cmd, file) = prepare(scene)?;
+    let (mut cmd, file) = prepare(scene, scene == "shell" && var("KURASHI_SHOWCASE").is_some(), FIRST_THEME)?;
     if let Some(page) = page {
         cmd.env("KURASHI_SETTINGS_PAGE", page);
     }
@@ -101,13 +107,13 @@ pub fn run(scene: &str, page: Option<&str>) -> Result<(), String> {
     Err(format!("pleamar: {why}"))
 }
 
-/// Compiles both scenes and their logic, without a screen.
+/// Compiles the scenes and their logic, without a screen.
 pub fn check() -> Result<(), String> {
-    for scene in ["shell", "settings"] {
-        let (mut cmd, file) = prepare(scene)?;
+    for (scene, showcase) in [("shell", false), ("shell", true), ("settings", false)] {
+        let (mut cmd, file) = prepare(scene, showcase, Duration::ZERO)?;
         let status = cmd.arg("--check").arg(file).status().map_err(|e| e.to_string())?;
         if !status.success() {
-            return Err(format!("{scene}: {status}"));
+            return Err(format!("{scene}{}: {status}", if showcase { " (showcase)" } else { "" }));
         }
     }
     Ok(())

@@ -8,6 +8,7 @@ finder.*.rows.*.cells 11
 flats.*.rows 23
 flats.*.rows.*.cells 8
 lefts.*.rows 12
+notes.*.rows 16
 rights.*.rows 50
 rights.*.rows.*.cells 8
 tops.*.end 13
