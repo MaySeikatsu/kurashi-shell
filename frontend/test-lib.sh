@@ -3,6 +3,12 @@
 # env lines are in effect (grim talks to $WAYLAND_DISPLAY):  . "$ROOT/frontend/test-lib.sh"
 # (tools/test-suites.sh --all globs frontend/test-*.sh: run on its own, this file passes at once.)
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then echo "test-lib: a library the suites source, not a suite"; exit 0; fi
+# KURASHI_HOST_BIN=<dir> runs a suite on another QML host (W120.2, tools/bench/sandbox.sh); here for a suite that sets
+# its own PATH after the sandbox's env lines.
+if [ -n "${KURASHI_HOST_BIN:-}" ]; then
+  [ -x "$KURASHI_HOST_BIN/qs" ] || { echo "test-lib: no qs in KURASHI_HOST_BIN=$KURASHI_HOST_BIN" >&2; exit 3; }
+  export PATH="$KURASHI_HOST_BIN:$PATH"
+fi
 # Every wait returns as soon as its condition holds; its timeout is the old fixed sleep or longer, so a suite is never
 # slower than before, only faster. A fixed sleep stays where a suite measures time itself (an idle window, a dwell, a
 # reveal's duration).

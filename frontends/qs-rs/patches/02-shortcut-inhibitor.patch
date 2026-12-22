@@ -1,0 +1,203 @@
+Quickshell.Wayland: ShortcutInhibitor (zwp_keyboard_shortcuts_inhibit_v1).
+
+Reason: Settings' key recorder (settings/components/ShortcutRecorder.qml) keeps the compositor's own binds away while it
+records; without the type the whole Keys page does not load. Same API as Quickshell 0.3.2's.
+
+diff --git a/crates/quickshell-wayland/build.rs b/crates/quickshell-wayland/build.rs
+index 9ef25b7..ac86ce6 100644
+--- a/crates/quickshell-wayland/build.rs
++++ b/crates/quickshell-wayland/build.rs
+@@ -25,6 +25,13 @@ fn protocols() -> PathBuf {
+             assert!(ok, "wayland-scanner {mode} failed for {name}");
+         }
+     }
++    // An unstable protocol: its folder and file are named differently.
++    let xml = PathBuf::from(dir.trim()).join("unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml");
++    println!("cargo::rerun-if-changed={}", xml.display());
++    for (mode, file) in [("client-header", "client-protocol.h"), ("private-code", "protocol.c")] {
++        let ok = Command::new("wayland-scanner").arg(mode).arg(&xml).arg(out.join(format!("keyboard-shortcuts-inhibit-unstable-v1-{file}"))).status().expect("run wayland-scanner").success();
++        assert!(ok, "wayland-scanner {mode} failed for keyboard-shortcuts-inhibit");
++    }
+     out
+ }
+ 
+@@ -84,6 +91,7 @@ fn main() {
+         .cpp_file("include/layershell.h")
+         .cpp_file("include/sessionlock.h")
+         .cpp_file("include/backgroundeffect.h")
++        .cpp_file("include/shortcutinhibitor.h")
+         .cpp_file("include/windowview.h")
+         .cpp_file("include/screencopy.h")
+         .cpp_file("include/windowcast.h")
+@@ -95,6 +103,7 @@ fn main() {
+     cc::Build::new()
+         .file(protocols.join("ext-session-lock-v1-protocol.c"))
+         .file(protocols.join("ext-background-effect-v1-protocol.c"))
++        .file(protocols.join("keyboard-shortcuts-inhibit-unstable-v1-protocol.c"))
+         .file(protocols.join("rin-window-view-v1-protocol.c"))
+         .file(protocols.join("rin-glass-shape-v1-protocol.c"))
+         .compile("qs-wayland-protocols");
+diff --git a/crates/quickshell-wayland/include/shortcutinhibitor.h b/crates/quickshell-wayland/include/shortcutinhibitor.h
+new file mode 100644
+index 0000000..47d3909
+--- /dev/null
++++ b/crates/quickshell-wayland/include/shortcutinhibitor.h
+@@ -0,0 +1,158 @@
++#pragma once
++// `ShortcutInhibitor` (upstream wayland/shortcuts_inhibit): while enabled, the compositor's own key binds go to
++// `window` instead (zwp_keyboard_shortcuts_inhibit_v1), so a field can record them. `active` is the compositor's word:
++// it may refuse, or take the inhibition back (`cancelled`).
++#include <QtCore/QObject>
++#include <QtCore/QPointer>
++#include <QtCore/QSet>
++#include <QtGui/QWindow>
++#include <QtQml/qqml.h>
++#include <QtQuick/QQuickWindow>
++#include <QtWaylandClient/private/qwaylanddisplay_p.h>
++#include <QtWaylandClient/private/qwaylandinputdevice_p.h>
++#include <QtWaylandClient/private/qwaylandintegration_p.h>
++#include <QtWaylandClient/private/qwaylandwindow_p.h>
++#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
++
++namespace qssi {
++
++inline zwp_keyboard_shortcuts_inhibit_manager_v1* manager() {
++	static auto* manager = []() -> zwp_keyboard_shortcuts_inhibit_manager_v1* {
++		auto* integration = QtWaylandClient::QWaylandIntegration::instance();
++		if (integration == nullptr) return nullptr;
++		for (const auto& global: integration->display()->globals()) {
++			if (global.interface != QLatin1String(zwp_keyboard_shortcuts_inhibit_manager_v1_interface.name)) continue;
++			return static_cast<zwp_keyboard_shortcuts_inhibit_manager_v1*>(
++			    wl_registry_bind(global.registry, global.id, &zwp_keyboard_shortcuts_inhibit_manager_v1_interface, 1)
++			);
++		}
++		qWarning() << "Cannot inhibit shortcuts as keyboard-shortcuts-inhibit-unstable-v1 is not supported by the current compositor.";
++		return nullptr;
++	}();
++	return manager;
++}
++
++// A second inhibitor on one surface and seat is a protocol error, which would end the shell.
++inline QSet<wl_surface*>& inhibited() {
++	static QSet<wl_surface*> surfaces;
++	return surfaces;
++}
++
++} // namespace qssi
++
++class ShortcutInhibitor: public QObject {
++	Q_OBJECT;
++	Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged);
++	Q_PROPERTY(QObject* window READ window WRITE setWindow NOTIFY windowChanged);
++	Q_PROPERTY(bool active READ active NOTIFY activeChanged);
++	QML_ELEMENT;
++
++public:
++	explicit ShortcutInhibitor(QObject* parent = nullptr): QObject(parent) {}
++	~ShortcutInhibitor() override {
++		// (no signals: QML is going)
++		this->mActive = false;
++		this->drop();
++	}
++	Q_DISABLE_COPY_MOVE(ShortcutInhibitor);
++
++	[[nodiscard]] bool enabled() const { return this->mEnabled; }
++	void setEnabled(bool enabled) {
++		if (enabled == this->mEnabled) return;
++		this->mEnabled = enabled;
++		emit this->enabledChanged();
++		this->update();
++	}
++
++	[[nodiscard]] QObject* window() const { return this->mWindow; }
++	void setWindow(QObject* window) {
++		if (window == this->mWindow) return;
++		if (this->mWindow) QObject::disconnect(this->mWindow, nullptr, this, nullptr);
++		this->mWindow = window;
++		if (window) {
++			QObject::connect(window, &QObject::destroyed, this, [this] { this->onBackingWindowChanged(); });
++			// The proxy gets its backing window once complete.
++			auto* mo = window->metaObject();
++			auto notify = mo->property(mo->indexOfProperty("_backingWindow")).notifySignal();
++			auto slot = this->metaObject()->method(this->metaObject()->indexOfMethod("onBackingWindowChanged()"));
++			if (notify.isValid()) QObject::connect(window, notify, this, slot);
++		}
++		emit this->windowChanged();
++		this->onBackingWindowChanged();
++	}
++
++	[[nodiscard]] bool active() const { return this->mActive; }
++
++	Q_INVOKABLE void onBackingWindowChanged() {
++		auto* backing = this->mWindow ? this->mWindow->property("_backingWindow").value<QQuickWindow*>() : nullptr;
++		if (backing != this->backing) {
++			if (this->backing) QObject::disconnect(this->backing, nullptr, this, nullptr);
++			this->backing = backing;
++			if (backing) QObject::connect(backing, &QWindow::visibleChanged, this, &ShortcutInhibitor::update);
++		}
++		this->update();
++	}
++
++signals:
++	void enabledChanged();
++	void windowChanged();
++	void activeChanged();
++	/// The compositor took the inhibition back while it was wanted.
++	void cancelled();
++
++private:
++	void update() {
++		auto* ww = this->backing ? dynamic_cast<QtWaylandClient::QWaylandWindow*>(this->backing->handle()) : nullptr;
++		if (ww != this->waylandWindow) {
++			if (this->waylandWindow) QObject::disconnect(this->waylandWindow, nullptr, this, nullptr);
++			this->waylandWindow = ww;
++			if (ww) {
++				QObject::connect(ww, &QtWaylandClient::QWaylandWindow::surfaceCreated, this, &ShortcutInhibitor::update);
++				QObject::connect(ww, &QtWaylandClient::QWaylandWindow::surfaceDestroyed, this, &ShortcutInhibitor::drop);
++			}
++		}
++		auto* surface = this->mEnabled && ww ? ww->wlSurface() : nullptr;
++		if (surface == this->surface) return;
++		this->drop();
++		if (surface == nullptr || qssi::inhibited().contains(surface)) return;
++		auto* device = ww->display()->defaultInputDevice();
++		if (device == nullptr || qssi::manager() == nullptr) return;
++		this->surface = surface;
++		qssi::inhibited().insert(surface);
++		this->inhibitor = zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(qssi::manager(), surface, device->wl_seat());
++		zwp_keyboard_shortcuts_inhibitor_v1_add_listener(this->inhibitor, &listener, this);
++	}
++
++	void drop() {
++		if (this->inhibitor) zwp_keyboard_shortcuts_inhibitor_v1_destroy(this->inhibitor);
++		this->inhibitor = nullptr;
++		if (this->surface) qssi::inhibited().remove(this->surface);
++		this->surface = nullptr;
++		this->setActive(false);
++	}
++
++	void setActive(bool active) {
++		if (active == this->mActive) return;
++		this->mActive = active;
++		emit this->activeChanged();
++	}
++
++	static void onActive(void* data, zwp_keyboard_shortcuts_inhibitor_v1* /*inhibitor*/) {
++		static_cast<ShortcutInhibitor*>(data)->setActive(true);
++	}
++	static void onInactive(void* data, zwp_keyboard_shortcuts_inhibitor_v1* /*inhibitor*/) {
++		auto* self = static_cast<ShortcutInhibitor*>(data);
++		const bool was = self->mActive;
++		self->setActive(false);
++		if (was) emit self->cancelled();
++	}
++	static constexpr zwp_keyboard_shortcuts_inhibitor_v1_listener listener {&ShortcutInhibitor::onActive, &ShortcutInhibitor::onInactive};
++
++	bool mEnabled = true;
++	bool mActive = false;
++	QPointer<QObject> mWindow;
++	QPointer<QQuickWindow> backing;
++	QPointer<QtWaylandClient::QWaylandWindow> waylandWindow;
++	wl_surface* surface = nullptr;
++	zwp_keyboard_shortcuts_inhibitor_v1* inhibitor = nullptr;
++};

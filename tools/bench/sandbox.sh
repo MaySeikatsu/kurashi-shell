@@ -11,6 +11,8 @@
 # (netns-hold.py holds it; netjoin.c joins it before main(), through LD_PRELOAD), so a test cannot reach the host
 # network or the internet, while the sandbox's unix sockets and its D-Bus work as before. `start` probes that and
 # fails closed when the sandbox reaches a network. KURASHI_SANDBOX_NET=1 keeps the host network (no test uses it).
+# Host (W120.2): KURASHI_HOST_BIN=<dir> puts another QML host's `qs`, `qs-webengine` and `qs-terminal` first on the
+# PATH of everything that takes the env lines (frontends/qs-rs/README.md). Unset: the PATH's own Quickshell.
 set -euo pipefail
 action=${1:-start}; name=${2:-dev}; renderer=${3:-gles2}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -39,6 +41,7 @@ env_lines() {
   else
     echo "unset KURASHI_SANDBOX_NETNS_PID KURASHI_SANDBOX_NETNS_ID"
   fi
+  [ -z "${KURASHI_HOST_BIN:-}" ] || echo "export PATH=\"$KURASHI_HOST_BIN:\$PATH\""
   echo "unset DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE"
 }
 

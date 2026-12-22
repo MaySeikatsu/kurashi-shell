@@ -1,0 +1,472 @@
+Quickshell.Services.Greetd: the greeter's conversation with greetd.
+
+Reason: greeter/ (docs/ux/greeter.md) imports it and qs-rs leaves it out ("Out of scope: … Greetd"). Same API as
+Quickshell 0.3.2's (Greetd, GreetdState). One difference on purpose: the connection is kept over a cancelled session and its
+late answers are skipped, so a second try never meets the first session.
+
+diff --git a/Cargo.lock b/Cargo.lock
+index f86fcf2..fe48071 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1051,6 +1051,7 @@ dependencies = [
+  "quickshell_hyprland",
+  "quickshell_io",
+  "quickshell_networking",
++ "quickshell_services_greetd",
+  "quickshell_services_mpris",
+  "quickshell_services_notifications",
+  "quickshell_services_pam",
+@@ -1184,6 +1185,18 @@ dependencies = [
+  "zbus",
+ ]
+ 
++[[package]]
++name = "quickshell_services_greetd"
++version = "0.1.21"
++dependencies = [
++ "cxx",
++ "cxx-qt",
++ "cxx-qt-build",
++ "cxx-qt-lib",
++ "quickshell",
++ "serde_json",
++]
++
+ [[package]]
+ name = "quickshell_services_mpris"
+ version = "0.1.21"
+diff --git a/crates/qs-rs/Cargo.toml b/crates/qs-rs/Cargo.toml
+index 464326d..a52d394 100644
+--- a/crates/qs-rs/Cargo.toml
++++ b/crates/qs-rs/Cargo.toml
+@@ -23,6 +23,7 @@ quickshell_networking = { path = "../quickshell-networking" }
+ quickshell_services_polkit = { path = "../quickshell-services-polkit" }
+ quickshell_services_mpris = { path = "../quickshell-services-mpris" }
+ quickshell_services_notifications = { path = "../quickshell-services-notifications" }
++quickshell_services_greetd = { path = "../quickshell-services-greetd" }
+ quickshell_services_systemtray = { path = "../quickshell-services-systemtray" }
+ quickshell_services_pam = { path = "../quickshell-services-pam" }
+ quickshell_dbusmenu = { path = "../quickshell-dbusmenu" }
+diff --git a/crates/qs-rs/src/main.rs b/crates/qs-rs/src/main.rs
+index f682df6..9956c15 100644
+--- a/crates/qs-rs/src/main.rs
++++ b/crates/qs-rs/src/main.rs
+@@ -9,6 +9,7 @@ extern crate quickshell_networking;
+ extern crate quickshell_services_polkit;
+ extern crate quickshell_services_mpris;
+ extern crate quickshell_services_notifications;
++extern crate quickshell_services_greetd;
+ extern crate quickshell_services_systemtray;
+ extern crate quickshell_services_pam;
+ extern crate quickshell_dbusmenu;
+@@ -330,6 +331,7 @@ fn run_shell(cli: &cli::Cli, config: PathBuf, started: std::time::Instant) -> i3
+     cxx_qt::init_crate!(quickshell_services_polkit);
+     cxx_qt::init_crate!(quickshell_services_mpris);
+     cxx_qt::init_crate!(quickshell_services_notifications);
++    cxx_qt::init_crate!(quickshell_services_greetd);
+     cxx_qt::init_crate!(quickshell_services_systemtray);
+     cxx_qt::init_crate!(quickshell_services_pam);
+     cxx_qt::init_crate!(quickshell_dbusmenu);
+diff --git a/crates/quickshell-services-greetd/Cargo.toml b/crates/quickshell-services-greetd/Cargo.toml
+new file mode 100644
+index 0000000..d897885
+--- /dev/null
++++ b/crates/quickshell-services-greetd/Cargo.toml
+@@ -0,0 +1,16 @@
++[package]
++name = "quickshell_services_greetd"
++version.workspace = true
++edition.workspace = true
++license.workspace = true
++links = "quickshell_services_greetd"
++
++[dependencies]
++serde_json = "1"
++quickshell = { path = "../quickshell" }
++cxx.workspace = true
++cxx-qt.workspace = true
++cxx-qt-lib.workspace = true
++
++[build-dependencies]
++cxx-qt-build.workspace = true
+diff --git a/crates/quickshell-services-greetd/build.rs b/crates/quickshell-services-greetd/build.rs
+new file mode 100644
+index 0000000..683f741
+--- /dev/null
++++ b/crates/quickshell-services-greetd/build.rs
+@@ -0,0 +1,13 @@
++use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule};
++
++fn main() {
++    CxxQtBuilder::new_qml_module(
++        QmlModule::new("Quickshell.Services.Greetd")
++            .version(0, 1)
++            .qml_file(QmlFile::from("qml/Greetd.qml").singleton(true))
++            .qml_file(QmlFile::from("qml/GreetdState.qml").singleton(true)),
++    )
++    .files(["src/connection.rs"])
++    .build()
++    .export();
++}
+diff --git a/crates/quickshell-services-greetd/qml/Greetd.qml b/crates/quickshell-services-greetd/qml/Greetd.qml
+new file mode 100644
+index 0000000..c1cfa48
+--- /dev/null
++++ b/crates/quickshell-services-greetd/qml/Greetd.qml
+@@ -0,0 +1,16 @@
++pragma Singleton
++import QtQml
++import Quickshell.Services.Greetd
++
++// upstream Greetd (services/greetd/qml.hpp): the conversation lives in GreetdConnection (connection.rs); this gives
++// launch() its defaults and ends the greeter once the session is accepted, since greetd starts it when we are gone.
++GreetdConnection {
++    id: root
++    property bool _quitAfterLaunch: true
++
++    function launch(command, environment, quit) {
++        _quitAfterLaunch = quit ?? true
++        _qsLaunch(command, environment ?? [])
++    }
++    onLaunched: if (_quitAfterLaunch) Qt.quit()
++}
+diff --git a/crates/quickshell-services-greetd/qml/GreetdState.qml b/crates/quickshell-services-greetd/qml/GreetdState.qml
+new file mode 100644
+index 0000000..0128fee
+--- /dev/null
++++ b/crates/quickshell-services-greetd/qml/GreetdState.qml
+@@ -0,0 +1,9 @@
++pragma Singleton
++import QtQml
++
++QtObject {
++    enum Enum { Inactive = 0, Authenticating = 1, ReadyToLaunch = 2, Launching = 3, Launched = 4 }
++    function toString(value) {
++        return ["Inactive", "Authenticating", "Ready to Launch", "Launching", "Launched"][value] ?? "Invalid state"
++    }
++}
+diff --git a/crates/quickshell-services-greetd/src/connection.rs b/crates/quickshell-services-greetd/src/connection.rs
+new file mode 100644
+index 0000000..718f955
+--- /dev/null
++++ b/crates/quickshell-services-greetd/src/connection.rs
+@@ -0,0 +1,299 @@
++//! Greetd (upstream services/greetd/connection.cpp): one greeter's conversation over $GREETD_SOCK (greetd-ipc(7): a
++//! native-endian u32 length, then JSON). One connection for the greeter's life: greetd answers its requests in order,
++//! so what a cancelled session still has coming is counted and skipped, and a new session never meets the old one.
++//! Requests are small and written from the Qt thread; a reader thread queues the answers back to it.
++
++#[cxx_qt::bridge]
++pub mod qobject {
++    unsafe extern "C++" {
++        include!("cxx-qt-lib/qstring.h");
++        type QString = cxx_qt_lib::QString;
++        include!("cxx-qt-lib/qstringlist.h");
++        type QStringList = cxx_qt_lib::QStringList;
++    }
++
++    extern "RustQt" {
++        #[qobject]
++        #[qml_element]
++        #[qproperty(bool, available, READ, CONSTANT)]
++        #[qproperty(i32, state, READ, NOTIFY)]
++        #[qproperty(QString, user, READ, NOTIFY)]
++        type GreetdConnection = super::GreetdConnectionRust;
++
++        #[qinvokable]
++        #[cxx_name = "createSession"]
++        fn create_session(self: Pin<&mut GreetdConnection>, user: &QString);
++        #[qinvokable]
++        #[cxx_name = "cancelSession"]
++        fn cancel_session(self: Pin<&mut GreetdConnection>);
++        #[qinvokable]
++        fn respond(self: Pin<&mut GreetdConnection>, response: &QString);
++        /// Greetd.launch() (Greetd.qml), without its defaults.
++        #[qinvokable]
++        #[cxx_name = "_qsLaunch"]
++        fn launch(self: Pin<&mut GreetdConnection>, command: &QStringList, environment: &QStringList);
++
++        #[qsignal]
++        #[cxx_name = "authMessage"]
++        fn auth_message(self: Pin<&mut GreetdConnection>, message: QString, error: bool, response_required: bool, echo_response: bool);
++        #[qsignal]
++        #[cxx_name = "authFailure"]
++        fn auth_failure(self: Pin<&mut GreetdConnection>, message: QString);
++        #[qsignal]
++        #[cxx_name = "readyToLaunch"]
++        fn ready_to_launch(self: Pin<&mut GreetdConnection>);
++        #[qsignal]
++        fn launched(self: Pin<&mut GreetdConnection>);
++        #[qsignal]
++        fn error(self: Pin<&mut GreetdConnection>, error: QString);
++    }
++
++    impl cxx_qt::Threading for GreetdConnection {}
++}
++
++use core::pin::Pin;
++use cxx_qt::{CxxQtType, Threading};
++use cxx_qt_lib::{QString, QStringList};
++use serde_json::{Value, json};
++use std::io::{Read, Write};
++use std::net::Shutdown;
++use std::os::unix::net::UnixStream;
++
++const LOG: &str = "quickshell.service.greetd";
++
++// GreetdState.qml's values.
++const INACTIVE: i32 = 0;
++const AUTHENTICATING: i32 = 1;
++const READY_TO_LAUNCH: i32 = 2;
++const LAUNCHING: i32 = 3;
++const LAUNCHED: i32 = 4;
++
++pub struct GreetdConnectionRust {
++    available: bool,
++    state: i32,
++    user: QString,
++    stream: Option<UnixStream>,
++    /// Which connection an answer belongs to: one that broke may still have some queued.
++    generation: u64,
++    /// Requests sent and not answered yet, and how many of the next answers belong to a cancelled session.
++    unanswered: u32,
++    skip: u32,
++    response_required: bool,
++}
++
++impl Default for GreetdConnectionRust {
++    fn default() -> Self {
++        Self {
++            available: std::env::var_os("GREETD_SOCK").is_some_and(|s| !s.is_empty()),
++            state: INACTIVE,
++            user: QString::default(),
++            stream: None,
++            generation: 0,
++            unanswered: 0,
++            skip: 0,
++            response_required: false,
++        }
++    }
++}
++
++impl Drop for GreetdConnectionRust {
++    fn drop(&mut self) {
++        if let Some(stream) = &self.stream {
++            let _ = stream.shutdown(Shutdown::Both);
++        }
++    }
++}
++
++fn frame(request: &Value) -> Vec<u8> {
++    let body = request.to_string();
++    let mut out = (body.len() as u32).to_ne_bytes().to_vec();
++    out.extend_from_slice(body.as_bytes());
++    out
++}
++
++fn read_frame(stream: &mut impl Read) -> std::io::Result<Value> {
++    let mut head = [0u8; 4];
++    stream.read_exact(&mut head)?;
++    let mut body = Vec::new();
++    let len = u64::from(u32::from_ne_bytes(head));
++    if stream.take(len).read_to_end(&mut body)? as u64 != len {
++        return Err(std::io::ErrorKind::UnexpectedEof.into());
++    }
++    serde_json::from_slice(&body).map_err(Into::into)
++}
++
++fn strings(list: &QStringList) -> Vec<String> {
++    (0..list.len()).filter_map(|i| list.get(i)).map(|s| s.to_string()).collect()
++}
++
++impl qobject::GreetdConnection {
++    fn set_state(mut self: Pin<&mut Self>, state: i32) {
++        if self.state != state {
++            self.as_mut().rust_mut().state = state;
++            self.state_changed();
++        }
++    }
++
++    fn connect_socket(mut self: Pin<&mut Self>) -> std::io::Result<()> {
++        if self.stream.is_some() {
++            return Ok(());
++        }
++        let stream = UnixStream::connect(std::env::var_os("GREETD_SOCK").unwrap_or_default())?;
++        let mut reader = stream.try_clone()?;
++        let mut rust = self.as_mut().rust_mut();
++        rust.stream = Some(stream);
++        rust.generation += 1;
++        rust.unanswered = 0;
++        rust.skip = 0;
++        let generation = rust.generation;
++        let qt = self.qt_thread();
++        std::thread::Builder::new().name("qs-greetd".into()).spawn(move || {
++            loop {
++                let answer = read_frame(&mut reader);
++                let last = answer.is_err();
++                if qt.queue(move |this| this.on_answer(generation, answer)).is_err() || last {
++                    break;
++                }
++            }
++        })?;
++        Ok(())
++    }
++
++    fn send(mut self: Pin<&mut Self>, request: &Value) {
++        let sent = match self.as_mut().rust_mut().stream.as_mut() {
++            Some(stream) => stream.write_all(&frame(request)),
++            None => Err(std::io::ErrorKind::NotConnected.into()),
++        };
++        match sent {
++            Ok(()) => self.rust_mut().unanswered += 1,
++            Err(e) => self.broken(&e),
++        }
++    }
++
++    fn broken(mut self: Pin<&mut Self>, e: &std::io::Error) {
++        let was = self.state;
++        let mut rust = self.as_mut().rust_mut();
++        rust.stream = None;
++        rust.generation += 1;
++        rust.response_required = false;
++        self.as_mut().set_state(INACTIVE);
++        // greetd ends the connection itself once a session is accepted.
++        if was != INACTIVE && was != LAUNCHED {
++            quickshell::qs_log!(error, LOG, "greetd's connection failed: {e}");
++            self.error(QString::from(&format!("greetd's connection failed: {e}")));
++        }
++    }
++
++    fn create_session(mut self: Pin<&mut Self>, user: &QString) {
++        if !self.available {
++            quickshell::qs_log!(error, LOG, "Greetd is not available.");
++            return;
++        }
++        if self.state != INACTIVE {
++            quickshell::qs_log!(error, LOG, "Cannot create a session: one is already being configured.");
++            return;
++        }
++        if *user != self.user {
++            self.as_mut().rust_mut().user = user.clone();
++            self.as_mut().user_changed();
++        }
++        if let Err(e) = self.as_mut().connect_socket() {
++            quickshell::qs_log!(error, LOG, "cannot connect to greetd: {e}");
++            self.error(QString::from(&format!("cannot connect to greetd: {e}")));
++            return;
++        }
++        self.as_mut().set_state(AUTHENTICATING);
++        self.send(&json!({ "type": "create_session", "username": user.to_string() }));
++    }
++
++    fn cancel_session(mut self: Pin<&mut Self>) {
++        if self.state == INACTIVE || self.state == LAUNCHED {
++            return;
++        }
++        self.as_mut().rust_mut().response_required = false;
++        self.as_mut().send(&json!({ "type": "cancel_session" }));
++        let mut rust = self.as_mut().rust_mut();
++        rust.skip = rust.unanswered;
++        self.set_state(INACTIVE);
++    }
++
++    fn respond(mut self: Pin<&mut Self>, response: &QString) {
++        if !self.response_required {
++            quickshell::qs_log!(error, LOG, "Cannot respond to greetd as a response is not currently required.");
++            return;
++        }
++        self.as_mut().rust_mut().response_required = false;
++        self.send(&json!({ "type": "post_auth_message_response", "response": response.to_string() }));
++    }
++
++    fn launch(mut self: Pin<&mut Self>, command: &QStringList, environment: &QStringList) {
++        if self.state != READY_TO_LAUNCH {
++            quickshell::qs_log!(error, LOG, "Cannot call launch() as state is not currently ReadyToLaunch.");
++            return;
++        }
++        self.as_mut().set_state(LAUNCHING);
++        self.send(&json!({ "type": "start_session", "cmd": strings(command), "env": strings(environment) }));
++    }
++
++    fn on_answer(mut self: Pin<&mut Self>, generation: u64, answer: std::io::Result<Value>) {
++        if generation != self.generation {
++            return;
++        }
++        let answer = match answer {
++            Ok(answer) => answer,
++            Err(e) => return self.broken(&e),
++        };
++        let mut rust = self.as_mut().rust_mut();
++        rust.unanswered = rust.unanswered.saturating_sub(1);
++        if rust.skip > 0 {
++            rust.skip -= 1;
++            return;
++        }
++        let text = |key: &str| answer[key].as_str().unwrap_or_default().to_owned();
++        match answer["type"].as_str() {
++            Some("success") if self.state == AUTHENTICATING => {
++                self.as_mut().set_state(READY_TO_LAUNCH);
++                self.ready_to_launch();
++            }
++            Some("success") if self.state == LAUNCHING => {
++                self.as_mut().set_state(LAUNCHED);
++                self.launched();
++            }
++            Some("auth_message") => {
++                let kind = text("auth_message_type");
++                let asks = kind == "secret" || kind == "visible";
++                let message = QString::from(&text("auth_message"));
++                self.as_mut().rust_mut().response_required = asks;
++                self.as_mut().auth_message(message, kind == "error", asks, kind == "visible");
++                // An info or error line wants an empty answer before greetd goes on; the handler may have cancelled.
++                if !asks && self.state == AUTHENTICATING {
++                    self.send(&json!({ "type": "post_auth_message_response" }));
++                }
++            }
++            Some("error") => {
++                let description = QString::from(&text("description"));
++                self.as_mut().cancel_session();
++                if text("error_type") == "auth_error" {
++                    self.auth_failure(description);
++                } else {
++                    self.error(description);
++                }
++            }
++            other => quickshell::qs_log!(warn, LOG, "unexpected answer {other:?} from greetd"),
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn frames_round_trip() {
++        let request = json!({ "type": "create_session", "username": "日本" });
++        let bytes = frame(&request);
++        assert_eq!(u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as usize, bytes.len() - 4);
++        assert_eq!(read_frame(&mut bytes.as_slice()).unwrap(), request);
++        assert!(read_frame(&mut &bytes[..bytes.len() - 1]).is_err());
++    }
++}
+diff --git a/crates/quickshell-services-greetd/src/lib.rs b/crates/quickshell-services-greetd/src/lib.rs
+new file mode 100644
+index 0000000..3e7eeca
+--- /dev/null
++++ b/crates/quickshell-services-greetd/src/lib.rs
+@@ -0,0 +1,14 @@
++extern crate cxx_qt_lib;
++extern crate quickshell;
++pub mod connection;
++
++#[cfg(test)]
++mod link_init {
++    // cxx-qt crates must be initialized in at least one test or the test binary fails to link.
++    #[test]
++    fn init() {
++        cxx_qt::init_crate!(cxx_qt);
++        cxx_qt::init_crate!(cxx_qt_lib);
++        cxx_qt::init_crate!(quickshell);
++    }
++}

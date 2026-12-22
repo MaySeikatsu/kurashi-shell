@@ -1,0 +1,67 @@
+//@ pragma ShareOpenGLContexts: Qt::AA_ShareOpenGLContexts before the application exists.
+
+Reason: the web dock's host (mods/webdock/host/shell.qml) asks for it, as our patched Quickshell
+(nix/patches/quickshell-webengine.patch) offers it: QtWebEngine draws its pages from a GL context of its own.
+
+diff --git a/crates/qs-rs/include/host.h b/crates/qs-rs/include/host.h
+index a9d3a5a..68c7531 100644
+--- a/crates/qs-rs/include/host.h
++++ b/crates/qs-rs/include/host.h
+@@ -280,6 +280,10 @@ inline bool init_webengine() {
+ 	return true;
+ }
+ 
++// The ShareOpenGLContexts pragma: a page's textures are drawn from Chromium's GL context, which Qt only shares with the
++// windows' when asked before the application exists.
++inline void share_gl_contexts() { QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts); }
++
+ inline std::unique_ptr<QGuiApplication> create_app(const QString& appId, bool useQApplication, bool desktopSettingsAware) {
+ 	static int argc = 1;
+ 	static char arg0[] = "quickshell";
+diff --git a/crates/qs-rs/src/host.rs b/crates/qs-rs/src/host.rs
+index de74913..df9ab52 100644
+--- a/crates/qs-rs/src/host.rs
++++ b/crates/qs-rs/src/host.rs
+@@ -24,6 +24,7 @@ pub mod ffi {
+         fn setup_icons(theme: &QString);
+         fn setup_desktop_icons(theme: &QString);
+         fn init_webengine() -> bool;
++        fn share_gl_contexts();
+         fn create_app(app_id: &QString, use_qapplication: bool, desktop_settings_aware: bool) -> UniquePtr<QGuiApplication>;
+         fn configure_app(native_text_rendering: bool);
+         fn frames_command(action: &str, arg: &str) -> String;
+diff --git a/crates/qs-rs/src/launch.rs b/crates/qs-rs/src/launch.rs
+index d2ff59a..618ea8a 100644
+--- a/crates/qs-rs/src/launch.rs
++++ b/crates/qs-rs/src/launch.rs
+@@ -9,6 +9,7 @@ pub struct Pragmas {
+     pub use_system_style: bool,
+     pub drop_expensive_fonts: bool,
+     pub enable_webengine: bool,
++    pub share_gl_contexts: bool,
+     pub icon_theme: Option<String>,
+     pub app_id: Option<String>,
+     pub shell_id: Option<String>,
+@@ -45,6 +46,8 @@ pub fn parse(text: &str) -> Result<Pragmas, String> {
+             p.drop_expensive_fonts = true;
+         } else if pragma == "EnableQtWebEngineQuick" {
+             p.enable_webengine = true;
++        } else if pragma == "ShareOpenGLContexts" {
++            p.share_gl_contexts = true;
+         } else if let Some(v) = arg("IconTheme ") {
+             p.icon_theme = Some(v);
+         } else if let Some(v) = arg("AppId ") {
+diff --git a/crates/qs-rs/src/main.rs b/crates/qs-rs/src/main.rs
+index 9956c15..8069c4e 100644
+--- a/crates/qs-rs/src/main.rs
++++ b/crates/qs-rs/src/main.rs
+@@ -455,6 +455,9 @@ fn run_shell(cli: &cli::Cli, config: PathBuf, started: std::time::Instant) -> i3
+     if pragmas.enable_webengine {
+         host::ffi::init_webengine();
+     }
++    if pragmas.share_gl_contexts {
++        host::ffi::share_gl_contexts();
++    }
+     let app_id_str = pragmas.app_id.as_deref().unwrap_or("org.quickshell").to_string();
+     let app_id = QString::from(app_id_str.as_str());
+     let mut app = host::ffi::create_app(&app_id, pragmas.use_qapplication, pragmas.desktop_settings_aware);

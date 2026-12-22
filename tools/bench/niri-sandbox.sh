@@ -88,7 +88,8 @@ KDL
     # (KURASHI_NIRI_SB_HOME: a home the suite has filled)
     echo "export HOME=${KURASHI_NIRI_SB_HOME:-$R/home} XDG_DOWNLOAD_DIR=$R/home/Downloads"
     echo "export KURASHI_DATA_DIR=$ROOT LC_ALL=${KURASHI_SB_LC_ALL:-C.UTF-8} KURASHI_SOCKET=$R/kurashi.sock"
-    grep -E "DBUS_SESSION|POLKIT|NETNS|LD_PRELOAD" "$SWAYENV" || true
+    # (PATH: the QML host KURASHI_HOST_BIN names, sandbox.sh)
+    grep -E "DBUS_SESSION|POLKIT|NETNS|LD_PRELOAD|^export PATH=" "$SWAYENV" || true
     echo "unset SWAYSOCK"
   } > "$NIRIENV" || { echo "niri-sandbox: refused: $NIRIENV not written" >&2; exit 3; }
   sleep 1
