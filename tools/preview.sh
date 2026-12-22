@@ -45,21 +45,33 @@ base=$pkg
 case $what in shell | mobile) ;; *) base=$(KURASHI_PREVIEW_REF='' nix build --no-link --print-out-paths "git+file://$root?ref=main#kurashi" | head -1) ;; esac
 bg=$(nix build --no-link --print-out-paths nixpkgs#swaybg | head -1)
 
-R=$(mktemp -d /tmp/kurashi-preview-XXXXXX)
-chmod 700 "$R"
-# Everything started here carries this runtime dir; nothing else does.
-end() {
-  trap - EXIT INT TERM
+T=${KURASHI_PREVIEW_TMP:-/tmp}
+# clean <dir>: ends what carries that runtime dir (nothing else does) and removes it.
+clean() {
+  local sig f
   for sig in TERM KILL; do
-    for p in /proc/[0-9]*; do
-      [ -O "$p" ] && [ "${p#/proc/}" != $$ ] && grep -qzxF "XDG_RUNTIME_DIR=$R" "$p/environ" 2>/dev/null \
-        && kill -$sig "${p#/proc/}" 2>/dev/null || true
+    for f in $(grep -lzxF "XDG_RUNTIME_DIR=$1" /proc/[0-9]*/environ 2>/dev/null); do
+      f=${f#/proc/}
+      [ "${f%/environ}" = $$ ] || kill -$sig "${f%/environ}" 2>/dev/null || true
     done
     sleep 0.5
   done
-  rm -rf -- "$R"
+  rm -rf -- "$1"
 }
-trap end EXIT INT TERM
+# What a preview left that was cut off: its niri is gone.
+for d in $(find "$T" -maxdepth 1 -name 'kurashi-preview-*' -user "$(id -u)" -mmin +2); do
+  pgrep -f "niri -c $d/niri.kdl" > /dev/null || clean "$d"
+done
+R=$(mktemp -d "$T/kurashi-preview-XXXXXX")
+chmod 700 "$R"
+# (a closed terminal or a second Ctrl+C must not cut the cleaning short)
+end() {
+  trap - EXIT
+  trap '' INT TERM HUP
+  clean "$R"
+}
+trap end EXIT
+trap 'exit 130' INT TERM HUP
 mkdir -p "$R"/{home,config/kurashi,state,data,cache,shim}
 
 show=
