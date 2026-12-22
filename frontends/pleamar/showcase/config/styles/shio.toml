@@ -1,0 +1,7 @@
+name = "shio"
+label = "Shio"
+category = "custom"
+look = "shio"
+palette = "shio"
+[recipe]
+"theme.colors.scheme" = "dark"

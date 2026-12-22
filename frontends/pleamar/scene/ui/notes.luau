@@ -72,6 +72,7 @@ end
 -- ── the toasts ──────────────────────────────────────────────────────────
 
 local MOST, WIDTH = 3, 380
+function N.put(rec) model.notes = { rec } end
 D.view("toasts", function()
     local ui, d = D.doc("runtime.ui"), D.doc("svc.notifications")
     local list = {}
@@ -85,13 +86,14 @@ D.view("toasts", function()
     local output = S.focused()
     if #list == 0 then
         N.up = false
-        model.notes = { { there = N.output ~= nil, up = false, bare = true, w = WIDTH, ox = N.x, x = N.x, oy = N.oy, y = N.y, ow = WIDTH, oh = 200, edge = N.edge, fade = true, rows = N.rows, grounds = N.grounds, pad = 12, gap = L.xs } }
+        N.put({ there = N.output ~= nil, up = false, bare = true, w = WIDTH, ox = N.x, x = N.x, oy = N.oy, y = N.y, ow = WIDTH, oh = 200, edge = N.edge, fade = true, rows = N.rows, grounds = N.grounds, pad = 12, gap = L.xs })
         return
     end
     local s = K.sheet(4, WIDTH - 24)
-    s.y = 0
+    s.y, N.ids = 0, {}
     for n, i in list do
         if n > MOST then break end
+        N.ids[n] = i.id
         s:ground(function() N.note(s, i, true) end, i.urgency == "critical" and L.mix(L.note_bg, L.error, 0.25) or L.note_bg)
     end
     if #list > MOST then
@@ -107,7 +109,7 @@ D.view("toasts", function()
     N.y = place == "bottom" and y2 or y1
     N.oy = place == "bottom" and y2 - s.h + 24 or y1 - 24
     text.toasts_on = output
-    model.notes = { s:show({ there = true, up = true, bare = true, w = WIDTH, x = N.x, y = N.y, ox = N.x, oy = N.oy, ow = WIDTH, oh = s.h, edge = N.edge, fade = true, most = h, pad = 12, radius = L.r_md, alpha = L.alpha, glass = L.glass }) }
+    N.put(s:show({ there = true, up = true, bare = true, w = WIDTH, x = N.x, y = N.y, ox = N.x, oy = N.oy, ow = WIDTH, oh = s.h, edge = N.edge, fade = true, most = h, pad = 12, radius = L.r_md, alpha = L.alpha, glass = L.glass }))
 end)
 
 return N

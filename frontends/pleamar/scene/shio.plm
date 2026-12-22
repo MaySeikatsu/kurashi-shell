@@ -1,0 +1,17 @@
+// Shio, the showcase (showcase/README.md): the shell with water for its ground.
+language 0.15
+
+import "lib:kurashi/conf"
+
+scene Shio {
+    permissions { run: "kurashi-pleamar" }
+
+    include "parts/kit.plm"
+    include "parts/state.plm"
+    include "shio/water.plm"
+    include "shio/flat.plm"
+    include "parts/bars.plm"
+    include "shio/panel.plm"
+    include "parts/sheets.plm"
+    include "parts/lock.plm"
+}

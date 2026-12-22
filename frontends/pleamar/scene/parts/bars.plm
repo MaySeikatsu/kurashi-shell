@@ -3,36 +3,6 @@
 // is kept by four surfaces of a pixel (`hold_*`).
 
 part Bars {
-    component Flat(b: record, edge: number) {
-        size: 10, 10
-        prop out = 0 ~opening
-        follow out = b.out
-        let high = 128
-        let thick = b.thick
-        let wide = screen.width
-        let long = wide - b.from - b.till
-        let near = if(edge == 0, b.inset, high - b.inset - thick)
-        let y = near + (1 - out) * (thick + b.inset + 4) * if(edge == 0, -1, 1)
-        zone box strip { from: 0, if(edge == 0, 0, high - 2); size: wide, 2; active: b.hides }
-        on enter strip { emit over(-1 - edge, screen.index, 0, 1, 0) }
-        group {
-            show: b.there and out > 0.001; move: b.from, y; opacity: b.dim
-            zone box whole { from: 0, 0 - b.inset; size: long, thick + 2 * b.inset; active: b.own == false }
-            on press right whole { emit tap(-1 - edge, screen.index, 0, 1, pointer.x, pointer.y) }
-            on enter whole { emit over(-1 - edge, screen.index, 0, 1, 0) }
-            on leave whole { emit over(-1 - edge, screen.index, 0, 0, 0) }
-            group { show: b.own == false; Ground(long, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
-            group { move: b.pad - 6, 0; show: b.own and first.count > 0; Ground(first.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
-            group { move: long / 2 - middle.width / 2 - 6, 0; show: b.own and middle.count > 0; Ground(middle.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
-            group { move: long - b.pad - last.width - 6, 0; show: b.own and last.count > 0; Ground(last.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
-            row first { at: b.pad, thick / 2; anchor: left center; gap: b.gap; align: center
-                for c in b.start { Cell(c, 100 + edge * 10, screen.index) } }
-            row middle { at: long / 2, thick / 2; anchor: center center; gap: b.gap; align: center
-                for c in b.center { Cell(c, 101 + edge * 10, screen.index) } }
-            row last { at: long - b.pad, thick / 2; anchor: right center; gap: b.gap; align: center
-                for c in b.end { Cell(c, 102 + edge * 10, screen.index) } }
-        }
-    }
     component Tall(b: record, edge: number) {
         size: 10, 10
         prop out = 0 ~opening

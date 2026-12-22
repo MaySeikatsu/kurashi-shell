@@ -1,0 +1,127 @@
+// Shio: the bar is a body of water, and a card a drop that swells out of it, necks, lets go, and is drawn back in.
+// (`glass: g` without a lens lets 0.64 g through: hence each body's sum for the look's own opacity. Under 0.3 pleamar
+// asks the compositor for no blur.)
+// The bar and the card are on two surfaces. Each draws the same melted outline and keeps its own side of the bar's edge.
+
+part Water {
+    // ── the tide ─────────────────────────────────────────────────
+    //  How far the water has come along the bar, 0 to 1, and whether there is anything to say (shio/tide.luau).
+    fact tide.level = 0
+    fact tide.there = false
+    text tide.words = ""
+    fact hue.deep = 0
+    fact hue.foam = 16777215
+    let c_deep = rgb(floor(hue.deep / 65536) / 255, floor(mod(hue.deep / 256, 256)) / 255, mod(hue.deep, 256) / 255)
+    let c_foam = rgb(floor(hue.foam / 65536) / 255, floor(mod(hue.foam / 256, 256)) / 255, mod(hue.foam, 256) / 255)
+    //  Without motion the water stands where it is.
+    fact tide.still = false
+    spring swell = 34, 7
+    spring swash = 14, 6.4
+    //  The front, and the thin water before it that comes after.
+    prop front = -0.05 ~swell
+    follow front = if(tide.there, tide.level, -0.05)
+    prop thin = -0.05 ~swash
+    follow thin = if(tide.there, tide.level, -0.05)
+
+    //  The card and the launcher once more, for the bar's side of what hangs from it: the same springs from the same facts.
+    prop pour = 0 ~opening
+    follow pour = card.0.up
+    prop seek_pour = 0 ~opening
+    follow seek_pour = finder.0.up
+    fact pour_on = -1
+    fact seek_on = -1
+
+    //  The toasts hang from the bar's edge at `fall.sea` and slide as one: `fall.base` is how far they have come in all once
+    //  they stand, and what the spring lacks of it is still above the edge (shio/tide.luau).
+    fact fall.on = -1
+    fact fall.sea = 0
+    fact fall.to = 0
+    fact fall.base = 0
+    fact fall.tone = 0
+    prop fallen = 0 ~opening
+    follow fallen = fall.to
+    let fall_y = fallen - fall.base
+    let fall_wet = smooth(1, 40, abs(fall_y)) + smooth(20, 240, abs(vel(fallen)))
+
+    //  What hangs from the bar's lower edge at `sea`: the neck, as wide as is left of it, and the drop.
+    component Pour(s: record, n: number, p: number, x: number, y: number, w: number, h: number, round: number) {
+        size: 0, 0
+        let sea = s.oy + s.oh
+        let cx = s.ox + s.ow / 2
+        let neck = 84 * smooth(0, 0.18, p) * (1 - smooth(0.4, 0.9, p))
+        let c_tone = rgb(floor(s.tone / 65536) / 255, floor(mod(s.tone / 256, 256)) / 255, mod(s.tone, 256) / 255)
+        group {
+            show: s.there and p > 0.002
+            clip box { from: -4000, sea; size: 9000, 4000 }
+            body {
+                gradient: 0, sea to 0, sea + 150, if(front * screen.width > cx, c_deep, c_tone), c_tone
+                glass: s.glass * max((1 - s.alpha) / 0.64, 0.31); lens: false; highlight: 100%; rim: 0%
+                //  (a pixel short: its soft edge would show below the bar's)
+                box { from: s.ox - 900, sea - 72; size: 1800 + s.ow, 71 }
+                box { from: cx - neck / 2, sea - 6; size: neck, clamp(y - sea + min(h / 2, 30), 0, 4000) + 6; corner: neck / 2; blend: 30 * smooth(0, 0.1, p) * (1 - smooth(0.78, 0.94, p)) }
+                box { from: x, y; size: w, h; corner: round; blend: 44 * smooth(0, 0.1, p) * (1 - smooth(0.3, 0.62, p)) + 14 * smooth(0.3, 0.6, p) * (1 - smooth(0.8, 0.95, p)) }
+            }
+        }
+    }
+
+    //  A drop that has let go: what stands free of the bar (side sheets, menus of a window, previews, the level).
+    component Still(w: number, h: number, corner: number, tone: number, alpha: number, glass: number) {
+        size: w, h
+        let c_tone = rgb(floor(tone / 65536) / 255, floor(mod(tone / 256, 256)) / 255, mod(tone, 256) / 255)
+        body {
+            gradient: 0, 0 to 0, 150, mix(c_tone, c_deep, 0.7), c_tone
+            glass: glass * max((1 - alpha) / 0.64, 0.31); lens: false; highlight: 100%; rim: 0%
+            box { from: 0, 0; size: w, h; corner: corner }
+        }
+    }
+
+    //  The toasts: drops of one body, so two that come near touch and join, and so does the first with the bar.
+    component Rain() {
+        size: 0, 0
+        let c_tone = rgb(floor(fall.tone / 65536) / 255, floor(mod(fall.tone / 256, 256)) / 255, mod(fall.tone, 256) / 255)
+        let wet = min(fall_wet, 1)
+        group {
+            show: notes.0.there and (notes.0.up or fall_wet > 0.001)
+            clip box { from: -4000, fall.sea; size: 9000, 4000 }
+            body {
+                gradient: 0, fall.sea to 0, fall.sea + 60, mix(c_tone, c_deep, wet * 0.6), c_tone
+                glass: notes.0.glass * max((1 - notes.0.alpha) / 0.64, 0.31); lens: false; highlight: 100%; rim: 0%
+                box { from: notes.0.x - 900, fall.sea - 61; size: 1800 + notes.0.w, 60 }
+                box { from: notes.0.x, notes.0.y + notes.0.grounds.0.y + fall_y; size: notes.0.w * (notes.0.grounds.count > 0), notes.0.grounds.0.h + 24; corner: mix(notes.0.radius, min(notes.0.grounds.0.h / 2 + 12, 40), wet); blend: 34 * wet }
+                box { from: notes.0.x, notes.0.y + notes.0.grounds.1.y + fall_y; size: notes.0.w * (notes.0.grounds.count > 1), notes.0.grounds.1.h + 24; corner: mix(notes.0.radius, min(notes.0.grounds.1.h / 2 + 12, 40), wet); blend: 34 * wet }
+                box { from: notes.0.x, notes.0.y + notes.0.grounds.2.y + fall_y; size: notes.0.w * (notes.0.grounds.count > 2), notes.0.grounds.2.h + 24; corner: mix(notes.0.radius, min(notes.0.grounds.2.h / 2 + 12, 40), wet); blend: 34 * wet }
+            }
+            //  (an urgent one in its own colour, once it has come loose)
+            box { from: notes.0.x, notes.0.y + notes.0.grounds.0.y + fall_y; size: notes.0.w, notes.0.grounds.0.h + 24; corner: notes.0.radius; opacity: 0.8 * (1 - wet); show: notes.0.grounds.count > 0 and notes.0.grounds.0.tone != fall.tone
+                  color: rgb(floor(notes.0.grounds.0.tone / 65536) / 255, floor(mod(notes.0.grounds.0.tone / 256, 256)) / 255, mod(notes.0.grounds.0.tone, 256) / 255) }
+            box { from: notes.0.x, notes.0.y + notes.0.grounds.1.y + fall_y; size: notes.0.w, notes.0.grounds.1.h + 24; corner: notes.0.radius; opacity: 0.8 * (1 - wet); show: notes.0.grounds.count > 1 and notes.0.grounds.1.tone != fall.tone
+                  color: rgb(floor(notes.0.grounds.1.tone / 65536) / 255, floor(mod(notes.0.grounds.1.tone / 256, 256)) / 255, mod(notes.0.grounds.1.tone, 256) / 255) }
+            box { from: notes.0.x, notes.0.y + notes.0.grounds.2.y + fall_y; size: notes.0.w, notes.0.grounds.2.h + 24; corner: notes.0.radius; opacity: 0.8 * (1 - wet); show: notes.0.grounds.count > 2 and notes.0.grounds.2.tone != fall.tone
+                  color: rgb(floor(notes.0.grounds.2.tone / 65536) / 255, floor(mod(notes.0.grounds.2.tone / 256, 256)) / 255, mod(notes.0.grounds.2.tone, 256) / 255) }
+        }
+    }
+
+    //  Where something hangs from the bar, its lower edge is open: as wide as what is left of the neck.
+    let mouth = smooth(0, 0.12, pour) * (1 - smooth(0.4, 0.9, pour))
+    let seek_mouth = smooth(0, 0.12, seek_pour) * (1 - smooth(0.4, 0.9, seek_pour))
+    component Sea(b: record, edge: number, long: number, thick: number) {
+        size: long, thick
+        let c_tone = rgb(floor(b.tone / 65536) / 255, floor(mod(b.tone / 256, 256)) / 255, mod(b.tone, 256) / 255)
+        let at = if(tide.still, tide.level, front) * long
+        let slow = if(tide.still, tide.level, thin) * long
+        let ahead = max(slow, at) + 26
+        //  The waterline leans the way the water runs.
+        let lean = 9 + if(tide.still, 0, clamp(vel(front) * long / 40, -26, 26))
+        clip box { from: 0, 0; size: long, thick }
+        body {
+            gradient: at - lean, 0 to ahead + lean, thick, c_deep, c_deep 30%, mix(c_tone, c_deep, 0.45) 34%, c_tone
+            glass: b.glass * max((1 - b.alpha) / 0.64, 0.31); lens: false; highlight: 100%; rim: 0%
+            box { from: 0, 0; size: long, thick; corner: b.radius }
+            box { from: card.0.ox + card.0.ow / 2 - b.from - 42 * mouth, thick - 6; size: 84 * mouth * (edge == 0 and pour_on == screen.index), 80; blend: 30 * mouth }
+            box { from: finder.0.ox + finder.0.ow / 2 - b.from - 42 * seek_mouth, thick - 6; size: 84 * seek_mouth * (edge == 0 and seek_on == screen.index), 80; blend: 30 * seek_mouth }
+            box { from: notes.0.x - b.from, thick - 6; size: notes.0.w * (edge == 0 and fall.on == screen.index and fall_wet > 0.02 and notes.0.there), 80; blend: 34 * min(fall_wet, 1) }
+        }
+        //  The foam on the waterline.
+        line { from: at + lean, 0; to: at - lean, thick; width: 1.5; color: c_foam; opacity: 0.75; show: tide.there }
+    }
+}

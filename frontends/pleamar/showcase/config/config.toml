@@ -1,0 +1,15 @@
+# The showcase's session: the look and its palette, the bar a little deeper, and the tide.
+schema_version = 9
+
+[theme]
+style = "shio"
+
+[idle]
+enabled = false
+
+[mods]
+loaded = ["shio", "timer", "tasks", "calendar", "sysmon", "weather", "health"]
+enabled = ["shio", "timer", "tasks", "calendar", "sysmon", "weather"]
+
+[mods.shio]
+tide = "day"

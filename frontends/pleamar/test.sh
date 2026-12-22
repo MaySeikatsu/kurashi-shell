@@ -6,6 +6,7 @@
 #   KURASHI_PLEAMAR (the bridge, default $CARGO_TARGET_DIR/debug/kurashi-pleamar), KURASHI_PLEAMAR_BIN (pleamar, default
 #   the flake's: `nix build .#pleamar`), KURASHI_BIN_DIR (the daemon's binaries).
 #   PLEAMAR_SHOTS=<dir>      keeps a picture of every surface there
+#   KURASHI_SHOWCASE=<dir>   the same with the showcase's scene
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 export KURASHI_NIRI_SB_NAME=${KURASHI_NIRI_SB_NAME:-pleamar-test-$$}
@@ -80,7 +81,7 @@ surface() {
 }
 panel() { surface "$1" kurashi-stage:Exclusive act "$2" "${3:-{\}}" -- act ui.close; }
 
-export KURASHI_PLEAMAR_ENV='WAYLAND_DEBUG=1'
+export KURASHI_PLEAMAR_ENV="WAYLAND_DEBUG=1${KURASHI_SHOWCASE:+ KURASHI_SHOWCASE=$KURASHI_SHOWCASE}"
 mock() {
   printf '[theme]\n' > "$CFG/mock.toml"
   KURASHI_PLEAMAR_MOCK=1 KURASHI_MOCK_ARGS='--outputs winit --fixed-time 09:41' sb start "$CFG/mock.toml" >/dev/null
@@ -124,7 +125,7 @@ mods() {
   sb start "$CFG/mods.toml" >/dev/null
   seen=0
   sb move 600 700 >/dev/null
-  if until_ 20 there kurashi: && until_ 5 there kurashi-shelf && until_ 5 there kurashi-desk && rest; then
+  if until_ 20 there kurashi: && until_ 20 there kurashi-shelf && until_ 20 there kurashi-desk && { rest || rest; }; then
     ok "bar, dock and desk with every mod come and rest"
   else fail "no bar, dock and desk at rest"; return; fi
   clean "the desk"

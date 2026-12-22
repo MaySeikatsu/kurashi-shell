@@ -1,0 +1,20 @@
+id = "shio"
+name = "Shio"
+description = "mods.shio.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+# What the tide in the bar stands for (pleamar's showcase). The mod is its setting and its words; the water is the frontend's.
+provides = ["i18n"]
+capabilities = []
+cost = "low"
+icon = "water"
+uses = ["doc:svc.clock", "doc:svc.power", "doc:mod.timer?"]
+
+[[setting]]
+key = "tide"
+type = "enum"
+default = "day"
+choices = ["day", "battery", "timer"]
+label = "mods.shio.tide"
+help = "mods.shio.tide.help"
