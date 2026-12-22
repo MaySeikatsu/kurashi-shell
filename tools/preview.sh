@@ -94,7 +94,7 @@ TOML
 fi
 chmod u+w "$R/config/kurashi/config.toml"
 wall=${3:-$R/wall.png}
-[ -n "${3:-}" ] || [ -z "$show" ] || for w in "$show"/wall.*; do [ -f "$w" ] && wall=$w; done
+[ -n "${3:-}" ] || [ -z "$show" ] || for w in "$show"/wall.png "$show"/wall.jpg "$show"/wall.webp; do [ -f "$w" ] && wall=$w; done
 [ "$wall" != "$R/wall.png" ] || magick -size 480x270 plasma:'#33507a-#c8785a' -blur 0x6 -resize 1920x1080 "$wall"
 
 # What the daemon and the window start. Settings opens as `qs -p …/settings`: the other toolkits bring their own.
