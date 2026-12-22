@@ -1,0 +1,26 @@
+# Mizukagami's pond (W121.2, docs/ux/showcases.md): the open windows as live pictures standing on water, their mirror
+# images in it. A guest: it opens as every mod's panel does and calls the actions that are there.
+id = "mizukagami"
+name = "Mizukagami"
+description = "mods.mizukagami.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+provides = ["i18n", "widget:pond", "panel:pond"]
+capabilities = []
+cost = "low"
+icon = "water_drop"
+uses = ["doc:svc.workspaces", "doc:svc.previews?", "action:window.focus", "action:window.title?", "action:preview.refresh?"]
+
+[skips]
+peek = "the module says no more than its name; the pond is one click away"
+desk = "live pictures of the windows on the desktop under those windows"
+island-face = "nothing of its own to raise"
+quick-tile = "nothing to switch"
+command = "it opens as every mod's panel does (`mod.panel.open`); an action of its own would need a crate"
+
+[[menu]]
+at = "module"
+action = "mod.panel.open"
+args = { id = "mizukagami", panel = "pond" }
+label = "mod-mizukagami.open"

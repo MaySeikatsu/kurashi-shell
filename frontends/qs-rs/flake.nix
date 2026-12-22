@@ -13,6 +13,21 @@
         qs-rs = pkgs.callPackage ./package.nix { };
         qmltermwidget = pkgs.callPackage ../../nix/qmltermwidget.nix { };
         host = pkgs.callPackage ./host.nix { inherit qs-rs qmltermwidget; };
+        # A niri that casts windows when it is nested, for the sandbox and the preview: niri with tools/niri-nested/casts.patch,
+        # and a `niri` that starts a PipeWire of the sandbox's own first (tools/niri-nested/niri.sh).
+        niri-casts = pkgs.niri.overrideAttrs (old: {
+          pname = "niri-casts";
+          patches = (old.patches or [ ]) ++ [ ./tools/niri-nested/casts.patch ];
+          doCheck = false;
+          doInstallCheck = false;
+        });
+        niri-nested = pkgs.runCommand "niri-nested" { } ''
+          mkdir -p $out/bin
+          substitute ${./tools/niri-nested/niri.sh} $out/bin/niri --subst-var-by sh ${pkgs.runtimeShell} \
+            --subst-var-by niri ${niri-casts}/bin/niri --subst-var-by pipewire ${./tools/pipewire.sh} \
+            --subst-var-by path ${pkgs.lib.makeBinPath [ pkgs.pipewire pkgs.wireplumber pkgs.util-linux pkgs.coreutils ]}
+          chmod +x $out/bin/niri
+        '';
         default = host;
       });
     };

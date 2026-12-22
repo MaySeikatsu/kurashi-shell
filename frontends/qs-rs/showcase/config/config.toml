@@ -1,0 +1,14 @@
+# Mizukagami 水鏡 (W121.2): the shell as glass over still water. `tools/preview.sh qs-rs showcase` opens it.
+[theme]
+style = "none"
+look = "mizukagami"
+[theme.colors]
+palette = "mizukagami"
+[idle]
+enabled = false
+[bar]
+card_large_width = 75
+card_large_height = 60
+[mods]
+loaded = ["mizukagami", "timer", "tasks", "calendar", "sysmon", "weather"]
+enabled = ["mizukagami", "timer", "tasks", "calendar", "sysmon", "weather"]

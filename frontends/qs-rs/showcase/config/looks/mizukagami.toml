@@ -1,0 +1,30 @@
+# Mizukagami 水鏡, water mirror (W121.2, docs/ux/showcases.md): glass over still water. The bar ends in a waterline, a
+# card stands in shallow water that mirrors its last line, the dock's icons stand on their own images. Its two parts
+# (frames/Mizu.qml, decor/bar/Waterline.qml) come with the showcase; a shell without them draws the plain glass.
+name = "mizukagami"
+label = "Mizukagami 水鏡"
+category = "custom"
+[recipe]
+"theme.chrome" = "soft"
+"theme.motion.profile" = "liquid"
+"theme.material.kind" = "translucent"
+"theme.material.blur" = true
+"theme.material.opacity" = 0.74
+"theme.shape.corners" = "rounded"
+"theme.shape.radius" = 22
+"theme.typography.family" = ["Inter", "Noto Sans CJK JP", "sans-serif"]
+
+[slots]
+frame = "mizu"
+bar = "waterline"
+dock = "shelf"
+sounds = "glass"
+
+[decor]
+"bar.group" = "none"
+# A card floats a hand's breadth under the bar: it has a foot of its own to stand on.
+"surface.join" = false
+"dock.reflection" = 0.55
+"dock.tiles" = "none"
+"menu.highlight" = "inset"
+"menu.radius" = 10

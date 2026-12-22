@@ -1,0 +1,8 @@
+"mods.mizukagami.description" = "開いているウィンドウを、静かな水面とその鏡像の上にそのまま映します。"
+"mod-mizukagami.open" = "水鏡を開く"
+"mod-mizukagami.title" = "ウィンドウ"
+"mod-mizukagami.empty" = "開いているウィンドウはありません"
+"mod-mizukagami.untitled" = "無題のウィンドウ"
+"mod-mizukagami.still" = "最後に見えた姿"
+"mod-mizukagami.never" = "まだ画像がありません"
+"mod-mizukagami.goto" = "{title}、{app}。ウィンドウへ移動"

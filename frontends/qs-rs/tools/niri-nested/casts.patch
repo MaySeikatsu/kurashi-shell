@@ -1,0 +1,84 @@
+A test tool, not part of the host: niri 26.04 nested in a window has no GBM device ("no GBM device available"), so it
+never casts a window; a niri on a TTY does. This hands the nested one the render node it draws with, so that qs-rs's
+live window pictures can be seen in a sandbox and in the preview.
+
+diff --git a/src/backend/mod.rs b/src/backend/mod.rs
+index 49fbc6b..2d81085 100644
+--- a/src/backend/mod.rs
++++ b/src/backend/mod.rs
+@@ -164,7 +164,7 @@ impl Backend {
+     {
+         match self {
+             Backend::Tty(tty) => tty.primary_gbm_device(),
+-            Backend::Winit(_) => None,
++            Backend::Winit(winit) => winit.gbm_device(),
+             Backend::Headless(_) => None,
+         }
+     }
+diff --git a/src/backend/winit.rs b/src/backend/winit.rs
+index a9bcc51..112cc4d 100644
+--- a/src/backend/winit.rs
++++ b/src/backend/winit.rs
+@@ -34,9 +34,42 @@ pub struct Winit {
+     damage_tracker: OutputDamageTracker,
+     dmabuf_global: Option<DmabufGlobal>,
+     ipc_outputs: Arc<Mutex<IpcOutputMap>>,
++    #[cfg(feature = "xdp-gnome-screencast")]
++    gbm: Option<
++        smithay::backend::allocator::gbm::GbmDevice<smithay::backend::drm::DrmDeviceFd>,
++    >,
+ }
+ 
+ impl Winit {
++    /// The render node this nested niri draws with, for the buffers of its screencasts.
++    #[cfg(feature = "xdp-gnome-screencast")]
++    fn open_gbm(
++        renderer: &GlesRenderer,
++    ) -> anyhow::Result<
++        smithay::backend::allocator::gbm::GbmDevice<smithay::backend::drm::DrmDeviceFd>,
++    > {
++        use smithay::reexports::rustix::fs::{open, Mode as FsMode, OFlags};
++
++        let node = EGLDevice::device_for_display(renderer.egl_context().display())
++            .context("error getting EGL device")?
++            .try_get_render_node()
++            .context("error getting EGL device render node")?
++            .context("failed to query EGL device render node")?;
++        let path = node.dev_path().context("the render node has no path")?;
++        let fd = open(&path, OFlags::RDWR | OFlags::CLOEXEC, FsMode::empty())
++            .context("error opening the render node")?;
++        let fd = smithay::backend::drm::DrmDeviceFd::new(smithay::utils::DeviceFd::from(fd));
++        smithay::backend::allocator::gbm::GbmDevice::new(fd).context("error creating GBM device")
++    }
++
++    #[cfg(feature = "xdp-gnome-screencast")]
++    pub fn gbm_device(
++        &self,
++    ) -> Option<smithay::backend::allocator::gbm::GbmDevice<smithay::backend::drm::DrmDeviceFd>>
++    {
++        self.gbm.clone()
++    }
++
+     pub fn new(
+         config: Rc<RefCell<Config>>,
+         event_loop: LoopHandle<State>,
+@@ -143,11 +176,19 @@ impl Winit {
+             damage_tracker,
+             dmabuf_global: None,
+             ipc_outputs,
++            #[cfg(feature = "xdp-gnome-screencast")]
++            gbm: None,
+         })
+     }
+ 
+     pub fn init(&mut self, niri: &mut Niri) {
+         let renderer = self.backend.renderer();
++        #[cfg(feature = "xdp-gnome-screencast")]
++        {
++            self.gbm = Self::open_gbm(renderer)
++                .map_err(|err| warn!("no screencasts from this nested niri: {err:?}"))
++                .ok();
++        }
+         if let Err(err) = renderer.bind_wl_display(&niri.display_handle) {
+             // wl_drm is on its way out so this is expected on most modern distros.
+             trace!("error binding legacy EGL to wl_display: {err}");

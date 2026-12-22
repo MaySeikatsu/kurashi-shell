@@ -12,7 +12,12 @@ is the fit: the host's build, the patches it needs for our QML, a launcher, and 
 | `launch.sh` | the shell, Settings, the greeter, a mod's host, or the daemon, on it |
 | `tools/parity.py` | the Quickshell API our QML uses against qs-rs's (`PARITY.md`) |
 | `tools/shots.sh` | every surface once on nested niri (`docs/media/qs-rs/`) |
+| `tools/bench.sh` | both hosts through `tools/bench`, interleaved; `AB=1` its optimisations one by one, `SOAK=<min>` memory over use |
 | `BENCH.md` | both hosts measured, and which of its optimisations our Quickshell should take |
+| `NOTES.md` | what fitting it taught: what our QML relies on, the render loop, live window pictures |
+| `showcase/` | Mizukagami, the look made for it (its own README); on only with `KURASHI_SHOWCASE` |
+| `tools/qs.sh`, `tools/overlay.sh` | `qs` itself: with `KURASHI_SHOWCASE` set, the shell plus the showcase's files; unset, qs-rs as it is |
+| `tools/pipewire.sh`, `tools/niri-nested/` | test tools: a PipeWire for a sandbox, and a nested niri that casts windows (`nix build .#niri-nested`) |
 
 ## Use
 ```sh

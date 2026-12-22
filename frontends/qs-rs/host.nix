@@ -5,6 +5,7 @@
   lib,
   qt6,
   makeWrapper,
+  runtimeShell,
   runCommand,
   qmltermwidget,
   qs-rs,
@@ -23,7 +24,11 @@ runCommand "kurashi-host-qs-rs-${qs-rs.version}"
   }
   ''
     mkdir -p $out/bin
-    ln -s ${qs-rs}/bin/qs $out/bin/qs
+    # KURASHI_SHOWCASE=<dir> (showcase/README.md): `-p <shell>` becomes the shell with the showcase's files beside its own.
+    # Unset: qs-rs, as it is.
+    substitute ${./tools/qs.sh} $out/bin/qs --subst-var-by qs ${qs-rs}/bin/qs --subst-var-by overlay ${./tools/overlay.sh} \
+      --subst-var-by sh ${runtimeShell}
+    chmod +x $out/bin/qs
     makeWrapper ${qs-rs}/bin/qs $out/bin/qs-webengine --prefix NIXPKGS_QT6_QML_IMPORT_PATH : ${webengine}
     makeWrapper ${qs-rs}/bin/qs $out/bin/qs-terminal \
       --prefix NIXPKGS_QT6_QML_IMPORT_PATH : ${qmltermwidget}/${qt6.qtbase.qtQmlPrefix}
