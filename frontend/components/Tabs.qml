@@ -3,8 +3,8 @@ import "../core"
 
 // Tabs (qs.kit, I631): a view's row of tabs. `model` is the tabs' ids, `current` the open one, `label(id)` its words,
 // `count(id)` a count beside them (-1: none). `form`: `line` for a panel's views (words on the row's rule, the open one
-// underlined in the ink) or `pill` (a row of Pills) for a choice inside a view. Tab reaches the row, Left and Right move along it and open the next, Return, Enter or Space
-// opens one, a click too: each is `picked(id)` — the owner sets `current` (from its document or its own state). A screen
+// underlined in the ink) or `pill` (a row of Pills) for a choice inside a view. Tab reaches the row, Left and Right move
+// along it and open the next, Return, Enter or Space opens one, a click too: each is `picked(id)` — the owner sets `current` (from its document or its own state). A screen
 // reader hears page tabs, the open one selected. `focusAt(i)` puts the keys on tab `i`.
 Item {
     id: t
@@ -20,6 +20,9 @@ Item {
 
     // The first tab (a view's `focusTarget`), once it is made.
     readonly property Item first: rep.count > 0 ? rep.itemAt(0) : null
+
+    // The open tab: the keys of a view with no better place for them (W118).
+    readonly property Item open: rep.count > 0 ? rep.itemAt(Math.max(0, model.indexOf(current))) : null
 
     function focusAt(i) {
         var it = rep.itemAt(i)

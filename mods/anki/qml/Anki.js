@@ -22,7 +22,8 @@ function ago(ms, now, tr) {
 
 // "in 8 min" for a time ahead (the next learning card).
 function inMin(ms, now, tr) {
-    var m = Math.max(1, Math.round((ms - now) / 60000))
+    // (down, not to the nearest: `now` is up to a minute old, and "in 10 min" must not read 11)
+    var m = Math.max(1, Math.floor((ms - now) / 60000))
     return m < 60 ? fill(tr("mod-anki.ui.in.min"), { n: m }) : fill(tr("mod-anki.ui.in.h"), { n: Math.round(m / 60) })
 }
 

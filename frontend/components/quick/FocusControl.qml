@@ -1,5 +1,6 @@
 import QtQuick
 import "../../core"
+import "../dnd.js" as Dnd
 
 // Focus, do not disturb (svc.notifications `dnd`, `dnd_until`): on, on until a time, or off; the page offers the lengths
 // (FocusPage). W70: the logic QuickPanel held.
@@ -12,12 +13,8 @@ Control {
     readonly property bool dnd: d.dnd === true
     readonly property bool timed: typeof d.dnd_until === "number"
     // W103: a mod holds it (a focus, a meeting) while the user's own switch is off: the tile names the hold.
-    readonly property var hold: {
-        var h = d.held_by || []
-        for (var i = 0; i < h.length; i++) if (h[i].waived !== true) return h[i]
-        return null
-    }
-    readonly property bool held: dnd && hold !== null && d.dnd_own !== true
+    readonly property var hold: Dnd.hold(d)
+    readonly property bool held: hold !== null
     known: Store.docs["svc.notifications"] !== undefined
     label: I18n.tr("island.quick.tile.focus")
     glyph: "☾"

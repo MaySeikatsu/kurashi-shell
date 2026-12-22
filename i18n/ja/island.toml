@@ -90,6 +90,7 @@
 "island.notifications.dnd" = "おやすみモード"
 "island.notifications.dnd.off" = "オフ"
 "island.notifications.dnd.on" = "オフにするまでオン"
+"island.notifications.dnd.held" = "{by} がオンにしています"
 "island.notifications.dnd.until" = "{t} までオン"
 "island.notifications.dnd.hour" = "1 時間オン"
 "island.notifications.locked" = "ロック中のため、通知の内容は表示しません。"

@@ -21,7 +21,7 @@ Item {
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
     width: parent ? parent.width : implicitWidth
     implicitHeight: body.implicitHeight
-    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : null
+    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : tabRow.open
 
     readonly property var d: Store.docs["mod.voice"] || ({})
     readonly property var rd: Store.docs["mod.voice.recordings"] || ({})
@@ -31,7 +31,7 @@ Item {
     function act(name, args, cb) { Store.act(name, args || {}, cb || function () {}) }
     function show(t) {
         p.tab = t
-        Qt.callLater(function () { if (page.item && page.item.keys) page.item.keys.forceActiveFocus() })
+        Qt.callLater(function () { if (p.focusTarget) p.focusTarget.forceActiveFocus() })
     }
     // `voice.open {tab}`: the document's counter moves, the tab follows.
     readonly property int askedN: d.tab ? d.tab.n : 0
@@ -49,6 +49,7 @@ Item {
             visible: p.d.available === true
             title: p.tr("mod-voice.tile.label")
             Tabs {
+                id: tabRow
                 form: "line"
                 model: p.tabs
                 current: p.tab

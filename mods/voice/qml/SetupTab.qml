@@ -14,7 +14,8 @@ Column {
     readonly property var d: panel.d
     readonly property var su: d.setup || ({})
     readonly property var recog: su.recognizer || ({})
-    readonly property Item keys: first
+    // (a page to read from its top: the keys stay on the tab, not on its last button; I679)
+    readonly property Item keys: null
     property string consent: ""     // the model (or "voice:<name>") the user is asked about
     function tr(k) { return I18n.tr(k) }
 
@@ -186,7 +187,6 @@ Column {
         font.family: Theme.fam(text, Theme.families)
     }
     Button {
-        id: first
         icon: "settings"
         label: s.tr("mod-voice.ui.setup.settings")
         onClicked: Store.act("settings.open", { key: "mods.voice.language" }, function () {})
