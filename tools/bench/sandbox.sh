@@ -41,7 +41,8 @@ env_lines() {
   else
     echo "unset KURASHI_SANDBOX_NETNS_PID KURASHI_SANDBOX_NETNS_ID"
   fi
-  [ -z "${KURASHI_HOST_BIN:-}" ] || echo "export PATH=\"$KURASHI_HOST_BIN:\$PATH\""
+  # (the PATH written out: measure.py and soak.py read these lines without a shell)
+  [ -z "${KURASHI_HOST_BIN:-}" ] || echo "export PATH=\"$KURASHI_HOST_BIN:$PATH\""
   echo "unset DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE"
 }
 
