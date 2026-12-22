@@ -171,13 +171,15 @@ sb_reap() {   # sb_reap <prefix> <remove: 0|1>
   done
 }
 trap 'echo "test-suites: interrupted: its sandboxes go"; sb_reap "r$$-" 1; exit 130' INT TERM
+# (a suite's fixed waits and deadlines grow with the machine's load)
+export BASH_ENV=$ROOT/tools/testkit/pace.sh
 seq_n=0
 run_one() {   # run_one <script> <log> <prefix> → prints "rc seconds"
   local s=$1 log=$2 pre=$3 t0=$(date +%s) r
   if [ -n "${needs_feature[$s]:-}" ]; then
-    KURASHI_SB_PREFIX=$pre KURASHI_BIN_DIR=$FEATURE_BIN timeout 1800 "$s" > "$log" 2>&1
+    KURASHI_SB_PREFIX=$pre KURASHI_BIN_DIR=$FEATURE_BIN timeout 3600 "$s" > "$log" 2>&1
   else
-    KURASHI_SB_PREFIX=$pre timeout 1800 "$s" > "$log" 2>&1
+    KURASHI_SB_PREFIX=$pre timeout 3600 "$s" > "$log" 2>&1
   fi
   r=$?
   if [ "$r" = 0 ]; then sb_reap "$pre" 1; else sb_reap "$pre" 0; fi

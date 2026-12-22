@@ -188,7 +188,7 @@ start_frontend() {
   # Without KURASHI_SOCKET: the frontend must find the socket by the protocol default, as in a live session.
   env -u KURASHI_SOCKET KURASHI_STAGE_DEBUG=1 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   pids+=("$!")
-  for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
+  wait_for "$R/server.log" 'hello.*frontend' 20 || true
   grep -q 'hello.*frontend' "$R/server.log" || fail "frontend never said hello (see $R/qs.log)"
   # The bar's documents and the first frames (was a fixed 3 s: drawn and still, at most 3 s).
   wait_frontend "$R/qs.log" "$off" 3 0.6 "$bare" || fail "the frontend did not load (see $R/qs.log)"

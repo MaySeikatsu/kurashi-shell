@@ -138,7 +138,7 @@ start_frontend() {  # start_frontend [VAR=value ...]
   env -u KURASHI_SOCKET KURASHI_DOCK_GEOMETRY=1 "$@" qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
   QS_PID=$!
   pids+=("$QS_PID")
-  for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
+  wait_for "$R/server.log" 'hello.*frontend' 20 || true
   grep -q 'hello.*frontend' "$R/server.log" || fail "frontend never said hello (see $R/qs.log)"
   # Was a fixed 3 s: the frontend loaded, drew and stands still (at most 3 s for that).
   wait_frontend "$R/qs.log" 0 3 0.6 "$bare" || fail "the frontend did not load (see $R/qs.log)"

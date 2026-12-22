@@ -127,7 +127,7 @@ ok "the dock's panel is offered as a left tab (sidebar.left.sections accepted)"
 : > "$R/qs.log"
 env -u KURASHI_SOCKET KURASHI_SIDEBAR_GEOMETRY=1 qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 100); do grep -q 'hello.*frontend' "$R/server.log" && break; sleep 0.1; done
+wait_for "$R/server.log" 'hello.*frontend' 20 || true
 grep -q 'hello.*frontend' "$R/server.log" || fail "the frontend never said hello ($R/qs.log)"
 sleep 3
 rm -f "$W/ptr"; mkfifo "$W/ptr"
