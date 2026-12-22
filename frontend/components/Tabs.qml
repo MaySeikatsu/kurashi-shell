@@ -34,6 +34,24 @@ Item {
         t.focusAt(n)
     }
 
+    // W119: the open tab's bar slides over from the tab before (off with motion off or reduced: `Theme.springOn`). A change
+    // on the way starts from where the bar is.
+    property string was: current
+    property real fromX: 0
+    property real fromW: 0
+    Glide { id: over; to: 1 }
+    onCurrentChanged: {
+        var o = rep.itemAt(t.model.indexOf(was))
+        was = current
+        if (!o || t.form !== "line" || !Theme.springOn) { over.snap(1); return }
+        var v = over.value
+        var x = o.x + (fromX - o.x) * (1 - v), w = o.width + (fromW - o.width) * (1 - v)
+        fromX = x
+        fromW = w
+        over.snap(0)
+        over.go()
+    }
+
     // The row's rule under line tabs.
     Rectangle {
         visible: t.form === "line"
@@ -106,7 +124,8 @@ Item {
                             visible: tab.on
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: -1
-                            width: parent.width
+                            x: (t.fromX - tab.x) * (1 - over.value)
+                            width: parent.width + (t.fromW - parent.width) * (1 - over.value)
                             height: 2
                             radius: 1
                             color: Theme.fg

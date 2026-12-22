@@ -39,7 +39,7 @@ layout(std140, binding = 0) uniform buf {
                      // sheet; w 1 = clip to maskTex
     vec4 uRelief;    // x texture.shadow (0 = off: no height taps), y texture.relief_px, z texture.depth, w texture.lit
     vec4 uBeam;      // x, y the beam's aim (output px), z cos of its half-angle, w cos of half of it
-    vec4 uCarry;     // x, y the surface's carry (logical px; 0 at rest)
+    vec4 uCarry;     // the surface's carry (0 at rest): x, y its translation (logical px), z 1/scale - 1 (I180)
     vec4 uBand;      // x the band's lower edge (item px; above it no carry), y its weight
     vec4 uHole0;     // pictures: x, y, w, h in item px (w <= 0: none)
     vec4 uHole1;
@@ -86,7 +86,7 @@ void main() {
     vec2 frag = gl_FragCoord.xy;
     if (ubuf.uFlags.x > 0.5) frag.y = ubuf.uSheet.w - frag.y;
     vec2 q = ubuf.uSheet.xy + frag / ubuf.uSheet.z;
-    vec2 p = ubuf.uFlags.z > 0.5 ? local : (above ? q : q - ubuf.uCarry.xy);
+    vec2 p = ubuf.uFlags.z > 0.5 ? local : (above ? q : (q - ubuf.uCarry.xy) * (1.0 + ubuf.uCarry.z));
 
     // Tile::sample: bilinear over the wrapped tile, from four exact texels (the samplers never wrap for us).
     float n = ubuf.uTile.x;

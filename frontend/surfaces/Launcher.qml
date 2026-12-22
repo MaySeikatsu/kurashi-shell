@@ -42,9 +42,11 @@ PanelWindow {
         return c === ":" ? "emoji" : (c === ";" ? "clip" : (c === "?" ? "keys" : "apps"))
     }
     // K59: this window's tile set, shared by its reliefs, and the pointer light's sensor. K61: the card's carry while it
-    // slides in (`texture.sheet = carried`; its scale is not carried); 0 in the morph, whose shape carries its own.
+    // slides in (`texture.sheet = carried`; its scale too, I180); 0 in the morph, whose shape carries its own.
     property var tileSheet: tilesLoader.item
     readonly property point sheetCarry: morph.carry
+    readonly property real sheetScale: morph.carryScale
+    readonly property point sheetPivot: Qt.point(morph.x + morph.carryPivot.x, morph.y + morph.carryPivot.y)
     Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
     LightSense {}
     readonly property int rowH: 48
@@ -62,6 +64,13 @@ PanelWindow {
     readonly property int listH: menuOn ? menuH : sysMenu ? sysH : startGrid ? startH : mode === "emoji"
         ? Math.max(1, Math.min(Math.ceil(results.length / cols), gridRows)) * cellH
         : Math.max(rowH, Math.min(contentH, maxListH))
+    // The height the rows are drawn at (W119): a card standing on the output runs to its new height instead of jumping there,
+    // and its window has the room before the card needs it (`roomH`); grown out of the island, the shape's springs do it.
+    property real listNow: listH
+    Behavior on listNow {
+        enabled: morph.shown && !morph.gate && !morph.morph && Theme.springOn && Theme.stdMs > 0
+        NumberAnimation { duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
+    }
     readonly property bool footer: mode !== "apps" && !menuOn
     readonly property bool shown: morph.shown
     property var results: []
@@ -146,7 +155,7 @@ PanelWindow {
     readonly property real scrW: scr ? scr.width : 1920
     readonly property real scrH: scr ? scr.height : 1080
     // The card at its tallest: one that stands on the output keeps its top while the rows come and go.
-    readonly property real tallH: card.height - listH + Math.max(listH, maxListH) + 2 * morph.shade
+    readonly property real tallH: card.height - listNow + Math.max(listH, maxListH) + 2 * morph.shade
     readonly property real fixedX: Number(bars.valueOf("launcher.place_x", 50)) / 100
     readonly property real fixedY: Number(bars.valueOf("launcher.place_y", 50)) / 100
     // I428, dynamic: a launcher opened at a button on a bar stands on that bar, joined to it as the dock is, and merges with what
@@ -410,10 +419,11 @@ PanelWindow {
     // the rows shown by a stable key, and only the moves, inserts and removes are applied, so a row that stays keeps its
     // delegate and slides to its new place (Caelestia's AppList, there through ScriptModel; here the daemon sends fresh
     // objects each time, so the key is ours). `results` stays the plain list every other binding reads.
-    ListModel { id: rowModel }
+    // (core/KeyedRows.qml)
+    KeyedRows { id: rowModel }
     // key → row of the latest reply (a delegate reads its data here and latches it, so a leaving row keeps its face).
-    property var byKey: ({})
-    property var shownKeys: []
+    readonly property var byKey: rowModel.byKey
+    readonly property var shownKeys: rowModel.keys
     // Whether `sel` names a row of this list (the start menu's grid and system menu count their own items).
     property bool listSel: false
     // Whether the user moved the selection (arrows, Page keys) since the open or since the chosen row left the list.
@@ -447,19 +457,7 @@ PanelWindow {
             keys.push(k)
             map[k] = items[i]
         }
-        byKey = map
-        var cur = shownKeys.slice()
-        // Leaving rows first (from the end), then each place in turn: the row that belongs there moves up, or comes in.
-        for (i = cur.length - 1; i >= 0; i--)
-            if (map[cur[i]] === undefined) { rowModel.remove(i, 1); cur.splice(i, 1) }
-        for (i = 0; i < keys.length; i++) {
-            if (cur[i] === keys[i]) continue
-            var j = cur.indexOf(keys[i], i + 1)
-            if (j >= 0) { rowModel.move(j, i, 1); cur.splice(j, 1) }
-            else rowModel.insert(i, { k: keys[i] })
-            cur.splice(i, 0, keys[i])
-        }
-        shownKeys = cur
+        rowModel.put(keys, map)
         results = items
         primed = true
     }
@@ -470,9 +468,7 @@ PanelWindow {
         // (the list first, then its rows: with the rows emptied first, the scroll host once reported a binding loop on
         // `overflows` — seen with this order changed among other fixes, so the order is a guess at the cause)
         results = []
-        rowModel.clear()
-        shownKeys = []
-        byKey = ({})
+        rowModel.reset()
     }
     // The views' current row follows `sel` by hand: a move or remove inside the model shifts a view's currentIndex on
     // its own, and a bound `currentIndex: sel` would not re-fire when `sel` keeps its value.
@@ -642,6 +638,9 @@ PanelWindow {
         open: lp.want
         cardW: card.width
         cardH: card.height
+        // (opening, the room for the most rows: they come a moment after the card and would outrun the window's new size)
+        roomH: card.height - lp.listNow + (lp.want && morph.p < 1 ? Math.max(lp.listH, lp.maxListH) : lp.listH)
+        foot: lp.footAnchored
         slide: 12
         slideScale: 0.96
         // S21: a start menu's sheet form pours out of its start button (the window's frame: its margins off the screen).
@@ -669,7 +668,7 @@ PanelWindow {
             readonly property real t0: Theme.pad + inset + lp.skinHeader
             readonly property real w0: width - l0 - Theme.pad - inset
             // (a system menu keeps a menu's 4 px above and below its rows, not the search's padding)
-            height: (lp.sysMenu ? 8 : 2 * Theme.pad) + 2 * inset + (lp.sysMenu ? 0 : 44 + Theme.gap) + (lp.err !== "" ? errRow.height + Theme.gap : 0) + lp.listH
+            height: (lp.sysMenu ? 8 : 2 * Theme.pad) + 2 * inset + (lp.sysMenu ? 0 : 44 + Theme.gap) + (lp.err !== "" ? errRow.height + Theme.gap : 0) + lp.listNow
                 + footH + lp.skinHeader + lp.skinFooter + (morph.morph ? 0 : Theme.shadowDy)
             // W57 (K78): the launcher stands highest (level 4).
             Elevation {
@@ -921,7 +920,7 @@ PanelWindow {
                 x: list.x + list.width + Theme.pad
                 y: list.y
                 width: Math.max(0, card.l0 + card.w0 - x)
-                height: lp.listH
+                height: lp.listNow
                 readonly property var entry: lp.results[lp.sel] || null
                 readonly property bool isClip: !!entry && entry.kind === "clip"
                 readonly property bool isImage: isClip && !!entry.image
@@ -1033,7 +1032,7 @@ PanelWindow {
                 x: card.l0
                 y: lp.err !== "" ? errRow.y + errRow.height + Theme.gap : box.y + box.height + Theme.gap
                 width: card.w0
-                height: lp.listH
+                height: lp.listNow
                 sourceComponent: AppearanceMenu {
                     host: "launcher"
                     pane: lp.menuPane
@@ -1052,7 +1051,7 @@ PanelWindow {
                 x: card.l0
                 y: lp.err !== "" ? errRow.y + errRow.height + Theme.gap : box.y + box.height + (lp.sysMenu ? 0 : Theme.gap)
                 width: lp.clipSplit ? lp.clipListW : card.w0 - (listBar.shown ? listBar.width + 4 : 0)
-                height: lp.listH
+                height: lp.listNow
                 clip: true
                 interactive: false
                 // Only the rows on screen exist, so only their thumbnails are asked for (Ma).
@@ -1065,32 +1064,12 @@ PanelWindow {
                 // W67 (docs/ux/launcher.md "Results while typing", Caelestia's AppList): a row that stays slides to its new
                 // place, a new one fades and grows in, a dropped one fades out. Interrupted, a row continues from where it
                 // is (and an interrupted arrival still ends whole: the slides take opacity and scale to 1 too).
-                add: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                    NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                }
-                remove: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 0.94; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                // A row that comes into view from past an edge does not travel the whole way: several would start stacked at
-                // the edge and slide in over each other. It fades in over the last few pixels instead (read once per row,
-                // when its transition starts).
-                move: Transition { id: slide
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "y"; from: list.entryY(slide.ViewTransition.item, slide.ViewTransition.destination); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "opacity"; from: list.entryOpacity(slide.ViewTransition.item); to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                displaced: slide
-                function outside(it) { return !!it && (it.y >= contentY + height - 1 || it.y + it.height <= contentY + 1) }
-                function entryY(it, d) {
-                    if (!it) return 0
-                    return outside(it) ? d.y + (it.y > d.y ? 1 : -1) * Math.min(8, Math.abs(it.y - d.y)) : it.y
-                }
-                function entryOpacity(it) { return !it ? 1 : (outside(it) ? 0 : it.opacity) }
+                // (components/ListMotion.qml)
+                ListMotion { id: rowMotion; view: list; on: lp.listMotion }
+                add: rowMotion.add
+                remove: rowMotion.remove
+                move: rowMotion.move
+                displaced: rowMotion.move
                 // The selected row's highlight is one tonal block that springs to the row (keycap: outlined).
                 highlight: Block {
                     visible: !ms.has && ms.highlight === "capsule"
@@ -1382,7 +1361,7 @@ PanelWindow {
                 x: list.x
                 y: list.y
                 width: list.width
-                height: lp.listH
+                height: lp.listNow
                 sourceComponent: Item {
                     id: sv
                     function ink(on) { return on ? ms.ink(Theme.fg) : Theme.fg }
@@ -1538,7 +1517,7 @@ PanelWindow {
                 x: list.x
                 y: list.y
                 width: list.width
-                height: lp.listH
+                height: lp.listNow
                 clip: true
                 interactive: false
                 cacheBuffer: 0
@@ -1548,31 +1527,11 @@ PanelWindow {
                 Accessible.role: Accessible.List
                 // W67: the cells re-sort as the rows do (x and y); the selected cell carries its own block, so the
                 // selection travels with its emoji instead of jumping ahead of it.
-                add: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                    NumberAnimation { property: "scale"; from: 0.8; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.enterCurve }
-                }
-                remove: Transition {
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "opacity"; to: 0; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 0.8; duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                // (a cell that comes in from past the edge fades in at its place, as a list row does)
-                move: Transition { id: cellSlide
-                    enabled: lp.listMotion
-                    NumberAnimation { property: "x"; from: grid.entry(cellSlide.ViewTransition.item, cellSlide.ViewTransition.destination, "x"); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "y"; from: grid.entry(cellSlide.ViewTransition.item, cellSlide.ViewTransition.destination, "y"); duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "opacity"; from: grid.entry(cellSlide.ViewTransition.item, null, "opacity"); to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                    NumberAnimation { property: "scale"; to: 1; duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
-                }
-                displaced: cellSlide
-                function entry(it, d, p) {
-                    if (!it) return p === "opacity" ? 1 : 0
-                    var out = it.y >= contentY + height - 1 || it.y + it.height <= contentY + 1
-                    if (p === "opacity") return out ? 0 : it.opacity
-                    return out ? d[p] : it[p]
-                }
+                ListMotion { id: cellMotion; view: grid; on: lp.listMotion; small: 0.8; nudge: 0 }
+                add: cellMotion.add
+                remove: cellMotion.remove
+                move: cellMotion.move
+                displaced: cellMotion.move
                 delegate: Item {
                     id: cell
                     required property string k
@@ -1626,7 +1585,7 @@ PanelWindow {
             Item {
                 visible: lp.footer
                 x: card.l0
-                y: list.y + lp.listH + Theme.gap
+                y: list.y + lp.listNow + Theme.gap
                 width: card.w0
                 height: 18
                 readonly property var cur: lp.results[lp.sel] || null

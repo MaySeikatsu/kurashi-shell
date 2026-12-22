@@ -102,6 +102,60 @@ back from both processes (the dips below) — so the figures after minute 35 are
 
 ## Results
 
+### 2026-12-22 — W119: motion, before and after (machine A, nested niri, 5 runs, load 1.5–3.8, another card's suites beside it)
+`python3 tools/bench/motion_film.py times <out> quick session island centre launcher right --runs 5 --steps open,close --lock` in a niri sandbox
+started with `KURASHI_NIRI_SB_WLDEBUG=1`; before = 94ed37b5, after = ffac8597, same binaries. Gaps between a surface's commits while it
+moves, ms; "slow" = gaps over 25 ms of all frames.
+
+| look, surface | slow before | slow after | p95 | p99 | max |
+|---|---|---|---|---|---|
+| kami quick, open | 30 / 308 | 15 / 330 | 33 → 23 | 42 → 62 | 69 → 142 |
+| kami quick, close | 25 / 185 | 7 / 203 | 33 → 18 | 33 → 39 | 35 → 39 |
+| kami session, open | 16 / 319 | 18 / 322 | 25 → 26 | 39 → 44 | 48 → 64 |
+| kami session, close | 5 / 214 | 8 / 207 | 17 → 17 | 33 → 35 | 33 → 38 |
+| kami island, open | 60 / 280 | 76 / 270 | 33 → 33 | 51 → 36 | 64 → 60 |
+| kami island, close | 17 / 197 | 16 / 196 | 32 → 31 | 33 → 33 | 36 → 39 |
+| kami centre, open | 53 / 273 | 50 / 275 | 33 → 33 | 38 → 33 | 39 → 36 |
+| kami centre, close | 15 / 196 | 15 / 195 | 33 → 33 | 33 → 33 | 84 → 38 |
+| kami launcher, open | 12 / 322 | 13 / 324 | 20 → 20 | 33 → 36 | 62 → 63 |
+| kami launcher, close | 7 / 208 | 6 / 208 | 17 → 17 | 33 → 33 | 33 → 33 |
+| kami right, open | 64 / 322 | 65 / 316 | 33 → 33 | 34 → 35 | 142 → 170 |
+| kami right, close | 27 / 230 | 11 / 246 | 33 → 20 | 34 → 33 | 35 → 34 |
+| sekai quick, open | 36 / 237 | 11 / 264 | 33 → 19 | 41 → 51 | 122 → 115 |
+| sekai quick, close | 23 / 142 | 3 / 119 | 34 → 22 | 40 → 27 | 42 → 36 |
+| sekai session, open | 10 / 259 | 10 / 259 | 22 → 23 | 32 → 34 | 35 → 36 |
+| sekai session, close | 2 / 105 | 2 / 100 | 24 → 24 | 26 → 29 | 26 → 29 |
+| sekai island, open | 12 / 257 | 15 / 254 | 23 → 31 | 36 → 36 | 38 → 54 |
+| sekai island, close | 10 / 125 | 10 / 115 | 32 → 32 | 33 → 33 | 36 → 36 |
+| sekai centre, open | 10 / 258 | 16 / 252 | 21 → 33 | 36 → 38 | 39 → 40 |
+| sekai centre, close | 22 / 102 | 14 / 111 | 33 → 33 | 33 → 34 | 33 → 40 |
+| sekai launcher, open | 9 / 37 | 15 / 251 | 36 → 29 | 49 → 175 | 49 → 248 |
+| sekai launcher, close | 10 / 78 | 10 / 108 | 33 → 32 | 33 → 33 | 33 → 33 |
+| sekai right, open | 47 / 283 | 45 / 285 | 33 → 33 | 33 → 33 | 34 → 33 |
+
+Nested niri answers at 33 ms while two layer windows move (centre, right, island: before and after alike), so a gap is not the shell's
+own time. That is the "answer": from the frame callback to the commit.
+
+| look, surface | frames | p95 | p99 | max | over 16.6 ms |
+|---|---|---|---|---|---|
+| kami stage (quick, session, island) | 1481 → 1519 | 2.8 → 6.5 | 28.7 → 26.8 | 43.5 → 41.5 | 34 → 40 |
+| kami launcher | 520 → 521 | 1.5 → 1.4 | 19.9 → 23.1 | 45.6 → 34.8 | 7 → 9 |
+| sekai stage | 1094 → 1118 | 6.4 → 8.8 | 24.6 → 34.4 | 40.1 → 44.2 | 26 → 36 |
+| sekai launcher | 107 → 344 | 21.4 → 2.3 | 41.5 → 20.0 | 42.9 → 34.3 | 8 → 8 |
+
+- **The budget (open p99 ≤ 16.6 ms) is not met, before or after.** p50 is 0.3 ms; one to three frames of an opening take 17–45 ms, at the same
+  places each time (about 35, 90 and 375 ms in for the Stage). W119 did not make them fewer: the Stage's count rose a little in both looks.
+  Drawing the content unseen from the start (opacity 0.002) was tried and taken back: the same frames stayed slow (39 of 1138).
+- Better: quick settings, slow gaps halved opening (kami 30 → 15, sekai 36 → 11) and down to a third or less closing (25 → 7, 23 → 3); the
+  right sidebar's close in kami 27 → 11. Worse: quick's opening p99 (42 → 62, 41 → 51) and, in kami, its max (69 → 142). The rest is
+  within what two runs of one tree differ by.
+- Sekai's launcher had no opening motion before (37 frames: it stood there at once); it now fades and settles, so its rows do not compare.
+  Its first openings carry gaps of 96–248 ms.
+- Landing of a sheet form (test-motion): 189–640 px differed from rest at p = 0.9, now 0; fold on the island 65–196 px in two runs (slack 300).
+- Idle 0 commits in 5 s (dock, bar, web dock). 50 cycles of quick, launcher and centre: Pss_Anon 334 → 339 → 338 → 338 MiB, flat.
+  test-peek's PSS check (≤ 1 MiB over 20 cycles) failed in one run (hover +9.9, retarget +4.6 MiB) and passed in another; it fails on
+  the tree before W119 too.
+
 ### 2026-11-29 — W108: what each heavy candidate costs on, over the default style (machine A, headless sway, loaded)
 `KURASHI_BIN_DIR=<release of a380b2f4> W33_SET=w108 W33_RUNS=2 W33_MAX_LOAD=60 sh tools/bench/w33.sh` — the W33 runner
 over the scenario set `tools/bench/testdata/w108/` (one config per candidate, a motion script beside light, pen, textfx

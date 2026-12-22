@@ -196,15 +196,7 @@ FaceBase {
             }
             opacity: c.busy ? 0.6 : 1
 
-            // Step lengths are shares of the quick motion token (120 ms calm), so the motion profile
-            // and speed apply; under motion none they are 0 and the box does not move.
-            SequentialAnimation {
-                id: shake
-                NumberAnimation { target: box; property: "x"; to: 10; duration: Math.round(Theme.quickMs * 0.42) }
-                NumberAnimation { target: box; property: "x"; to: -10; duration: Math.round(Theme.quickMs * 0.67) }
-                NumberAnimation { target: box; property: "x"; to: 6; duration: Math.round(Theme.quickMs * 0.58) }
-                NumberAnimation { target: box; property: "x"; to: 0; duration: Math.round(Theme.quickMs * 0.42) }
-            }
+            transform: Shake { id: shake }
             Connections {
                 target: c
                 function onIsErrorChanged() { if (c.isError && c.visible) shake.restart() }

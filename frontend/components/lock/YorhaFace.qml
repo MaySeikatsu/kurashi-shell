@@ -45,7 +45,7 @@ FaceBase {
     readonly property color paper: Theme.color("color.surface", "#cdc8b0")
     readonly property color ink: Theme.fg
     readonly property color band: Theme.color("color.surface_container_high", "#bab29a")
-    readonly property bool moves: Theme.motionKind !== "none"
+    readonly property bool moves: Theme.springOn     // (W119: still under reduced motion too)
     readonly property real fs: Math.round(15 * s)
     // How many log lines are shown (the reveal runs once).
     property int shown: moves ? 0 : 99

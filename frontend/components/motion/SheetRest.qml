@@ -19,18 +19,20 @@ ShaderEffect {
     property real hingeY: 0
     property bool barAbove: true
     property real k: 1
+    // The weight of what lies along the body's edges past the fillets (`neck` from its corners): its line's outer half and
+    // its shadow. They come as the form lands (`FormHost.sheetShadow`).
+    property real kEdge: k
+    property real neck: 40
+    readonly property vector4d halo: Qt.vector4d(neck, kEdge, 0, 0)
     visible: on
     readonly property size size: Qt.size(width, height)
     readonly property vector4d hole: Qt.vector4d(body.x, body.y, body.x + body.width, body.y + body.height)
-    readonly property vector4d hinge: Qt.vector4d(hingeY, barAbove ? 1 : -1, k, 0)
+    readonly property vector4d hinge: Qt.vector4d(hingeY, barAbove ? 1 : -1, k, tex.turned ? 1 : 0)
     readonly property alias texture: tex
     property var source: tex
-    ShaderEffectSource {
+    WindowLayer {
         id: tex
         sourceItem: sr.on ? sr.draw : null
-        live: true
-        hideSource: true
-        visible: false
         width: sr.width
         height: sr.height
     }
@@ -46,5 +48,6 @@ ShaderEffect {
         width: rest ? rest.width : 0
         height: rest ? rest.height : 0
         property var source: rest ? rest.texture : null
+        transform: Scale { yScale: rest && rest.texture.turned ? -1 : 1; origin.y: height / 2 }
     }
 }

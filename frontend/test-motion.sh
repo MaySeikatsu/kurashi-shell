@@ -362,7 +362,7 @@ if [ -n "$LANDINGS" ]; then
       c="rectangle 360,0 640,46"; [ "$sfc" = sidebar ] && c="rectangle 0,0 500,46"
       d=$({ magick compare -metric AE -fuzz 6% <(magick "$FO/landing-$form-$sfc-$p.png" -fill black -draw "$c" png:-) \
         <(magick "$FO/landing-$form-$sfc-1.png" -fill black -draw "$c" png:-) null: 2>&1 || true; } | awk '{print int($1)}')
-      [ "${d:-99999}" -le "${MOTION_LANDING_SLACK:-600}" ] || fail "landing $form on $sfc: p = $p differs from p = 1 in $d px (a seam?)"
+      [ "${d:-99999}" -le "${MOTION_LANDING_SLACK:-300}" ] || fail "landing $form on $sfc: p = $p differs from p = 1 in $d px (a seam?)"
       echo "test-motion: landing $form $sfc p=$p: $d px from p = 1"
     done
   done

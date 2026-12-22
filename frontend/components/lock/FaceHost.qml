@@ -1,4 +1,5 @@
 import QtQuick
+import "../../core"
 
 // FaceHost (W53.0b, K80): loads the lock face the daemon names (`runtime.lock.face`; the greeter: its cache) —
 // `<Name>Face.qml` in this directory, kebab-case → PascalCase — and hands it the FaceBase contract. It never compares the
@@ -20,6 +21,24 @@ Loader {
     signal capsKey()
 
     function refocus() { if (item) item.refocus() }
+
+    // W119: the face comes in over its own ground — which the host paints from the first frame (`groundColor`) — as one
+    // picture on the effects curve: a lock used to be a hard cut to a full screen of things. The field has the keyboard
+    // from the first frame, so nothing typed is lost; nothing waits on the way out. Motion off: at once.
+    readonly property color groundColor: item ? item.color : Theme.surface
+    property real shown: 0
+    opacity: shown
+    layer.enabled: shown > 0 && shown < 1
+    NumberAnimation {
+        id: arrive
+        target: fh
+        property: "shown"
+        from: 0
+        to: 1
+        duration: Theme.effectsMs
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.effectsCurve
+    }
 
     readonly property string file: {
         var n = face || "plain"
@@ -45,5 +64,8 @@ Loader {
         item.cancelled.connect(fh.cancelled)
         item.capsKey.connect(fh.capsKey)
         item.refocus()
+        if (shown >= 1) return      // (the plain face standing in, or another face while it stands)
+        if (Theme.motionKind === "none") shown = 1
+        else arrive.restart()
     }
 }

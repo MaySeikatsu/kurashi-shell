@@ -16,7 +16,10 @@ RoundBox {
     sheet: true
     property var item: ({})
     property bool swipeable: true
+    // (W119: `chrome` brings it back 0 → 1 over the shape that drew it until then, so the card's own look settles in instead
+    // of popping as the shape goes)
     property bool bare: false
+    property real chrome: 1
     property real contentOpacity: 1
     property real carryDy: 0
     // A toast in a look that names a tooltip part is drawn as that tooltip (contract row 599: 98 had no balloons — an
@@ -30,7 +33,7 @@ RoundBox {
     // (I471: under a painted or a torn edge the card is its own ground — strokes, or a torn sheet — not the look's
     // tooltip frame, which is a box)
     readonly property bool asTip: tip && ts.has && !bare && !Theme.edgeTorn
-    readonly property color ink: asTip ? ts.ink(Theme.fg) : Theme.fg
+    readonly property color ink: asTip ? ColorFlow.mix(Theme.fg, ts.ink(Theme.fg), chrome) : Theme.fg
     signal dismissed()
     signal invoked(string key)
 
@@ -47,7 +50,7 @@ RoundBox {
     radius: Theme.rLg
     // (a toast's motion form draws it solid until it covers its place, I694)
     property color fill: Theme.panel
-    color: bare || asTip ? "transparent" : fill
+    color: bare || asTip ? "transparent" : chrome < 1 ? Qt.alpha(fill, fill.a * chrome) : fill
     // The chrome's outline (K42, K45: keycap ink, soft rim, line outline; accent when urgent) and its shadow, hard or soft;
     // flat: a hairline.
     // K62: with a pen in effect the pen draws it instead (over the content's edge, like the border it replaces).
@@ -55,6 +58,7 @@ RoundBox {
     // The look's tooltip under the content (row 599).
     Loader {
         anchors.fill: parent
+        opacity: c.chrome
         active: c.asTip
         source: active ? ts.part : ""
         onLoaded: {
@@ -64,15 +68,17 @@ RoundBox {
             if (item.sheet !== undefined) item.sheet = true
         }
     }
-    border.color: urgent ? Theme.accent : (ColorFlow.lineOn && ColorFlow.under(c) ? Theme.surfaceLineStill : Theme.surfaceLineColor)
+    readonly property color lineColor: urgent ? Theme.accent : (ColorFlow.lineOn && ColorFlow.under(c) ? Theme.surfaceLineStill : Theme.surfaceLineColor)
+    border.color: chrome < 1 ? Qt.alpha(lineColor, lineColor.a * chrome) : lineColor
     Loader {
         id: pen
         z: 3
         anchors.fill: parent
+        opacity: c.chrome
         active: Theme.penOutline && !c.bare && !c.asTip && !frame.drawsOutline
         sourceComponent: PenOutline {
             radius: c.radius
-            color: c.border.color
+            color: c.lineColor
             lineWidth: Theme.surfaceLineW
             // Salted by the notification's id: a card keeps its line while it is swiped, and two cards differ.
             seed: c.item && c.item.id !== undefined ? (Math.imul(Number(c.item.id) | 0, 0x9E3779B1) >>> 1) : 0
@@ -83,6 +89,7 @@ RoundBox {
     Loader {
         anchors.fill: parent
         anchors.margins: Theme.outlineW
+        opacity: c.chrome
         active: Theme.texShell && !Theme.texText && !c.bare && !c.asTip
         sourceComponent: Relief {
             anchors.fill: parent
@@ -95,6 +102,7 @@ RoundBox {
         z: 1
         anchors.fill: parent
         anchors.margins: Theme.outlineW
+        opacity: c.chrome
         active: Theme.texShell && Theme.texText && !c.bare && !c.asTip
         sourceComponent: Relief {
             anchors.fill: parent
@@ -102,12 +110,13 @@ RoundBox {
             carry: Qt.point(windowCarry.x + c.x, windowCarry.y + c.carryDy)
         }
     }
-    SoftShadow { anchors.fill: parent; radius: c.radius; amount: c.bare || c.asTip ? 0 : 1 }
+    SoftShadow { anchors.fill: parent; radius: c.radius; amount: c.bare || c.asTip ? 0 : 1; opacity: c.chrome }
     // The look's frame over the card's edge, as every card-sized block wears it (I332; FrameHost: nothing without one).
     FrameHost {
         id: frame
         z: 3
         visible: !c.bare && !c.asTip
+        opacity: c.chrome
         anchors.fill: parent
         radius: c.radius
         anchor: c
@@ -117,6 +126,7 @@ RoundBox {
     RoundBox {
         z: -1
         visible: (Theme.sinkX !== 0 || Theme.sinkY !== 0) && !c.bare && !c.asTip
+        opacity: c.chrome
         x: Theme.sinkX
         y: Theme.sinkY
         width: c.width

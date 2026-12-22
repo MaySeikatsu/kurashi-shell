@@ -74,3 +74,5 @@ GlanceRow 1.0 GlanceRow.qml
 GlanceMeter 1.0 GlanceMeter.qml
 PanelColumn 1.0 PanelColumn.qml
 ModWidget 1.0 ModWidget.qml
+Shake 1.0 Shake.qml
+ListMotion 1.0 ListMotion.qml
