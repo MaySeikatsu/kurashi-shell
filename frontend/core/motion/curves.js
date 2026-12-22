@@ -247,10 +247,12 @@ function scrub(env) {
 // an opening curve does two thirds of its way in a quarter of its time, so the story passed in five frames and the rest of
 // it stood still. EVEN leaves gently, keeps its speed and lands softly, in the same time.
 var EVEN = [0.32, 0.12, 0.62, 0.94, 1, 1]
-function stretch(c, f) {
+// `size`: a large surface's extra time; it makes no story of a form (a roll on a sidebar stayed curled to its last frame).
+function stretch(c, pace, size) {
+    var f = pace * (size > 0 ? size : 1)
     if (!c || !(f > 0) || f === 1) return c
     var o = Object.assign({}, c)
-    if (f >= 1.6 && c.kind === "cubic") o.points = EVEN
+    if (pace >= 1.6 && c.kind === "cubic") o.points = EVEN
     if (c.kind === "spring_q") { o.spring = c.spring / (f * f); o.damping = c.damping / f }
     else {
         if (c.ms) o.ms = c.ms * f

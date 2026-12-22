@@ -178,10 +178,10 @@ QtObject {
     property real extent: 0
     readonly property real stretch: extent > 0 ? 1 + 0.5 * Math.max(0, Math.min(1, (extent - 400) / 800)) : 1
     readonly property var pacedCurves: {
-        var c = Theme.motionCurves, f = r.pace * r.stretch
-        if (f === 1) return c
-        return { open: C.stretch(c.open, f), close: C.stretch(c.close, f), fast: C.stretch(c.fast, f),
-                 effects: C.stretch(c.effects, f) }
+        var c = Theme.motionCurves
+        if (r.pace * r.stretch === 1) return c
+        var s = (v) => C.stretch(v, r.pace, r.stretch)
+        return { open: s(c.open), close: s(c.close), fast: s(c.fast), effects: s(c.effects) }
     }
     property Driver drv: Driver {
         curves: r.pacedCurves
