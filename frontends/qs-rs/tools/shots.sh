@@ -13,6 +13,8 @@ SB=$ROOT/tools/bench/niri-sandbox.sh
 mkdir -p "$KURASHI_NIRI_SB_OUT/shots"
 rm -f "$KURASHI_NIRI_SB_OUT"/shots/*.png
 trap '"$SB" stop > /dev/null 2>&1' EXIT
+# PACE=<factor>: longer waits before each picture, for a busy machine
+sleep() { command sleep "$(awk "BEGIN { print $1 * ${PACE:-1} }")"; }
 die() { echo "shots: $*" >&2; exit 1; }
 magick -size 1920x1080 gradient:'#8aa6b8-#d6c6a6' -fill none -stroke '#3f5f78' -strokewidth 3 \
   -draw 'path "M 0,300 L 1920,700 M 0,600 L 1920,200 M 0,900 L 1920,1000 M 400,0 L 700,1080 M 1300,0 L 1100,1080"' \
@@ -48,8 +50,12 @@ target = "file://$KURASHI_NIRI_SB_OUT/page.html"
 TOML
 "$SB" start "$KURASHI_NIRI_SB_OUT/config.toml" "$KURASHI_NIRI_SB_OUT/wall.png" || die "the sandbox did not start"
 R=/tmp/kurashi-sb-$KURASHI_NIRI_SB_NAME
+for _ in $(seq 120); do grep -q "Configuration Loaded" "$R/qs.log" 2> /dev/null && break; sleep 0.5; done
 grep -q "Configuration Loaded" "$R/qs.log" || die "the shell did not load ($(grep -aE 'ERROR|error' "$R/qs.log" | head -3))"
-echo "host: $(tr '\0' ' ' < "/proc/$(pgrep -u "$(id -u)" -f -- "-p $ROOT/frontend\$" | head -1)/cmdline")"
+# (the one in this sandbox: another run's host may show the same folder)
+for p in $(pgrep -u "$(id -u)" -f -- "-p $ROOT/frontend\$"); do
+  tr '\0' '\n' < "/proc/$p/environ" 2> /dev/null | grep -x "XDG_RUNTIME_DIR=$R" > /dev/null && echo "host: $(readlink "/proc/$p/exe")" && break
+done
 act() { "$SB" act act "$@" > /dev/null || echo "shots: act $1 refused" >&2; }
 shot() { "$SB" shot "$@" > /dev/null; }
 panel() { act mod.panel.open "{\"id\":\"$1\",\"panel\":\"$1\"}"; sleep "${2:-2}"; shot "mod-$1"; act ui.close; sleep 0.6; }

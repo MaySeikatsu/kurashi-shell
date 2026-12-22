@@ -40,3 +40,11 @@ Reported to the lead for the backlog; nothing here was changed in `frontend/` or
 - `mods/lyrics/qml/LyricsState.qml:61`: `st.lines` is undefined while its own binding is being evaluated.
 - `frontend/components/Island.qml`: binding loop on `modVertical` with a side bar.
 - `settings/test-dock.sh` reads the dock's size once, before it has settled.
+- `frontend/…/Launcher`'s `ScrollHost`: binding loop on `overflows` (seen on qs-rs only).
+- **`tools/bench/sandbox.sh stop` misses processes at random**, and every one it misses goes on running. Under `set -o pipefail`,
+  `tr … environ | grep -qx` fails when `grep` finds its line and leaves before `tr` has written the rest. Measured, of 200 tries: 197 found
+  with a 12 KB environment (a dev shell's), 0 with 120 KB; without `pipefail` 200 and 200. `grep -x … > /dev/null` instead of
+  `grep -qx` mends it.
+- `frontend/test-stage.sh` gives the frontend ten seconds to say hello: too few for either host at a load over 30.
+- The notification centre's card has a dark ground inside its rim (washi, motion off, base 495cec09), the same on both hosts.
+- Once in 23 openings (load 35) the quick settings card stood empty for three seconds on qs-rs; not seen again on either host.
