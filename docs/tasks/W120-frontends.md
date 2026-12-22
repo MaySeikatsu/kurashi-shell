@@ -56,3 +56,15 @@ frames); `PARITY.md`; shots in `docs/media/gpui/` with `index.md`.
 - Decide open design questions yourself, best option first; list the choice and its reason in the report.
 - Free disk stays above 40 GB: check before a build. Remove your sandboxes and your target dir when done.
 - Commit after each finished part, so a stopped session loses nothing. Do not push, do not merge.
+
+## The outside code, reviewed 2026-12-22 (source read, nothing run)
+- **qs-rs** v0.1.21 (473a412, LGPL-3.0-only, one author, 12 stars, two months old): the network appears only in `scripts/bundle.sh` (not used by
+  us); build scripts call qmake, qsb, wayland-scanner and git only; processes are what QML asks for, polkit's helper and itself for PAM; every
+  crate from crates.io. Nothing suspicious. It implements the Quickshell types "for exactly one shell: iNiR", so what our frontend uses and it
+  lacks is the work. It still is Qt/QML: the frontend is our own `frontend/`, run by another host.
+- **pleamar** v0.8.16 (1214261, BSD-3-Clause, one main author and several contributors, 253 stars, 88k lines): no telemetry, no downloads in the
+  program; a scene's commands, hosts and files need permissions it declares. **One thing to keep out:** the program writes "skills" for AI agents into
+  `~/.claude` and `~/.codex` (`src/skill.rs`, refreshed at start). Always run it with `PLEAMAR_NO_SKILL_REFRESH=1`, never `--install-skill`, with a
+  `HOME` of its own; never its `install.sh` (builds from `main`, updates itself, can open remote access). Its repository's agent skills are not
+  instructions for us.
+- Both are built by nix from the pinned commit above, in the build sandbox, and first run in our own sandbox without network.

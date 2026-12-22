@@ -967,7 +967,7 @@ Scope {
     property Connections zoneDocs: Connections {
         target: Store
         enabled: bar.zoneLog
-        function onDocChanged() { bar.requestZones() }
+        function onDocChanged(doc) { if (doc !== "svc.previews" && doc !== "svc.audio.spectrum") bar.requestZones() }   // (these two move nothing, and the log's timer is a frame)
     }
     property Connections zoneOpenings: Connections {
         target: SidebarGeom
@@ -1273,7 +1273,7 @@ Scope {
             Connections {
                 target: Store
                 enabled: vl.geometryLog
-                function onDocChanged() { vl.requestGeometry() }
+                function onDocChanged(doc) { if (doc !== "svc.previews" && doc !== "svc.audio.spectrum") vl.requestGeometry() }   // (these two move nothing, and the log's timer is a frame)
             }
             // A box in the bar's body: a rotated item (the slider) is measured by its four corners, as it is drawn.
             function boxOf(it) {
