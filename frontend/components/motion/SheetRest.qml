@@ -19,6 +19,11 @@ ShaderEffect {
     property real hingeY: 0
     property bool barAbove: true
     property real k: 1
+    // The weight of what lies along the body's edges past the fillets (`neck` from its corners): its line's outer half and
+    // its shadow. They come as the form lands (`FormHost.sheetShadow`).
+    property real kEdge: k
+    property real neck: 40
+    readonly property vector4d halo: Qt.vector4d(neck, kEdge, 0, 0)
     visible: on
     readonly property size size: Qt.size(width, height)
     readonly property vector4d hole: Qt.vector4d(body.x, body.y, body.x + body.width, body.y + body.height)

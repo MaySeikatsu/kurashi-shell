@@ -638,6 +638,7 @@ Item {
         hingeY: !m.morph ? (m.flip ? m.height : 0) : (m.flip ? m.morphH - m.hingeY : m.hingeY)
         barAbove: !m.flip
         k: cardHost.sheetFillets
+        kEdge: cardHost.sheetShadow
     }
     Item {
         id: bodySrc

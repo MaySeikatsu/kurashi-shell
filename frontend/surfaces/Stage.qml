@@ -2360,6 +2360,7 @@ PanelWindow {
         hingeY: stage.flip ? stage.morphH - stage.hingeY : stage.hingeY
         barAbove: !stage.flip
         k: cardHost.sheetFillets
+        kEdge: cardHost.sheetShadow
     }
     Item {
         id: bodySrc

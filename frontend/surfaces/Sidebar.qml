@@ -1247,6 +1247,7 @@ Scope {
                                     Math.round(shapeRect.height))
                                 hingeY: -1e6
                                 k: sbHost.sheetFillets
+                                kEdge: sbHost.sheetShadow
                             }
                             Item {
                                 id: bodySrc
