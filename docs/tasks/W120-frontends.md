@@ -57,6 +57,49 @@ frames); `PARITY.md`; shots in `docs/media/gpui/` with `index.md`.
 - Free disk stays above 40 GB: check before a build. Remove your sandboxes and your target dir when done.
 - Commit after each finished part, so a stopped session loses nothing. Do not push, do not merge.
 
+## W120.2 — qs-rs (Opus)
+Worktree `~/.cache/kurashi-wt/qsrs` (from `main`), build dir `~/.cache/kurashi-agents-target/qs-rs`.
+qs-rs is another host for QML, so the frontend is our own `frontend/` on it, "including its optimisations": what is to be made is the
+fit, not a second UI. Read "The outside code, reviewed" below: it binds.
+1. `frontends/qs-rs/`: a nix expression that builds qs-rs from the pinned commit (its sources fetched by nix, never copied here), our patches
+   as files with the reason in each; a launcher script beside `frontend/launch.sh`'s; Settings, lock, greeter and the mods' hosts too.
+2. The list of every Quickshell type, property and signal that `frontend/`, `settings/`, `greeter/` and `mods/` use, made by a script, against
+   what qs-rs has: `PARITY.md`. What is missing: first a patch to qs-rs (kept small and in its own style, so it could be offered
+   upstream; do not open an issue or a PR), else a shim in `frontends/qs-rs/shims/`. The QML in `frontend/` is not changed for it; a fix that is right for both
+   hosts is a BACKLOG proposal in the report.
+3. Its optimisations: which are the host's (they come for free) and which ask something of the QML; which of them our Quickshell frontend
+   should take over too, with the measurement that says so.
+4. The frontend suites run on it by an environment variable; the merge set's results beside Quickshell's. Numbers with `tools/bench` (memory after start,
+   after use, two outputs, first frame, idle frames, wakeups, the soak's growth), the two hosts one after another on a quiet moment.
+**Owned.** `frontends/qs-rs/`; one variable in `frontend/test-lib.sh` and the sandbox scripts to choose the host.
+**Acceptance.** The whole shell opens on nested niri with qs-rs, shots in `docs/media/qs-rs/`; `PARITY.md`; the suites' table; the numbers in `frontends/qs-rs/BENCH.md`.
+
+## W120.3 — pleamar (Opus)
+Worktree `~/.cache/kurashi-wt/pleamar` (from `main`, with `frontends/shared/` taken from `exp/frontend-gpui` by cherry-pick; a fix in it is reported, so
+both branches get it), build dir `~/.cache/kurashi-agents-target/pleamar`. Read "The outside code, reviewed" below first: it binds.
+pleamar is a scene language (`.plm`, logic in Luau) with a Rust runtime. The frontend is written in it, not in Rust.
+1. `frontends/pleamar/`: the nix expression from the pinned commit (its updater, installer and agent skills left out; a patch may switch the
+   skill writing off for good), a launcher script with `PLEAMAR_NO_SKILL_REFRESH=1` and a `HOME`/XDG dirs of its own under the shell's state.
+2. The bridge: how a scene gets the daemon's documents and sends intents. Prefer what the scene language offers (its hosts/feeds) fed by one
+   small program over `kurashi-client`; one process, no polling, only what changed crosses. Say what it costs.
+3. The surfaces in W120.1's stages 2 to 5, theme tokens as scene variables (rule 4), the springs from the motion tokens. Read the language
+   reference and `08-limitations.md` before the design; a thing it cannot do is a PARITY row with the reason, not a workaround that breaks a rule.
+4. W120.1's stage 6: numbers with `tools/bench`.
+**Owned.** `frontends/pleamar/`, fixes in `frontends/shared/`. **Acceptance.** As W120.1: `frontends/pleamar/test.sh`, `PARITY.md`, shots in `docs/media/pleamar/`.
+
+## W120.4 — iced (Opus)
+Worktree `~/.cache/kurashi-wt/iced` (from `main`, with `frontends/shared/` as W120.1 left it), build dir `~/.cache/kurashi-agents-target/iced`.
+The same stages, rules and acceptance as W120.1, in `frontends/iced/`. BAKEOFF's part one has iced's probe and why it lost: read it, then today's
+iced and the crates that add layer shell and session lock (iced_layershell, the COSMIC fork libcosmic uses; compare, pin one revision, write
+the finding with links in `NOTES.md`). The gate before the surfaces: rest = 0 frames, windows per output with hotplug, blur by
+`ext-background-effect-v1`, a form or a spring at the output's rate. Take from `frontends/gpui/` (read-only) what is not GPUI's: the view models over
+the documents, the test script's shape, the PARITY list; what two frontends need moves into `frontends/shared/` and is said in the report.
+**Owned.** `frontends/iced/`, additions in `frontends/shared/`. Shots in `docs/media/iced/`.
+
+## W120.5 — Slint (Opus)
+As W120.4, in `frontends/slint/` (worktree `~/.cache/kurashi-wt/slint`, shots in `docs/media/slint/`). The licence (GPLv3 or the royalty-free one)
+is checked against ours first; layer shell and lock through a platform backend of our own or a maintained crate.
+
 ## The outside code, reviewed 2026-12-22 (source read, nothing run)
 - **qs-rs** v0.1.21 (473a412, LGPL-3.0-only, one author, 12 stars, two months old): the network appears only in `scripts/bundle.sh` (not used by
   us); build scripts call qmake, qsb, wayland-scanner and git only; processes are what QML asks for, polkit's helper and itself for PAM; every
