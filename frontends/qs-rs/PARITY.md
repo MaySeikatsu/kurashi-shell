@@ -102,11 +102,13 @@ frontends/qs-rs/tools/parity.py --quickshell <quickshell 0.3.2> --qs-rs <patched
 What each patch adds or mends is said at the top of its file in `patches/`; no shim was needed.
 
 ## Suites
-`KURASHI_HOST_BIN` runs any suite on qs-rs (README). 74 of 79 pass there; no red one is qs-rs's alone but `motion` (note 1).
-Machine A, 2026-12-22, two at a time beside other work (load 2–51). Quickshell's column: the lead's merge-set run of the same
-day (4 at a time, a failure again alone), or this card's own run where a remark says so; — not run there.
-¹ on the host before its last change (patch 05: the size a window starts with), after which the suites that touch windows ran
-again; ² on the host of patches 01–05.
+`KURASHI_HOST_BIN` runs any suite on qs-rs (README). 80 of 89 pass there. Of the 9 red ones, 7 are red on Quickshell too; `motion` is
+qs-rs's own (note 1), and webdock's `test-dock` is open.
+Machine A, 2026-12-22, two at a time beside other work (load 2–58). Quickshell's column: the lead's merge-set run of the same
+day (4 at a time, a failure again alone), or this card's own runs; — not run there.
+¹ on the host of patches 01–09 before patch 05's last change, after which the suites that touch windows ran again; ² on the
+host of patches 01–05; ³ on the host of patches 01–09. On the last one (01–10) these five came out red at load 24–49, and so
+did Quickshell when it ran them right after at the same load.
 
 | Suite | Quickshell | qs-rs | |
 |---|---|---|---|
@@ -136,11 +138,11 @@ again; ² on the host of patches 01–05.
 | `frontend/test-glow.sh` | 0 | 0 ¹ |  |
 | `frontend/test-module-menu.sh` | 0 | 0 ¹ |  |
 | `frontend/test-dynamic-media.sh` | 0 | 0 ¹ |  |
-| `mods/lyrics/test-lyrics.sh` | 0 | 0 |  |
+| `mods/lyrics/test-lyrics.sh` | 0; 1 at load 30 | 0 ³ | red on both at that load, the same check: one song is asked for more than once |
 | `mods/voice/test/test-voice.sh` | 0 | 0 ¹ |  |
 | `mods/anki/test/test-anki.sh` | 0 | 0 ¹ |  |
 | `frontend/test-media-idle.sh` | 0 | 0 |  |
-| `mods/webdock/test/test-card.sh` | 0 | 0 |  |
+| `mods/webdock/test/test-card.sh` | 0; 1 at load 40 and 49 | 0 ³ | red on both at that load |
 | `frontend/test-recipes.sh` | 0 | 0 ¹ |  |
 | `frontend/test-osd.sh` | 0 | 0 |  |
 | `frontend/test-edges.sh` | 0 | 0 |  |
@@ -160,12 +162,12 @@ again; ² on the host of patches 01–05.
 | `frontend/test-media.sh` | 0 | 0 ¹ |  |
 | `frontend/test-niri-motion.sh` | 0 | 0 ¹ |  |
 | `settings/test-mod-editor.sh` | 0 | 0 ¹ |  |
-| `frontend/test-stage.sh` | 0 | 0 |  |
+| `frontend/test-stage.sh` | 0; 1 at load 34 and 47 | 0 ³ | red on both at that load: the suite gives the frontend 10 s to answer |
 | `frontend/test-dock.sh` | 0 | 0 |  |
 | `mods/calendar/test-calendar.sh` | 0 | 0 ¹ |  |
 | `frontend/test-appearance-menu.sh` | 0 | 0 ¹ |  |
-| `frontend/test-sidebar-panel.sh` | 0 | 0 | red in the lead's run, 0 on Quickshell on this branch's commit |
-| `frontend/test-launcher.sh` | 0 | 0 |  |
+| `frontend/test-sidebar-panel.sh` | 0; 1 at load 39 and 47 | 0 ³ | red on both at that load, at different places. On qs-rs a window shown a second time is 500×500 (Qt's own size) until the compositor's comes, on Quickshell 0×0: a wait that takes any size reads too early |
+| `frontend/test-launcher.sh` | 0; 1 at load 35 | 0 ³ | red on both at that load, the same check (82 of 83): the longest gap in the first cold opening, 118 ms on Quickshell, 170 and 226 on qs-rs, of 100 |
 | `frontend/test-island-join.sh` | 0 | 0 |  |
 | `frontend/test-quick-sections.sh` | 0 | 0 ¹ |  |
 | `mods/sysmon/test-states.sh` | 0 | 0 ¹ |  |
@@ -187,16 +189,16 @@ again; ² on the host of patches 01–05.
 | `mods/timer/test-timer.sh` | — | 0 |  |
 | `mods/wallpaper/test/real-shell.sh` | — | 0 |  |
 | `mods/weather/test-states.sh` | — | 0 |  |
-| `mods/webdock/test/test-dock.sh` | ? | not run | |
-| `mods/webdock/test/test-host.sh` | ? | not run | |
-| `mods/webdock/test/test-sidebar.sh` | ? | not run | |
-| `mods/webdock/test/test-styles.sh` | ? | not run | |
-| `frontend/test-motion-hosts.sh` | ? | not run | |
-| `frontend/test-tasks.sh` | ? | not run | |
-| `frontend/test-sway-adapter.sh` | ? | not run | |
-| `frontend/test-power.sh` | ? | not run | |
-| `frontend/test-quick.sh` | ? | not run | |
-| `frontend/test-bindings.sh` | ? | not run | |
+| `mods/webdock/test/test-dock.sh` | 0 | 1 | every check of what the dock does passes; the check of its cost does not: 11 and 22 MiB per output in two runs, where 10 are allowed. The same subtraction gave −9 on Quickshell, so at this load it says nothing about either host. Open until a quiet run |
+| `mods/webdock/test/test-host.sh` | — | 0 |  |
+| `mods/webdock/test/test-sidebar.sh` | — | 0 |  |
+| `mods/webdock/test/test-styles.sh` | — | 0 |  |
+| `frontend/test-motion-hosts.sh` | 1 | 1 | red on both, the same: `kurashid` did not come up in time |
+| `frontend/test-tasks.sh` | 1 | 1 | red on both, the same check: the title of a window under the resting pointer |
+| `frontend/test-sway-adapter.sh` | — | 0 |  |
+| `frontend/test-power.sh` | — | 0 |  |
+| `frontend/test-quick.sh` | 1 | 1 | red on both, the same: the frontend did not answer in 10 s |
+| `frontend/test-bindings.sh` | — | 0 |  |
 | `frontend/test-tray-bt.sh` | 1 | 1 ² | red on both, the same check: the click on the mock's tray item |
 | `frontend/test-volume.sh` | 1 | 1 ² | red on both, the same check: the slider with the mock's audio |
 

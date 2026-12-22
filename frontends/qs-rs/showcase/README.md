@@ -39,7 +39,28 @@ The other four are judged from their own NOTES (2026-12-22), not from a try.
 | iced | with much work | a wgpu pipeline of one's own is its strength, so the water is easy; it needs a PipeWire client and an import of its GPU buffers into wgpu |
 | Slint | no, not with its software renderer | every pixel is the processor's: this much moving water is what that renderer is there to avoid |
 
-@numbers@
+## What it costs
+2026-12-22, Machine A (GTX 1060), nested niri, 1920×1080, the machine at load 22–37 the whole day, so times are an upper
+bound; memory is Pss, with what was swapped out as "+". `cost.sh`, `test.sh`.
+
+| Memory / GPU memory, MiB | qs-rs | Quickshell |
+|---|---|---|
+| the shell without the showcase | 215 / 43 | 248 / 53 |
+| with it, after start | 196 / 44 | 290 / 54 |
+| the pond open, three windows (live on qs-rs, stills on Quickshell) | 218 / 119 | 305 / 124 |
+| in motion | 218 / 119 | 302 / 124 |
+| 20 s after closing | 125 + 65 / 95 | 303 + 2 / 87 |
+
+So the showcase itself is within the runs' spread; the open pond takes 75 MiB of GPU memory, of which about 50 stay with the driver.
+
+| Frames of the pond | qs-rs, live | Quickshell, stills |
+|---|---|---|
+| at rest, in 8 s | 0 | 0 |
+| in motion, the scene's own time per frame, median / p95 / p99 | 0–1 / 4 / 6–8 ms | not written down |
+| in motion, from one frame to the next, median / p95 / p99 (load 35–37) | 21 / 39 / 43 ms | 24 / 41 / 45 ms |
+
+**The budget (p99 under one frame, 16.7 ms) is not shown to be met.** The scene's own work stays under it; from frame to frame it
+was missed, on a machine that also ran builds and a render. It needs one quiet run of `test.sh`.
 
 ## How it is switched
 `KURASHI_SHOWCASE=<this folder>`; unset, `qs` starts qs-rs as it is and nothing here is read (`../tools/qs.sh`). Set, the shell's
