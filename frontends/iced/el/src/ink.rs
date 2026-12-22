@@ -64,7 +64,7 @@ pub struct Wash {
     pub ink: Hsla,
     pub accent: Hsla,
     pub alarm: Hsla,
-    /// How strong ink may be under words ([`legible`]), and elsewhere.
+    /// How strong ink may be at most under words (a word that is [`legible`] on less gets less), and elsewhere.
     pub calm: f32,
     pub strong: f32,
     pub radius: f32,
@@ -72,6 +72,14 @@ pub struct Wash {
     pub line: f32,
     /// While the sheet opens: where the ink fell, how far its front came, how uneven it is.
     pub front: Option<(Point, f32, f32)>,
+}
+
+impl Wash {
+    /// The part of the ink that `word` keeps off the place where it stands.
+    pub(crate) fn keeps_off(&self, word: Hsla) -> f32 {
+        let most = legible(self.paper, &[self.ink, self.accent, self.alarm], &[word]).min(self.calm);
+        (1.0 - most / self.strong.max(1e-3)).max(0.0)
+    }
 }
 
 #[derive(Default)]
@@ -166,7 +174,7 @@ impl Sheet {
     }
 
     /// The picture for a renderer without shaders, to be drawn over a card of `size`. With it the sheet is dry.
-    pub(crate) fn still(&self, wash: &Wash, size: [f32; 2], words: &[[f32; 4]]) -> iced_core::image::Handle {
+    pub(crate) fn still(&self, wash: &Wash, size: [f32; 2], words: &[[f32; 5]]) -> iced_core::image::Handle {
         use std::hash::{Hash, Hasher};
         let mut s = self.state();
         s.age = s.dry;
@@ -203,7 +211,7 @@ impl Sheet {
         for (i, [r, g, b, much]) in pigment.iter().enumerate() {
             let part = [i as u32 % px[0], i as u32 / px[0]];
             let part = [0, 1].map(|k: usize| (part[k] as f32 + 0.5) / px[k] as f32);
-            let most = wash.strong + (wash.calm - wash.strong) * calm(part[0], part[1]);
+            let most = wash.strong * (1.0 - calm(part[0], part[1]));
             // (the renderer cuts no corners off a picture)
             let from = [0, 1].map(|k: usize| ((part[k] - 0.5) * size[k]).abs() - size[k] / 2.0 + wash.radius);
             let edge = from[0].max(0.0).hypot(from[1].max(0.0)) + from[0].max(from[1]).min(0.0) - wash.radius;
@@ -217,14 +225,14 @@ impl Sheet {
     }
 }
 
-/// Where words stand: 255 on them, fading round them. One cell to a cell of the sheet's grid.
-fn mask(words: &[[f32; 4]], size: [f32; 2], grid: [u32; 2]) -> Vec<u8> {
+/// How much ink is kept off: what each word says on it, fading round it. One cell to a cell of the sheet's grid.
+fn mask(words: &[[f32; 5]], size: [f32; 2], grid: [u32; 2]) -> Vec<u8> {
     const FADES: f32 = 14.0;
     let mut out = vec![0; (grid[0] * grid[1]) as usize];
     let cell = [size[0] / grid[0] as f32, size[1] / grid[1] as f32];
     // (a cell further out still counts in full: the shader blends between cells)
     let full = cell[0].max(cell[1]);
-    for [left, top, right, bottom] in words {
+    for [left, top, right, bottom, off] in words {
         let span = |from: f32, to: f32, cell: f32, count: u32| {
             let reach = full + FADES;
             let at = |v: f32| (v / cell).max(0.0) as u32;
@@ -236,19 +244,20 @@ fn mask(words: &[[f32; 4]], size: [f32; 2], grid: [u32; 2]) -> Vec<u8> {
                 let far = (left - px).max(px - right).max(0.0).hypot((top - py).max(py - bottom).max(0.0));
                 let calm = 1.0 - step(full, full + FADES, far);
                 let at = &mut out[(y * grid[0] + x) as usize];
-                *at = (*at).max((calm * 255.0) as u8);
+                *at = (*at).max((calm * off * 255.0).ceil() as u8);
             }
         }
     }
     out
 }
 
-/// The most ink over `paper` that leaves all of `words` readable (4.5:1), for every one of `inks`.
+/// The most ink over `paper` that leaves all of `words` readable (4.5:1), for every one of `inks`; none where a faded word
+/// does not reach that on bare paper.
 pub fn legible(paper: Hsla, inks: &[Hsla], words: &[Hsla]) -> f32 {
     let reads = |k: f32| {
         inks.iter().all(|ink| {
             let ground = mix(rgb(paper), rgb(*ink), k);
-            words.iter().all(|word| contrast(rgb(*word), ground) >= 4.6)
+            words.iter().all(|word| contrast(mix(ground, rgb(*word), word.a), ground) >= 4.6)
         })
     };
     let (mut low, mut high) = (0.0, 1.0);
@@ -287,7 +296,7 @@ fn floats(wash: &Wash, part: [f32; 4], size: [f32; 2], opacity: f32, wet: f32, s
     }
     let [x, y, w, h] = part;
     out[16..24].copy_from_slice(&[x, y, size[0], size[1], w, h, wash.radius, wash.line]);
-    out[24..28].copy_from_slice(&[wash.calm, wash.strong, wet, opacity]);
+    out[24..28].copy_from_slice(&[0.0, wash.strong, wet, opacity]);
     let (at, far, uneven) = wash.front.unwrap_or((Point::default(), 1e6, 0.0));
     out[28..33].copy_from_slice(&[at.x.0, at.y.0, far, uneven, seed]);
     out
@@ -306,8 +315,8 @@ pub(crate) struct Shot {
     pub part: [f32; 4],
     pub size: [f32; 2],
     pub opacity: f32,
-    /// Left, top, right and bottom of each word on it.
-    pub words: Vec<[f32; 4]>,
+    /// Left, top, right and bottom of each word on it, and how much of the ink it keeps off.
+    pub words: Vec<[f32; 5]>,
 }
 
 /// What all sheets share.
@@ -445,7 +454,7 @@ struct Gpu {
     wash: wgpu::Buffer,
     ink: wgpu::Texture,
     calm: wgpu::Texture,
-    words: Vec<[f32; 4]>,
+    words: Vec<[f32; 5]>,
     over: [f32; 2],
     seen: wgpu::BindGroup,
     water: Option<Water>,
@@ -496,7 +505,7 @@ impl Gpu {
         Gpu { grid, wash, ink, calm, words: Vec::new(), over: [0.0; 2], seen, water: None }
     }
 
-    fn write(&mut self, queue: &wgpu::Queue, words: &[[f32; 4]], size: [f32; 2]) {
+    fn write(&mut self, queue: &wgpu::Queue, words: &[[f32; 5]], size: [f32; 2]) {
         if self.words == words && self.over == size {
             return;
         }
@@ -823,9 +832,28 @@ mod tests {
     }
 
     #[test]
+    fn a_faded_word_stands_on_bare_paper() {
+        let c = |l| hsla(0.0, 0.0, l, 1.0);
+        let (paper, ink) = (c(0.95), c(0.1));
+        let wash = Wash {
+            paper,
+            ink,
+            accent: ink,
+            alarm: ink,
+            calm: 0.1,
+            strong: 0.6,
+            radius: 0.0,
+            line: 0.0,
+            front: None,
+        };
+        assert_eq!(wash.keeps_off(ink.opacity(0.5)), 1.0);
+        assert!((wash.keeps_off(ink) - 5.0 / 6.0).abs() < 1e-3);
+    }
+
+    #[test]
     fn a_word_calms_all_of_its_place() {
         let (size, grid) = ([200.0, 100.0], [50, 25]);
-        let calm = mask(&[[40.0, 20.0, 80.0, 36.0]], size, grid);
+        let calm = mask(&[[40.0, 20.0, 80.0, 36.0, 1.0]], size, grid);
         let at = |x: usize, y: usize| calm[y / 4 * 50 + x / 4];
         assert!((40..80).all(|x| (20..36).all(|y| at(x, y) == 255)));
         assert_eq!((at(36, 16), at(80, 36), at(0, 0), at(120, 28)), (255, 255, 0, 0));

@@ -258,7 +258,7 @@ fn entries(id: &str, list: &[Value], depth: usize, ui: &mut Ui) -> AnyElement {
                 el.child(icon(if open { "expand_less" } else { "chevron_right" }, l.icon, l.dim, false, l))
             });
         row = if !able {
-            row.opacity(0.45)
+            row.opacity(crate::ink::faded(0.45))
         } else if children.is_empty() {
             let args = json!({ "id": id, "item": n });
             row.on_click(move |_, _, cx| {

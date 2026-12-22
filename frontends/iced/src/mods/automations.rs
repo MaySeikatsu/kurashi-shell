@@ -645,7 +645,7 @@ fn editor(d: &Value, at: &el::Entity<Panel>, ui: &mut Ui) -> AnyElement {
     let nothing: Do = std::rc::Rc::new(|_| {});
     keys = keys.child(
         button("auto-save", "save", &t("editor.save"), true, if bad { nothing } else { save }, ui)
-            .when(bad, |el| el.opacity(0.5)),
+            .when(bad, |el| el.opacity(crate::ink::faded(0.5))),
     );
     if !id.is_empty() {
         let test = told("automations.run", json!({ "rule": id }), None, Some("mod-automations-ui.editor.tested"));

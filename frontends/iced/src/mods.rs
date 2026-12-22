@@ -488,7 +488,7 @@ pub fn module(part: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     .rounded(px(l.r_sm))
     .gap(px(l.xs))
     .map(|el| if side { el.flex_col().w(px(thick)).py(px(l.xs)) } else { el.h(px(thick)).px(px(l.sm)) })
-    .when(g.dim, |el| el.opacity(0.6))
+    .when(g.dim, |el| el.opacity(crate::ink::faded(0.6)))
     .children(lead)
     .children(text)
     .on_click(move |_, _, cx| press(cx))

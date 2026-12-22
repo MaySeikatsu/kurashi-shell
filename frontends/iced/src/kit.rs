@@ -254,7 +254,7 @@ pub fn toggle(
                 .bg(thumb)
                 .children(decor::over("button", side / 2.0, false, l)),
         );
-    if inert { el.opacity(0.45) } else { focusable(el.cursor_pointer(), l) }
+    if inert { el.opacity(crate::ink::faded(0.45)) } else { focusable(el.cursor_pointer(), l) }
 }
 
 pub type OnValue = Rc<dyn Fn(f32, &mut Window, &mut App)>;
@@ -372,7 +372,7 @@ pub fn slider(
             .size_full(),
         );
     if inert {
-        return el.opacity(0.6);
+        return el.opacity(crate::ink::faded(0.6));
     }
     let step = {
         let on = on.clone();

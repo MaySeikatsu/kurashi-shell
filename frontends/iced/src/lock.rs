@@ -80,7 +80,7 @@ pub fn well(field: Entity<Field>, lead: &str, error: bool, wrong: i64, busy: boo
         .bg(l.c("card.bg", l.high))
         .border_1()
         .border_color(if error { l.error } else { l.line })
-        .when(busy, |el| el.opacity(0.6))
+        .when(busy, |el| el.opacity(crate::ink::faded(0.6)))
         .children(decor::over("button", radius, true, l))
         .child(icon(lead, l.icon + 2.0, l.dim, false, l))
         .child(div().flex_1().min_w_0().text_size(px(l.title)).text_color(l.fg).child(field))

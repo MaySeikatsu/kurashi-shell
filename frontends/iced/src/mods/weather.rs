@@ -528,10 +528,9 @@ fn places(d: &Value, at: el::Entity<Places>, ui: &mut Ui) -> AnyElement {
         {
             let label = ui.trf(&format!("mod-weather.saved.{k}"), &[("name", &name)]);
             let on = go("weather", "weather.place.move", json!({ "id": id, "dir": dir }));
-            row = row.child(
-                kit::icon_button(of(dir), glyph, label, 26.0, false, l)
-                    .map(|el| if can { el.on_click(move |_, _, cx| on(cx)) } else { el.opacity(0.35) }),
-            );
+            row = row.child(kit::icon_button(of(dir), glyph, label, 26.0, false, l).map(|el| {
+                if can { el.on_click(move |_, _, cx| on(cx)) } else { el.opacity(crate::ink::faded(0.35)) }
+            }));
         }
         let label = ui.trf("mod-weather.saved.remove", &[("name", &name)]);
         let on = go("weather", "weather.place.remove", json!({ "id": id }));

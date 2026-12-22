@@ -298,7 +298,7 @@ fn figure(id: &str, d: &Value, live: &Value, width: f32, ui: &mut Ui) -> AnyElem
         .w(px(width))
         .flex_none()
         .gap(px(2.0))
-        .when(m.on("stale"), |el| el.opacity(0.6))
+        .when(m.on("stale"), |el| el.opacity(crate::ink::faded(0.6)))
         .child(
             kit::row()
                 .gap(px(l.xs))
@@ -352,7 +352,7 @@ fn glance(ui: &mut Ui) -> Option<Glance> {
         row = row.child(
             kit::row()
                 .gap(px(3.0))
-                .when(m.on("stale"), |el| el.opacity(0.6))
+                .when(m.on("stale"), |el| el.opacity(crate::ink::faded(0.6)))
                 .child(icon(symbol(id), l.icon - 2.0, hue(id, l), true, l))
                 .child(kit::text(text, l.body, l.c("bar.fg", l.fg))),
         );

@@ -7,7 +7,7 @@ struct Wash {
     alarm: vec4f,
     card: vec4f,   // where the part that is drawn begins in the sheet, and the sheet's size
     region: vec4f, // the size of the part, corner radius, hairline
-    levels: vec4f, // how strong ink may be under words, elsewhere; wetness; opacity
+    levels: vec4f, // nothing; how strong ink is; wetness; opacity
     front: vec4f,  // the drop's place, how far it came, how uneven
     more: vec4f,   // seed
 }
@@ -81,7 +81,7 @@ fn sheet(in: Out) -> @location(0) vec4f {
     pigment = mix(pigment, wash.alarm.rgb, clamp(c.w / amount, 0.0, 1.0));
 
     // Under words the ink stays at the strength they can be read on.
-    let most = mix(wash.levels.y, wash.levels.x, textureSampleLevel(calm, smooth_, p / size, 0.0).x);
+    let most = wash.levels.y * (1.0 - textureSampleLevel(calm, smooth_, p / size, 0.0).x);
 
     // Kozo: long fibres in the sheet.
     let fibre = noise(vec2f(p.x * 0.05 + p.y * 0.021, p.y * 0.9 - p.x * 0.3)) + noise(p * 0.7) - 1.0;

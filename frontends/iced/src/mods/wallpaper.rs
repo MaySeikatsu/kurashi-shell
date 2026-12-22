@@ -797,7 +797,12 @@ fn wallhaven(at: &Entity<Picker>, ui: &mut Ui) -> AnyElement {
         }
         return el.into_any_element();
     }
-    let mut grid = kit::row().w_full().flex_wrap().items_start().gap(px(l.sm)).when(out, |el| el.opacity(0.5));
+    let mut grid = kit::row()
+        .w_full()
+        .flex_wrap()
+        .items_start()
+        .gap(px(l.sm))
+        .when(out, |el| el.opacity(crate::ink::faded(0.5)));
     for (i, r) in rows.iter().enumerate() {
         let id = r.text("id").to_owned();
         let on = id == chosen;

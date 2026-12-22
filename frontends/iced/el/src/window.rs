@@ -136,8 +136,8 @@ pub(crate) enum Op {
         card: Bounds,
         wash: Wash,
         opacity: f32,
-        /// The words that stand on it, in its own pixels: left, top, right, bottom.
-        words: Vec<[f32; 4]>,
+        /// The words that stand on it, in its own pixels: left, top, right, bottom, and how much of the ink they keep off.
+        words: Vec<[f32; 5]>,
     },
 }
 
@@ -653,12 +653,28 @@ impl Window {
             self.ops.iter().enumerate().filter(|(_, p)| matches!(p.op, Op::Ink { .. })).map(|(i, _)| i).collect();
         for i in sheets {
             let (under, over) = self.ops.split_at_mut(i + 1);
-            let Some(Painted { op: Op::Ink { card, words, .. }, .. }) = under.last_mut() else { continue };
-            for on in over.iter().filter(|p| matches!(p.op, Op::Text { .. } | Op::Svg { .. })) {
+            let Some(Painted { op: Op::Ink { card, words, wash, .. }, .. }) = under.last_mut() else { continue };
+            // (a card has a handful of colours and a hundred words)
+            let mut known: Vec<(Hsla, f32)> = Vec::new();
+            let mut word = |color: Hsla| match known.iter().find(|(of, _)| *of == color) {
+                Some((_, off)) => *off,
+                None => {
+                    known.push((color, wash.keeps_off(color)));
+                    known[known.len() - 1].1
+                }
+            };
+            for on in over {
+                let off = match &on.op {
+                    Op::Text { color, .. } => word(*color),
+                    Op::Svg { color, opacity, .. } => word(color.unwrap_or(wash.ink).opacity(*opacity)),
+                    // What is not to be used now is faded, its ground too: ink would show through it.
+                    Op::Quad { fill: Background::Solid(c), .. } => ((1.0 - c.a) * 4.0).min(1.0),
+                    _ => 0.0,
+                };
                 let at = on.bounds.intersect(card);
-                if !at.is_empty() {
+                if off > 0.0 && !at.is_empty() {
                     let from = at.origin - card.origin;
-                    words.push([from.x.0, from.y.0, from.x.0 + at.size.width.0, from.y.0 + at.size.height.0]);
+                    words.push([from.x.0, from.y.0, from.x.0 + at.size.width.0, from.y.0 + at.size.height.0, off]);
                 }
             }
         }

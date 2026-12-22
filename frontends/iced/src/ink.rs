@@ -6,7 +6,7 @@ use std::{hash::Hash, sync::OnceLock};
 
 use el::{
     AnyElement, Bounds, Hsla, IntoElement, Pixels, Point, Size, Styled, canvas,
-    ink::{Drop, Sheet, Wash, legible},
+    ink::{Drop, Sheet, Wash},
     point, px,
 };
 
@@ -20,6 +20,11 @@ pub fn on() -> bool {
 /// Whether the motion profile only fades: a sheet is dry when it comes.
 pub fn still(l: &Look) -> bool {
     l.fades("panel", true)
+}
+
+/// How far what cannot be used now is faded: on paper it stays readable (3:1 for the quiet text too).
+pub fn faded(by: f32) -> f32 {
+    if on() { by.max(0.7) } else { by }
 }
 
 /// The sheet of one surface: a new one for each thing the surface shows.
@@ -81,13 +86,12 @@ pub fn card(from: Point<Pixels>, at: Bounds<Pixels>) -> Vec<Drop> {
 /// How a sheet looks whose ground is `paper`.
 pub fn wash(paper: Hsla, radius: f32, l: &Look) -> Wash {
     let paper = Hsla { a: 1.0, ..paper };
-    let words = [l.fg, l.dim];
     Wash {
         paper,
         ink: l.fg,
         accent: l.accent,
         alarm: l.error,
-        calm: legible(paper, &[l.fg, l.accent, l.error], &words).min(0.4),
+        calm: 0.1,
         strong: 0.62,
         radius,
         line: 0.5,

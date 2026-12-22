@@ -327,7 +327,7 @@ fn tabs(d: &Value, place: &str, ui: &mut Ui) -> AnyElement {
         let free = by.is_empty();
         keys = keys.child(
             kit::icon_button("terminal-pin", "push_pin", label, 28.0, on, l)
-                .when(!free, |el| el.opacity(0.5))
+                .when(!free, |el| el.opacity(crate::ink::faded(0.5)))
                 .when(free, |el| el.on_click(|_, _, cx| ask("terminal", "terminal.pin", json!({}), cx))),
         );
     }
@@ -343,7 +343,7 @@ fn tabs(d: &Value, place: &str, ui: &mut Ui) -> AnyElement {
             let close = put(&at, |r: &mut Row| r.menu = false);
             let chip = kit::chip(("dir", i), label, false, l);
             dirs = dirs.child(match gone {
-                true => chip.opacity(0.5),
+                true => chip.opacity(crate::ink::faded(0.5)),
                 false => chip.on_click(move |_, _, cx| {
                     ask("terminal", "terminal.open_dir", args.clone(), cx);
                     close(cx);

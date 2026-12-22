@@ -206,7 +206,7 @@ fn panel(ui: &mut Ui) -> AnyElement {
         }
         let line = kit::line(part("open"), Some(glyph), e.text("name").to_owned(), detail, false, l)
             .flex_1()
-            .when(gone, |el| el.opacity(0.55))
+            .when(gone, |el| el.opacity(crate::ink::faded(0.55)))
             .when(!gone, |el| el.on_click(move |_, _, cx| ask("sessions", "sessions.open", args.clone(), cx)));
         el = el.child(kit::row().w_full().child(line).child(keys));
     }
@@ -279,7 +279,7 @@ fn chooser(ui: &mut Ui) -> AnyElement {
             .child(kit::text((i + 1).to_string(), l.caption, l.dim).flex_none());
         rows = rows.child(match on {
             true => row.on_click(move |_, _, cx| ask("sessions", "sessions.choose", args.clone(), cx)),
-            false => row.opacity(0.5),
+            false => row.opacity(crate::ink::faded(0.5)),
         });
     }
     let mut ticks = vec![("remember", "sessions.step.remember", remember)];

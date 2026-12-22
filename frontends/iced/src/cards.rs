@@ -206,7 +206,7 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
                 let now = day == today;
                 let ink = match () {
                     _ if now => l.on_accent,
-                    _ if !inside => l.dim.opacity(0.5),
+                    _ if !inside => l.dim.opacity(crate::ink::faded(0.5)),
                     _ if matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday) => l.dim,
                     _ => l.fg,
                 };
@@ -296,7 +296,7 @@ pub fn transport(d: &Value, side: f32, ui: &mut Ui) -> el::Div {
         row = row.child(if can {
             key.on_click(move |_, _, cx| local::request("media", action, json!({}), "island.media.failed", cx))
         } else {
-            key.opacity(0.35)
+            key.opacity(crate::ink::faded(0.35))
         });
     }
     row
@@ -525,7 +525,7 @@ fn session(ui: &mut Ui) -> AnyElement {
             .child(icon(name, 26.0, ink, true, l))
             .child(kit::para(label, l.caption, ink, 2).text_center());
         row = row.child(if gated {
-            key.opacity(0.4)
+            key.opacity(crate::ink::faded(0.4))
         } else {
             key.on_click(move |_, _, cx| {
                 if confirm.is_empty() {

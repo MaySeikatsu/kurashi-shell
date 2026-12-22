@@ -90,7 +90,7 @@ fn tick(t: &Value, fixed: bool, ui: &mut Ui) -> AnyElement {
     let label = ui.trf(k, &[("text", t.text("text"))]);
     let el = check(format!("tick-{id}"), on, label, ui);
     if fixed {
-        return el.opacity(0.45).into_any_element();
+        return el.opacity(crate::ink::faded(0.45)).into_any_element();
     }
     el.on_click(move |_, _, cx| ask("tasks", "tasks.toggle", json!({ "id": id }), cx)).into_any_element()
 }

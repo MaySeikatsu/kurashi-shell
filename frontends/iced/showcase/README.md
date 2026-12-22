@@ -32,9 +32,10 @@ takes its colours from the theme in effect, so every look and palette gets its o
 | Reduced motion | the same simulation, all of it in the first frame: the sheet comes dry |
 | The software renderer (`ICED_BACKEND=tiny-skia`) | a still picture of the same rings, computed once |
 
-Words stay readable on it by construction: the sheet is told where every word and icon of the frame stands, and under them
-ink is held at the strength that leaves 4.5:1 for the theme's text colours (`legible`, with tests). Between them it is as
-dark as it likes.
+Words stay readable on it by construction: the sheet is told where every word and icon of the frame stands and how it is
+coloured and faded. Under a word at most a tenth of the ink's strength is left, and less where 4.5:1 asks for it (`legible`, with
+tests). What cannot be used now stands on bare paper, its whole tile with it, and is faded less than without the showcase, so
+its quietest text keeps 3.7:1. Between the words the ink is as dark as it likes.
 
 ## How it is made
 

@@ -197,7 +197,9 @@ fn step(id: &str, title: SharedString, back: Option<Do>, on: Option<Do>, ui: &mu
     let l = ui.l;
     let mut turn = |k: &str, name: &str, label: &str, to: Option<Do>| match to {
         Some(to) => key(format!("{id}-{k}"), name, label, to, ui),
-        None => key(format!("{id}-{k}"), name, label, std::rc::Rc::new(|_| {}), ui).opacity(0.35),
+        None => {
+            key(format!("{id}-{k}"), name, label, std::rc::Rc::new(|_| {}), ui).opacity(crate::ink::faded(0.35))
+        }
     };
     let (back, on) = (
         turn("back", "chevron_left", "mod-screentime.ui.earlier", back),

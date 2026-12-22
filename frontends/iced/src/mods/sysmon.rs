@@ -625,7 +625,7 @@ fn panel(ui: &mut Ui) -> AnyElement {
         let ink = ink(&s.level, ui);
         gauges = gauges.child(gauge(s.share, s.text, name, word, ink, 72.0, l));
     }
-    el = el.child(gauges.when(paused, |el| el.opacity(0.6)));
+    el = el.child(gauges.when(paused, |el| el.opacity(crate::ink::faded(0.6))));
     if let Some(search) = d.at("temp_search").filter(|_| !d.has("temp")) {
         let join = |k: &str| search.list(k).iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
         let (wanted, found) = (join("wanted"), join("found"));
@@ -836,7 +836,7 @@ fn desk(ui: &mut Ui) -> Option<AnyElement> {
         .flex()
         .flex_col()
         .gap(px(l.md))
-        .when(d.on("paused"), |el| el.opacity(0.6))
+        .when(d.on("paused"), |el| el.opacity(crate::ink::faded(0.6)))
         .child(kit::text(line, l.label, ink))
         .child(gauges)
         .on_click(move |_, _, cx| on(cx));

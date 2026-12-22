@@ -376,7 +376,7 @@ pub fn menu(key: &str, ui: &mut Ui) -> AnyElement {
                 crate::stage::close(cx);
             })
         } else {
-            row.opacity(0.5)
+            row.opacity(crate::ink::faded(0.5))
         });
         if !by.is_empty() {
             let why = ui.trf("dock.menu.forced", &[("by", &by)]);

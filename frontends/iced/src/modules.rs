@@ -208,7 +208,7 @@ fn switch(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     .gap(px(l.xs))
     .px(px((at.thick - 6.0 - l.icon) / 2.0))
     .rounded(px(l.r_sm))
-    .when(busy, |el| el.opacity(0.5))
+    .when(busy, |el| el.opacity(crate::ink::faded(0.5)))
     .child(icon(&c.glance, l.icon, fg, lit || open, l))
     .when(with_value && !value.is_empty(), |el| {
         let color = if muted && !open { l.dim } else { fg };

@@ -198,7 +198,7 @@ fn panel(ui: &mut Ui) -> AnyElement {
         let forced = d.has("forced.card_size");
         keys = keys.child(
             kit::icon_button("webdock-size", "resize", label, 28.0, false, l)
-                .when(forced, |el| el.opacity(0.5))
+                .when(forced, |el| el.opacity(crate::ink::faded(0.5)))
                 .when(!forced, |el| el.on_click(|_, _, cx| ask("webdock", "webdock.card_size", json!({}), cx))),
         );
     }
@@ -339,7 +339,7 @@ fn options(p: &Value, i: usize, count: usize, at: &el::Entity<Panel>, ui: &mut U
         let close = close.clone();
         let key = kit::button(SharedString::from(label), text, false, l);
         keys = keys.child(match on {
-            false => key.opacity(0.5),
+            false => key.opacity(crate::ink::faded(0.5)),
             true => key.on_click(move |_, _, cx| {
                 ask("webdock", action, args.clone(), cx);
                 close(cx);

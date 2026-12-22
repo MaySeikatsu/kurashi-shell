@@ -261,7 +261,7 @@ fn tile(c: &Control, editing: bool, ui: &mut Ui) -> AnyElement {
         .bg(ground)
         .relative()
         .children(crate::decor::over("button", radius, lit, l))
-        .when(c.inert(), |el| el.opacity(0.55))
+        .when(c.inert(), |el| el.opacity(crate::ink::faded(0.55)))
         .when(busy, |el| el.opacity(0.7));
     if editing {
         let step = |d: isize| {
@@ -403,7 +403,7 @@ fn session(ui: &mut Ui) -> AnyElement {
         let label = ui.tr(label);
         let key = kit::button(SharedString::from(format!("q-{action}")), label, false, l).flex_1().min_w_0();
         row = row.child(if !ok && action != "session.menu" {
-            key.opacity(0.4)
+            key.opacity(crate::ink::faded(0.4))
         } else {
             key.on_click(move |_, _, cx| {
                 let args = if action == "session.suspend" { json!({ "confirm": true }) } else { json!({}) };
@@ -941,7 +941,7 @@ fn record(ui: &mut Ui) -> AnyElement {
             local::request("recorder", action, args.clone(), "power.quick.record.failed", cx)
         })
     } else {
-        key.opacity(0.4)
+        key.opacity(crate::ink::faded(0.4))
     }))
     .into_any_element()
 }
