@@ -329,8 +329,7 @@ Folding changes `visible` on rows that exist: no rebuild, no timer, no frame at 
 - [x] The search finds a row by its place, the place's other words and its old names (`settings/test.sh` S1c).
 - [x] Keyboard: folding, More and the card links by Tab and Return (`settings/test.sh` S1b); 0 frames at rest.
 - [x] en and ja for every new string, name and word list.
-- [ ] A mod's row folded under its own setting, and cards within a mod's page: the manifest cannot say either yet
-      (`docs/CONTRACT-CHANGE.md`, W117). The rows stand in order, all in the one card.
+- [x] A mod's row folded under its own setting, and cards within a mod's page (row 898, K189): the lead, after the card.
 - [ ] Heard with a screen reader: the names and descriptions are set, no reader was run.
 
 ### 7.10 Decision (draft, for the lead's K-entry)

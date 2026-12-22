@@ -198,3 +198,7 @@
 # The pickers while their first page is out (W99)
 "mod-wallpaper.thumbs.loading" = "画像を読み込んでいます…"
 "mod-wallpaper.thumbs.loading.hint" = "サムネイルは画像ごとに一度だけ作られます。大きなフォルダーは初回に少し時間がかかります。"
+
+# 設定ページのカード（K189）。
+"mods.wallpaper.section.pictures" = "画像"
+"mods.wallpaper.section.change" = "切り替え"

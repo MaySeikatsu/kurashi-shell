@@ -198,3 +198,7 @@
 # The pickers while their first page is out (W99)
 "mod-wallpaper.thumbs.loading" = "Reading the pictures…"
 "mod-wallpaper.thumbs.loading.hint" = "Thumbnails are made once per picture; a large folder takes a moment the first time."
+
+# The cards of its Settings page (K189).
+"mods.wallpaper.section.pictures" = "Pictures"
+"mods.wallpaper.section.change" = "Changing"

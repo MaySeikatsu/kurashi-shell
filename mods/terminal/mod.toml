@@ -31,6 +31,7 @@ uses = ["doc:svc.workspaces"]
 
 [[setting]]
 key = "shell"
+section = "mods.terminal.section.shell"
 type = "string"
 default = ""
 label = "mods.terminal.shell"
@@ -38,6 +39,7 @@ help = "mods.terminal.shell.help"
 
 [[setting]]
 key = "start_dir"
+section = "mods.terminal.section.shell"
 type = "string"
 default = "~"
 label = "mods.terminal.start_dir"
@@ -45,6 +47,7 @@ help = "mods.terminal.start_dir.help"
 
 [[setting]]
 key = "favourites"
+section = "mods.terminal.section.shell"
 type = "records"
 default = []
 unique = "path"
@@ -64,6 +67,7 @@ help = "mods.terminal.favourites.help"
 
 [[setting]]
 key = "place"
+section = "mods.terminal.section.place"
 type = "enum"
 choices = ["bar", "edge", "center", "position"]
 default = "bar"
@@ -72,6 +76,8 @@ help = "mods.terminal.place.help"
 
 [[setting]]
 key = "edge"
+section = "mods.terminal.section.place"
+requires = { key = "place", eq = "edge" }
 type = "enum"
 choices = ["top", "bottom", "left", "right"]
 default = "top"
@@ -80,6 +86,8 @@ help = "mods.terminal.edge.help"
 
 [[setting]]
 key = "width"
+section = "mods.terminal.section.place"
+requires = { key = "place", ne = "edge" }
 type = "int"
 default = 60
 range = [20, 100]
@@ -89,6 +97,7 @@ help = "mods.terminal.width.help"
 
 [[setting]]
 key = "height"
+section = "mods.terminal.section.place"
 type = "int"
 default = 45
 range = [20, 95]
@@ -98,6 +107,7 @@ help = "mods.terminal.height.help"
 
 [[setting]]
 key = "pinned"
+section = "mods.terminal.section.place"
 type = "bool"
 default = false
 label = "mods.terminal.pinned"
@@ -105,6 +115,8 @@ help = "mods.terminal.pinned.help"
 
 [[setting]]
 key = "hide_on_blur"
+section = "mods.terminal.section.place"
+requires = { key = "pinned", eq = false }
 type = "bool"
 # (session 33, the user: it should go when clicked elsewhere — Yakuake's default; the pin keeps it out)
 default = true
@@ -113,6 +125,7 @@ help = "mods.terminal.hide_on_blur.help"
 
 [[setting]]
 key = "font"
+section = "mods.terminal.section.look"
 type = "string"
 default = ""
 label = "mods.terminal.font"
@@ -120,6 +133,7 @@ help = "mods.terminal.font.help"
 
 [[setting]]
 key = "font_size"
+section = "mods.terminal.section.look"
 type = "int"
 default = 13
 range = [6, 48]
@@ -128,6 +142,7 @@ label = "mods.terminal.font_size"
 
 [[setting]]
 key = "opacity"
+section = "mods.terminal.section.look"
 type = "int"
 default = 60
 range = [0, 100]
@@ -137,6 +152,7 @@ help = "mods.terminal.opacity.help"
 
 [[setting]]
 key = "bar_mode"
+section = "mods.terminal.section.bar"
 type = "enum"
 choices = ["icon", "status", "input"]
 default = "icon"
@@ -145,6 +161,7 @@ help = "mods.terminal.bar_mode.help"
 
 [[setting]]
 key = "run_in"
+section = "mods.terminal.section.shell"
 type = "enum"
 choices = ["current", "new"]
 default = "current"
@@ -153,6 +170,7 @@ help = "mods.terminal.run_in.help"
 
 [[setting]]
 key = "dir_opens"
+section = "mods.terminal.section.shell"
 type = "enum"
 choices = ["new", "current"]
 default = "new"
@@ -161,6 +179,8 @@ help = "mods.terminal.dir_opens.help"
 
 [[setting]]
 key = "length"
+section = "mods.terminal.section.place"
+requires = { key = "place", eq = "edge" }
 type = "int"
 default = 100
 range = [20, 100]
@@ -171,15 +191,18 @@ help = "mods.terminal.length.help"
 
 [[setting]]
 key = "anchor"
+section = "mods.terminal.section.place"
+requires = { key = "place", eq = "position" }
 type = "enum"
 choices = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
 default = "top-left"
-advanced = true
 label = "mods.terminal.anchor"
 help = "mods.terminal.anchor.help"
 
 [[setting]]
 key = "offset_x"
+section = "mods.terminal.section.place"
+requires = { key = "place", eq = "position" }
 type = "int"
 default = 0
 range = [-4000, 4000]
@@ -189,6 +212,8 @@ label = "mods.terminal.offset_x"
 
 [[setting]]
 key = "offset_y"
+section = "mods.terminal.section.place"
+requires = { key = "place", eq = "position" }
 type = "int"
 default = 0
 range = [-4000, 4000]
@@ -199,6 +224,7 @@ label = "mods.terminal.offset_y"
 # The height dragged on the drop-down's free edge, per output (% of the output).
 [[setting]]
 key = "sizes"
+section = "mods.terminal.section.place"
 type = "records"
 default = []
 unique = "output"
@@ -220,6 +246,7 @@ help = "mods.terminal.sizes.help"
 
 [[setting]]
 key = "scrollback"
+section = "mods.terminal.section.shell"
 type = "int"
 default = 10000
 range = [100, 1000000]
@@ -229,6 +256,7 @@ help = "mods.terminal.scrollback.help"
 
 [[setting]]
 key = "input_target"
+section = "mods.terminal.section.bar"
 type = "enum"
 choices = ["show", "quiet"]
 default = "show"
@@ -238,6 +266,7 @@ help = "mods.terminal.input_target.help"
 
 [[setting]]
 key = "run_prefix"
+section = "mods.terminal.section.shell"
 type = "string"
 default = "!"
 # K162: the launcher says so when this prefix is typed while the mod is off.

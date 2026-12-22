@@ -330,3 +330,9 @@
 "mod-voice.ui.setup.mic.unknown" = "The default input of the sound server."
 "mod-voice.ui.setup.privacy" = "The microphone is open only while you talk or record, and a red dot shows it on every screen. With the recognizer on this computer, nothing you say leaves it."
 "mod-voice.ui.setup.settings" = "All settings"
+
+# The cards of its Settings page (K189).
+"mods.voice.section.hearing" = "Recognition"
+"mods.voice.section.text" = "Text"
+"mods.voice.section.answers" = "Commands and answers"
+"mods.voice.section.recordings" = "Recordings"

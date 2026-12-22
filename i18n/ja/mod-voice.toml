@@ -329,3 +329,9 @@
 "mod-voice.ui.setup.mic.unknown" = "サウンドサーバーの既定の入力。"
 "mod-voice.ui.setup.privacy" = "マイクは話している間と録音中だけ開き、すべての画面に赤い点で表示します。認識がこのパソコンなら、話したことは外に出ません。"
 "mod-voice.ui.setup.settings" = "すべての設定"
+
+# 設定ページのカード（K189）。
+"mods.voice.section.hearing" = "認識"
+"mods.voice.section.text" = "文字"
+"mods.voice.section.answers" = "コマンドと返答"
+"mods.voice.section.recordings" = "録音"

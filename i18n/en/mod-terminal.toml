@@ -151,3 +151,9 @@
 "action.terminal.dismiss" = "Put the terminal's notice away"
 "action.terminal.hold" = "The shell's chrome holds the keyboard"
 "terminal.hide" = "Put away ({key})"
+
+# The cards of its Settings page (K189).
+"mods.terminal.section.shell" = "Shell"
+"mods.terminal.section.place" = "Where it drops"
+"mods.terminal.section.look" = "Text and look"
+"mods.terminal.section.bar" = "On the bar"

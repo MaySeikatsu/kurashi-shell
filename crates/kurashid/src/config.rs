@@ -16,8 +16,8 @@ use kurashi_config::{
 };
 use kurashi_core::Provenanced;
 use kurashi_ipc::{ApplyOp, DiffEntry, LayerValue, OpError};
-use kurashi_mods::{Manifest, ModState, Provide, Setting, SettingType, SettingValue};
-use kurashi_schema::{Choice, Coupling, KeyMeta, Registry, Ty, validate_value};
+use kurashi_mods::{Manifest, ModState, Provide, Setting, SettingType};
+use kurashi_schema::{Choice, CmpOp, Coupling, KeyMeta, Registry, Ty, validate_value};
 use serde_json::{Map, Value, json};
 
 use crate::actions::{ActionError, ActionRegistry};
@@ -1438,20 +1438,23 @@ fn setting_meta(m: &Manifest, s: &Setting) -> KeyMeta {
         // A list of tables with declared fields (K38): the schema's validator and the records editor.
         SettingType::Records => Ty::Records,
     };
-    let default = match &s.default {
-        SettingValue::Bool(b) => json!(b),
-        SettingValue::Int(n) => json!(n),
-        SettingValue::Float(f) => json!(f),
-        SettingValue::Str(t) => json!(t),
-        SettingValue::List(items) => json!(items),
-        SettingValue::Records(rows) => json!(rows),
-    };
+    let default = json!(s.default);
     let mut meta = KeyMeta::new(key.clone(), ty, default);
     // Labels are i18n keys like core keys; without one the derived key names the setting.
     meta.label = s.label.clone().unwrap_or_else(|| key.clone());
     meta.help = s.help.clone();
     meta.page = format!("mods.{}", m.id);
-    meta.section = "general".into();
+    meta.section = s.section.clone().unwrap_or_else(|| "general".into());
+    // K189: what it waits for is a coupling as a core key's: inert with its reason, folded into that setting's row.
+    meta.couplings = s
+        .requires
+        .iter()
+        .map(|r| Coupling::Requires {
+            key: m.config_key(&r.key),
+            op: if r.equal { CmpOp::Eq } else { CmpOp::Ne },
+            value: json!(r.value),
+        })
+        .collect();
     // K166: a mod's tuning knobs sit behind Advanced, as the core's do.
     meta.flags.advanced = s.advanced;
     meta.constraints.unit = s.unit.clone();
@@ -1504,7 +1507,13 @@ fn settings_document(
             match Registry::from_keys(core.version(), m.keys.clone()) {
                 Ok(reg) => {
                     page["sections"] =
-                        kurashi_schema::settings_meta(&reg)["pages"][0]["sections"].take()
+                        kurashi_schema::settings_meta(&reg)["pages"][0]["sections"].take();
+                    // K189: a mod's card carries its own name (`section`); General is the shell's word.
+                    for s in page["sections"].as_array_mut().into_iter().flatten() {
+                        if s["id"] != "general" {
+                            s["label"] = s["id"].clone();
+                        }
+                    }
                 }
                 Err(errs) => tracing::warn!(mod_id = %m.id, ?errs, "mod settings left out"),
             }

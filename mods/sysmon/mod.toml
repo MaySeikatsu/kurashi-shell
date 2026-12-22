@@ -34,6 +34,7 @@ icon = "monitoring"
 
 [[setting]]
 key = "show"
+section = "mods.sysmon.section.shown"
 type = "list"
 default = ["cpu", "mem"]
 choices = ["cpu", "mem", "temp", "load"]
@@ -41,6 +42,7 @@ label = "mods.sysmon.show"
 
 [[setting]]
 key = "glance"
+section = "mods.sysmon.section.shown"
 type = "enum"
 default = "rings"
 choices = ["rings", "sparks", "text"]
@@ -49,6 +51,7 @@ help = "mods.sysmon.glance.help"
 
 [[setting]]
 key = "watch"
+section = "mods.sysmon.section.watch"
 type = "bool"
 default = false
 label = "mods.sysmon.watch"
@@ -56,6 +59,7 @@ help = "mods.sysmon.watch.help"
 
 [[setting]]
 key = "notify"
+section = "mods.sysmon.section.watch"
 type = "bool"
 default = true
 label = "mods.sysmon.notify"
@@ -66,6 +70,7 @@ help = "mods.sysmon.notify.help"
 # W111: where a sustained trouble is told besides the Island's face.
 [[setting]]
 key = "ambient"
+section = "mods.sysmon.section.watch"
 type = "bool"
 default = true
 label = "mods.sysmon.ambient"
@@ -73,6 +78,7 @@ help = "mods.sysmon.ambient.help"
 
 [[setting]]
 key = "paused"
+section = "mods.sysmon.section.shown"
 type = "bool"
 default = false
 label = "mods.sysmon.paused"
@@ -80,6 +86,7 @@ help = "mods.sysmon.paused.help"
 
 [[setting]]
 key = "interval"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 2
 range = [1, 60]
@@ -90,6 +97,7 @@ help = "mods.sysmon.interval.help"
 
 [[setting]]
 key = "temp_sensor"
+section = "mods.sysmon.section.shown"
 type = "string"
 default = "auto"
 advanced = true
@@ -98,6 +106,7 @@ help = "mods.sysmon.temp_sensor.help"
 
 [[setting]]
 key = "terminal"
+section = "mods.sysmon.section.shown"
 type = "enum"
 default = "foot"
 choices = ["foot", "alacritty", "kitty", "xterm"]
@@ -107,6 +116,7 @@ help = "mods.sysmon.terminal.help"
 
 [[setting]]
 key = "sustain"
+section = "mods.sysmon.section.watch"
 type = "int"
 default = 30
 range = [5, 600]
@@ -117,6 +127,7 @@ help = "mods.sysmon.sustain.help"
 
 [[setting]]
 key = "cpu_activity"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 50
 range = [0, 100]
@@ -127,6 +138,7 @@ help = "mods.sysmon.level.help"
 
 [[setting]]
 key = "cpu_critical"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 90
 range = [0, 100]
@@ -137,6 +149,7 @@ help = "mods.sysmon.level.help"
 
 [[setting]]
 key = "mem_activity"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 60
 range = [0, 100]
@@ -147,6 +160,7 @@ help = "mods.sysmon.level.help"
 
 [[setting]]
 key = "mem_critical"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 90
 range = [0, 100]
@@ -157,6 +171,7 @@ help = "mods.sysmon.level.help"
 
 [[setting]]
 key = "temp_activity"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 60
 range = [0, 120]
@@ -167,6 +182,7 @@ help = "mods.sysmon.level.help"
 
 [[setting]]
 key = "temp_critical"
+section = "mods.sysmon.section.shown"
 type = "int"
 default = 85
 range = [0, 120]

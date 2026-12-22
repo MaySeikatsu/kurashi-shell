@@ -29,6 +29,7 @@ uses = ["doc:svc.clock"]
 # `profile` empty or `default` take `default_view` and the pin's own profile (its id).
 [[setting]]
 key = "pins"
+section = "mods.webdock.section.sites"
 type = "records"
 default = []
 unique = "id"
@@ -83,6 +84,7 @@ help = "mods.webdock.pins.help"
 
 [[setting]]
 key = "default_view"
+section = "mods.webdock.section.sites"
 type = "enum"
 default = "mobile"
 choices = ["mobile", "desktop"]
@@ -93,6 +95,7 @@ help = "mods.webdock.default_view.help"
 # large size), one half of an opened spiral notebook, or the shell's plain card.
 [[setting]]
 key = "page_style"
+section = "mods.webdock.section.sites"
 type = "enum"
 default = "phone"
 choices = ["phone", "notebook", "plain"]
@@ -102,6 +105,7 @@ help = "mods.webdock.page_style.help"
 # W76 (I497): where words typed in the address field go (`{q}` the words; the daemon decides address or search).
 [[setting]]
 key = "search"
+section = "mods.webdock.section.sites"
 type = "string"
 default = "https://duckduckgo.com/?q={q}"
 label = "mods.webdock.search"
@@ -111,6 +115,7 @@ help = "mods.webdock.search.help"
 # (local: notes, tasks, a timer, any mod's panel or desk card). The strip's switch writes it (`webdock.content`).
 [[setting]]
 key = "content"
+section = "mods.webdock.section.sites"
 type = "enum"
 default = "online"
 choices = ["online", "local"]
@@ -121,6 +126,7 @@ help = "mods.webdock.content.help"
 
 [[setting]]
 key = "new_tabs"
+section = "mods.webdock.section.sites"
 type = "enum"
 default = "dock"
 choices = ["dock", "browser"]
@@ -129,6 +135,7 @@ help = "mods.webdock.new_tabs.help"
 
 [[setting]]
 key = "edge"
+section = "mods.webdock.section.edge"
 type = "enum"
 default = "right"
 choices = ["right", "left", "top", "bottom"]
@@ -137,6 +144,7 @@ label = "mods.webdock.edge"
 # How the dock reveals and stays (user decisions, session 8, K40; docs/ux/webdock.md "Modes and transitions").
 [[setting]]
 key = "hover"
+section = "mods.webdock.section.edge"
 type = "bool"
 default = true
 label = "mods.webdock.hover"
@@ -146,6 +154,7 @@ help = "mods.webdock.hover.help"
 # edge card's own size (`dock`: `width` × twice that) is the first choice and the default; the card's size key steps on.
 [[setting]]
 key = "card_size"
+section = "mods.webdock.section.edge"
 type = "enum"
 default = "dock"
 choices = ["dock", "phone", "tablet", "wide"]
@@ -154,6 +163,7 @@ help = "mods.webdock.card_size.help"
 
 [[setting]]
 key = "pinned"
+section = "mods.webdock.section.edge"
 type = "bool"
 default = false
 label = "mods.webdock.pinned"
@@ -161,6 +171,7 @@ help = "mods.webdock.pinned.help"
 
 [[setting]]
 key = "reserve"
+section = "mods.webdock.section.edge"
 type = "bool"
 default = false
 label = "mods.webdock.reserve"
@@ -168,6 +179,7 @@ help = "mods.webdock.reserve.help"
 
 [[setting]]
 key = "reopen_last"
+section = "mods.webdock.section.keep"
 type = "bool"
 default = true
 label = "mods.webdock.reopen_last"
@@ -175,6 +187,7 @@ help = "mods.webdock.reopen_last.help"
 
 [[setting]]
 key = "bar_site"
+section = "mods.webdock.section.bar"
 type = "bool"
 default = false
 label = "mods.webdock.bar_site"
@@ -182,6 +195,7 @@ help = "mods.webdock.bar_site.help"
 
 [[setting]]
 key = "bar_playing"
+section = "mods.webdock.section.bar"
 type = "bool"
 default = false
 label = "mods.webdock.bar_playing"
@@ -189,6 +203,7 @@ help = "mods.webdock.bar_playing.help"
 
 [[setting]]
 key = "width"
+section = "mods.webdock.section.edge"
 type = "int"
 default = 412
 range = [360, 720]
@@ -198,6 +213,7 @@ label = "mods.webdock.width"
 
 [[setting]]
 key = "large"
+section = "mods.webdock.section.edge"
 type = "int"
 default = 90
 range = [50, 95]
@@ -209,6 +225,7 @@ label = "mods.webdock.large"
 # (`webdock.resize`). The edge card in its own size and the bar card in `dock` take it; `width` × twice that otherwise.
 [[setting]]
 key = "sizes"
+section = "mods.webdock.section.edge"
 type = "records"
 default = []
 unique = "output"
@@ -237,6 +254,7 @@ help = "mods.webdock.sizes.help"
 # Session 33 (K150): the launcher prefix that opens an address or a search in the dock; empty: none.
 [[setting]]
 key = "launcher_prefix"
+section = "mods.webdock.section.sites"
 type = "string"
 default = "/"
 launcher = "web"
@@ -246,6 +264,7 @@ help = "mods.webdock.launcher_prefix.help"
 
 [[setting]]
 key = "unload_after"
+section = "mods.webdock.section.keep"
 type = "int"
 default = 60
 range = [0, 1440]
@@ -256,6 +275,7 @@ help = "mods.webdock.unload_after.help"
 
 [[setting]]
 key = "max_loaded"
+section = "mods.webdock.section.keep"
 type = "int"
 default = 4
 range = [1, 12]
@@ -266,6 +286,8 @@ label = "mods.webdock.max_loaded"
 # card or the sidebar (on), or only a click, the dock's key or "Show here" does (off).
 [[setting]]
 key = "hover_takes_page"
+section = "mods.webdock.section.edge"
+requires = { key = "hover", eq = true }
 type = "bool"
 default = true
 advanced = true
@@ -278,6 +300,7 @@ help = "mods.webdock.hover_takes_page.help"
 # privacy proof); on by default since the user asked for the images, off restores the letters and the strict proof.
 [[setting]]
 key = "site_icons"
+section = "mods.webdock.section.sites"
 type = "bool"
 default = true
 advanced = true
@@ -287,6 +310,7 @@ help = "mods.webdock.site_icons.help"
 # I600: how many of the sites marked "on the bar" the bar module shows; the others open from the dock's own icon.
 [[setting]]
 key = "bar_sites_max"
+section = "mods.webdock.section.bar"
 type = "int"
 default = 4
 range = [1, 12]
@@ -296,6 +320,7 @@ advanced = true
 
 [[setting]]
 key = "indicator"
+section = "mods.webdock.section.edge"
 type = "bool"
 default = true
 advanced = true
@@ -303,6 +328,7 @@ label = "mods.webdock.indicator"
 
 [[setting]]
 key = "strip"
+section = "mods.webdock.section.edge"
 type = "int"
 default = 56
 range = [40, 64]

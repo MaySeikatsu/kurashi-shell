@@ -102,3 +102,7 @@
 "mod-ai.a11y.copy_code" = "Copy the code"
 "mod-ai.a11y.model" = "Model: {model}. Choose another"
 "mod-ai.a11y.think_toggle" = "Show or hide the reasoning"
+
+# The cards of its Settings page (K189).
+"mods.ai.section.model" = "Model"
+"mods.ai.section.talk" = "Conversation"

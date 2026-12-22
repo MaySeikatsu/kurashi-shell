@@ -104,6 +104,7 @@ help = "mods.calendar.refresh.help"
 
 [[setting]]
 key = "peek_minutes"
+requires = { key = "peek", eq = true }
 type = "int"
 default = 10
 range = [1, 60]
@@ -113,6 +114,7 @@ label = "mods.calendar.peek_minutes"
 
 [[setting]]
 key = "ambient_minutes"
+requires = { key = "ambient", eq = true }
 type = "int"
 default = 10
 range = [1, 60]

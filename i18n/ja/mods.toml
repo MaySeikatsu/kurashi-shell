@@ -33,6 +33,8 @@
 "mods.error.setting_launcher_unknown" = "この mod にその名前のランチャー供給元はありません"
 "mods.error.setting_launcher_duplicate" = "二つの設定が同じランチャー供給元を指しています"
 "mods.error.setting_default_duplicate" = "既定値に同じ選択肢が二度あります"
+"mods.error.setting_requires_unknown" = "この mod にない設定を待っている設定があります"
+"mods.error.setting_requires_value" = "相手の設定が取れない値を待っている設定があります"
 
 # デーモン側のコードを持たないネイティブモッド (B15): サービス、アクション、Island の顔、選択肢の供給元、
 # ジョブを宣言するマニフェストは、このビルドにそのコードがなければ断られます。フロントエンドだけのモッドは従来どおりオンにできます。

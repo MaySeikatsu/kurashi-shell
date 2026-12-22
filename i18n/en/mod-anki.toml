@@ -134,3 +134,8 @@
 # W110: the day marks' switch (off by default) and the clock legend's name for them.
 "mods.anki.daymarks" = "Reviews in the clock's month"
 "mods.anki.daymarks.help" = "A small square under each day of the clock's month that had Anki reviews, as deep as the count. Off by default: the month shows only your events."
+
+# The cards of its Settings page (K189).
+"mods.anki.section.review" = "Review"
+"mods.anki.section.glance" = "At a glance"
+"mods.anki.section.app" = "The Anki app"

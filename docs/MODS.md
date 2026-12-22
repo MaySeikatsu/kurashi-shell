@@ -41,7 +41,18 @@ key = "show"
 type = "list"
 default = ["cpu", "mem"]
 choices = ["cpu", "mem", "temp", "load"]   # a pick list; without `choices` it is a free list (I54)
+
+[[setting]]                    # K189: a card of its own, and shown once the setting it waits for calls for it
+key = "sustain"
+type = "int"
+default = 30
+section = "mods.media.section.watch"         # i18n key or plain text; without one the row stands in General
+requires = { key = "watch", eq = true }      # or `ne`: a `bool`, `int`, `enum` or `string` setting of this mod
 ```
+**Order and cards (K189).** Rows stand in the manifest's order, what is changed often first; cards in the order their first row
+appears. `requires` is for a setting that has *no effect* until the other one has that value: it is then inert with its reason,
+and Settings folds it into the row it waits for, so give both the same `section`.
+
 Settings are ordinary config keys `mods.<id>.<key>` (K22): they live in the user config under
 `[mods.<id>]`, travel with provenance like core keys, get one settings page per enabled mod
 ("Mods › <name>"), and profiles snapshot them in the `mods.<id>` section. A disabled mod keeps its

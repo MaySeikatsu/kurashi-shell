@@ -33,6 +33,8 @@
 "mods.error.setting_launcher_unknown" = "this mod has no launcher provider of that name"
 "mods.error.setting_launcher_duplicate" = "two settings name the same launcher provider"
 "mods.error.setting_default_duplicate" = "a default lists the same choice twice"
+"mods.error.setting_requires_unknown" = "a setting waits for one this mod does not have"
+"mods.error.setting_requires_value" = "a setting waits for a value the other setting cannot take"
 
 # Native mods without daemon code (B15): a manifest that declares a service, action, island face,
 # choice source or job is refused when this build links no code for it. Frontend-only mods stay on.
