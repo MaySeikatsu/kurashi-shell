@@ -175,7 +175,7 @@ did Quickshell when it ran them right after at the same load.
 | `frontend/test-sidebars.sh` | 0 | 0 ¹ |  |
 | `frontend/test-edge-modules.sh` | 0 | 0 |  |
 | `frontend/test-frame.sh` | 0 | 0 ¹ |  |
-| `frontend/test-motion.sh` | 0 | 1 ¹ | on qs-rs every profile, form and sheet passes; the landing check of `fold` on the clock's card finds 620–770 px where it allows 600 (Quickshell: 290–320). No seam: the pen draws some of the calendar's days with another seed (note 1) |
+| `frontend/test-motion.sh` | 0; 1 at load 23 | 1 ¹ | on qs-rs every profile, form and sheet passes; the landing check of `fold` on the clock's card finds 620–770 px where it allows 600 (Quickshell: 290–320). No seam: the pen draws some of the calendar's days with another seed (note 1). Under load it ends earlier on both hosts, at a panel that differs from itself at rest in 3 px |
 | `settings/test.sh` | 0 | 0 ¹ |  |
 | `frontend/test-toasts.sh` | — | 0 |  |
 | `frontend/test-peek.sh` | 1 (load 30) | 1 | red on both under load, the same checks (a binding loop of `Island.qml`, memory over 20 cycles while the machine swaps); it passed on qs-rs at load 10 |
