@@ -313,7 +313,11 @@ Scope {
             function remake() { if (held) { remaking = true; remakeTimer.restart() } }
             // A column on screen that becomes its side's holder (the frame turned off) was mapped before the bar that now
             // holds the top: the compositor put it over the bar's row, 32 px off its place. Mapped anew, after the bar.
-            onHolderChanged: if (holder && held) Qt.callLater(remake)
+            // (not one the pin has just made the holder: it was mapped after the bar, and would blink and lose the next click)
+            onHolderChanged: if (holder && held && wasPinned) Qt.callLater(remake)
+            property bool wasPinned: false
+            onPinnedChanged: { wasPinned = false; if (pinned) pinTimer.restart(); else pinTimer.stop() }
+            Timer { id: pinTimer; interval: 1000; onTriggered: col.wasPinned = true }
             Timer { id: remakeTimer; interval: 60; onTriggered: { col.madeSides = col.sidesKey; col.remaking = false } }
             readonly property bool sidesFirst: !sb.horiz || sheetZone === 0 || madeSides !== "" || sidesReady || sidesWaited
             // The window is on screen: out, sliding in or out.
@@ -539,12 +543,15 @@ Scope {
                         if (on === up) return
                         up = on
                         if (on) {
-                            if (catcher) wide = true
+                            // (in a moment: a toggle maps the window before `catcher` has followed it)
+                            Qt.callLater(settleWide)
                             Light.setZone(win, col.out, sb.side, heldZone)
                             if (sb.geometryLog) console.log("sidebar-window up " + sb.side + " " + col.out)
                             logGeom()
                         } else {
-                            wide = false
+                            // A kept window waits at its whole size, unmapped: one that grew after it was mapped lost a click
+                            // outside made at once (it fell past the window). One that comes out on hover shrinks as it maps.
+                            wide = true
                             Light.setZone(win, "", sb.side, 0)
                             SidebarGeom.clear(outName, sb.side)
                             col.focusHeld = false
@@ -580,6 +587,7 @@ Scope {
                     property bool wide: false
                     // (a column pinned while it was toggled keeps its window narrow: it is not closing)
                     onCatcherChanged: if (catcher) wide = true; else if (col.pinned) wide = false
+                    function settleWide() { if (up) wide = catcher }
                     implicitWidth: sb.horiz ? 0 : (catcher || wide ? col.sw : Math.ceil(boxW))
                     implicitHeight: sb.horiz ? (catcher || wide ? col.sh : Math.ceil(boxW)) : 0
                     // K183: the window's extent along its edge and across it, and the canonical frame turned to the window:

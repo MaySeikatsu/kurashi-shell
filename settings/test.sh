@@ -1584,7 +1584,7 @@ kp delete
 [[ "$(Q previewState)" == theme.typography.family=* ]] || fail "font: Delete did not preview ($(Q previewState))"
 shot_now 20c-preview-font
 Q putBack
-[ "$(val theme.typography.family)" = "$fonts0" ] || fail "font: Put back did not restore the chain ($(val theme.typography.family))"
+val_is theme.typography.family "$fonts0" || fail "font: Put back did not restore the chain ($(val theme.typography.family))"
 echo "keyboard K11: Delete on a font family previewed the chain; Put back restored it"
 
 # K12. Settings › Fonts (K93): the mix's comparison on top; it draws nothing at rest.

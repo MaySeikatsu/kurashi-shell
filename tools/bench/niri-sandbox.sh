@@ -85,7 +85,8 @@ KDL
     echo "export XDG_CONFIG_HOME=$R/xdg/config XDG_STATE_HOME=$R/xdg/state XDG_DATA_HOME=$R/xdg/data XDG_CACHE_HOME=$R/xdg/cache"
     # KURASHI_SB_LC_ALL=ja_JP.UTF-8 runs the shell in Japanese (W53.6: the styles' ja shots); C.UTF-8 otherwise.
     # B161: a home of its own: an Export pressed in a check wrote into the user's Downloads.
-    echo "export HOME=$R/home XDG_DOWNLOAD_DIR=$R/home/Downloads"
+    # (KURASHI_NIRI_SB_HOME: a home the suite has filled)
+    echo "export HOME=${KURASHI_NIRI_SB_HOME:-$R/home} XDG_DOWNLOAD_DIR=$R/home/Downloads"
     echo "export KURASHI_DATA_DIR=$ROOT LC_ALL=${KURASHI_SB_LC_ALL:-C.UTF-8} KURASHI_SOCKET=$R/kurashi.sock"
     grep -E "DBUS_SESSION|POLKIT|NETNS|LD_PRELOAD" "$SWAYENV" || true
     echo "unset SWAYSOCK"

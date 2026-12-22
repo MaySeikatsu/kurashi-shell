@@ -28,7 +28,7 @@ conf() { # conf <translucent true|false> <pages true|false> [fonts true|false] [
   printf '[idle]\nenabled = false\n\n[theme]\nstyle = "washi"\nexport = ["zen","firefox"]\nexport_fonts = %s\nexport_fonts_pages = %s\nbrowser_translucent = %s\nbrowser_translucent_pages = %s\n\n[theme.texture]\nkind = "paper"\nscope = "shell"\n\n[desktop]\nenabled = false\n\n[modules.windows]\npreviews = false\n[modules.workspaces]\npreviews = false\n' "${3:-false}" "${4:-false}" "$1" "$2" > "$CFG"
 }
 conf false false
-HOME="$FAKE" "$SB" start "$CFG" > /dev/null || fail "the sandbox did not start"
+KURASHI_NIRI_SB_HOME="$FAKE" "$SB" start "$CFG" > /dev/null || fail "the sandbox did not start"
 . "$OUT/niri-env.sh"
 C=$XDG_CONFIG_HOME
 doc() { "$SB" act --json sub svc.theme_export --count 0 2>/dev/null | head -1; }
