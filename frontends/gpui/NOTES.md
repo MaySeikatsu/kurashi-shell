@@ -62,7 +62,7 @@ the build before stage 6, on a busy machine; the other two ran one after the oth
 | A card's first frame after the action, median | 70 ms | 11 ms | 24 ms |
 | A changed setting on screen | 59 ms | 8 ms | 20 ms |
 | Frame time of the island opening, median / 99th | | 16.3 / 16.8 ms | 16.5 / 18.3 ms |
-| Commits at rest | 0 | 0 (one when the minute changes) | 0 (the same) |
+| Commits at rest | 0 | 0 (one when the minute changes) | 0 (24 in 0.4 s when the minute changes) |
 | CPU at rest, wakeups a second | | 0.33 %, 252 | 0.03 %, 10 |
 | First bar drawn after the start, the daemon being up (two runs) | | 0.5 s | 2.3–3.1 s |
 | Font files opened at the start | 5915 | 28 | |
