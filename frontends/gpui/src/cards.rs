@@ -38,7 +38,7 @@ pub fn card(open: &Open, ui: &mut Ui) -> Card {
         },
         "quick" => (400.0, quick::panel(ui)),
         "notifications" => (420.0, notifications(ui)),
-        "session" => (540.0, session(ui)),
+        "session" => (if crate::showcase::on() { 620.0 } else { 540.0 }, session(ui)),
         "tray" => (if open.tray.contains(':') { 380.0 } else { 300.0 }, menu::card(&open.tray, ui)),
         "dock" => (260.0, crate::dock::menu(&open.tray, ui)),
         name if name.starts_with("appearance") => {
@@ -84,7 +84,7 @@ pub fn error(key: &str, ui: &mut Ui) -> Option<AnyElement> {
 fn heading(name: &str, title: SharedString, ui: &Ui) -> gpui::Div {
     kit::row()
         .gap(px(ui.l.sm))
-        .child(icon(name, ui.l.icon + 3.0, ui.l.accent, true, ui.l))
+        .children(crate::showcase::glyph(icon(name, ui.l.icon + 3.0, ui.l.accent, true, ui.l)))
         .child(kit::text(title, ui.l.title, ui.l.fg).font_weight(ui.l.bold()).flex_1())
 }
 
@@ -112,22 +112,25 @@ fn clock(ui: &mut Ui) -> (f32, AnyElement) {
     let l = ui.l;
     let d = ui.doc("svc.clock");
     let part = |k| if d.has(k) { d.text(k).to_owned() } else { "--".into() };
-    let head = kit::row()
-        .gap(px(l.md))
-        .items_end()
-        .child(
-            kit::text(format!("{}:{}", part("hh"), part("mm")), l.display * 1.5, l.fg)
-                .font_weight(l.bold())
-                .flex_none(),
-        )
-        .child(
-            kit::col()
-                .flex_1()
-                .min_w_0()
-                .pb(px(l.xs))
-                .child(kit::text(d.text("weekday").to_owned(), l.body, l.fg).font_weight(l.medium()))
-                .child(kit::text(d.text("date").to_owned(), l.label, l.dim)),
-        );
+    let time = format!("{}:{}", part("hh"), part("mm"));
+    let head = if crate::showcase::on() {
+        kit::col()
+            .child(kit::text(d.text("weekday").to_owned(), l.title, l.fg).font_weight(l.medium()))
+            .child(crate::showcase::figures("card-clock", &time, 108.0, 800.0, l.fg, ui).ml(px(-7.0)))
+    } else {
+        kit::row()
+            .gap(px(l.md))
+            .items_end()
+            .child(kit::text(time, l.display * 1.5, l.fg).font_weight(l.bold()).flex_none())
+            .child(
+                kit::col()
+                    .flex_1()
+                    .min_w_0()
+                    .pb(px(l.xs))
+                    .child(kit::text(d.text("weekday").to_owned(), l.body, l.fg).font_weight(l.medium()))
+                    .child(kit::text(d.text("date").to_owned(), l.label, l.dim)),
+            )
+    };
     let month = calendar(ui);
     let day = match &*local::of(ui.cx).day {
         "" => d.text("date").to_owned(),
@@ -316,7 +319,7 @@ pub fn media(ui: &mut Ui) -> AnyElement {
         let line = ui.tr("island.media.idle");
         return kit::empty("music_note", line, l).into_any_element();
     }
-    let art = ui::picture(d.text("art_url"), 96.0, l.r_md).unwrap_or_else(|| {
+    let none = || {
         div()
             .size(px(96.0))
             .flex_none()
@@ -327,15 +330,19 @@ pub fn media(ui: &mut Ui) -> AnyElement {
             .bg(l.high)
             .child(icon("music_note", 40.0, l.accent, true, l))
             .into_any_element()
-    });
+    };
+    // (without a picture the showcase has the title alone, and larger)
+    let words = crate::showcase::on();
+    let art = ui::picture(d.text("art_url"), 96.0, l.r_md).or_else(|| (!words).then(none));
+    let title = if words && art.is_none() { 34.0 } else { l.title };
     let names = kit::col()
         .flex_1()
         .min_w_0()
         .gap(px(2.0))
-        .child(kit::text(d.text("title").to_owned(), l.title, l.fg).font_weight(l.bold()))
+        .child(kit::text(d.text("title").to_owned(), title, l.fg).font_weight(l.bold()))
         .child(kit::text(d.text("artist").to_owned(), l.body, l.dim))
         .when(!d.text("album").is_empty(), |el| el.child(kit::text(d.text("album").to_owned(), l.label, l.dim)));
-    let mut card = kit::col().gap(px(l.md)).child(kit::row().gap(px(l.md)).child(art).child(names));
+    let mut card = kit::col().gap(px(l.md)).child(kit::row().gap(px(l.md)).children(art).child(names));
 
     let length = d.maybe("length_us").filter(|v| *v > 0.0).map(|v| v / 1e6);
     card = match (position(&d), length) {
@@ -407,8 +414,19 @@ pub fn level_row(which: &'static str, ui: &mut Ui) -> Option<AnyElement> {
     let turn = c.switch();
     let slider = kit::slider(which, v, c.inert(), name, set, l, ui.window, ui.cx);
     let number = if c.inert() { c.reason.clone() } else { controls::percent(v) };
-    let glyph =
-        kit::icon_button(SharedString::from(format!("{which}-key")), &c.glance, c.label.clone(), 32.0, false, l);
+    let key = SharedString::from(format!("{which}-key"));
+    let glyph = if crate::showcase::on() {
+        // (one width for both, so the two scales stand under each other)
+        kit::press(key, l.high.opacity(0.0), l.high, l.highest, l)
+            .role(A11y::Button)
+            .aria_label(c.label.clone())
+            .h(px(32.0))
+            .w(px(78.0))
+            .flex_none()
+            .child(kit::text(c.label.clone(), l.label, l.fg).font_weight(l.bold()))
+    } else {
+        kit::icon_button(key, &c.glance, c.label.clone(), 32.0, false, l)
+    };
     Some(
         kit::row()
             .w_full()
@@ -504,7 +522,9 @@ fn session(ui: &mut Ui) -> AnyElement {
         ("session.reboot", "action.session.reboot", "frontend.session.confirm.reboot", "restart_alt"),
         ("session.poweroff", "action.session.poweroff", "frontend.session.confirm.poweroff", "power_settings_new"),
     ];
-    let mut row = kit::row().w_full().gap(px(l.sm));
+    // (the showcase says them large, one under the other)
+    let words = crate::showcase::on();
+    let mut row = if words { kit::col().w_full() } else { kit::row().w_full().gap(px(l.sm)) };
     for (action, label, confirm, name) in keys {
         let armed = local::of(ui.cx).armed == action;
         let lit = ui.m.on(("session", action), armed);
@@ -513,17 +533,22 @@ fn session(ui: &mut Ui) -> AnyElement {
         let ink = if armed { l.c("color.on_error", l.on_accent) } else { l.fg };
         let key = kit::press(action, ground, if armed { ground } else { l.high }, l.highest, l)
             .role(A11y::Button)
-            .aria_label(label.clone())
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .h(px(96.0))
-            .px(px(l.xs))
-            .justify_center()
-            .gap(px(l.sm))
-            .rounded(px(l.r_md))
-            .child(icon(name, 26.0, ink, true, l))
-            .child(kit::para(label, l.caption, ink, 2).text_center());
+            .aria_label(label.clone());
+        let key = if words {
+            let size = if armed { 30.0 } else { 54.0 };
+            key.w_full().h(px(72.0)).px(px(l.sm)).child(kit::text(label, size, ink).font_weight(l.bold()))
+        } else {
+            key.flex_col()
+                .flex_1()
+                .min_w_0()
+                .h(px(96.0))
+                .px(px(l.xs))
+                .justify_center()
+                .gap(px(l.sm))
+                .rounded(px(l.r_md))
+                .child(icon(name, 26.0, ink, true, l))
+                .child(kit::para(label, l.caption, ink, 2).text_center())
+        };
         row = row.child(if gated {
             key.opacity(0.4)
         } else {

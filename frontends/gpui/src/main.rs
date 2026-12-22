@@ -35,10 +35,12 @@ mod records;
 mod reveal;
 mod schema;
 mod settings;
+mod showcase;
 mod sidebar;
 mod stage;
 mod store;
 mod ui;
+mod wall;
 mod windows;
 
 use gpui::{App, QuitMode};

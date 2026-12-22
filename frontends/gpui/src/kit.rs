@@ -15,6 +15,7 @@ use crate::{
     decor,
     icons::icon,
     look::{Look, shadow},
+    showcase,
 };
 
 pub fn row() -> Div {
@@ -128,7 +129,7 @@ pub fn icon_label(
         .rounded(px(l.r_sm))
         .relative()
         .children(decor::over("button", l.r_sm, false, l))
-        .child(icon(name, l.icon, fg, false, l))
+        .children(showcase::glyph(icon(name, l.icon, fg, false, l)))
         .child(text(label, l.label, fg).font_weight(l.medium()))
 }
 
@@ -468,7 +469,12 @@ pub fn line(
         .px(px(l.sm))
         .py(px(l.xs + 2.0))
         .rounded(px(l.r_sm))
-        .children(lead.map(|name| icon(name, l.icon + 2.0, if lit { l.accent } else { l.dim }, lit, l)))
+        .children(lead.filter(|name| !showcase::on() || matches!(*name, "check" | "radio_button_checked")).map(
+            |name| {
+                let ink = if lit { l.accent } else { l.dim };
+                icon(name, l.icon + 2.0, ink, lit, l)
+            },
+        ))
         .child(
             col()
                 .flex_1()
@@ -490,6 +496,9 @@ pub fn block(l: &Look) -> Div {
 }
 
 pub fn heading(s: impl Into<SharedString>, l: &Look) -> Div {
+    if showcase::on() {
+        return text(s, l.label, l.fg).font_weight(l.bold());
+    }
     text(s, l.caption, l.dim).font_weight(l.medium())
 }
 
@@ -500,7 +509,7 @@ pub fn empty(name: &str, s: impl Into<SharedString>, l: &Look) -> Div {
         .justify_center()
         .gap(px(l.sm))
         .py(px(l.lg))
-        .child(icon(name, 28.0, l.dim, false, l))
+        .children(showcase::glyph(icon(name, 28.0, l.dim, false, l)))
         .child(text(s, l.body, l.dim))
 }
 

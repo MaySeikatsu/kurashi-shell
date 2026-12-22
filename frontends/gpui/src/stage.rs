@@ -322,6 +322,7 @@ impl Render for Stage {
                 .overflow_hidden()
                 .opacity(seen)
                 .children(decor::over("frame", corner, false, l))
+                .children(crate::showcase::rule(l))
                 // (a press inside is the card's)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

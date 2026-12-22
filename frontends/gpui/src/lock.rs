@@ -24,6 +24,7 @@ use crate::{
     icons::icon,
     kit,
     look::Look,
+    showcase,
     store::{self, Base},
     ui::Ui,
     windows::{self, Spec},
@@ -93,7 +94,7 @@ pub fn well(field: Entity<Field>, lead: &str, error: bool, wrong: i64, busy: boo
 }
 
 /// "Tuesday, 22 December", as the locale writes it.
-fn day(clock: &Value, locale: &str) -> String {
+pub fn day(clock: &Value, locale: &str) -> String {
     let Ok(date) = clock.text("date").parse::<Date>() else {
         return clock.text("weekday").to_owned();
     };
@@ -216,6 +217,12 @@ impl Render for Lock {
             field.placeholder = says.prompt.clone();
         });
         let wrong = d.int("failures");
+        // The showcase sets the time as wide as the output.
+        let poster = showcase::on().then(|| {
+            let part = |k: &str| if clock.has(k) { clock.text(k).to_owned() } else { "--".into() };
+            let em = (f32::from(ui.window.viewport_size().width) * 0.335).round();
+            showcase::figures("lock", &format!("{}:{}", part("hh"), part("mm")), em, 800.0, l.fg, &mut ui)
+        });
         let well = primary.then(|| well(field.clone(), "lock", says.error, wrong, busy, &mut ui));
         let gone = (!live).then(|| ui.tr("lockui.disconnected"));
         if wait.is_some() {
@@ -238,7 +245,20 @@ impl Render for Lock {
                 el.child(line(says.hint.clone(), if says.caps { l.warning } else { l.dim }))
             })
             .when(!says.media.is_empty(), |el| el.child(line(says.media.clone().into(), l.dim)));
-        let face = if d.text("face") == "big-clock" {
+        let face = if let Some(time) = poster {
+            let edge = f32::from(window.viewport_size().width) / 30.0;
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .justify_between()
+                .p(px(edge))
+                .child(kit::row().w_full().items_start().justify_between().children([
+                    kit::text(date, l.display * 1.5, l.fg).font_weight(l.medium()).into_any_element(),
+                    answer.into_any_element(),
+                ]))
+                .child(time.ml(px(-edge * 0.5)))
+        } else if d.text("face") == "big-clock" {
             div()
                 .size_full()
                 .flex()
@@ -297,11 +317,13 @@ impl Render for Lock {
                     store::intent("lock.cancel", Value::Null, cx);
                 }
             })
-            .child(div().absolute().size_full().bg(linear_gradient(
-                160.0,
-                linear_color_stop(l.accent.opacity(0.14), 0.0),
-                linear_color_stop(l.accent.opacity(0.0), 0.6),
-            )))
+            .when(!showcase::on(), |el| {
+                el.child(div().absolute().size_full().bg(linear_gradient(
+                    160.0,
+                    linear_color_stop(l.accent.opacity(0.14), 0.0),
+                    linear_color_stop(l.accent.opacity(0.0), 0.6),
+                )))
+            })
             .child(div().size_full().relative().opacity(shown).child(face))
             .children(gone.map(|text| {
                 div()

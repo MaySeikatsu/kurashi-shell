@@ -74,6 +74,12 @@ impl Field {
         &self.text
     }
 
+    /// Whether the caret stands at the start, and at the end.
+    pub fn ends(&self) -> (bool, bool) {
+        let at = |to: usize| self.selected == (to..to);
+        (at(0), at(self.text.len()))
+    }
+
     /// Sets the text from outside: the end is where the caret goes, and nobody is told.
     pub fn set(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.text != text {

@@ -1,0 +1,14 @@
+name = "katsuji"
+label = "Katsuji"
+category = "modern"
+# Katsuji (活字, movable type): a page and its type. No corners, no shadows, no panels' ornament; what leads is larger and
+# heavier, what follows is set small, and the grid holds both. Made for the GPUI frontend's showcase (W121.1), but it is a
+# look like any other: another frontend wears it too.
+[recipe]
+"theme.chrome" = "flat"
+"theme.motion.profile" = "kanso"
+"theme.material.kind" = "solid"
+"theme.material.elevation" = "off"
+"theme.shape.corners" = "none"
+"theme.shape.radius" = 0
+"theme.typography.family" = ["Inter", "Noto Sans CJK JP", "sans-serif"]

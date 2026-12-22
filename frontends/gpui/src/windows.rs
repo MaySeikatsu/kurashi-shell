@@ -23,6 +23,8 @@ use crate::store;
 pub enum Kind {
     /// Over the wallpaper, under everything: the desktop's own right click.
     Catch,
+    /// The showcase's: the time on the desktop.
+    Poster,
     /// Under every window.
     Desk(Edge),
     Frame(Edge),
@@ -166,6 +168,9 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
     }
     let layout = store::layout(cx).of(&output.name);
     out.push((Kind::Catch, crate::desk::Catch::spec()));
+    if crate::showcase::on() {
+        out.push((Kind::Poster, crate::showcase::Poster::spec(output)));
+    }
     for edge in Edge::ALL {
         if let Some(spec) = crate::frame::spec(edge, &layout) {
             out.push((Kind::Frame(edge), spec));
@@ -424,6 +429,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
             open(slot, spec, out, move |window, cx| crate::bar::Bar::new(edge, name, window, cx), cx)
         }
         Kind::Catch => open(slot, spec, out, move |_, _| crate::desk::Catch::new(name), cx),
+        Kind::Poster => open(slot, spec, out, move |_, _| crate::showcase::Poster::new(name), cx),
         Kind::Desk(side) => {
             open(slot, spec, out, move |window, cx| crate::desk::Desk::new(side, name, window, cx), cx)
         }
@@ -463,6 +469,7 @@ fn namespace(kind: &Kind) -> &'static str {
     match kind {
         Kind::Bar(_) => "kurashi-bar",
         Kind::Catch => "kurashi-desk-catch",
+        Kind::Poster => "kurashi-poster",
         Kind::Desk(_) => "kurashi-desktop",
         Kind::Frame(_) => "kurashi-frame",
         Kind::Corners(_) => "kurashi-corners",

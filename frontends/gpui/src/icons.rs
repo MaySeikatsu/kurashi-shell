@@ -63,6 +63,23 @@ fn font(family: &str) -> Option<&'static Mmap> {
     *fonts.get_or_insert_default().entry(family.clone()).or_insert_with(|| find(&family))
 }
 
+/// An outline as an SVG path (y down).
+pub fn trace(commands: impl Iterator<Item = Command>) -> String {
+    let mut d = String::new();
+    for command in commands {
+        let _ = match command {
+            Command::MoveTo(p) => write!(d, "M{:.1} {:.1}", p.x, -p.y),
+            Command::LineTo(p) => write!(d, "L{:.1} {:.1}", p.x, -p.y),
+            Command::QuadTo(c, p) => write!(d, "Q{:.1} {:.1} {:.1} {:.1}", c.x, -c.y, p.x, -p.y),
+            Command::CurveTo(a, b, p) => {
+                write!(d, "C{:.1} {:.1} {:.1} {:.1} {:.1} {:.1}", a.x, -a.y, b.x, -b.y, p.x, -p.y)
+            }
+            Command::Close => write!(d, "Z"),
+        };
+    }
+    d
+}
+
 fn draw(family: &str, name: &str, fill: f32, weight: f32) -> Option<String> {
     let font = FontRef::from_index(font(family)?, 0)?;
     let axes = [("FILL", fill), ("wght", weight), ("opsz", 24.0)];
@@ -84,26 +101,18 @@ fn draw(family: &str, name: &str, fill: f32, weight: f32) -> Option<String> {
     }
     let mut scales = ScaleContext::new();
     let outline = scales.builder(font).size(EM).variations(&axes).build().scale_outline(glyph)?;
-    let mut d = String::new();
-    for command in outline.path().commands() {
-        let _ = match command {
-            Command::MoveTo(p) => write!(d, "M{:.1} {:.1}", p.x, -p.y),
-            Command::LineTo(p) => write!(d, "L{:.1} {:.1}", p.x, -p.y),
-            Command::QuadTo(c, p) => write!(d, "Q{:.1} {:.1} {:.1} {:.1}", c.x, -c.y, p.x, -p.y),
-            Command::CurveTo(a, b, p) => {
-                write!(d, "C{:.1} {:.1} {:.1} {:.1} {:.1} {:.1}", a.x, -a.y, b.x, -b.y, p.x, -p.y)
-            }
-            Command::Close => write!(d, "Z"),
-        };
-    }
+    let d = trace(outline.path().commands());
     Some(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960"><path d="{d}"/></svg>"#))
 }
 
-/// `icon/<family>/<fill>/<weight>/<name>.svg`
+/// `icon/<family>/<fill>/<weight>/<name>.svg`; `type/…` is the type wall's (`wall.rs`)
 pub struct Icons;
 
 impl AssetSource for Icons {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
+        if let Some(piece) = path.strip_prefix("type/") {
+            return Ok(crate::wall::svg(piece).map(|svg| Cow::Owned(svg.into_bytes())));
+        }
         let mut parts = path.split('/');
         let (Some("icon"), Some(family), Some(fill), Some(weight), Some(name)) =
             (parts.next(), parts.next(), parts.next(), parts.next(), parts.next())

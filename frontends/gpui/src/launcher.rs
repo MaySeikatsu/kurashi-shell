@@ -1,10 +1,12 @@
 //! The launcher: one field and what the daemon finds for it (`query launcher`). Its modes are the daemon's too, by the
 //! first letter; this file knows how a kind of row looks and what Enter does with it.
 
+use std::{cell::RefCell, rc::Rc};
+
 use gpui::{
     AnyElement, App, AppContext, Bounds, Context, Entity, Focusable, InteractiveElement, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, Pixels, Render, Role as A11y, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage, Window, div, point, prelude::FluentBuilder, px, size,
+    StatefulInteractiveElement, Styled, StyledImage, Window, canvas, div, point, prelude::FluentBuilder, px, size,
 };
 use kurashi_client::{Look as _, Role, Value, json};
 
@@ -12,9 +14,10 @@ use crate::{
     bar, decor,
     field::Field,
     icons::icon,
-    kit, local, store,
+    kit, local, showcase, store,
     store::Base,
     ui::{self, Ui, app_icon, picture},
+    wall::{Entry, Wall},
     windows::{self, Kind, Spec},
 };
 
@@ -47,7 +50,23 @@ pub struct Launcher {
     /// The whole of a clipboard entry.
     peek: Option<(String, Result<Value, SharedString>)>,
     input: Vec<Bounds<Pixels>>,
+    /// The showcase's: everything there is as running type.
+    wall: Option<Set>,
 }
+
+struct Set {
+    wall: Rc<RefCell<Wall>>,
+    /// What there is without a word written, by mode; None until it was answered.
+    all: [Option<Vec<Value>>; MODES.len()],
+    /// How many of the items the words match.
+    found: usize,
+    /// The answers so far, by the mode they came from.
+    parts: Vec<Vec<Value>>,
+}
+
+/// The modes whose rows stand on the wall beside the apps, with what has no mode first. (Not the clipboard: what was
+/// copied is not put up unasked; not the keys: they cannot be taken.)
+const MODES: [&str; 3] = ["", ">", ":"];
 
 impl Launcher {
     pub fn new(output: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -77,6 +96,12 @@ impl Launcher {
             given: "\0".into(),
             peek: None,
             input: Vec::new(),
+            wall: showcase::on().then(|| Set {
+                wall: Rc::default(),
+                all: Default::default(),
+                found: 0,
+                parts: Vec::new(),
+            }),
         };
         launcher.follow(cx);
         launcher
@@ -101,6 +126,10 @@ impl Launcher {
         self.error = None;
         self.clearing = false;
         let turn = self.asked;
+        if let Some(set) = &mut self.wall {
+            set.parts.clear();
+            return self.ask_mode(0, text, cx);
+        }
         let me = cx.weak_entity();
         store::query(
             "launcher",
@@ -134,6 +163,102 @@ impl Launcher {
             },
             cx,
         );
+    }
+
+    /// The same words in each of the wall's modes, one after the other; what an answer brings is set at once.
+    fn ask_mode(&mut self, mode: usize, text: String, cx: &mut Context<Self>) {
+        let turn = self.asked;
+        let me = cx.weak_entity();
+        store::query(
+            "launcher",
+            &format!("{}{text}", MODES[mode]),
+            move |reply, cx| {
+                let _ = me.update(cx, |me, cx| {
+                    let Some(set) = me.wall.as_mut().filter(|_| me.asked == turn) else { return };
+                    let rows = match reply {
+                        Ok(Value::Array(rows)) => rows,
+                        Ok(_) => Vec::new(),
+                        Err(failure) => {
+                            me.error = Some(ui::refusal(&failure, "launcher.empty", cx));
+                            Vec::new()
+                        }
+                    };
+                    if text.is_empty() {
+                        set.all[mode] = Some(rows.clone());
+                    }
+                    set.parts.push(rows);
+                    me.set(&text, cx);
+                    cx.notify();
+                    // (words that name a mode are asked in that one alone)
+                    let own = text.starts_with([':', ';', '?', '>']);
+                    if mode + 1 < MODES.len() && !own {
+                        me.ask_mode(mode + 1, text, cx);
+                    } else {
+                        me.ask_rest(text, cx);
+                    }
+                });
+            },
+            cx,
+        );
+    }
+
+    /// What the words were too quick for: the modes whose whole list is not here yet.
+    fn ask_rest(&mut self, text: String, cx: &mut Context<Self>) {
+        let turn = self.asked;
+        let Some(mode) = self.wall.as_ref().and_then(|set| set.all.iter().position(Option::is_none)) else {
+            return;
+        };
+        let me = cx.weak_entity();
+        store::query(
+            "launcher",
+            MODES[mode],
+            move |reply, cx| {
+                let _ = me.update(cx, |me, cx| {
+                    let Some(set) = me.wall.as_mut().filter(|_| me.asked == turn) else { return };
+                    set.all[mode] = Some(match reply {
+                        Ok(Value::Array(rows)) => rows,
+                        _ => Vec::new(),
+                    });
+                    me.set(&text, cx);
+                    cx.notify();
+                    me.ask_rest(text, cx);
+                });
+            },
+            cx,
+        );
+    }
+
+    /// Puts the answers on the wall: what matches in the daemon's order, then the rest of what there is.
+    fn set(&mut self, text: &str, cx: &mut Context<Self>) {
+        let strings = store::strings(cx);
+        let Some(set) = &mut self.wall else { return };
+        let mut seen = std::collections::HashSet::new();
+        let mut items: Vec<Value> = Vec::new();
+        // The web search is what is left when nothing here is meant.
+        let (last, rows): (Vec<_>, Vec<_>) = set.parts.iter().flatten().partition(|i| i.text("kind") == "web");
+        for item in rows.into_iter().chain(last).filter(|i| chosen(i)) {
+            if seen.insert(item.text("id").to_owned()) {
+                items.push(item.clone());
+            }
+        }
+        if text.is_empty() {
+            set.found = set.parts.first().map_or(0, |apps| apps.iter().filter(|i| chosen(i)).count());
+        } else {
+            set.found = items.len();
+            let rest = set.all.iter().flatten().flatten();
+            items.extend(rest.filter(|i| chosen(i) && seen.insert(i.text("id").to_owned())).cloned());
+        }
+        let entries =
+            items.iter().map(|item| Entry { key: item.text("id").to_owned(), text: said(item, &strings) });
+        set.wall.borrow_mut().fill(entries.collect(), set.found);
+        crate::apps::learn(&Value::Array(items.clone()), cx);
+        // The choice stays on its entry while the same words are answered, and starts at the front with new ones.
+        let same = self.of.as_deref() == Some(text);
+        let was = self.items.get(self.at).map(|i| i.text("id").to_owned()).filter(|_| same && self.at > 0);
+        self.items = items;
+        self.at = was.and_then(|id| self.items.iter().position(|i| i.text("id") == id)).unwrap_or(0);
+        self.of = Some(text.to_owned());
+        self.look(cx);
     }
 
     /// Asks for the whole of the clipboard entry that is chosen.
@@ -179,13 +304,17 @@ impl Launcher {
         }
         self.at = to as usize;
         self.clearing = false;
+        if self.wall.is_some() {
+            cx.notify();
+            return;
+        }
         self.scroll.scroll_to_item(if self.emoji() { self.at / EMOJI } else { self.at });
         self.look(cx);
         cx.notify();
     }
 
     fn emoji(&self) -> bool {
-        !self.items.is_empty() && self.items.iter().all(|i| i.text("kind") == "emoji")
+        self.wall.is_none() && !self.items.is_empty() && self.items.iter().all(|i| i.text("kind") == "emoji")
     }
 
     fn run(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -252,7 +381,31 @@ impl Launcher {
         );
     }
 
-    fn key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let m = e.keystroke.modifiers;
+        if let Some(set) = self.wall.as_ref().filter(|_| !m.modified()) {
+            let beside = |down: bool| set.wall.borrow().beside(self.at, down);
+            // Along the wall; but in the words while the caret is inside them.
+            let (start, end) = self.field.read(cx).ends();
+            let to = match e.keystroke.key.as_str() {
+                "down" => beside(true),
+                "up" => beside(false),
+                // (what has no place on the output cannot be walked to)
+                "right" if end => Some(self.at + 1).filter(|i| set.wall.borrow().stand(*i).is_some()),
+                "left" if end && (self.at > 0 || start) => self.at.checked_sub(1),
+                _ => return self.plain_key(e, window, cx),
+            };
+            if let Some(to) = to {
+                self.at = to;
+                self.look(cx);
+                cx.notify();
+            }
+            return cx.stop_propagation();
+        }
+        self.plain_key(e, window, cx);
+    }
+
+    fn plain_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let m = e.keystroke.modifiers;
         let emoji = self.emoji();
         let clip =
@@ -280,6 +433,20 @@ impl Launcher {
         }
         cx.stop_propagation();
     }
+}
+
+/// An entry in words: its name as the daemon gives it, or the string that name is the key of.
+fn said(item: &Value, strings: &kurashi_client::Strings) -> SharedString {
+    let name = item.text("name");
+    if item.text("kind") == "web" {
+        return strings.fill("launcher.web", &[("q", name)]).into();
+    }
+    if !strings.has(name) {
+        return name.to_owned().into();
+    }
+    let arg = item.maybe("arg").map_or(item.text("arg").to_owned(), |n| n.to_string());
+    let arg = &*arg;
+    strings.fill(name, &[("n", arg), ("path", arg), ("name", arg), ("q", arg)]).into()
 }
 
 fn chosen(item: &Value) -> bool {
@@ -481,9 +648,176 @@ impl Launcher {
     }
 }
 
+impl Launcher {
+    /// The showcase's launcher: the words written, and the wall under them.
+    fn render_wall(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let look = self.base.begin(cx);
+        let l = &*look;
+        let up = open(cx) && windows::launcher_on(cx).as_ref() == Some(&self.output);
+        let whole = window.viewport_size();
+        let input = vec![if up { Bounds::new(point(px(0.0), px(0.0)), whole) } else { Bounds::default() }];
+        if input != self.input {
+            window.set_input_region(Some(&input));
+            self.input = input;
+        }
+        let to = if up && (self.of.is_some() || self.error.is_some()) { 1.0 } else { 0.0 };
+        let seen = self.base.m.enter("wall", 0.0, to, Role::Effects).clamp(0.0, 1.0);
+        if !up && seen <= 0.01 && self.base.m.still("wall") {
+            windows::gone(Kind::Launcher, self.output.clone(), cx);
+        }
+        let Some(set) = &self.wall else { return div().into_any_element() };
+        let (wall, found) = (set.wall.clone(), set.found);
+        wall.borrow_mut().choose(self.items.get(self.at).map(|_| self.at));
+        self.base.end(window, cx);
+
+        // The margins of a page: its width over thirty.
+        let edge = (f32::from(whole.width) / 30.0).round();
+        let head = (f32::from(whole.height) * 0.074).round();
+        let item = self.items.get(self.at);
+        let (what, go) = match item {
+            Some(item) => {
+                let kind = match item.text("kind") {
+                    "calc" | "emoji" | "clip" => "launcher.copy",
+                    "fill" => "launcher.continue",
+                    _ => "launcher.open",
+                };
+                let sub = if item.has("generic") { item.text("generic") } else { item.text("group") }.to_owned();
+                let sub = if sub.is_empty() { SharedString::default() } else { store::tr(&sub, cx) };
+                // (what is said in words on the wall is shown once it is chosen)
+                let sub = if item.has("glyph") { format!("{}  {sub}", item.text("glyph")).into() } else { sub };
+                (sub, store::tr(kind, cx))
+            }
+            None => Default::default(),
+        };
+        let out = wall.borrow().left_out;
+        let count = match (self.of.as_deref(), found) {
+            (Some(q), 0) if !q.is_empty() => store::tr("launcher.empty", cx),
+            _ if out > 0 => format!("{} + {out}", self.items.len() - out).into(),
+            _ => self.items.len().to_string().into(),
+        };
+        let label = store::tr("launcher.search", cx);
+        let curve = l.curves.open.clone();
+        // A critically damped spring is there after about five of its time constants.
+        let rate = match curve {
+            kurashi_client::Curve::None => None,
+            curve if curve.ms() > 0.0 => Some((5200.0 / curve.ms() as f32).clamp(9.0, 30.0)),
+            _ => Some(14.0),
+        };
+        let travel = !matches!(l.t.form("launcher", true), "fade" | "none");
+        let me = cx.entity_id();
+        let (paint, own) = (wall.clone(), look.clone());
+        let type_ = canvas(
+            |_, _, _| (),
+            move |bounds, (), window, cx| {
+                if paint.borrow_mut().paint(bounds, rate, travel, &own, window, cx) {
+                    window.on_next_frame(move |_, cx| cx.notify(me));
+                }
+            },
+        )
+        .size_full();
+        // What a screen reader is told: the words at the front, and the chosen one.
+        let spoken = self.items.iter().enumerate().filter(|(i, _)| *i < found.min(40) || *i == self.at);
+        let strings = store::strings(cx);
+        let spoken: Vec<AnyElement> = spoken
+            .filter_map(|(i, item)| {
+                let at = wall.borrow().stand(i)?;
+                let el = div()
+                    .id(("word", i))
+                    .absolute()
+                    .left(at.left())
+                    .top(at.top())
+                    .w(at.size.width)
+                    .h(at.size.height);
+                Some(
+                    el.role(A11y::ListBoxOption)
+                        .aria_label(said(item, &strings))
+                        .aria_selected(i == self.at)
+                        .into_any_element(),
+                )
+            })
+            .collect();
+        let origin = point(px(edge), px(edge * 0.5 + head + edge * 0.35));
+        let (hover, press) = (wall.clone(), wall);
+        div()
+            .id("launcher")
+            .size_full()
+            .relative()
+            .bg(l.surface)
+            .opacity(seen)
+            .font(l.font.clone())
+            .text_color(l.fg)
+            .capture_key_down(cx.listener(Self::key))
+            .on_mouse_move(cx.listener(move |me, e: &gpui::MouseMoveEvent, _, cx| {
+                if let Some(i) = hover.borrow().under(e.position - origin).filter(|i| *i != me.at) {
+                    me.at = i;
+                    me.look(cx);
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |me, e: &gpui::MouseDownEvent, _, cx| {
+                    let under = press.borrow().under(e.position - origin);
+                    match under {
+                        Some(i) => me.run(i, cx),
+                        None => store::act("ui.close", json!({}), cx),
+                    }
+                }),
+            )
+            .child(
+                div()
+                    .id("words")
+                    .absolute()
+                    .left(px(edge))
+                    .right(px(edge))
+                    .top(px(edge * 0.5))
+                    .h(px(head))
+                    .flex()
+                    .items_center()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .text_size(px((head * 0.72).round()))
+                    .line_height(px((head * 0.86).round()))
+                    .font_weight(l.medium())
+                    .child(self.field.clone()),
+            )
+            .child(
+                div()
+                    .id("results")
+                    .role(A11y::ListBox)
+                    .aria_label(label)
+                    .absolute()
+                    .left(origin.x)
+                    .top(origin.y)
+                    .right(px(edge))
+                    .bottom(px(edge * 0.9))
+                    .child(type_)
+                    .children(spoken),
+            )
+            .child(
+                kit::row()
+                    .absolute()
+                    .left(px(edge))
+                    .right(px(edge))
+                    .bottom(px(edge * 0.3))
+                    .h(px(20.0))
+                    .gap(px(l.md))
+                    .child(match self.error.clone() {
+                        Some(why) => kit::text(why, l.label, l.error).flex_1(),
+                        None => kit::text(what, l.label, l.fg).flex_1(),
+                    })
+                    .child(kit::text(go, l.label, l.fg).flex_none().font_weight(l.bold()))
+                    .child(kit::text(count, l.label, l.dim).flex_none()),
+            )
+            .into_any_element()
+    }
+}
+
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow(cx);
+        if self.wall.is_some() {
+            return self.render_wall(window, cx);
+        }
         let look = self.base.begin(cx);
         let l = &*look;
         let up = open(cx) && windows::launcher_on(cx).as_ref() == Some(&self.output);
@@ -671,5 +1005,6 @@ impl Render for Launcher {
                     .child(div().flex().flex_1().min_h_0().gap(px(l.sm)).mt(px(l.sm)).child(list).children(preview))
                     .child(kit::text(hint, l.caption, l.dim).flex_none().px(px(l.md)).pt(px(l.sm)).text_center()),
             )
+            .into_any_element()
     }
 }

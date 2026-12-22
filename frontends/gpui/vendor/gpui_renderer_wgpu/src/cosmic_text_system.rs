@@ -16,14 +16,34 @@ use crate::system_fonts::{SystemFonts, emoji};
 use itertools::Itertools;
 use parking_lot::RwLock;
 use smallvec::SmallVec;
-use std::{borrow::Cow, ops::Range, sync::Arc};
+use std::{
+    borrow::Cow,
+    ops::Range,
+    sync::{Arc, Weak},
+};
 use swash::{
     scale::{Render, ScaleContext, Source, StrikeWith},
-    zeno::{Format, Vector},
+    zeno::{Format, PathData as _, Vector},
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-pub struct CosmicTextSystem(RwLock<CosmicTextSystemState>);
+pub struct CosmicTextSystem(Arc<RwLock<CosmicTextSystemState>>);
+
+/// kurashi: the text system of this process, for `outline`.
+static CURRENT: RwLock<Option<Weak<RwLock<CosmicTextSystemState>>>> = RwLock::new(None);
+
+/// kurashi: a glyph's outline at `em` pixels, in the weight of its font, with the ids that `layout_line` hands out. For
+/// type whose size changes with every frame: gpui rasterises a glyph again for each size it is painted at.
+pub fn outline(font_id: FontId, glyph_id: GlyphId, em: f32) -> Option<Vec<swash::zeno::Command>> {
+    let system = CURRENT.read().as_ref()?.upgrade()?;
+    let state = &mut *system.write();
+    let loaded = state.loaded_fonts.get(font_id.0)?;
+    let coords = weight_coords(&loaded.font, loaded.weight);
+    let mut scaler =
+        state.swash_scale_context.builder(loaded.font.as_swash()).size(em).normalized_coords(coords).build();
+    let outline = scaler.scale_outline(glyph_id.0.try_into().ok()?)?;
+    Some(outline.path().commands().collect())
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct FontKey {
@@ -160,7 +180,7 @@ impl CosmicTextSystem {
         };
         let families = system.iter().map(|s| s.named("sans-serif")).collect();
 
-        Self(RwLock::new(CosmicTextSystemState {
+        let state = Arc::new(RwLock::new(CosmicTextSystemState {
             system,
             families,
             asked: FxHashSet::default(),
@@ -174,7 +194,9 @@ impl CosmicTextSystem {
             font_ids_by_family_cache: FxHashMap::default(),
             system_font_fallback: system_font_fallback.to_string(),
             missing_glyph_sink: None,
-        }))
+        }));
+        *CURRENT.write() = Some(Arc::downgrade(&state));
+        Self(state)
     }
 
     pub fn new_without_system_fonts(system_font_fallback: &str) -> Self {
@@ -183,7 +205,7 @@ impl CosmicTextSystem {
             cosmic_text::fontdb::Database::new(),
         );
 
-        Self(RwLock::new(CosmicTextSystemState {
+        Self(Arc::new(RwLock::new(CosmicTextSystemState {
             system: None,
             families: FxHashSet::default(),
             asked: FxHashSet::default(),
@@ -197,7 +219,7 @@ impl CosmicTextSystem {
             font_ids_by_family_cache: FxHashMap::default(),
             system_font_fallback: system_font_fallback.to_string(),
             missing_glyph_sink: None,
-        }))
+        })))
     }
 }
 

@@ -1,0 +1,23 @@
+# The Katsuji showcase (KURASHI_SHOWCASE): paper, ink, and a bar that is one line of type.
+[idle]
+enabled = false
+
+[theme]
+look = "katsuji"
+
+[theme.colors]
+palette = "katsuji"
+# Ink-black: scheme = "dark"
+scheme = "light"
+
+[bar]
+height = 40
+
+[edges.top]
+start = ["workspaces"]
+center = ["island"]
+end = ["recorder", "keyboard", "quick", "tray", "launcher"]
+
+[mods]
+loaded = ["timer", "tasks", "calendar"]
+enabled = ["timer", "tasks", "calendar"]

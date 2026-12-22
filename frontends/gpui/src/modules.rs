@@ -15,7 +15,7 @@ use crate::{
     kit,
     local::{self, Press},
     peek::Peek,
-    store,
+    showcase, store,
     ui::{self, Ui, act, app_icon, placed},
 };
 
@@ -150,10 +150,34 @@ fn key(
     ui: &mut Ui,
     then: impl Fn(&gpui::ClickEvent, &mut App) + 'static,
 ) -> AnyElement {
-    let label = ui.tr(label);
+    let label = ui.tr(if showcase::on() && id == "launcher" { "launcher.search" } else { label });
+    if showcase::on() && !at.side() {
+        let l = ui.l;
+        return word(id, label.clone(), lit, at, l)
+            .child(kit::text(label, l.body, if lit { l.on_accent } else { l.c("bar.fg", l.fg) }))
+            .on_click(move |e, _, cx| then(e, cx))
+            .into_any_element();
+    }
     kit::icon_button(id, name, label, at.thick - 6.0, lit, ui.l)
         .on_click(move |e, _, cx| then(e, cx))
         .into_any_element()
+}
+
+/// A module set in words: the ground they stand on.
+fn word(
+    id: &'static str,
+    a11y: SharedString,
+    lit: bool,
+    at: Place,
+    l: &crate::look::Look,
+) -> gpui::Stateful<gpui::Div> {
+    let clear = l.high.opacity(0.0);
+    kit::press(id, if lit { l.accent } else { clear }, if lit { l.accent } else { l.high }, l.highest, l)
+        .role(A11y::Button)
+        .aria_label(a11y)
+        .h(px(at.thick - 6.0))
+        .px(px(l.sm))
+        .rounded(px(l.r_sm))
 }
 
 /// A switch or a page of quick settings as a glyph with its value.
@@ -209,7 +233,12 @@ fn switch(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     .px(px((at.thick - 6.0 - l.icon) / 2.0))
     .rounded(px(l.r_sm))
     .when(busy, |el| el.opacity(0.5))
-    .child(icon(&c.glance, l.icon, fg, lit || open, l))
+    .map(|el| {
+        if showcase::on() && !at.side() {
+            return el.child(kit::text(c.label.clone(), l.body, fg));
+        }
+        el.child(icon(&c.glance, l.icon, fg, lit || open, l))
+    })
     .when(with_value && !value.is_empty(), |el| {
         let color = if muted && !open { l.dim } else { fg };
         el.child(kit::text(value, l.caption, color).font_weight(l.bold()).max_w(px(140.0)))
@@ -275,6 +304,31 @@ fn level(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     )
 }
 
+/// The workspaces as their numbers alone: the one in front in full weight, the empty ones in the quiet ink.
+fn numerals(pills: &[&Value], at: Place, ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let mut row = if at.side() { kit::col().items_center() } else { kit::row() }.id("workspaces");
+    for pill in pills {
+        let (id, focused, idx) = (pill.int("id"), pill.on("focused"), pill.int("idx").to_string());
+        let lit = ui.m.on(("ws-lit", id), focused);
+        let ink = if focused || pill.on("occupied") { l.c("bar.fg", l.fg) } else { l.dim };
+        // (a weight of the type for each step on the way)
+        let weight = 300.0 + (lit * 5.0).round() * 100.0;
+        row = row.child(
+            kit::press(("ws", id as usize), l.high.opacity(0.0), l.high, l.highest, l)
+                .role(A11y::Button)
+                .aria_label(idx.clone())
+                .aria_selected(focused)
+                .justify_center()
+                .size(px(at.thick - 10.0))
+                .rounded(px(l.r_sm))
+                .child(kit::text(idx, l.title, ink).font_weight(gpui::FontWeight(weight)))
+                .on_click(act("workspace.focus", json!({ "id": id }))),
+        );
+    }
+    row.into_any_element()
+}
+
 fn workspaces(at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let doc = ui.doc("svc.workspaces");
     let l = ui.l;
@@ -290,6 +344,9 @@ fn workspaces(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         _ => l.t.on("chrome.groups"),
     };
     let r = l.r_full;
+    if showcase::on() {
+        return Some(numerals(&pills, at, ui));
+    }
     let row = if at.side() { kit::col().items_center() } else { kit::row() };
     let mut row = row.id("workspaces").gap(px(if numbers { 4.0 } else { 6.0 })).p(px(l.sm));
     for pill in &pills {
@@ -406,6 +463,11 @@ fn clock(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         &[("time", &format!("{hh}:{mm}")), ("weekday", d.text("weekday")), ("date", d.text("date"))],
     );
     let fg = l.c("bar.fg", l.fg);
+    if showcase::on() && !at.side() {
+        let time = showcase::figures("bar-clock", &format!("{hh}:{mm}"), l.title + 3.0, 800.0, fg, ui);
+        let open = act("island.expand", json!({ "face": "clock" }));
+        return Some(word("clock", a11y, false, at, l).child(time).on_click(open).into_any_element());
+    }
     let el = kit::press("clock", l.high.opacity(0.0), l.high, l.highest, l)
         .role(A11y::Button)
         .aria_label(a11y)
@@ -489,6 +551,9 @@ fn quick(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         doc.text("panel") == "quick" && local::of(ui.cx).by.is_empty()
     };
     let fg = if open { l.on_accent } else { l.c("bar.fg", l.fg) };
+    if showcase::on() && !at.side() {
+        return Some(said(open, from_bar, at, ui));
+    }
     let mut glyphs = Vec::new();
     for id in ["wifi", "bluetooth", "volume", "power"] {
         let Some(c) = control(id, ui) else { continue };
@@ -509,22 +574,53 @@ fn quick(at: Place, ui: &mut Ui) -> Option<AnyElement> {
     } else {
         el.h(px(at.thick - 6.0)).px(px(l.sm))
     };
-    Some(
-        el.gap(px(l.sm))
-            .children(glyphs)
-            .on_click(move |_, _, cx| {
-                if from_bar {
-                    store::act("sidebar.toggle", json!({ "side": "right", "output": output }), cx);
-                } else {
-                    local::change(cx, |l| {
-                        l.page = "".into();
-                        l.by = "".into();
-                    });
-                    store::act("quick.toggle", json!({}), cx);
-                }
-            })
-            .into_any_element(),
-    )
+    Some(el.gap(px(l.sm)).children(glyphs).on_click(open_quick(from_bar, output)).into_any_element())
+}
+
+fn open_quick(from_bar: bool, output: String) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static {
+    move |_, _, cx| {
+        if from_bar {
+            store::act("sidebar.toggle", json!({ "side": "right", "output": output }), cx);
+        } else {
+            local::change(cx, |l| {
+                l.page = "".into();
+                l.by = "".into();
+            });
+            store::act("quick.toggle", json!({}), cx);
+        }
+    }
+}
+
+/// Quick settings in words: each service by its name and what it says.
+fn said(open: bool, from_bar: bool, at: Place, ui: &mut Ui) -> AnyElement {
+    let l = ui.l;
+    let fg = if open { l.on_accent } else { l.c("bar.fg", l.fg) };
+    let quiet = if open { l.on_accent } else { l.dim };
+    let a11y = ui.tr("frontend.quick.open");
+    let mut row = word("quick", a11y.clone(), open, at, l).gap(px(l.lg));
+    let mut some = false;
+    for id in ["wifi", "bluetooth", "volume", "power"] {
+        let Some(c) = control(id, ui) else { continue };
+        if c.inert() || (id == "bluetooth" && !c.on) || (id == "power" && !ui.doc("svc.power").on("present")) {
+            continue;
+        }
+        some = true;
+        let value = if id == "volume" && c.on {
+            controls::percent(ui.doc("svc.audio").num("volume") as f32)
+        } else {
+            c.value.clone()
+        };
+        row = row.child(
+            kit::row()
+                .gap(px(l.xs + 2.0))
+                .child(kit::text(c.label.clone(), l.body, quiet))
+                .child(kit::text(value, l.body, fg).font_weight(l.bold()).max_w(px(160.0))),
+        );
+    }
+    if !some {
+        row = row.child(kit::text(a11y, l.body, fg));
+    }
+    row.on_click(open_quick(from_bar, ui.output.to_owned())).into_any_element()
 }
 
 fn sidebar(side: &str, at: Place, ui: &mut Ui) -> AnyElement {

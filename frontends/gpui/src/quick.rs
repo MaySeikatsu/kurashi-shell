@@ -239,9 +239,9 @@ fn tile(c: &Control, editing: bool, ui: &mut Ui) -> AnyElement {
     let line = c.line(ui.cx);
     let failed = local::failed(c.id, ui.cx).is_some();
     let busy = local::pending(c.id, ui.cx);
-    let off = l.c("quick.tile.bg", l.high);
-    let ground = off.blend(l.c("quick.tile.on.bg", l.accent).opacity(p));
-    let ink = if lit { l.c("quick.tile.on.fg", l.on_accent) } else { l.fg };
+    let (off, full, over) = colors(l);
+    let ground = off.blend(full.opacity(p));
+    let ink = if lit { over } else { l.fg };
     let quiet = if failed {
         l.error
     } else if lit {
@@ -261,6 +261,7 @@ fn tile(c: &Control, editing: bool, ui: &mut Ui) -> AnyElement {
         .bg(ground)
         .relative()
         .children(crate::decor::over("button", radius, lit, l))
+        .when(crate::showcase::on(), |el| el.border_t_1().border_color(l.fg))
         .when(c.inert(), |el| el.opacity(0.55))
         .when(busy, |el| el.opacity(0.7));
     if editing {
@@ -330,7 +331,12 @@ fn halves(
             .w(px(48.0))
             .flex_none()
             .justify_center()
-            .child(icon(glyph, l.icon + 4.0, ink, lit, l))
+            .map(|el| {
+                if crate::showcase::on() {
+                    return el.child(crate::showcase::point(on, ink));
+                }
+                el.child(icon(glyph, l.icon + 4.0, ink, lit, l))
+            })
             .on_click(move |_, _, cx| turn(cx)),
     )
     .child(
@@ -343,13 +349,25 @@ fn halves(
                 kit::col()
                     .flex_1()
                     .min_w_0()
-                    .child(kit::text(label, l.label, ink).font_weight(l.bold()))
+                    .child(
+                        kit::text(label, if crate::showcase::on() { l.title } else { l.label }, ink)
+                            .font_weight(l.bold()),
+                    )
                     .child(kit::text(line, l.caption, quiet)),
             )
             .child(icon("chevron_right", l.icon - 2.0, quiet, false, l))
             .on_click(move |_, _, cx| page(cx)),
     )
     .into_any_element()
+}
+
+/// A tile that is off, one that is on, and the ink on that. (The showcase sets no tile: a rule, and full ink for what is on.)
+fn colors(l: &crate::look::Look) -> (gpui::Hsla, gpui::Hsla, gpui::Hsla) {
+    if crate::showcase::on() {
+        return (l.surface, l.accent, l.on_accent);
+    }
+    let on = l.c("quick.tile.on.bg", l.accent);
+    (l.c("quick.tile.bg", l.high), on, l.c("quick.tile.on.fg", l.on_accent))
 }
 
 /// The tiles the mods bring, two to a row, after the shell's own.
@@ -365,8 +383,9 @@ fn mod_tiles(ui: &mut Ui) -> gpui::Div {
                 continue;
             };
             let p = ui.m.on(("tile", t.id), t.on).clamp(0.0, 1.0);
-            let ground = l.c("quick.tile.bg", l.high).blend(l.c("quick.tile.on.bg", l.accent).opacity(p));
-            let ink = if t.on { l.c("quick.tile.on.fg", l.on_accent) } else { l.fg };
+            let (off, full, over) = colors(l);
+            let ground = off.blend(full.opacity(p));
+            let ink = if t.on { over } else { l.fg };
             let radius = l.t.num("quick.tile.radius", l.r_md);
             let body = kit::row()
                 .id(SharedString::from(format!("tile-{}", t.id)))
@@ -376,7 +395,8 @@ fn mod_tiles(ui: &mut Ui) -> gpui::Div {
                 .rounded(px(radius))
                 .bg(ground)
                 .relative()
-                .children(crate::decor::over("button", radius, t.on, l));
+                .children(crate::decor::over("button", radius, t.on, l))
+                .when(crate::showcase::on(), |el| el.border_t_1().border_color(l.fg));
             let quiet = if t.on { ink.opacity(0.8) } else { l.dim };
             let words = (&*t.icon, t.label, t.line);
             row = row.child(halves(body, t.id, words, (t.on, t.on), (ink, quiet), (t.press, t.page), l));
@@ -430,7 +450,7 @@ pub fn switch_row(c: &Control, ui: &mut Ui) -> AnyElement {
     kit::row()
         .w_full()
         .gap(px(l.sm))
-        .child(icon(&c.icon, l.icon + 2.0, if c.on { l.accent } else { l.dim }, c.on, l))
+        .children(crate::showcase::glyph(icon(&c.icon, l.icon + 2.0, if c.on { l.accent } else { l.dim }, c.on, l)))
         .child(
             kit::col()
                 .flex_1()

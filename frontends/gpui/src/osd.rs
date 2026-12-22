@@ -13,7 +13,7 @@ use kurashi_client::{Edge, Look as _, Role, Value};
 
 use crate::{
     icons::icon,
-    kit,
+    kit, showcase,
     store::{self, Base},
     ui::Ui,
     windows::{self, Kind, Spec},
@@ -73,6 +73,7 @@ pub fn spec(cx: &mut App) -> Spec {
     let (width, height) = match (upright, layout) {
         (true, true) => (84.0, 150.0),
         (true, false) => (84.0, 250.0),
+        _ if showcase::on() => (460.0, 200.0),
         (false, true) => (280.0, 88.0),
         _ => (340.0, 72.0),
     };
@@ -188,6 +189,27 @@ impl Render for View {
                 .when(kind == "layout" || (level.is_none() && kind != "mic"), |el| {
                     el.child(kit::text(short, l.label, l.fg).font_weight(l.bold()))
                 })
+        } else if showcase::on() {
+            // The number is the display.
+            let word = match &pct {
+                Some(pct) => showcase::figures("osd", pct, 168.0, 800.0, l.fg, &mut ui),
+                None => kit::text(title.clone(), 64.0, l.fg).font_weight(l.bold()),
+            };
+            let line = if pct.is_some() { title } else { sub };
+            let part = shown.unwrap_or(0.0).clamp(0.0, 1.0);
+            let under = if pct.is_some() { showcase::under(168.0, 800.0, l, ui.window) } else { 0.0 };
+            card.flex_col()
+                .items_start()
+                .justify_between()
+                .relative()
+                .bg(l.surface)
+                .border_1()
+                .border_color(l.line)
+                .px(px(l.lg))
+                .py(px(l.md))
+                .child(div().absolute().top_0().left_0().h(px(4.0)).w(gpui::relative(part)).bg(fill))
+                .child(kit::text(line, l.title, l.fg).font_weight(l.medium()))
+                .child(word.mb(px((4.0 - under).round())).ml(px(-8.0)))
         } else {
             card.px(px(18.0))
                 .gap(px(14.0))

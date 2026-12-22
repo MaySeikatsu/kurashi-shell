@@ -13,7 +13,7 @@ use crate::{
     icons::icon,
     kit,
     modules::{Form, Place},
-    store,
+    showcase, store,
     ui::{self, Ui, measure},
 };
 
@@ -138,22 +138,28 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let side = at.edge.is_side();
     let f = face(&name, ui);
     let open = ui.doc("runtime.ui").text("panel") == "island";
-    let fg = l.c("island.fg", l.fg);
+    // (in the showcase the open one is a block of ink, as every open word of the bar)
+    let block = showcase::on() && open;
+    let fg = if block { l.on_accent } else { l.c("island.fg", l.fg) };
+    let dim = if block { l.on_accent } else { l.dim };
+    let lit = if block { l.on_accent } else { l.accent };
     let seen = ui.m.enter(("island-face", &name), 0.0, 1.0, Role::Effects);
     let mut inside =
         if side { kit::col().items_center() } else { kit::row() }.flex_none().relative().gap(px(l.sm - 2.0));
     if let Some(art) = ui::picture(&f.art, at.thick - 14.0, l.r_sm.min(6.0)) {
         inside = inside.child(art);
     }
+    // (the words beside it say what it is)
+    let words = showcase::on() && !side && !f.text.is_empty();
     let glyph = if f.icon.is_empty() && side { "schedule" } else { f.icon.as_str() };
     if let Some((v, ink)) = f.ring {
         inside = inside.child(kit::ring(v, l.icon, 2.5, ink, l));
-    } else if !glyph.is_empty() {
-        inside = inside.child(icon(glyph, l.icon, if f.lit { l.accent } else { l.dim }, f.lit, l));
+    } else if !glyph.is_empty() && !words {
+        inside = inside.child(icon(glyph, l.icon, if f.lit { lit } else { dim }, f.lit, l));
     }
     if let Some(v) = f.level.filter(|_| !side) {
         let v = ui.m.to(("island-level", &name), v, Role::Fast);
-        inside = inside.child(kit::meter(v, 72.0, 4.0, l.accent, l));
+        inside = inside.child(kit::meter(v, 72.0, 4.0, lit, l));
     }
     if !side {
         let most = if at.form == Form::Tight { 80.0 } else { 320.0 };
@@ -161,18 +167,22 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         // (what a face shows may be older than now: it says so)
         if let Some(at) = doc.get("stale_at").and_then(|s| s.get(&name)).and_then(Value::as_f64) {
             let note = ui.trf("island.stale", &[("t", &ui::hhmm(at))]);
-            inside = inside.child(kit::text(note, l.caption, l.dim));
+            inside = inside.child(kit::text(note, l.caption, dim));
         }
     }
     let second = doc.text("secondary").to_owned();
     if !second.is_empty() {
         let s = face(&second, ui);
-        let name = if s.icon.is_empty() { "circle".into() } else { s.icon };
-        inside = inside.child(icon(&name, l.icon - 2.0, l.secondary, true, l));
+        if showcase::on() && !side {
+            inside = inside.child(kit::text(face_name(&second, ui), l.body, dim));
+        } else {
+            let name = if s.icon.is_empty() { "circle".into() } else { s.icon };
+            inside = inside.child(icon(&name, l.icon - 2.0, l.secondary, true, l));
+        }
     }
     let more = doc.int("overflow");
     if more > 0 {
-        inside = inside.child(kit::text(format!("+{more}"), l.caption, l.dim).font_weight(l.bold()));
+        inside = inside.child(kit::text(format!("+{more}"), l.caption, dim).font_weight(l.bold()));
     }
 
     // The pill's width follows its content on the look's spring; one that is only measured has its own at once.
@@ -186,8 +196,11 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let shown = (natural > 0.0 && at.form != Form::Loose)
         .then(|| ui.m.to(("island-w", tight), natural + 2.0 * pad, Role::Auto));
     let ground = l.c("island.bg", l.container);
+    // (a word on the bar's line, not a pill in it)
+    let ground = if showcase::on() { ground.opacity(0.0) } else { ground };
     let a11y = SharedString::from(format!("{}: {}", face_name(&name, ui), f.text));
-    let el = kit::press("island", if open { l.selected } else { ground }, l.high, l.highest, l)
+    let (rest, hover) = if block { (l.accent, l.accent) } else { (if open { l.selected } else { ground }, l.high) };
+    let el = kit::press("island", rest, hover, if block { l.accent } else { l.highest }, l)
         .role(A11y::Button)
         .aria_label(a11y)
         .justify_center()

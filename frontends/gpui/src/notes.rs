@@ -15,6 +15,7 @@ use crate::{
     icons::icon,
     kit,
     look::Look,
+    showcase,
     store::{self, Base},
     ui::{self, Ui, act, app_icon, plain},
     windows::{self, Kind, Spec},
@@ -70,14 +71,18 @@ pub fn note(item: &Value, solid: bool, ui: &mut Ui) -> AnyElement {
         .rounded(px(l.r_md))
         .bg(base)
         .when(critical, |el| el.border_1().border_color(l.error))
-        .child(lead)
+        // (the app's name stands over it; a picture says more than that)
+        .children((!showcase::on() || !image.is_empty()).then_some(lead))
         .child(
             kit::col()
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.0))
                 .child(head)
-                .child(kit::text(item.text("summary").to_owned(), l.body, l.fg).font_weight(l.bold()))
+                .child(
+                    kit::text(item.text("summary").to_owned(), if showcase::on() { l.title } else { l.body }, l.fg)
+                        .font_weight(l.bold()),
+                )
                 .when(!body.is_empty(), |el| el.child(kit::para(body, l.label, l.dim, if solid { 3 } else { 6 })))
                 .when(!actions.is_empty(), |el| el.child(kit::row().pt(px(l.xs)).gap(px(l.xs)).children(actions))),
         )
@@ -195,6 +200,7 @@ impl Render for Toasts {
                     .when(!see, |el| el.shadow(l.shadow()))
                     .opacity(p)
                     .child(ui::placed(shown.at.clone()))
+                    .children(showcase::rule(l))
                     .child(body)
                     .into_any_element(),
             );
