@@ -10,6 +10,7 @@ mod element;
 mod fonts;
 mod geometry;
 mod host;
+pub mod ink;
 mod input;
 mod picture;
 mod style;

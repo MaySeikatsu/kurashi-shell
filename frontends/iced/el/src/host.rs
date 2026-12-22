@@ -37,6 +37,7 @@ pub use iced_exwlshell::reexport::{Anchor, KeyboardInteractivity, Layer};
 use crate::{
     app::{App, AssetSource, Display},
     geometry::*,
+    ink::Shot,
     input::{self, KeyDownEvent, Keystroke, ScrollDelta},
     style::CursorStyle,
     task::Executor,
@@ -192,6 +193,9 @@ fn asked(app: &mut App, own: Option<Id>) -> (Vec<Message>, bool) {
     }
     let mut mine = false;
     for id in std::mem::take(&mut app.dirty) {
+        if let Some(window) = app.windows.get(&id) {
+            window.borrow_mut().stale = true;
+        }
         if Some(id) == own {
             mine = true;
         } else if app.windows.contains_key(&id) {
@@ -449,13 +453,19 @@ impl Host {
 
     fn frame(&self, whole: Rectangle, shell: &mut Shell<'_, Message>, clipboard: &mut dyn Clipboard) {
         self.turn(shell, clipboard, |window, app| {
-            window.size = size(px(whole.width), px(whole.height));
+            let now = size(px(whole.width), px(whole.height));
+            if std::mem::take(&mut window.only_ink) && !window.stale && window.size == now {
+                return;
+            }
+            window.size = now;
             window.draw(app);
             window.hover_changes(app);
         });
         let Some(window) = &self.window else { return };
-        let window = window.borrow();
-        if window.raf {
+        let mut window = window.borrow_mut();
+        // (ink moves without the views: what they drew stands)
+        window.only_ink = !window.raf && window.wet();
+        if window.raf || window.only_ink {
             shell.request_redraw();
         }
         if let Some((place, secret)) = window.writes(&self.app.borrow()) {
@@ -672,16 +682,17 @@ fn kind(op: &Op) -> usize {
     match op {
         Op::Quad { .. } => 0,
         Op::Path { .. } => 1,
-        Op::Svg { .. } | Op::Image { .. } => 2,
-        Op::Text { .. } => 3,
+        Op::Ink { .. } => 2,
+        Op::Svg { .. } | Op::Image { .. } => 3,
+        Op::Text { .. } => 4,
     }
 }
 
-/// A frame's operations in as few layers as keep their order: iced draws all quads of a layer, then all paths, pictures and
-/// text, so what lies on something of a later kind needs a layer of its own.
+/// A frame's operations in as few layers as keep their order: iced draws all quads of a layer, then all paths, ink, pictures
+/// and text, so what lies on something of a later kind needs a layer of its own.
 fn layers(ops: &[Painted], whole: Bounds) -> Vec<(Bounds, std::ops::Range<usize>)> {
     let mut out: Vec<(Bounds, std::ops::Range<usize>)> = Vec::new();
-    let mut seen: [Vec<Bounds>; 4] = Default::default();
+    let mut seen: [Vec<Bounds>; 5] = Default::default();
     for (i, painted) in ops.iter().enumerate() {
         let k = kind(&painted.op);
         let fits = out.last().is_some_and(|(clip, _)| match painted.clip {
@@ -784,6 +795,29 @@ fn draw(op: &Op, seen: Bounds, clip: Rectangle, whole: Rectangle, renderer: &mut
                 None => frame.fill(&path.path, Ink { style, ..Default::default() }),
             }
             renderer.draw_geometry(frame.into_geometry());
+        }
+        Op::Ink { sheet, card, wash, opacity, words } => {
+            let size = [card.size.width.0, card.size.height.0];
+            match renderer {
+                iced_renderer::fallback::Renderer::Primary(gpu) => {
+                    use iced_renderer::wgpu::primitive::Renderer as _;
+                    let from = seen.origin - card.origin;
+                    let part = [from.x.0, from.y.0, seen.size.width.0, seen.size.height.0];
+                    let (sheet, words) = (sheet.clone(), words.clone());
+                    gpu.draw_primitive(
+                        seen.iced(),
+                        Shot { sheet, wash: *wash, part, size, opacity: *opacity, words },
+                    );
+                }
+                iced_renderer::fallback::Renderer::Secondary(plain) => {
+                    use iced_core::image::Renderer as _;
+                    // (it has no front: it fades in while one would run)
+                    let come = wash.front.map_or(1.0, |f| (f.1 / size[0].max(size[1])).clamp(0.0, 1.0));
+                    let image = iced_core::Image::new(sheet.still(wash, size, words)).opacity(*opacity * come);
+                    let image = iced_core::Image { snap: true, ..image };
+                    plain.draw_image(image, card.iced(), clip);
+                }
+            }
         }
     }
 }

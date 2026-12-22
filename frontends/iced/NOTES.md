@@ -40,7 +40,7 @@ is still missing.
 | Accessibility | none in 0.14 | `el/src/access.rs`: [AccessKit](https://accesskit.dev) per window. Nothing is gathered until something on the bus asks. Read, and a button pressed, over a private AT-SPI bus |
 | Input method | `InputMethod` events | used by `src/field.rs` |
 | Shortcut inhibitor, screencopy | none (the COSMIC fork has the first) | missing |
-| Custom shaders | a wgpu primitive of one's own | not used yet; the decor packs' textures could be drawn so (PARITY.md) |
+| Custom shaders | `iced_wgpu::primitive`: a pipeline of one's own gets the device and the queue before each frame, so compute passes work too, and draws in the window's pass | `el/src/ink.rs` uses it for the showcase (`showcase/README.md`); what the decor packs draw with a shader is marked in PARITY.md |
 | Alpha in the software renderer | [softbuffer](https://github.com/rust-windowing/softbuffer) 0.4.8 gives the compositor pixels without alpha: every window is an opaque block | `vendor/softbuffer`: `Argb8888` in the place of `Xrgb8888`, the pixels were right already |
 
 ## Choices

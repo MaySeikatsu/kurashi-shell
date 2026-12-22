@@ -6,8 +6,9 @@ use std::{
 };
 
 use el::{
-    Bounds, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size, Styled, Window, canvas,
-    div,
+    AnyElement, App, Bounds, Context, Hsla, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size,
+    Styled, Window, canvas, div,
+    ink::Wash,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
     point,
     prelude::FluentBuilder,
@@ -19,7 +20,8 @@ use kurashi_client::{
 };
 
 use crate::{
-    ambient, decor, fit, frame, kit, local,
+    ambient, decor, fit, frame, ink, kit, local,
+    look::Look,
     modules::{self, Form, Place},
     reveal::Reveal,
     sidebar::{slid, strip},
@@ -92,11 +94,23 @@ pub struct Bar {
     input: Option<Vec<Bounds<Pixels>>>,
     /// Its modules did not fit in full.
     tight: bool,
+    ink: ink::Ink,
+    /// When the last press fell on its sheet.
+    pressed: Option<std::time::Instant>,
 }
 
 impl Bar {
     pub fn new(edge: Edge, output: SharedString, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Bar { base: Base::default(), edge, output, reveal: Reveal::default(), input: None, tight: true }
+        Bar {
+            base: Base::default(),
+            edge,
+            output,
+            reveal: Reveal::default(),
+            input: None,
+            tight: true,
+            ink: Default::default(),
+            pressed: None,
+        }
     }
 }
 
@@ -134,6 +148,39 @@ pub fn free(out: &OutputLayout, all: &Layout, whole: Size<Pixels>) -> Bounds<Pix
         free = Bounds::from_corners(a, b);
     }
     free
+}
+
+impl Bar {
+    /// Its paper, dried long ago; a press that opens a card is a drop on it.
+    #[allow(clippy::too_many_arguments)]
+    fn sheet(
+        &mut self,
+        size: Size<Pixels>,
+        from: Point<Pixels>,
+        held: bool,
+        ground: Hsla,
+        radius: f32,
+        l: &Look,
+        cx: &App,
+    ) -> AnyElement {
+        let place = Bounds::new(from, size);
+        let whole = Bounds::new(Point::default(), size);
+        let long = f32::from(size.width.max(size.height));
+        let sheet =
+            self.ink.sheet((f32::from(size.width) as i32, f32::from(size.height) as i32), size, 4.0, true, || {
+                [0.13, 0.5, 0.88]
+                    .map(|part| ink::drop(point(size.width * part, size.height * part), whole, long * 0.14))
+                    .to_vec()
+            });
+        let press = local::of(cx).press.as_ref().filter(|p| held && p.output == self.output && p.edge == self.edge);
+        let press = press.filter(|p| self.pressed != Some(p.at));
+        if let Some(press) = press {
+            self.pressed = Some(press.at);
+            ink::fall(&sheet, vec![ink::drop(press.rect.center(), place, 74.0)], ink::still(l));
+        }
+        // (a thin strip full of words: its ink stays faint)
+        ink::ground(sheet, Wash { strong: 0.3, ..ink::wash(ground, radius, l) })
+    }
 }
 
 impl Render for Bar {
@@ -265,6 +312,8 @@ impl Render for Bar {
         )
         .absolute()
         .size_0();
+        let wet = (!own && ink::on())
+            .then(|| self.sheet(shown.size, at.origin + shown.origin, held, ground, radius, l, cx));
         let stale = store::stale(cx);
         let (rule, ink) = (l.t.num("chrome.outline", 0.0), l.c("chrome.outline_color", l.line));
         let root = if own {
@@ -282,7 +331,8 @@ impl Render for Bar {
         .overflow_hidden()
         .font(l.font.clone())
         .text_color(l.c("bar.fg", l.fg))
-        .when(!own, |el| {
+        .children(wet)
+        .when(!own && !ink::on(), |el| {
             el.bg(decor::ground("bar", ground, see, l))
                 .rounded(px(radius))
                 .when(rule > 0.0 && floating, |el| el.border(px(rule)).border_color(ink))

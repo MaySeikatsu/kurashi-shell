@@ -12,7 +12,7 @@ use crate::{
     bar, decor,
     field::Field,
     icons::icon,
-    kit, local, store,
+    ink, kit, local, store,
     store::Base,
     ui::{self, Ui, app_icon, picture},
     windows::{self, Kind, Spec},
@@ -47,6 +47,7 @@ pub struct Launcher {
     /// The whole of a clipboard entry.
     peek: Option<(String, Result<Value, SharedString>)>,
     input: Vec<Bounds<Pixels>>,
+    ink: ink::Ink,
 }
 
 impl Launcher {
@@ -77,6 +78,7 @@ impl Launcher {
             given: "\0".into(),
             peek: None,
             input: Vec::new(),
+            ink: Default::default(),
         };
         launcher.follow(cx);
         launcher
@@ -628,14 +630,22 @@ impl Render for Launcher {
 
         let ground = l.c("popup.bg", l.surface);
         let ground = if see { ground.opacity(l.alpha) } else { ground };
-        let card = decor::surface(
-            div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height),
-            "frame",
-            ground,
-            see,
-            radius,
-            l,
-        );
+        let card = div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height);
+        let card = if ink::on() {
+            let from = local::recent(cx)
+                .filter(|p| p.output == self.output)
+                .map_or(point(rect.center().x, rect.top()), |p| p.rect.center());
+            let front = ink::front(from, rect, p, l);
+            // (nothing falls while its first answer is on the way)
+            let sheet =
+                (p > 0.0).then(|| self.ink.sheet((), rect.size, 4.0, ink::still(l), || ink::card(from, rect)));
+            let wash = el::ink::Wash { front, ..ink::wash(ground, radius, l) };
+            card.children(sheet.map(|sheet| ink::ground(sheet, wash)))
+        } else {
+            decor::surface(card, "frame", ground, see, radius, l)
+        };
+        let moves = ink::on() && !ink::still(l);
+        let through = if moves { ((p - 0.35) / 0.5).clamp(0.0, 1.0) } else { 1.0 };
         div()
             .id("launcher")
             .size_full()
@@ -646,30 +656,50 @@ impl Render for Launcher {
             .child(
                 card.id("launcher-card")
                     .overflow_hidden()
-                    .opacity(seen)
+                    .opacity(if moves { 1.0 } else { seen })
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .flex()
-                    .flex_col()
-                    .p(px(l.md))
                     .children(decor::over("frame", radius, false, l))
                     .child(
-                        kit::row()
-                            .h(px(52.0))
-                            .flex_none()
-                            .px(px(l.md))
-                            .gap(px(l.md))
-                            .rounded(px(l.inner(radius, l.md)))
-                            .bg(l.c("field.bg", l.high))
-                            .child(icon("search", l.icon + 4.0, l.accent, false, l))
-                            .child(div().flex_1().min_w_0().text_size(px(l.title)).child(self.field.clone())),
-                    )
-                    .children(
-                        self.error
-                            .clone()
-                            .map(|why| kit::para(why, l.label, l.error, 2).flex_none().px(px(l.md)).pt(px(l.sm))),
-                    )
-                    .child(div().flex().flex_1().min_h_0().gap(px(l.sm)).mt(px(l.sm)).child(list).children(preview))
-                    .child(kit::text(hint, l.caption, l.dim).flex_none().px(px(l.md)).pt(px(l.sm)).text_center()),
+                        div()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .p(px(l.md))
+                            .when(through < 1.0, |el| el.opacity(through))
+                            .child(
+                                kit::row()
+                                    .h(px(52.0))
+                                    .flex_none()
+                                    .px(px(l.md))
+                                    .gap(px(l.md))
+                                    .rounded(px(l.inner(radius, l.md)))
+                                    .bg(l.c("field.bg", l.high))
+                                    .child(icon("search", l.icon + 4.0, l.accent, false, l))
+                                    .child(
+                                        div().flex_1().min_w_0().text_size(px(l.title)).child(self.field.clone()),
+                                    ),
+                            )
+                            .children(self.error.clone().map(|why| {
+                                kit::para(why, l.label, l.error, 2).flex_none().px(px(l.md)).pt(px(l.sm))
+                            }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .gap(px(l.sm))
+                                    .mt(px(l.sm))
+                                    .child(list)
+                                    .children(preview),
+                            )
+                            .child(
+                                kit::text(hint, l.caption, l.dim)
+                                    .flex_none()
+                                    .px(px(l.md))
+                                    .pt(px(l.sm))
+                                    .text_center(),
+                            ),
+                    ),
             )
     }
 }

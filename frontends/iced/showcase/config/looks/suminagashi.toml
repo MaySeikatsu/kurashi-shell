@@ -1,0 +1,25 @@
+# Suminagashi 墨流し, floating ink (W121.4, docs/ux/showcases.md): sheets of paper with nothing on them but words and ink. The
+# ink itself is the iced frontend's; any other shell draws the plain sheets.
+name = "suminagashi"
+label = "Suminagashi 墨流し"
+category = "custom"
+[recipe]
+"theme.chrome" = "flat"
+"theme.motion.profile" = "washi"
+"theme.material.kind" = "solid"
+"theme.shape.corners" = "rounded"
+"theme.shape.radius" = 14
+"theme.typography.family" = ["Noto Serif", "Noto Serif CJK JP", "serif"]
+"theme.typography.family_jp" = ["Noto Serif CJK JP", "Noto Sans CJK JP", "serif"]
+
+[slots]
+slider = "ink"
+sounds = "washi"
+
+[decor]
+"focus.style" = "brush"
+"focus.color" = "on_surface"
+"focus.width" = 1
+"menu.highlight" = "inset"
+"menu.radius" = 8
+"cursor" = "washi"

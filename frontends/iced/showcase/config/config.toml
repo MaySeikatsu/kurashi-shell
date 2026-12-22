@@ -1,0 +1,14 @@
+# Suminagashi 墨流し (W121.4): the shell as ink on wet paper. `tools/preview.sh iced showcase` opens it.
+[theme]
+style = "none"
+look = "suminagashi"
+[theme.colors]
+palette = "suminagashi"
+scheme = "light"
+[idle]
+enabled = false
+[bar]
+height = 36
+[mods]
+loaded = ["timer", "tasks", "calendar", "sysmon", "weather"]
+enabled = ["timer", "tasks", "calendar", "sysmon", "weather"]

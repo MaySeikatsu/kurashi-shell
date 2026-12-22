@@ -15,7 +15,7 @@ use kurashi_client::{Edge, Look as _, OutputLayout, Role, Value, json};
 use crate::{
     bar, cards, decor,
     icons::icon,
-    keys, kit, local, mods, quick,
+    ink, keys, kit, local, mods, quick,
     reveal::Reveal,
     store::{self, Base},
     ui::{Ui, act, measure, picture, setting_on},
@@ -90,6 +90,7 @@ pub struct Sidebar {
     reveal: Reveal,
     body: Rc<Cell<Size<Pixels>>>,
     input: Vec<Bounds<Pixels>>,
+    ink: ink::Ink,
 }
 
 impl Sidebar {
@@ -104,6 +105,7 @@ impl Sidebar {
             reveal: Reveal::default(),
             body: Rc::default(),
             input: Vec::new(),
+            ink: Default::default(),
         }
     }
 }
@@ -207,7 +209,20 @@ impl Render for Sidebar {
         self.base.end(window, cx);
         let name = store::tr(&format!("sidebar.a11y.{}", side.name()), cx);
         let root = div().id("sidebar").size_full().overflow_hidden().font(l.font.clone()).text_color(l.fg);
-        let Some(inner) = inner else { return root };
+        let Some(inner) = inner else {
+            self.ink.clear();
+            return root;
+        };
+        let wet = ink::on().then(|| {
+            let from = match side {
+                Edge::Left => point(shape.left(), shape.center().y),
+                Edge::Right => point(shape.right(), shape.center().y),
+                Edge::Top => point(shape.center().x, shape.top()),
+                Edge::Bottom => point(shape.center().x, shape.bottom()),
+            };
+            let sheet = self.ink.sheet((), shape.size, 4.0, ink::still(l), || ink::card(from, shape));
+            ink::ground(sheet, ink::wash(ground, radius, l))
+        });
         root.when(fades && p < 1.0, |el| el.opacity(p.clamp(0.0, 1.0)))
             .track_focus(&self.focus)
             .key_context("Sidebar")
@@ -220,18 +235,16 @@ impl Render for Sidebar {
                 }
                 _ => keys::tab(e, window, cx),
             })
-            .child(
-                decor::surface(
-                    div().absolute().left(shape.left()).top(shape.top()).w(shape.size.width).h(shape.size.height),
-                    "frame",
-                    ground,
-                    see,
-                    radius,
-                    l,
-                )
-                .overflow_hidden()
-                .children(decor::over("frame", radius, false, l)),
-            )
+            .child({
+                let place =
+                    div().absolute().left(shape.left()).top(shape.top()).w(shape.size.width).h(shape.size.height);
+                match wet {
+                    Some(sheet) => place.overflow_hidden().child(sheet),
+                    None => decor::surface(place, "frame", ground, see, radius, l)
+                        .overflow_hidden()
+                        .children(decor::over("frame", radius, false, l)),
+                }
+            })
             .child(
                 div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height).child(
                     div()

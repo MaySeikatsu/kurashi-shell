@@ -21,6 +21,7 @@ use crate::{
     element::{AnyElement, ElementId},
     geometry::*,
     host::Command,
+    ink::{Sheet, Wash},
     input::*,
     style::{BoxShadow, Style, TextStyle},
     text::Shaped,
@@ -129,6 +130,14 @@ pub(crate) enum Op {
     Path {
         path: Path,
         fill: Background,
+    },
+    Ink {
+        sheet: Sheet,
+        card: Bounds,
+        wash: Wash,
+        opacity: f32,
+        /// The words that stand on it, in its own pixels: left, top, right, bottom.
+        words: Vec<[f32; 4]>,
     },
 }
 
@@ -269,6 +278,9 @@ pub struct Window {
     pub(crate) view: Option<Rc<dyn Any>>,
     pub(crate) size: Size,
     pub(crate) dirty: bool,
+    /// Something it shows changed since it was drawn, and whether the next frame was asked for only to move ink.
+    pub(crate) stale: bool,
+    pub(crate) only_ink: bool,
     pub(crate) raf: bool,
     removed: bool,
     pub(crate) reads: FxHashSet<EntityId>,
@@ -313,6 +325,8 @@ impl Window {
             view: None,
             size,
             dirty: false,
+            stale: true,
+            only_ink: false,
             raf: false,
             removed: false,
             reads: Default::default(),
@@ -623,6 +637,33 @@ impl Window {
         }
     }
 
+    /// A sheet of paper with the ink on it. Words that are painted over it later keep it calm where they stand.
+    pub fn paint_ink(&mut self, sheet: &Sheet, card: Bounds, wash: Wash) {
+        let op = Op::Ink { sheet: sheet.clone(), card, wash, opacity: self.opacity, words: Vec::new() };
+        self.push(op, card);
+    }
+
+    /// Whether ink still moves here.
+    pub(crate) fn wet(&self) -> bool {
+        self.ops.iter().any(|p| matches!(&p.op, Op::Ink { sheet, .. } if sheet.wet()))
+    }
+
+    fn calm(&mut self) {
+        let sheets: Vec<_> =
+            self.ops.iter().enumerate().filter(|(_, p)| matches!(p.op, Op::Ink { .. })).map(|(i, _)| i).collect();
+        for i in sheets {
+            let (under, over) = self.ops.split_at_mut(i + 1);
+            let Some(Painted { op: Op::Ink { card, words, .. }, .. }) = under.last_mut() else { continue };
+            for on in over.iter().filter(|p| matches!(p.op, Op::Text { .. } | Op::Svg { .. })) {
+                let at = on.bounds.intersect(card);
+                if !at.is_empty() {
+                    let from = at.origin - card.origin;
+                    words.push([from.x.0, from.y.0, from.x.0 + at.size.width.0, from.y.0 + at.size.height.0]);
+                }
+            }
+        }
+    }
+
     /// Text that is laid out, from its top left corner.
     pub fn paint_text(&mut self, shaped: Arc<Shaped>, at: Point, color: Hsla) {
         // (whole pixels: a glyph between two is blurred)
@@ -719,6 +760,7 @@ impl Window {
     pub(crate) fn draw(&mut self, cx: &mut App) {
         let Some(root) = self.root.clone() else { return };
         self.dirty = false;
+        self.stale = false;
         self.raf = false;
         self.frame += 1;
         self.tree.clear();
@@ -740,6 +782,7 @@ impl Window {
         el.paint(self, cx);
         drop(el);
         self.draw_tip(cx);
+        self.calm();
         self.reads = cx.reads.take().unwrap_or_default();
         cx.drawing = None;
         // (what views ask for while they are drawn is in this frame)
@@ -880,6 +923,17 @@ impl Window {
     pub(crate) fn mouse_to(&mut self, to: Option<Point>, cx: &mut App) {
         if to.is_some() != self.mouse.is_some() && self.last.asked_hover {
             self.dirty = true;
+        }
+        if let (Some(from), Some(to)) = (self.mouse, to) {
+            for painted in &self.ops {
+                if let Op::Ink { sheet, card, .. } = &painted.op
+                    && painted.bounds.contains(&to)
+                {
+                    let part =
+                        |p: Point| [(p.x - card.left()) / card.size.width, (p.y - card.top()) / card.size.height];
+                    sheet.stir(part(from), part(to));
+                }
+            }
         }
         self.mouse = to;
         if let Some(position) = to {

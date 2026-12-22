@@ -3,9 +3,11 @@
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 use el::{
-    AnyElement, App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role as A11y,
-    SharedString, StatefulInteractiveElement, Styled, Window, div,
+    AnyElement, App, Bounds, Context, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render,
+    Role as A11y, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    ink::{Drop, Wash},
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
+    point,
     prelude::FluentBuilder,
     px,
 };
@@ -13,7 +15,7 @@ use kurashi_client::{Look as _, OutputLayout, Role, Value, json};
 
 use crate::{
     icons::icon,
-    kit,
+    ink, kit,
     look::Look,
     store::{self, Base},
     ui::{self, Ui, act, app_icon, plain},
@@ -125,6 +127,31 @@ struct Shown {
     item: Value,
     leaving: bool,
     at: Rc<Cell<Bounds<Pixels>>>,
+    ink: ink::Ink,
+}
+
+impl Shown {
+    /// Its paper with one drop where its picture stands, in the colour of its urgency; none before it has a size.
+    fn sheet(&mut self, p: f32, ground: Hsla, l: &Look) -> Option<AnyElement> {
+        let at = self.at.get();
+        if at.size.height <= px(0.0) {
+            return None;
+        }
+        let whole = Bounds::new(Point::default(), at.size);
+        let from = point(px(28.0), at.size.height / 2.0);
+        let urgency = self.item.text("urgency").to_owned();
+        let sheet = self.ink.sheet((), at.size, 3.0, ink::still(l), || {
+            let drop = ink::drop(from, whole, f32::from(at.size.width) * 0.62);
+            let (accent, alarm) = match urgency.as_str() {
+                "critical" => (0.0, 1.0),
+                "low" => (0.0, 0.0),
+                _ => (1.0, 0.0),
+            };
+            vec![Drop { accent, alarm, rings: 9.0, ..drop }]
+        });
+        let front = ink::front(from, whole, p, l);
+        Some(ink::ground(sheet, Wash { front, ..ink::wash(ground, l.r_md, l) }))
+    }
 }
 
 pub struct Toasts {
@@ -155,7 +182,10 @@ impl Toasts {
         for item in top.iter().rev() {
             let id = item.int("id");
             if !self.shown.iter().any(|(i, _)| *i == id) {
-                self.shown.insert(0, (id, Shown { item: item.clone(), leaving: false, at: Rc::default() }));
+                self.shown.insert(
+                    0,
+                    (id, Shown { item: item.clone(), leaving: false, at: Rc::default(), ink: Default::default() }),
+                );
             }
         }
     }
@@ -177,23 +207,29 @@ impl Render for Toasts {
         let (ground, see) = ui.ground("notification.bg", l.surface);
         let mut cards = Vec::new();
         let mut shapes = Vec::new();
-        for (id, shown) in &self.shown {
+        for (id, shown) in &mut self.shown {
             let to = if shown.leaving { 0.0 } else { 1.0 };
             let p = ui.m.enter(("toast", *id), 0.0, to, Role::Effects).clamp(0.0, 1.0);
             let slide = ui.m.enter(("toast-y", *id), 0.0, to, Role::Auto);
             let slide = if l.fades("toast", !shown.leaving) { 1.0 } else { slide };
             let body = note(&shown.item, true, &mut ui);
             let from = (1.0 - slide) * if bottom { 24.0 } else { -24.0 };
+            let wet = ink::on().then(|| shown.sheet(slide, ground, l));
+            let see = see && wet.is_none();
             cards.push(
                 div()
                     .relative()
                     .top(px(from))
                     .w_full()
                     .rounded(px(l.r_md))
-                    .bg(ground)
-                    .border_1()
-                    .border_color(l.c("popup.border", l.line))
-                    .when(!see, |el| el.shadow(l.shadow()))
+                    .map(|el| match wet {
+                        Some(sheet) => el.children(sheet),
+                        None => el
+                            .bg(ground)
+                            .border_1()
+                            .border_color(l.c("popup.border", l.line))
+                            .when(!see, |el| el.shadow(l.shadow())),
+                    })
                     .opacity(p)
                     .child(ui::placed(shown.at.clone()))
                     .child(body)

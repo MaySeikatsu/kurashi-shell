@@ -8,6 +8,7 @@
 # KURASHI_ICED_MOCK=1: kurashi-mock instead of kurashid (KURASHI_MOCK_ARGS: its arguments).
 # KURASHI_ICED_RELAY=1: tools/relay.py between the two; $XDG_RUNTIME_DIR/relay/<document>.json replaces a document.
 # KURASHI_ICED_ENV: `NAME=value …` for the frontend alone.
+# KURASHI_SHOWCASE=<dir>: the showcase's switch; the folder's looks and palettes are put in the daemon's config folder.
 # KURASHI_ICED_DEBUG=1: libwayland's log of what the frontend sends, in $XDG_RUNTIME_DIR/qs.log (Settings: settings.log).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,6 +33,9 @@ if [ "${1:-}" = start ]; then
   } > "$shim/qs/qs"
   {
     echo '#!/bin/sh'
+    if [ -n "${KURASHI_SHOWCASE:-}" ]; then
+      echo "cp -r '$KURASHI_SHOWCASE/config/looks' '$KURASHI_SHOWCASE/config/palettes' \"\$XDG_CONFIG_HOME/kurashi/\""
+    fi
     if [ -n "${KURASHI_ICED_RELAY:-}" ]; then
       echo 'here=$KURASHI_SOCKET dir=$XDG_RUNTIME_DIR/relay'
       echo 'mkdir -p "$dir"'

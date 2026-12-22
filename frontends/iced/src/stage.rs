@@ -7,12 +7,14 @@ use el::{
     Bounds, Context, FocusHandle, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point,
     Render, SharedString, Size, StatefulInteractiveElement, Styled, Window, div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
-    point, px, size,
+    point,
+    prelude::FluentBuilder,
+    px, size,
 };
 use kurashi_client::{Edge, Look as _, OutputLayout, Role, json};
 
 use crate::{
-    bar, cards, decor, keys, local,
+    bar, cards, decor, ink, keys, local,
     store::{self, Base},
     ui::{Ui, measure},
     windows::{self, Kind, Spec},
@@ -98,6 +100,9 @@ pub struct Stage {
     origin: Origin,
     body: Rc<Cell<Size<Pixels>>>,
     input: Vec<Bounds<Pixels>>,
+    ink: ink::Ink,
+    /// How many cards it has shown: each has its own sheet.
+    count: u32,
 }
 
 impl Stage {
@@ -112,6 +117,8 @@ impl Stage {
             origin: Origin { rect: Bounds::default(), edge: None },
             body: Rc::default(),
             input: Vec::new(),
+            ink: Default::default(),
+            count: 0,
         };
         if let Some(open) = open(cx) {
             stage.enter(open, cx);
@@ -126,6 +133,7 @@ impl Stage {
             crate::menu::load(open.tray.clone(), cx);
         }
         self.open = open;
+        self.count += 1;
     }
 }
 
@@ -295,6 +303,16 @@ impl Render for Stage {
                 (between(from, full, p), radius)
             }
         };
+        let from = if self.origin.edge.is_some() { self.origin.rect.center() } else { full.center() };
+        let wet = ink::on().then(|| {
+            let sheet =
+                known.then(|| self.ink.sheet(self.count, full.size, 4.0, ink::still(l), || ink::card(from, full)));
+            let ink = ink::wash(ground, corner, l);
+            sheet.map(|sheet| ink::ground(sheet, el::ink::Wash { front: ink::front(from, full, p, l), ..ink }))
+        });
+        // (a card of ink does not grow: its front runs over it, and the words come once it has passed)
+        let (rect, see) = if wet.is_some() { (full, false) } else { (rect, see) };
+        let through = if wet.is_some() && !ink::still(l) { ((p - 0.35) / 0.5).clamp(0.0, 1.0) } else { 1.0 };
         if see {
             let shapes = [(rect, corner)];
             self.base.blur(if seen > 0.4 { &shapes } else { &[] }, window);
@@ -322,18 +340,18 @@ impl Render for Stage {
             .on_mouse_down(MouseButton::Left, |_, _, cx| close(cx))
             .on_mouse_down(MouseButton::Right, |_, _, cx| close(cx))
             .child(
-                decor::surface(
-                    div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height),
-                    "frame",
-                    ground,
-                    see,
-                    corner,
-                    l,
-                )
+                {
+                    let place =
+                        div().absolute().left(rect.left()).top(rect.top()).w(rect.size.width).h(rect.size.height);
+                    match wet {
+                        Some(sheet) => place.when(ink::still(l), |el| el.opacity(seen)).children(sheet),
+                        None => decor::surface(place, "frame", ground, see, corner, l)
+                            .opacity(seen)
+                            .children(decor::over("frame", corner, false, l)),
+                    }
+                }
                 .id("card")
                 .overflow_hidden()
-                .opacity(seen)
-                .children(decor::over("frame", corner, false, l))
                 // (a press inside is the card's)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
@@ -346,6 +364,7 @@ impl Render for Stage {
                         .w(px(wide))
                         .h(px(tall.max(0.0)))
                         .overflow_y_scroll()
+                        .when(through < 1.0, |el| el.opacity(through))
                         .p(px(pad))
                         .child(div().relative().w_full().child(card.body).child(measure(self.body.clone()))),
                 ),

@@ -7,9 +7,13 @@ use std::{
 };
 
 use el::{
-    App, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Render, Role as A11y, SharedString, StatefulInteractiveElement, Styled, Window, div, linear_color_stop,
-    linear_gradient, prelude::FluentBuilder, px,
+    AnyElement, App, AppContext, Bounds, Context, Entity, Focusable, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Pixels, Point, Render, Role as A11y, SharedString, Size, StatefulInteractiveElement, Styled,
+    Window, div,
+    ink::{Drop, Wash},
+    linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder,
+    px,
 };
 use jiff::civil::Date;
 use kurashi_client::{Look as _, Role, Value};
@@ -18,7 +22,7 @@ use crate::{
     decor,
     field::Field,
     icons::icon,
-    kit,
+    ink, kit,
     look::Look,
     store::{self, Base},
     ui::Ui,
@@ -114,6 +118,9 @@ pub struct Lock {
     field: Entity<Field>,
     /// The end of the wait after wrong answers, for the `retry_in_ms` it was made from.
     retry: Option<(f64, Instant)>,
+    ink: ink::Ink,
+    /// The wrong answers that fell on its sheet.
+    fell: i64,
 }
 
 impl Lock {
@@ -123,6 +130,8 @@ impl Lock {
             base: Base::default(),
             field: secret(|text, cx| store::intent("lock.submit", text, cx), window, cx),
             retry: None,
+            ink: Default::default(),
+            fell: 0,
         }
     }
 
@@ -135,6 +144,27 @@ impl Lock {
         }
         let left = self.retry?.1.saturating_duration_since(Instant::now());
         (!left.is_zero()).then(|| left.as_secs_f64().ceil() as u64)
+    }
+}
+
+impl Lock {
+    /// The whole output is one sheet. Three drops fall on it when it comes, and one in the alarm's colour for a wrong
+    /// answer; keys leave no trace.
+    fn sheet(&mut self, size: Size<Pixels>, wrong: i64, primary: bool, l: &Look) -> AnyElement {
+        let whole = Bounds::new(Point::default(), size);
+        let still = ink::still(l);
+        let tall = f32::from(size.height);
+        let drop =
+            |x: f32, y: f32, reach: f32| ink::drop(point(size.width * x, size.height * y), whole, tall * reach);
+        let sheet = self.ink.sheet((), size, 6.0, still, || {
+            let after = |after: f32, drop: Drop| Drop { after, ..drop };
+            vec![drop(0.24, 0.66, 0.62), after(0.35, drop(0.8, 0.3, 0.55)), after(0.7, drop(0.52, 1.0, 0.4))]
+        });
+        if wrong > self.fell && primary {
+            ink::fall(&sheet, vec![Drop { accent: 0.0, alarm: 1.0, ..drop(0.5, 0.62, 0.3) }], still);
+        }
+        self.fell = wrong;
+        ink::ground(sheet, Wash { line: 0.0, ..ink::wash(l.surface, 0.0, l) })
     }
 }
 
@@ -212,6 +242,7 @@ impl Render for Lock {
             self.base.tick(1000, view, cx);
         }
         self.base.end(window, cx);
+        let wet = ink::on().then(|| self.sheet(window.viewport_size(), wrong, primary, l));
 
         let date = day(&clock, &locale);
         let line =
@@ -287,11 +318,14 @@ impl Render for Lock {
                     store::intent("lock.cancel", Value::Null, cx);
                 }
             })
-            .child(div().absolute().size_full().bg(linear_gradient(
-                160.0,
-                linear_color_stop(l.accent.opacity(0.14), 0.0),
-                linear_color_stop(l.accent.opacity(0.0), 0.6),
-            )))
+            .child(wet.unwrap_or_else(|| {
+                let light = linear_gradient(
+                    160.0,
+                    linear_color_stop(l.accent.opacity(0.14), 0.0),
+                    linear_color_stop(l.accent.opacity(0.0), 0.6),
+                );
+                div().absolute().size_full().bg(light).into_any_element()
+            }))
             .child(div().size_full().relative().opacity(shown).child(face))
             .children(gone.map(|text| {
                 div()

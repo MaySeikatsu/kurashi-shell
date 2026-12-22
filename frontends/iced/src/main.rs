@@ -15,6 +15,7 @@ mod fit;
 mod frame;
 mod gallery;
 mod icons;
+mod ink;
 mod island;
 mod keys;
 mod kit;
