@@ -43,19 +43,24 @@ fn cell_of(tex: texture_2d<f32>, id: vec3u, by: vec2i) -> vec4f {
     return textureLoad(tex, clamp(vec2i(id.xy) + by, vec2i(0), vec2i(turn.grid) - 1), 0);
 }
 
-// The water's own movement, and what the drops push aside: outside a drop that is a potential flow, known exactly.
-fn moves(p: vec2f) -> vec2f {
-    var v = textureSampleLevel(flow, smooth_, uv(p), 0.0).xy;
-    for (var i = 0; i < 4; i++) {
-        let d = turn.drops[i];
-        let r = p - d.at;
-        v += d.flux * d.live * r / (6.2831853 * max(dot(r, r), d.core * d.core));
-    }
-    return v;
+// Where what is at `p` was before this turn: the water's own movement, then what the drops push aside. A drop moves every
+// circle round it by the same area, so that part is exact however long the turn is.
+fn flows(p: vec2f) -> vec2f {
+    let there = p - textureSampleLevel(flow, smooth_, uv(p), 0.0).xy * turn.dt * 0.5;
+    return p - textureSampleLevel(flow, smooth_, uv(there), 0.0).xy * turn.dt;
+}
+fn came(d: Drop) -> f32 {
+    return d.flux * d.live * turn.dt / 3.1415927;
 }
 fn back(p: vec2f) -> vec2f {
-    let there = p - moves(p) * turn.dt * 0.5;
-    return p - moves(there) * turn.dt;
+    var q = flows(p);
+    for (var i = 0; i < 4; i++) {
+        let d = turn.drops[i];
+        let r = q - d.at;
+        let far = max(dot(r, r), 1e-3);
+        q = d.at + r * sqrt(max(far - came(d), 0.0) / far);
+    }
+    return q;
 }
 
 @compute @workgroup_size(8, 8)
@@ -135,12 +140,15 @@ fn weights(f: f32) -> vec4f {
 fn stain(@builtin(global_invocation_id) id: vec3u) {
     let p = place(id);
     var ink = sharp(back(p));
+    let q = flows(p);
     for (var i = 0; i < 4; i++) {
         let d = turn.drops[i];
-        let r = distance(p, d.at);
-        let in_ = (1.0 - smoothstep(0.8, 1.05, r / d.core)) * d.live;
-        // Which ring this ink will belong to once it has left the core: evenly spaced ones when all of the drop is out.
-        let later = d.out + (d.core * d.core - r * r) / (d.reach * d.reach);
+        let r = distance(q, d.at);
+        // The core, and what left it in this turn.
+        let fresh = sqrt(min(d.core * d.core + came(d), d.out * d.reach * d.reach));
+        let in_ = (1.0 - smoothstep(fresh - turn.cell, fresh + turn.cell * 0.5, r)) * d.live;
+        // Which ring this ink is of: evenly spaced ones when all of the drop is out. It is the same in every turn.
+        let later = d.out - r * r / (d.reach * d.reach);
         let ring = d.base + d.rings * (1.0 - sqrt(1.0 - clamp(later, 0.0, 1.0)));
         ink = mix(ink, vec4f(1.0, ring, d.accent, d.alarm), in_);
     }
