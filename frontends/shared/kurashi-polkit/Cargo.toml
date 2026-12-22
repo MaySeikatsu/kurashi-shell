@@ -1,0 +1,24 @@
+[package]
+name = "kurashi-polkit"
+description = "The polkit authentication agent for a Kurashi frontend that has no toolkit with one: registration, the helper, the questions. No toolkit, no drawing."
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# A workspace of its own, as kurashi-client.
+[workspace]
+
+[dependencies]
+log = "0.4"
+# (the version gpui's own dependencies bring)
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
