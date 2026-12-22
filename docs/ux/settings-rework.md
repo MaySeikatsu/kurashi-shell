@@ -275,7 +275,8 @@ to what is rarely changed, and nothing appears twice.
    Folded is not hidden: the search finds the row, a link opens it, and *Changed* lists it.
 4. **A reason is said once.** When every row of a card waits for the same thing the card says it under its title.
 5. **Help is three lines**, then "More". The first sentence says what the setting does.
-6. **One quiet line of provenance.** Only a value of yours, or one that is forced, wears the pill.
+6. **One quiet provenance.** "default" stands small at the end of the label's line; where a value comes from a look or a style is a line
+   under the help. Only a value of yours, or one that is forced, wears the pill.
 7. **One thing, one name, one place.** The search knows the other names (`settings.words.<section>`), the old places among them.
 8. **A gallery takes the card's width** (materials, motion profiles, looks); every other control starts at one x
    (`settings/components/rowlayout.js`), and under 520 px goes under its label.
@@ -320,7 +321,17 @@ Tab order. No state is colour alone.
 Folding changes `visible` on rows that exist: no rebuild, no timer, no frame at rest. Rows of a page are fewer to lay out and draw.
 
 ### 7.9 Definition of done (W117)
-@@DOD@@
+- [x] Every page and row listed with its key by a command (`settings/inventory.py` → `settings-inventory.md`), each page looked at on
+      nested niri: en dark and ja light at 1040 px, ten pages at 660 px. Before beside after: `docs/media/s40/settings/`.
+- [x] The order comes from `#[kurashi(order)]`, the catalogue and the manifests; no list in QML. No key changed.
+- [x] What a setting owns is folded with it; a reason is said once per card; a row held from elsewhere names what holds it.
+- [x] One x for the controls, one place for Reset and for the provenance; nothing cut at 660 px; a text field shows its edge when empty.
+- [x] The search finds a row by its place, the place's other words and its old names (`settings/test.sh` S1c).
+- [x] Keyboard: folding, More and the card links by Tab and Return (`settings/test.sh` S1b); 0 frames at rest.
+- [x] en and ja for every new string, name and word list.
+- [ ] A mod's row folded under its own setting, and cards within a mod's page: the manifest cannot say either yet
+      (`docs/CONTRACT-CHANGE.md`, W117). The rows stand in order, all in the one card.
+- [ ] Heard with a screen reader: the names and descriptions are set, no reader was run.
 
 ### 7.10 Decision (draft, for the lead's K-entry)
 **Settings: order by attribute, dependents folded into their setting** (W117). A key's place in its card is `#[kurashi(order = n)]` (100

@@ -41,8 +41,8 @@ Flow {
     }
     Label {
         width: ep.wide ? ep.width - 256 - ep.spacing : ep.width
-        height: ep.wide ? 72 + 2 * 48 : implicitHeight
-        verticalAlignment: Text.AlignVCenter
+        // (centred on the picture by its padding: a height that follows implicitHeight loops)
+        topPadding: ep.wide ? Math.max(0, (72 + 2 * 48 - contentHeight) / 2) : 0
         wrapMode: Text.WordWrap
         dim: true
         font.pixelSize: Theme.fs - 1

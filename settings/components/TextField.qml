@@ -41,8 +41,9 @@ RoundBox {
     radius: Theme.rSm
     color: Theme.containerHigh
     opacity: enabled ? 1 : 0.5
-    border.width: f.invalid ? 2 : 0
-    border.color: Theme.error
+    // (an empty field shows where to type, as a dropdown does; a bevel's well draws its own edge)
+    border.width: f.invalid ? 2 : (Theme.bevelW > 0 ? 0 : 1)
+    border.color: f.invalid ? Theme.error : Theme.outline
 
     // The daemon's value is shown whenever it changes while the field is not being edited.
     onValueChanged: if (!input.activeFocus) input.text = f.value
