@@ -422,7 +422,7 @@ Scope {
             // clear strip (its groups are pills of their own) — a square region showed the blur past the outline (I276).
             // (K83, W64: none while a form draws the body — a mask or a warp would show the body's rect)
             BackgroundEffect.blurRegion: Region {
-                item: Theme.blur && body.shownNow && !bb.clearStrip && !bar.bRun.busy && !bHost.sheetBlurOff ? bg : null
+                item: Theme.blur && body.shownNow && !bb.clearStrip && (!bar.bRun.busy || bar.bRun.sheet) && !bHost.sheetBlurOff ? bg : null
                 radius: bar.drawFloating ? Math.min(bg.width, bg.height) / 2 : 0
                 FillRegion { of: Theme.blur && carried.item ? carried.item.fillAt(0) : null }
                 FillRegion { of: Theme.blur && carried.item && carried.item.fillCount > 1 ? carried.item.fillAt(1) : null }
@@ -506,6 +506,8 @@ Scope {
                 surface: "bar"
                 edge: bar.edge
                 direction: bar.bRun.dir
+                drawsSolid: true
+                aligned: true
                 progress: bar.bRun.sheet ? bar.bRun.p : 1
                 visible: !bar.bRun.sheet || bar.bRun.p > 0
                 source: bodySrc
@@ -589,7 +591,7 @@ Scope {
                         anchors.leftMargin: bar.edge === "right" ? -body.over : 0
                         // (a translucent fill draws solid while a sheet form warps it: the sheet composites it, W64)
                         color: bb.clearStrip || bar.drawFloating || ground.has ? "transparent"
-                            : bHost.sheetSolid ? Qt.alpha(Theme.surfaceAlpha, 1) : Theme.surfaceAlpha
+                            : bHost.solid(Theme.surfaceAlpha)
                         // W53.2: the look's bar ground (`[slots] bar`: XP's glossy taskbar, 7's glass superbar) in place of the
                         // strip's fill; nothing is made without one.
                         Decor.BarGround {
@@ -640,58 +642,22 @@ Scope {
                             if (at < ruleLen) segs.push([at, ruleLen])
                             return segs
                         }
-                        // Session 29 (the user: cut at once the rule "disappears before the surface is spawning there"; held
-                        // until the surface stood it "looks like it's not belonging"): a piece of the rule that goes fades
-                        // out, and one that comes back fades in, over a quarter of a second, while the surface that
-                        // joins the bar builds or leaves. Only on a change of the segments (a string: the list is
-                        // rebuilt on every patch); nothing runs at rest. Under a pen the line that comes back is the
-                        // pen's own (drawn once it stands still, `settleMs`); the piece that goes fades as a straight one.
-                        property var fadeOut: []
-                        property var fadeIn: []
-                        property real fadeT: 1
-                        property var lastSegs: null
-                        // The pieces of `a` that `b` does not cover (both sorted, [[from, to]]).
-                        function minus(a, b) {
-                            var out = []
-                            for (var i = 0; i < a.length; i++) {
-                                var s = a[i][0], e = a[i][1]
-                                for (var j = 0; j < b.length && s < e; j++) {
-                                    if (b[j][1] <= s || b[j][0] >= e) continue
-                                    if (b[j][0] > s) out.push([s, b[j][0]])
-                                    s = Math.max(s, b[j][1])
-                                }
-                                if (s < e) out.push([s, e])
-                            }
-                            return out
-                        }
-                        readonly property string segsKey: JSON.stringify(ruleSegs)
+                        // Session 29: the pieces that go and come fade (RuleFade; the frame's band does the same, I694).
                         // (the island's opening: a live shape draws the rule in its box from its first frame, so the bar
                         // cuts there at once — only a shape inside a sheet form's picture fades, IslandGeom `openSoft`)
                         property string lastIsland: ""
-                        onSegsKeyChanged: {
-                            var cur = ruleSegs, prev = lastSegs
-                            // (read here, not through a binding of its own: that one might not have followed yet)
-                            var island = opened ? IslandGeom.openL + "," + IslandGeom.openR : ""
-                            var hard = island !== lastIsland && !IslandGeom.openSoft
-                            lastSegs = cur
-                            lastIsland = island
-                            fadeAnim.stop()
-                            if (prev === null || hard || !Theme.springOn || !visible) { fadeOut = []; fadeIn = []; fadeT = 1; return }
-                            var go = minus(prev, cur), come = rulePen.active ? [] : minus(cur, prev)
-                            fadeOut = go; fadeIn = come
-                            if (go.length > 0 || come.length > 0) { fadeT = 0; fadeAnim.start() }
-                            else fadeT = 1
+                        readonly property RuleFade ruleFade: RuleFade {
+                            segs: bg.ruleSegs
+                            enabled: Theme.springOn && bg.visible
+                            penned: rulePen.active
+                            hard: function () {
+                                // (read here, not through a binding of its own: that one might not have followed yet)
+                                var island = bg.opened ? IslandGeom.openL + "," + IslandGeom.openR : ""
+                                var cut = island !== bg.lastIsland && !IslandGeom.openSoft
+                                bg.lastIsland = island
+                                return cut
+                            }
                         }
-                        NumberAnimation {
-                            id: fadeAnim
-                            target: bg; property: "fadeT"
-                            from: 0; to: 1
-                            duration: 260
-                            easing.type: Easing.InOutQuad
-                            onFinished: { bg.fadeOut = []; bg.fadeIn = [] }
-                        }
-                        // The rule's pieces drawn whole: all of them, less those still coming in.
-                        readonly property var shownSegs: fadeIn.length > 0 ? minus(ruleSegs, fadeIn) : ruleSegs
                         // Floating (K71, image 8): the look's own Block — fill, outline, ring, shadow and pen — with rounded ends.
                         Loader {
                             active: bar.drawFloating
@@ -699,7 +665,7 @@ Scope {
                                 width: bg.width
                                 height: bg.height + Theme.shadowDy
                                 radius: Theme.rFull
-                                fill: bHost.sheetSolid ? Qt.alpha(Theme.surfaceAlpha, 1) : Theme.surfaceAlpha
+                                fill: bHost.solid(Theme.surfaceAlpha)
                                 animate: false
                             }
                         }
@@ -710,7 +676,7 @@ Scope {
                             sourceComponent: Wash {
                                 anchors.fill: parent
                                 fill: Qt.alpha(Theme.surfaceAlpha, 1)
-                                strength: bHost.sheetSolid ? 1 : Theme.surfaceAlpha.a
+                                strength: bHost.solidA(Theme.surfaceAlpha.a)
                             }
                         }
                         // K59: the strip's material, under its rules (a floating pill's Block carries its own).
@@ -743,7 +709,7 @@ Scope {
                             }
                         }
                         Repeater {
-                            model: !bar.drawFloating && Theme.frameOutline && !rulePen.active ? bg.shownSegs : []
+                            model: !bar.drawFloating && Theme.frameOutline && !rulePen.active ? bg.ruleFade.shown : []
                             Rectangle {
                                 required property var modelData
                                 // (inside the frame's band while the body is slid out past it: the band's rule stands there)
@@ -777,6 +743,7 @@ Scope {
                         Repeater {
                             model: !rulePen.active ? bg.tailArcs : []
                             TailArc {
+                                opacity: bg.ruleFade.joinK
                                 required property var modelData
                                 arc: modelData
                                 areaW: bg.width
@@ -784,12 +751,12 @@ Scope {
                                 lineW: Theme.frameOutlineW
                             }
                         }
-                        // (the pieces going and coming, session 29: see `fadeOut`)
+                        // (the pieces going and coming, session 29: see `ruleFade`)
                         Repeater {
-                            model: !bar.drawFloating && Theme.frameOutline ? bg.fadeOut : []
+                            model: !bar.drawFloating && Theme.frameOutline ? bg.ruleFade.goes : []
                             Rectangle {
                                 required property var modelData
-                                opacity: 1 - bg.fadeT
+                                opacity: 1 - bg.ruleFade.t
                                 // (inside the frame's band while the body is slid out past it: the band's rule stands there)
                                 visible: !win.bandShows
                                 // (the frame outline's, I303: on for keycap and line chrome, the bar's inner side as the frame's)
@@ -801,10 +768,10 @@ Scope {
                             }
                         }
                         Repeater {
-                            model: !bar.drawFloating && Theme.frameOutline && !rulePen.active ? bg.fadeIn : []
+                            model: !bar.drawFloating && Theme.frameOutline && !rulePen.active ? bg.ruleFade.comes : []
                             Rectangle {
                                 required property var modelData
-                                opacity: bg.fadeT
+                                opacity: bg.ruleFade.t
                                 // (inside the frame's band while the body is slid out past it: the band's rule stands there)
                                 visible: !win.bandShows
                                 // (the frame outline's, I303: on for keycap and line chrome, the bar's inner side as the frame's)
@@ -1000,7 +967,7 @@ Scope {
     property Connections zoneDocs: Connections {
         target: Store
         enabled: bar.zoneLog
-        function onDocsChanged() { bar.requestZones() }
+        function onDocChanged(doc) { if (doc !== "svc.previews" && doc !== "svc.audio.spectrum") bar.requestZones() }   // (these two move nothing, and the log's timer is a frame)
     }
     property Connections zoneOpenings: Connections {
         target: SidebarGeom
@@ -1306,7 +1273,7 @@ Scope {
             Connections {
                 target: Store
                 enabled: vl.geometryLog
-                function onDocsChanged() { vl.requestGeometry() }
+                function onDocChanged(doc) { if (doc !== "svc.previews" && doc !== "svc.audio.spectrum") vl.requestGeometry() }   // (these two move nothing, and the log's timer is a frame)
             }
             // A box in the bar's body: a rotated item (the slider) is measured by its four corners, as it is drawn.
             function boxOf(it) {

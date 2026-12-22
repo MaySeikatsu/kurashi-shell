@@ -132,16 +132,6 @@ FocusScope {
         for (var p = b; p; p = p.parent) if (p === a) return true
         return false
     }
-    // The control with the keyboard stays in view (the keep bar coming up shortens the pane).
-    function revealFocus() {
-        var it = am.Window.window ? am.Window.window.activeFocusItem : null
-        if (!it || !it.mapToItem || !isAncestor(paneCol, it)) return
-        var p = it.mapToItem(paneCol, 0, 0)
-        if (p.y < paneFlick.contentY) paneFlick.contentY = Math.max(0, p.y - 8)
-        else if (p.y + it.height > paneFlick.contentY + paneFlick.height)
-            paneFlick.contentY = Math.min(Math.max(0, paneFlick.contentHeight - paneFlick.height), p.y + it.height - paneFlick.height + 8)
-    }
-
     // ---- the rail ------------------------------------------------------------------------------------------------
     FocusScope {
         id: rail
@@ -314,12 +304,9 @@ FocusScope {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             KineticWheel { view: paneFlick }
-            // keep the focused row in view
-            Connections {
-                target: am.Window.window
-                function onActiveFocusItemChanged() { am.revealFocus() }
-            }
-            onHeightChanged: Qt.callLater(am.revealFocus)
+            // The control with the keyboard stays in view (the keep bar coming up shortens the pane).
+            FocusFollow { id: follow; view: paneFlick }
+            onHeightChanged: Qt.callLater(follow.follow)
             Item {
                 id: body
                 width: paneFlick.width - 10

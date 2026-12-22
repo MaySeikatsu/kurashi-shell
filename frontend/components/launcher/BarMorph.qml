@@ -307,7 +307,7 @@ Item {
 
     // ---- the shape's geometry, in a top bar's frame (the box is mirrored for a bottom bar), as the Stage's head mode.
     function lerp(a, b, t) { return a + (b - a) * t }
-    function clamp01(v) { return Math.max(0, Math.min(1, v)) }
+    function clamp01(v) { return v > 0 ? Math.min(1, v) : 0 }
     // How far the shape has grown out of the pill, 0..1 (the foot against the card's): corners, tint and ring follow it.
     // (a shape form: its own `grow`, and `tint` for fill, corners and ring)
     // (a sheet form: the card at rest, both ways — W59.9a, see `sheetOn`)
@@ -340,7 +340,7 @@ Item {
     readonly property color shapeFill: {
         // (I277: the card is the sheet it grows out of — the bar's surface colour, not the container's)
         var c = Qt.tint(boxed ? Theme.surface : Theme.containerHigh, Qt.alpha(Theme.surface, ttint))
-        return Qt.alpha(c, sheetOn ? 1 : Theme.panel.a)
+        return Qt.alpha(c, cardHost.solidA(Theme.panel.a))
     }
     // I160 (as the Stage): the head over the bar's translucent strip is made one layer with it as the card grows.
     readonly property real stripA: Theme.surfaceAlpha.a
@@ -368,12 +368,18 @@ Item {
     // it slides otherwise. Owners build their window's BackgroundEffect region from it.
     // (K83: off while a shape form fades the card in, draws only its outline, or opens an iris — a box of blur would
     // stand outside it; it returns as the card stands)
+    // The card's fill as the form has it now (I694): an owner that draws the sliding card itself takes its colour from here.
+    function solid(c) { return cardHost.solid(c) }
     readonly property bool blurOn: shown && !cardHost.sheetBlurOff
         && (morph ? shapeW > 2 && bodyH > 2 && (!sf || (sf.below >= 0.999 && sf.irisR < 0)) : p > 0)
     readonly property real blurX: morph ? shapeCx - shapeW / 2 : shade
-    readonly property real blurY: morph ? (flip ? morphH - bodyTop - bodyH : bodyTop) : shade - (formed ? 0 : slide * (1 - p))
+    // (I309, as the Stage's `blurTop`: never over the bar's row — niri paints a layer's blur region over the layers under
+    // it, and the head stood in the bar as a bare strip of blurred wallpaper)
+    readonly property real blurTop: Math.max(bodyTop, barHt)
+    readonly property real blurBodyH: Math.max(0, bodyTop + bodyH - blurTop)
+    readonly property real blurY: morph ? (flip ? morphH - blurTop - blurBodyH : blurTop) : shade - (formed ? 0 : slide * (1 - p))
     readonly property real blurW: morph ? shapeW : cardW
-    readonly property real blurH: morph ? bodyH : cardH
+    readonly property real blurH: morph ? blurBodyH : cardH
     readonly property real blurRTop: morph ? (flip ? shape.rBot : shape.rTop) : (flip ? cardRFar : cardRNear)
     readonly property real blurRBottom: morph ? (flip ? shape.rTop : shape.rBot) : (flip ? cardRNear : cardRFar)
 
@@ -397,6 +403,8 @@ Item {
         progress: run.sheet ? run.p : 1
         // (W59.9a: the sheet captures the body's box of the card at rest — `bodySrc`; SheetRest draws the rest)
         source: run.sheet ? bodySrc : card
+        aligned: true
+        drawsSolid: true
         visible: !run.sheet || run.p > 0 || run.pending
         run: run
     Item {

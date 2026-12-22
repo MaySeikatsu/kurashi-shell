@@ -16,8 +16,9 @@ import "../../../core"
 //   light        the K82 light (`Theme.lightDirToken`, toward the light, y down) — the crease shading of every form;
 //   tones        `backside` (the back of the paper: the card's fill 8 % darker) and `cover` (a book's cover);
 //   handover     `shadowK` (the elevation shadow's weight: out over the first 10 % of a close, in over the last 10 % of
-//                an open), `filletK` (the join's fillets: in over the last 15 %), `solidFill` and `blurOff` (a translucent
-//                fill draws solid and the blur region leaves while warped) — read by the host (CONTRACT-CHANGE row 656);
+//                an open), `filletK` (the join's fillets: in over the last 15 %), `coverP` (I694: from which progress on the
+//                picture covers the card's whole box — FormHost then lets the blur region in under the still solid picture
+//                and eases its fill to the rest look) — read by the host (CONTRACT-CHANGE row 656);
 //   timing       `sub(p, a, b)` and `ease(s)`, for the per-panel lag of fold, book and crumple.
 // The forms clamp p to [0, 1] (no sheet form overshoots: the meta says so) and land exactly flat at 1, so the frame at rest
 // is the card itself.
@@ -35,6 +36,12 @@ Item {
     property string direction: "open"
     property string surface: "panel"
     property string form: ""
+    // (I694) How solid the fill is drawn, 1 … 0 (the rest look); `drawsSolid`: the surface draws its fill at that weight
+    // itself (FormHost.solid), so the passes leave its alpha as it is.
+    property real solidK: 1
+    property bool drawsSolid: false
+    // The source is cut from a layer the window's size and place already (SheetRest); else see `register`.
+    property bool aligned: false
 
     // --- derived ---
     readonly property real p: Math.max(0, Math.min(1, progress))
@@ -91,7 +98,9 @@ Item {
     readonly property color cover: Qt.tint(backside, Qt.alpha(Theme.accent, 0.16))
     // A translucent fill (glass, vibrancy) draws at its solid fallback while warped: the capture's alpha over this one is
     // full (the AA corners keep their fraction). 1 = opaque already.
-    property real fillAlpha: Math.max(0.05, Theme.panel.a)
+    // (I694: over the end of the form it goes back to its own alpha, `solidK`)
+    readonly property real ownAlpha: Math.max(0.05, Theme.panel.a)
+    property real fillAlpha: drawsSolid ? 1 : ownAlpha / (ownAlpha + (1 - ownAlpha) * solidK)
     // How strongly the panels' tilt shades (fold's `crease` param, 0.35 by default).
     property real shade: 0.35
 
@@ -102,8 +111,8 @@ Item {
     // for them as the form begins, and a join that stood without its fillets until the very end, beside a rule already
     // cut for them, read as a gap)
     property real filletK: smooth01((p - 0.5) / 0.4)
-    readonly property bool solidFill: true
-    readonly property bool blurOff: true
+    // Measured per form (I694; a card and a sidebar): under 0.3 % of the box is open from here on.
+    property real coverP: 0.95
 
     // --- timing helpers ---
     function clamp01(x) { return Math.max(0, Math.min(1, x)) }
@@ -117,9 +126,43 @@ Item {
     readonly property real dpr: Window.window && Window.window.screen ? Window.window.screen.devicePixelRatio
         : Screen.devicePixelRatio
     property alias capture: cap
+    // B112: the wash and the material are placed by the window's pixel; in a layer of the card's own box they showed
+    // another part of the sheet, and jumped at the landing. While either is on, the source is taken into a layer that lies
+    // on the window, and its box is cut from that (SheetRest does the same for the joined surfaces: `aligned`).
+    readonly property bool register: !aligned && source !== null && (Theme.washOn === true || Theme.texOn === true)
+    readonly property point place: {
+        var dep = tick
+        return register ? source.mapToItem(null, 0, 0) : Qt.point(0, 0)
+    }
+    readonly property size winSize: Window.window ? Qt.size(Window.window.width, Window.window.height) : Qt.size(1, 1)
+    ShaderEffectSource {
+        id: onWindow
+        sourceItem: sheet.register ? sheet.source : null
+        sourceRect: Qt.rect(-sheet.place.x, -sheet.place.y, sheet.winSize.width, sheet.winSize.height)
+        hideSource: true
+        live: true
+        visible: false
+        width: sheet.winSize.width
+        height: sheet.winSize.height
+        textureSize: Qt.size(Math.ceil(width * sheet.dpr), Math.ceil(height * sheet.dpr))
+    }
+    Item {
+        id: cut
+        visible: sheet.register
+        width: sheet.area.width
+        height: sheet.area.height
+        clip: true
+        ShaderEffect {
+            x: -sheet.place.x
+            y: -sheet.place.y
+            width: sheet.winSize.width
+            height: sheet.winSize.height
+            property var source: onWindow
+        }
+    }
     ShaderEffectSource {
         id: cap
-        sourceItem: sheet.source
+        sourceItem: sheet.register ? cut : sheet.source
         hideSource: true
         live: true
         smooth: true

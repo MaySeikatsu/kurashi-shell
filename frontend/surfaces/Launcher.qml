@@ -582,6 +582,8 @@ PanelWindow {
     WlrLayershell.namespace: "kurashi-launcher"
     color: "transparent"
     mask: shown ? cardRegion : emptyRegion
+    updatesEnabled: still.draws
+    StillWindow { id: still; live: lp.want || lp.shown }
     // Behind the shape as drawn, every frame of its morph (I295, I296; BarMorph's blur box).
     BackgroundEffect.blurRegion: Theme.blur && morph.blurOn ? blurRegion : emptyRegion
     Region { id: cardRegion; item: morph.cardItem }
@@ -692,12 +694,13 @@ PanelWindow {
                 edge: lp.atEdge
                 flushStart: lp.mergesStart
                 flushEnd: lp.mergesEnd
+                fill: morph.solid(Theme.surfaceAlpha)
             }
             Block {
                 visible: !morph.morph && !skinPart.ready && !lp.joinsAt
                 anchors.fill: parent
                 radius: Theme.rLg
-                fill: Theme.panel
+                fill: morph.solid(Theme.panel)
                 // (W75, B118: the still ink while hidden — the closed launcher's window stays mapped)
                 flatBorder: visible ? Theme.surfaceHair : (Theme.frameOutline ? Theme.frameOutlineStill : "transparent")
                 // K62: the pen's salt for the card's outline (a surface knows who it is; its place moves as it opens).
@@ -1174,7 +1177,7 @@ PanelWindow {
                                 asynchronous: true
                                 visible: ico.src !== "" && status === Image.Ready
                                 // The app icons' tint (`theme.colors.app_icons`, K110).
-                                layer.enabled: Theme.iconTint !== "original" && visible
+                                layer.enabled: Theme.iconTint !== "original"
                                 layer.effect: IconTint { mode: Theme.iconTint }
                             }
                             // The app's picture: its relief on its own pixels, masked by its alpha (row 285), so a transparent row's
@@ -1408,7 +1411,7 @@ PanelWindow {
                             asynchronous: true
                             visible: status === Image.Ready
                             // The app icons' tint (`theme.colors.app_icons`, K110).
-                            layer.enabled: Theme.iconTint !== "original" && visible
+                            layer.enabled: Theme.iconTint !== "original"
                             layer.effect: IconTint { mode: Theme.iconTint }
                         }
                         Rectangle {

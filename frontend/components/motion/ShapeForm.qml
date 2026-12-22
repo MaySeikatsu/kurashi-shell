@@ -47,7 +47,7 @@ QtObject {
     readonly property real pc: Math.max(0, Math.min(1, progress))
     readonly property bool moving: progress < 1
     function lerp(a, b, t) { return a + (b - a) * t }
-    function clamp01(v) { return Math.max(0, Math.min(1, v)) }
+    function clamp01(v) { return v > 0 ? Math.min(1, v) : 0 }
     function smooth(a, b, v) { var t = clamp01((v - a) / Math.max(1e-6, b - a)); return t * t * (3 - 2 * t) }
 
     property real cx: toCx

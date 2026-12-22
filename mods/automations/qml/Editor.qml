@@ -49,24 +49,10 @@ Item {
     function problemAt(field) {
         return problem && problem.field === field ? A.put(tr(problem.key), { at: problem.at }) : ""
     }
-    // A control that takes the keys is scrolled into view.
-    function reveal(item) {
-        if (!item || flick.contentHeight <= flick.height) return
-        var y = item.mapToItem(page, 0, 0).y
-        if (y < flick.contentY) flick.contentY = Math.max(0, y - Theme.pad)
-        else if (y + item.height > flick.contentY + flick.height)
-            flick.contentY = Math.min(flick.contentHeight - flick.height, y + item.height - flick.height + Theme.pad)
-    }
-    Connections {
-        target: ed.Window.window
-        function onActiveFocusItemChanged() {
-            var it = ed.Window.window ? ed.Window.window.activeFocusItem : null
-            for (var p = it; p; p = p.parent) if (p === page) { ed.reveal(it); return }
-        }
-    }
-
     Flickable {
         id: flick
+        // A control that takes the keys is scrolled into view.
+        FocusFollow { view: flick }
         anchors.fill: parent
         contentWidth: width
         contentHeight: page.implicitHeight

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 // The web dock's phone and its tablet (W69, I468; docs/ux/webdock.md "Page styles" › Phone): PhoneFrame's phone seen
 // from the front (K42, frontend/components/phone/PhoneFrame.qml, whose token rules this follows line for line) with one
@@ -8,8 +7,8 @@ import QtQuick.Effects
 // buttons (the phone's rocker and power leave the long sides, the tablet's pair stands on its top edge) — so the size
 // change is one morph of one body, not a swap. Static at rest (no timer, no animation of its own: the card drives
 // `wide`, Ma). Drawn from tokens only (rule 4). Shared by the web host and the shell's card (mods/webdock/qml/frames is a
-// link here): it imports nothing of either, takes the caller's Theme (`theme`) and the caller's RoundBox and Relief as
-// components (`box`, `relief`; none = a plain Rectangle, no relief).
+// link here): it imports nothing of either, takes the caller's Theme (`theme`) and the caller's RoundBox, Relief and
+// RectShadow as components (`box`, `relief`, `shadow`; none = a plain Rectangle, no relief, no soft shadow).
 Item {
     id: ph
 
@@ -17,6 +16,7 @@ Item {
     property real wide: 0
     property Component box: null
     property Component relief: null
+    property Component shadow: null
     property bool buttons: true
     property bool homeBar: true
     property color screenColor: theme ? theme.surface : "#1b1a1e"
@@ -88,20 +88,14 @@ Item {
     }
 
     // ---- the body ----
-    Loader {
+    FrameShadow {
+        shadow: ph.shadow
+        theme: ph.theme
         x: ph.side
         y: ph.topRoom
         width: ph.bodyW
         height: ph.bodyH
-        active: ph.theme !== null && ph.theme.softR > 0
-        sourceComponent: RectangularShadow {
-            offset.x: ph.theme.shadowX
-            offset.y: ph.theme.shadowY
-            blur: ph.theme.softR
-            spread: -1
-            radius: ph.radius
-            color: ph.theme.softColor
-        }
+        radius: ph.radius
     }
     FrameBox {
         box: ph.box

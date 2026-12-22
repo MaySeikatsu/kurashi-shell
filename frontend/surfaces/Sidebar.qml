@@ -129,13 +129,26 @@ Scope {
             readonly property int inset: sb.num(sl.inset, floating ? ShellLayout.gap : 0)
             // K183: a top or bottom sidebar on a part of its edge stands centred (`length` % of the edge; its ends free).
             readonly property real partLen: sb.horiz && typeof sl.length === "number" ? Math.round(sw * Math.max(30, Math.min(100, sl.length)) / 100) : -1
-            readonly property int spanStart: partLen >= 0 ? Math.round((sw - partLen) / 2) : sb.num((sl.span || {}).start, floating ? ShellLayout.gap : 0)
-            readonly property int spanEnd: partLen >= 0 ? sw - spanStart - partLen : sb.num((sl.span || {}).end, floating ? ShellLayout.gap : 0)
+            // I692: a pinned side column keeps its whole height, so a top or bottom sidebar ends beside it — a free end, clear
+            // of it by the room both fillets into the shared bar or band take. `pastSide`: px from that side, 0 without one.
+            function pastSide(e) {
+                if (!sb.horiz) return 0
+                var s = (lay.sidebars || {})[e] || ({})
+                if (s.visibility !== "always" || !(s.width > 0)) return 0
+                return sb.num(s.inset, 0) + s.width + Math.max(ShellLayout.gap, 2 * joinR)
+            }
+            readonly property int pastLeft: pastSide("left")
+            readonly property int pastRight: pastSide("right")
+            // (a part stays centred on the screen while it fits between them, else it is centred, and at most as long, there)
+            readonly property int partW: Math.min(partLen, sw - pastLeft - pastRight)
+            readonly property int partAt: Math.max(pastLeft, Math.min(sw - pastRight - partW, Math.round((sw - partW) / 2)))
+            readonly property int spanStart: partLen >= 0 ? partAt : Math.max(pastLeft, sb.num((sl.span || {}).start, floating ? ShellLayout.gap : 0))
+            readonly property int spanEnd: partLen >= 0 ? sw - partAt - partW : Math.max(pastRight, sb.num((sl.span || {}).end, floating ? ShellLayout.gap : 0))
             // What each end meets: a bar, the band, the screen edge — or nothing (`"none"`, I253 a: under a floating bar the
             // column starts a gap below it, a free end with rounded corners and no fillet; "" here, as a floating column's).
             function free(j) { var s = String(j || ""); return s === "none" ? "" : s }
-            readonly property string joinStart: !floating && sl.joins ? free(sl.joins.start) : ""
-            readonly property string joinEnd: !floating && sl.joins ? free(sl.joins.end) : ""
+            readonly property string joinStart: !floating && sl.joins && pastLeft === 0 ? free(sl.joins.start) : ""
+            readonly property string joinEnd: !floating && sl.joins && pastRight === 0 ? free(sl.joins.end) : ""
             readonly property int joinR: Math.max(0, sb.num(sl.radius, floating ? 0 : ShellLayout.joinRadius))
             // I341: a floating column on a framed output stands concentric with the frame's hole — its corners the hole's
             // radius less the gap it keeps (K74, Theme.nested), so the gap is one width all round the hole's corner; on an
@@ -294,10 +307,19 @@ Scope {
             property bool remaking: false
             property string madeSides: ""
             onSidesKeyChanged: {
-                if (sheetZone > 0 && madeSides !== "" && sidesKey !== madeSides) { remaking = true; remakeTimer.restart() }
+                if (sheetZone > 0 && madeSides !== "" && sidesKey !== madeSides) Qt.callLater(remake)
             }
+            // (later, not in the change itself: unmapping writes the zones `sidesKey` is being read from, a binding loop)
+            function remake() { if (held) { remaking = true; remakeTimer.restart() } }
+            // A column on screen that becomes its side's holder (the frame turned off) was mapped before the bar that now
+            // holds the top: the compositor put it over the bar's row, 32 px off its place. Mapped anew, after the bar.
+            // (not one the pin has just made the holder: it was mapped after the bar, and would blink and lose the next click)
+            onHolderChanged: if (holder && held && wasPinned) Qt.callLater(remake)
+            property bool wasPinned: false
+            onPinnedChanged: { wasPinned = false; if (pinned) pinTimer.restart(); else pinTimer.stop() }
+            Timer { id: pinTimer; interval: 1000; onTriggered: col.wasPinned = true }
             Timer { id: remakeTimer; interval: 60; onTriggered: { col.madeSides = col.sidesKey; col.remaking = false } }
-            readonly property bool sidesFirst: !sb.horiz || sheetZone === 0 || sidesReady || sidesWaited
+            readonly property bool sidesFirst: !sb.horiz || sheetZone === 0 || madeSides !== "" || sidesReady || sidesWaited
             // The window is on screen: out, sliding in or out.
             property bool held: false
             // B102 (session 29, K139; `sidebar.keep_loaded`, on by default): a column that has closed keeps its window and
@@ -521,12 +543,15 @@ Scope {
                         if (on === up) return
                         up = on
                         if (on) {
-                            if (catcher) wide = true
+                            // (in a moment: a toggle maps the window before `catcher` has followed it)
+                            Qt.callLater(settleWide)
                             Light.setZone(win, col.out, sb.side, heldZone)
                             if (sb.geometryLog) console.log("sidebar-window up " + sb.side + " " + col.out)
                             logGeom()
                         } else {
-                            wide = false
+                            // A kept window waits at its whole size, unmapped: one that grew after it was mapped lost a click
+                            // outside made at once (it fell past the window). One that comes out on hover shrinks as it maps.
+                            wide = true
                             Light.setZone(win, "", sb.side, 0)
                             SidebarGeom.clear(outName, sb.side)
                             col.focusHeld = false
@@ -562,6 +587,7 @@ Scope {
                     property bool wide: false
                     // (a column pinned while it was toggled keeps its window narrow: it is not closing)
                     onCatcherChanged: if (catcher) wide = true; else if (col.pinned) wide = false
+                    function settleWide() { if (up) wide = catcher }
                     implicitWidth: sb.horiz ? 0 : (catcher || wide ? col.sw : Math.ceil(boxW))
                     implicitHeight: sb.horiz ? (catcher || wide ? col.sh : Math.ceil(boxW)) : 0
                     // K183: the window's extent along its edge and across it, and the canonical frame turned to the window:
@@ -905,6 +931,8 @@ Scope {
                         surface: "sidebar"
                         edge: sb.side
                         direction: sbRun.dir
+                        drawsSolid: true
+                        aligned: true
                         progress: sbRun.sheet ? sbRun.p : 1
                         visible: !sbRun.sheet || sbRun.p > 0 || sbRun.pending
                         run: sbRun
@@ -1019,8 +1047,7 @@ Scope {
                                     ruled: !col.floating && Theme.frameOutline
                                     chrome: col.floating
                                     // Joined, the column takes its neighbour's colour (one sheet); a free column the panel's.
-                                    fill: sbHost.sheetSolid ? Qt.alpha(col.floating ? Theme.panel : Theme.surfaceAlpha, 1)
-                                        : col.floating ? Theme.panel : Theme.surfaceAlpha
+                                    fill: sbHost.solid(col.floating ? Theme.panel : Theme.surfaceAlpha)
                                 }
                                 // The shape's fill as a mask for its relief (I168): drawn only into `shapeMask`'s texture, which
                                 // is redrawn when the path changes (while the column moves) and never at rest.

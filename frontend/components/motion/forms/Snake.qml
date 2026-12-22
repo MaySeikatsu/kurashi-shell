@@ -10,6 +10,7 @@ import "../../../core"
 // (the default), "secondary", "tertiary" or "text". The head is the text's colour. The pass is snake.frag.
 SheetForm {
     id: sn
+    coverP: 0.97
 
     readonly property string role: params && params.ink ? params.ink : "accent"
     readonly property color ink: role === "secondary" ? Theme.secondary : role === "tertiary" ? Theme.tertiary

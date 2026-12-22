@@ -16,6 +16,7 @@ import "../../../core"
 // Params (`motion.form_params.drop`): ring 2–4 px (3: the crest's width), refraction 0–1 (0.6).
 SheetForm {
     id: drop
+    coverP: 0.9
 
     readonly property real ringPx: params && params.ring > 0 ? Math.max(2, Math.min(4, params.ring)) : 3
     readonly property real refraction: params && params.refraction !== undefined

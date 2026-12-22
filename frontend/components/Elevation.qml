@@ -4,7 +4,7 @@ import Quickshell
 import "../core"
 
 // W57 (K78, docs/ux/shadows.md "Elevation"): a surface's smooth drop shadow, lifting it off the desktop — two analytic
-// layers (RectangularShadow: no blur passes, no layer): a wide faint ambient one all round and a softer key one along the
+// layers (RectShadow: no blur passes, no layer): a wide faint ambient one all round and a softer key one along the
 // light (`Theme.elevationDir`: the shadow direction, or away from the light under follow, longer when it stands low).
 // Fill it over the shape (anchors.fill), give it the shape's radius and its `level` (1 frame and docked bars, 2 dock,
 // sidebars, floating bars, 3 cards and popups, 4 toasts, launcher, OSD, polkit); as a child with z −1 it draws below.
@@ -118,14 +118,14 @@ Loader {
             y: el.cutTop ? 0 : el.reach
             width: el.width
             height: el.height
-        RectangularShadow {
+        RectShadow {
             anchors.fill: parent
             radius: Math.min(el.radius, Math.min(width, height) / 2)
             blur: el.l[0] * el.s
             spread: 0
             color: Qt.alpha(el.ink, Math.min(0.9, el.l[1] * el.s * el.dark))
         }
-        RectangularShadow {
+        RectShadow {
             anchors.fill: parent
             radius: Math.min(el.radius, Math.min(width, height) / 2)
             offset.x: el.ux * el.mirrorX * el.l[2] * el.len * el.s

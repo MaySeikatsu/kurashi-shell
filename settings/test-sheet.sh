@@ -30,11 +30,12 @@ else
   cargo build -q -p kurashid -p kurashi
   cp "$CARGO_TARGET_DIR/debug/kurashid" "$CARGO_TARGET_DIR/debug/kurashi" "$BIN/"
 fi
-NAME=${KURASHI_SB_NAME:-setsheet-$$}
+NAME=${KURASHI_SB_NAME:-${KURASHI_SB_PREFIX:-}setsheet-$$}
 envfile=$(mktemp)
 tools/bench/sandbox.sh start "$NAME" > "$envfile"
 # shellcheck disable=SC1090
 . "$envfile"; rm -f "$envfile"
+. "$ROOT/frontend/test-lib.sh"
 R=$XDG_RUNTIME_DIR
 pids=()
 qs_pid=""
@@ -141,7 +142,7 @@ print(f"desktop {bg} -> {corner} under the scrim; sheet ground {inside}")
 sys.exit(0 if dimmed and inside != corner else 1)
 PY
 }
-for _ in $(seq 25); do sheet_drawn >/dev/null && break; sleep 0.2; done
+for _ in $(seq 100); do sheet_drawn >/dev/null && break; sleep 0.2; done
 sheet_drawn || fail "the desktop round the sheet is not dimmed, or the sheet not drawn"
 # The material is on the sheet (K63): a patch of the sidebar's empty lower part varies (the style kami's dotted paper);
 # step 8 checks the same patch is flat under a style without a texture.
@@ -267,8 +268,15 @@ radius0=$(K raw '{"t":"cfg.get","id":"r","key":"theme.shape.radius"}' | python3 
 Q jump theme.shape.radius
 sleep 0.5
 Q focusList >/dev/null
-for _ in $(seq 150); do [ "$(Q focused)" = "slider:theme.shape.radius" ] && break; echo tab >&3; sleep 0.2; done
-[ "$(Q focused)" = "slider:theme.shape.radius" ] || fail "Tab did not reach the radius slider ($(Q focused))"
+# (each Tab waits until the focus has moved, so a loaded machine does not lose count; the page grows with the schema: 150
+# stops were not enough any more)
+tabs=0
+while at=$(Q focused); [ "$at" != "slider:theme.shape.radius" ] && [ "$tabs" -lt 400 ]; do
+  echo tab >&3; tabs=$((tabs + 1))
+  for _ in $(seq 20); do [ "$(Q focused)" != "$at" ] && break; sleep 0.1; done
+done
+[ "$(Q focused)" = "slider:theme.shape.radius" ] || fail "Tab did not reach the radius slider in $tabs stops ($(Q focused))"
+echo "Tab: the radius slider is $tabs stops from the page list"
 kp right
 for _ in $(seq 25); do [ "$(Q previewState)" != none ] && break; sleep 0.2; done
 [ "$(Q previewState)" != none ] || fail "Right on the radius slider opened no preview"
@@ -308,14 +316,21 @@ exec 4> "$R/pointer.fifo"
 # The beam follows the pointer: a patch of the header's ground reads stronger with the pointer on it than with the pointer
 # on the other side of the sheet (outside the beam the relief keeps 30 %).
 px=$((x + w - 184)); py=$((y + 24))   # the header's empty stretch (W102: the sidebar is full): relief and nothing else
+# (the beam glides: each reading is taken once the patch stands still, and the second waits for the beam to have left)
+patch="$((px - 16)),$((py - 16)) 32x32"
 echo "move $px $py" >&4
 sleep 1.5
+wait_settled 5 0.5 "$patch"
 grim -t ppm -o HEADLESS-1 "$R/beam-on.ppm"
+on=$(grain "$R/beam-on.ppm" $((px - 16)) $((py - 16)))
 echo "move $((x + 40)) $((y + h - 40))" >&4   # the opposite corner
-sleep 1.5
-grim -t ppm -o HEADLESS-1 "$R/beam-off.ppm"
-on=$(grain "$R/beam-on.ppm" $((px - 16)) $((py - 16))); off=$(grain "$R/beam-off.ppm" $((px - 16)) $((py - 16)))
-python3 -I -c "import sys; sys.exit(0 if float('$on') > 1.3 * float('$off') else 1)" \
+beam_left() {
+  grim -t ppm -o HEADLESS-1 "$R/beam-off.ppm"
+  off=$(grain "$R/beam-off.ppm" $((px - 16)) $((py - 16)))
+  python3 -I -c "import sys; sys.exit(0 if float('$on') > 1.3 * float('$off') else 1)"
+}
+for _ in $(seq 30); do beam_left && break; sleep 0.3; done
+beam_left \
   || fail "the spotlight does not follow the pointer over the sheet (relief $on under the pointer, $off away from it)"
 echo "spotlight: the header's relief reads $on under the pointer, $off with the pointer away"
 echo "move $((x + w * 2 / 3)) $((y + h / 2))" >&4

@@ -272,6 +272,7 @@ Item {
             Flickable {
                 id: listView
                 KineticWheel { view: listView }
+                FocusFollow { view: listView }
                 visible: !p.failed && p.tasks.length > 0
                 width: parent.width
                 height: Math.min(list.implicitHeight, 420)

@@ -882,8 +882,12 @@ if want_part pages; then
   # logged y less the frame's top: 44 - 32) and the keys' spacing (their logged x, relative to the first key).
   frame_at() { clean_log | grep "sidebar-geom HEADLESS-1 left " | tail -1 | sed 's/.* frame //' | cut -d' ' -f1 | cut -d, -f"$1"; }
   pad() { echo $(( $(pin_y) - $(frame_at 2) )); }
+  # (the second click goes where the first went: pinned, the window starts under the bar, so the pin's logged y may be the
+  # window's or the output's, by which of the two changes was logged first; the pin itself has not moved)
+  PINAT=""
   pin_click() {
-    ptr click $(( $(frame_at 1) + $(pad) + 16 )) $(( $(pin_y) + 16 )) left
+    [ -n "$PINAT" ] || PINAT="$(( $(frame_at 1) + $(pad) + 16 )) $(( $(pin_y) + 16 ))"
+    ptr click $PINAT left
   }
   # (session 30, I500: the tabs are one row with the pin at its outer end — on the left, first — so a key's x is taken
   # relative to the pin's, which stands at the frame's left edge plus the pad)

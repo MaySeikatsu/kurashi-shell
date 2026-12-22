@@ -339,6 +339,11 @@ wallpaper; the pointer lamp only on the output under the pointer, the others at 
 6. **Controls:** separate strengths for block shadows (K67) and elevation, plus mode and direction; levels per surface
    role from the decor pack.
 
+**Automatic under a glowing outline** (W112, B79): Off. The rim gives light; a dark shadow over the same edge swallowed it.
+Static and Follow stay a choice there.
+**Room** (W112, B82): every card that stands apart from the bar has the shadow and keeps `Theme.elevReach(3)` round it in
+its window, up to the edge of the bar it stands beside; no card or view clips its own shadow.
+
 ## The sheet's own shadow (session 24, I427, K97)
 User, session 24: the frame, bars, sidebars and dock "don't really seem to cast a shadow"; they should follow the shell's shadow system, with options for static, off or inward "just like in Caelestia". What it was: K78's decision 4 gave the band a key layer alone, 4 px, so one side only and faint; a joined dock cast nothing at all.
 **Caelestia** (`modules/drawers/ContentWindow.qml`, read 2026-11-06): one `MultiEffect` shadow over the whole sheet: offset 0, `blurMax` 15, the palette's shadow at 0.7: an even, directionless shadow all round into the hole, and round each panel. That is what **Inward** means here; drawing inside the sheet itself is not what it does.

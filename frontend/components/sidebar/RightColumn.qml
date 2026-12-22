@@ -93,6 +93,7 @@ Item {
     Flickable {
         id: flick
         KineticWheel { view: flick }
+        FocusFollow { view: flick }
         x: -rc.slide * rc.width
         width: rc.width
         height: rc.height
@@ -254,6 +255,7 @@ Item {
     Flickable {
         id: pageFlick
         KineticWheel { view: pageFlick }
+        FocusFollow { view: pageFlick }
         x: (1 - rc.slide) * rc.width
         width: rc.width
         height: rc.height

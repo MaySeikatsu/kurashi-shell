@@ -285,7 +285,15 @@ async fn a_scoped_connection_reaches_its_own_mod_and_nothing_else() {
     let d = start("scope", "fake-host", "probe").await;
     d.act("probe.start").await;
     wait_for(&d, "ready").await;
-    eventually(|| d.lines("report.txt").iter().any(|l| l.contains("\"pong\""))).await;
+    // Every reply, not the last question's: an action answers from its own task, after `pong` on a loaded machine (B30).
+    eventually(|| {
+        let lines = d.lines("report.txt");
+        ["p1", "p2", "p3", "p4", "p5"]
+            .iter()
+            .all(|id| lines.iter().any(|l| l.contains(&format!("\"{id}\""))))
+            && lines.iter().any(|l| l.contains("\"pong\""))
+    })
+    .await;
 
     // The fake host asked, in order: its own document (ok), another (forbidden), its own action (done), another
     // mod's action (forbidden), an intent (forbidden), `theme` (ok) and `ping` (pong).

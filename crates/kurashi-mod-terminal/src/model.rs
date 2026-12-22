@@ -449,7 +449,8 @@ impl Model {
         self.keys = false;
         self.held = false;
         self.open.retain(|q| *q != Place::Dropdown);
-        self.rests.remove(&Place::Dropdown);
+        // (the rest stays until the drop-down withdraws it, once its still is on screen: the host's window goes then, not a
+        // moment before — B145, a frame with neither)
     }
 
     /// Out → hidden; hidden (or out on another output) → out here.
@@ -933,8 +934,11 @@ mod tests {
         assert_eq!(m.shown_in(), Some(Place::Dropdown));
         // A withdrawal after the drop-down went in does not bring it back.
         m.hide();
+        assert_eq!(m.shown_in(), None);
+        assert_eq!(m.doc()["rests"]["dropdown"]["width"], 300);
         m.place(Place::Dropdown, None, false, false);
         assert_eq!(m.shown_in(), None);
+        assert!(m.doc()["rests"].get("dropdown").is_none());
         m.show(None);
         m.place(Place::Dropdown, Some(r), false, true);
         assert_eq!(m.doc()["rests"]["dropdown"]["width"], 300);

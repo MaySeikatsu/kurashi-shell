@@ -144,8 +144,9 @@ def mem_kib(pids, per_path=None):
     """PSS and USS of the processes, the GPU driver's mappings left out (I93), and a PSS breakdown by mapping class
     (all in KiB). USS = private clean + private dirty: what goes away with the process. `per_path` (a dict), when given,
     collects PSS per mapped path (anonymous mappings as "[anon]"). W39: `rss_by`, the resident size by class, beside it — a
-    file another process maps too (a font the user's own session has open) halves its PSS, not its RSS."""
-    pss = uss = 0
+    file another process maps too (a font the user's own session has open) halves its PSS, not its RSS. `swap`: what of the
+    processes stands in swap (SwapPss), in no other figure here."""
+    pss = uss = swap = 0
     by: dict[str, int] = {}
     rss_by: dict[str, int] = {}
     path = ""
@@ -168,11 +169,13 @@ def mem_kib(pids, per_path=None):
                     per_path[key] = per_path.get(key, 0) + v
                 if cls != "gpu_map":
                     pss += v
+            elif line.startswith("SwapPss:") and cls != "gpu_map":
+                swap += int(line.split()[1])
             elif line.startswith("Rss:"):
                 rss_by[cls] = rss_by.get(cls, 0) + int(line.split()[1])
             elif line.startswith(("Private_Clean:", "Private_Dirty:")) and cls != "gpu_map":
                 uss += int(line.split()[1])
-    return {"pss": pss, "uss": uss, "by": by, "rss_by": rss_by}
+    return {"pss": pss, "uss": uss, "swap": swap, "by": by, "rss_by": rss_by}
 
 
 def pss_kib(pids):
@@ -189,8 +192,17 @@ def mem_fields(prefix, pids):
         top = sorted(paths.items(), key=lambda kv: -kv[1])
         (SMAPS_DUMP / f"{prefix}.txt").write_text("".join(f"{v:9d} {k}\n" for k, v in top))
     return {prefix: round(m["pss"] / 1024, 1), prefix.replace("pss", "uss"): round(m["uss"] / 1024, 1),
+            # what a loaded machine swapped out is missing from the PSS: a reading with much of it is no PSS reading
+            prefix + "_swapped": round(m["swap"] / 1024, 1),
             prefix + "_by": {k: round(v / 1024, 1) for k, v in sorted(m["by"].items(), key=lambda kv: -kv[1])},
             prefix + "_rss_by": {k: round(v / 1024, 1) for k, v in sorted(m["rss_by"].items(), key=lambda kv: -kv[1])}}
+
+
+def spans_minute(seconds):
+    """Whether the window of `seconds` that ends now holds a full minute: the bar clock's flip (~20 frames, 200-600 wakeups)
+    then lies in it, and per second it reads like a timer that never stops (B57, B58, I344 were this)."""
+    now = time.time()
+    return int(now // 60) != int((now - seconds) // 60)
 
 
 def gpu_mib(pids):
@@ -567,12 +579,14 @@ def pass_a(name, cmd, warmup, idle, cycles=20):
         pids = tree(app.pid)
         dpids = tree(mock.pid)
         dt = time.monotonic() - t0
+        minute = spans_minute(dt)
         r = {
             "idle_cpu_pct": round(100 * (cpu_ticks(pids) - c0) / CLK_TCK / dt, 3),
             "wakeups_per_s": max(0.0, round((ctx_switches(pids) - s0) / dt, 1)),
             "gpu_mib": gpu_mib(set(pids)),
             "processes": len(pids),
             "idle_window_s": round(dt, 1),
+            "idle_spans_minute": minute,
             **mem_fields("pss_mib_1out", pids),
         }
         if DAEMON == "real":
@@ -678,6 +692,7 @@ def pass_b(name, cmd, warmup, idle):
                     "note": "no WAYLAND_DEBUG=client output from the frontend"}
         t0 = time.monotonic()
         time.sleep(idle)
+        minute = spans_minute(idle)
         idle_events = commits_since(t0)
         with lock:
             mapped_now = sorted(i for i in layer_surfaces if mapped.get(i))
@@ -819,6 +834,7 @@ def pass_b(name, cmd, warmup, idle):
         return {
             "startup_ms": startup_ms,
             "idle_commits_per_s": round(len(idle_events) / idle, 2),
+            "idle_spans_minute": minute,
             "idle_commits_by_surface": per_surface,
             "idle_commits_by_layer": idle_named,
             "idle_bursts": idle_bursts,

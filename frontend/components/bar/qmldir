@@ -9,3 +9,4 @@ FillRegion 1.0 FillRegion.qml
 OverflowButton 1.0 OverflowButton.qml
 BarOverflow 1.0 BarOverflow.qml
 TailArc 1.0 TailArc.qml
+RuleFade 1.0 RuleFade.qml

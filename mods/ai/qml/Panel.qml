@@ -359,6 +359,7 @@ Item {
                 Flickable {
                     id: pickFlick
                     KineticWheel { view: pickFlick }
+                    FocusFollow { view: pickFlick }
                     width: parent.width
                     height: Math.min(pickList.implicitHeight, 260)
                     contentHeight: pickList.implicitHeight
@@ -438,6 +439,7 @@ Item {
             Flickable {
                 id: histFlick
                 KineticWheel { view: histFlick }
+                FocusFollow { view: histFlick }
                 visible: p.convs.length > 0
                 width: parent.width
                 height: Math.min(histCol.implicitHeight, 480)
@@ -571,6 +573,7 @@ Item {
             Flickable {
                 id: flick
                 KineticWheel { view: flick }
+                FocusFollow { view: flick }
                 visible: p.msgs.length > 0 || !!p.reply
                 width: parent.width
                 height: 460 + p.extra

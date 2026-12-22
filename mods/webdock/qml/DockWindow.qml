@@ -397,6 +397,7 @@ PanelWindow {
             progress: dock.pRun.sheet && dock.cardFormDraws ? dock.pRun.p : 1
             visible: !(dock.pRun.sheet && dock.cardFormDraws) || dock.pRun.p > 0
             source: panelSrc
+            aligned: true
             origin: dock.panelOrigin
             ShapeLayer {
                 anchors.fill: parent

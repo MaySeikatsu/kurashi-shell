@@ -49,10 +49,15 @@ Item {
     readonly property string family: form === "" || form === "none" ? "none" : (meta ? meta.family : "unknown")
     readonly property var params: Theme.formParams(form)
     onBusyChanged: {
-        if (busy) { landing = false; landAnim.stop(); latchedDir = nextDir; latchedForm = Theme.motionForm(surface, latchedDir) }
+        if (busy) {
+            landing = false; landAnim.stop(); latchedDir = nextDir; latchedForm = Theme.motionForm(surface, latchedDir)
+            if (latchedDir === "open" && sheetOk) { restAnim.stop(); restT = 0; easeRest() }
+        }
         else {
+            if (progress >= 1) easeRest()
+            else { restAnim.stop(); restT = 1 }
             // (an opening sheet form that lands hands over to the surface by a blend, below)
-            if (progress >= 1 && latchedDir === "open" && sheet.item && lastFace.sourceItem) { landing = true; landP = 1; landAnim.restart() }
+            if (progress >= 1 && latchedDir === "open" && sheet.item && blends && lastFace.sourceItem) { landing = true; landP = 1; landAnim.restart() }
             lastRest = progress >= 1 ? 1 : 0
             Qt.callLater(unlatch)
         }
@@ -148,11 +153,41 @@ Item {
     // The handover a surface applies while a sheet form warps its card (row 656, brief §5): its elevation shadow ×
     // `sheetShadow` (out over the first 10 % of a close, in over the last 10 % of an open; the shadow stays OUTSIDE
     // `source`), the join's fillets × `sheetFillets` (in over the last 15 %), a translucent fill drawn solid (the sheet
-    // composites it itself) and no compositor blur region while `sheetBlurOff`. 1 / false at rest and for other forms.
+    // composites it itself, or the surface through `solid(…)`) and no compositor blur region while `sheetBlurOff`. 1 /
+    // false at rest and for other forms. `sheetSolid` says only that a sheet form draws the surface now.
     readonly property real sheetShadow: sheet.item && !landing && sheet.item.shadowK !== undefined ? sheet.item.shadowK : 1
     readonly property real sheetFillets: sheet.item && !landing && sheet.item.filletK !== undefined ? sheet.item.filletK : 1
     readonly property bool sheetSolid: !!sheet.item && !landing
-    readonly property bool sheetBlurOff: !!sheet.item && !landing
+    readonly property bool sheetBlurOff: !!sheet.item && !landing && progress < coverP
+
+    // I694: the rest look comes with the form, not after it. No blur can follow a warped picture, so its fill is solid —
+    // until the picture covers its whole box (`coverP`, each form's own): there the blur region comes in, unseen under the
+    // solid fill, and the fill eases to its own alpha (`solidK` 1 → 0, at most 220 ms; it runs on past the landing when the
+    // form is quicker). Closing runs it back with the progress: solid by the time the box opens, then the blur leaves.
+    readonly property real coverP: sheet.item && sheet.item.coverP !== undefined ? sheet.item.coverP : 1
+    // The surface draws its fill through `solid(…)` / `solidA(…)` itself (every surface that is blurred at rest).
+    property bool drawsSolid: false
+    // Its source is cut from a window-aligned layer (SheetRest).
+    property bool aligned: false
+    property real restT: 1
+    readonly property real restP: {
+        if (!sheet.item || landing || progress >= 1) return 1
+        if (coverP >= 1) return 0
+        var s = Math.max(0, Math.min(1, (progress - coverP) / ((1 - coverP) * 0.6)))
+        return s * s * (3 - 2 * s)
+    }
+    readonly property real solidK: 1 - Math.min(restT, restP)
+    function solidA(a) { return a + (1 - a) * solidK }
+    function solid(c) { return solidK > 0 ? Qt.alpha(c, solidA(c.a)) : c }
+    readonly property bool covering: !!sheet.item && progress >= coverP
+    onCoveringChanged: easeRest()
+    function easeRest() { if (restT < 1 && !restAnim.running && (covering || progress >= 1)) restAnim.restart() }
+    NumberAnimation {
+        id: restAnim
+        target: host; property: "restT"; from: 0; to: 1
+        duration: Math.min(220, Math.max(120, Theme.stdMs))
+        easing.type: Easing.InOutQuad
+    }
 
     // The landing blend (session 30, I503, docs/ux/session-30.md §6; the user: a surface "usually has a different
     // background on spawn and then pops towards the actual background … this shouldn't be a stiff pop but rather ease/blend
@@ -160,6 +195,9 @@ Item {
     // picture stays over the surface and fades out (`landP`, at most 220 ms) instead of being swapped for it in one frame —
     // whatever differs between the form's picture and the surface at rest (its wash, material, pattern or fill) blends.
     // A close, or motion off, has no blend. Ma: the copy exists only for those frames.
+    // (I694: an opaque surface's only. A translucent picture over the translucent surface would read denser for those
+    // frames; there `solidK` is the blend, and the picture's wash and material are the surface's own, B112.)
+    readonly property bool blends: Theme.panel.a >= 0.999
     property bool landing: false
     property real landP: 0
     NumberAnimation {
@@ -173,7 +211,7 @@ Item {
         id: lastFace
         z: 2
         anchors.fill: parent
-        sourceItem: sheet.item && (host.landing || (host.busy && host.dir === "open" && host.progress > 0.8)) ? sheet.item : null
+        sourceItem: host.blends && sheet.item && (host.landing || (host.busy && host.dir === "open" && host.progress > 0.8)) ? sheet.item : null
         live: !host.landing
         hideSource: false
         visible: host.landing
@@ -227,6 +265,9 @@ Item {
             item.direction = Qt.binding(function () { return host.dir })
             item.surface = Qt.binding(function () { return host.surface })
             item.form = Qt.binding(function () { return host.form })
+            item.solidK = Qt.binding(function () { return host.solidK })
+            item.drawsSolid = Qt.binding(function () { return host.drawsSolid })
+            item.aligned = Qt.binding(function () { return host.aligned })
             if (item.pressAt !== undefined) item.pressAt = Qt.binding(function () { return host.pressAt })
         }
         onStatusChanged: if (status === Loader.Error) {

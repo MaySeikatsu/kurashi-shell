@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../../../core"
 import "../.."
 import ".."
@@ -120,7 +119,7 @@ TitleBase {
         height: txt.implicitHeight
         readonly property string fam: Theme.tok("font.title", "") || Theme.fam(cap.title, Theme.families)
         // 7's caption glow: a soft light cloud behind the text, as wide as the text.
-        RectangularShadow {
+        RectShadow {
             visible: Theme.decor("title.text_effect", "none") === "glow" && cap.title !== ""
             x: -6
             y: 1

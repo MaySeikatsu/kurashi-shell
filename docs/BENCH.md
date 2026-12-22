@@ -64,6 +64,17 @@ texture/swatch` 352 534 files, 8.6 GB.
 Allocators tried on the daemon, the same three-minute soak: DECISIONS K157. 0.2.0 on the same soak: frontend 206 → 349
 MiB and daemon 67 → 236 in five minutes, so both predate 0.3.0.
 
+**Half of B156, session 39 (2026-12-21; Qt 6.12, debug daemon, a loaded machine that swaps).** Qt's `RectangularShadow` keeps memory
+for every one made. Four made and dropped every 60 ms, private memory at 20 s steps: 49.2 → 50.4 → 54.1 → 57.4 MiB; our
+`RectShadow` (one ShaderEffect, the same numbers): 83.2 → 83.3 → 83.4 → 83.4, the pixels within 1/255 of Qt's. The old and the new
+frontend side by side, 201 rounds of launcher, quick settings, notification centre, island, a mod's panel and the next face in
+16 minutes: **210 → 113 MiB an hour** (at the end 221 against 196 MiB). Flat when made and dropped alone, 1 600 times: Block,
+Icon, Label, IconButton, Slider, ToggleSwitch, Relief, RoundBox, TextFx, TextSpawnAll, Elevation, SoftShadow, FocusRing, ScrollEdge,
+KineticWheel, SlotHost, Watch, springs, Behaviors, lists, images, inputs, the clock, media, notification and quick settings
+views; a layer window resized, hidden, made and masked. What is left (about 25 KiB an opening) is in the Stage around them, or is
+freed memory jemalloc keeps. **The soak counted only resident pages until now**: on a machine that swaps, a growing process read
+as shrinking (−73 MiB an hour for the old frontend); `pss`, `uss` and `anon` include `SwapPss` since.
+
 **`just soak 60`, 2026-11-16, W90's head (`2aa00e79`), release binaries, 646 rounds.** The machine was quiet for the
 first 35 minutes (load 0.6–0.9); after that the lead's builds and short soaks ran beside it, and the kernel took pages
 back from both processes (the dips below) — so the figures after minute 35 are labelled, not a baseline.

@@ -91,7 +91,8 @@ case $action in
     if [ -f "$R/sway.pid" ] && kill -0 "$(cat "$R/sway.pid")" 2>/dev/null; then
       "$0" stop "$name" >/dev/null
     fi
-    rm -f "$R/netns.id" "$R/netjoin.so" "$R/dbus.addr"
+    # (B164: the lock marker of an earlier run: the next daemon in this sandbox would start locked)
+    rm -f "$R/netns.id" "$R/netjoin.so" "$R/dbus.addr" "$R/kurashi/locked" "$R/locked"
     net=1
     [ "${KURASHI_SANDBOX_NET:-0}" = 1 ] && net=0
     holder=()

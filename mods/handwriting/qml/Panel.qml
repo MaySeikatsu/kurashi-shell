@@ -29,6 +29,9 @@ Item {
     function logAll() {
         if (logOn && QsWindow.window) console.log("handwriting-place win " + Math.round(QsWindow.window.margins.left) + " " + Math.round(QsWindow.window.margins.top) + " 0 0")
         logPlace("panel", p); logPlace("box", box); logPlace("save", saveBtn); logPlace("retry", retryBtn); logPlace("make", makeBtn); logPlace("create", createBtn); logPlace("name", nameField) }
+    // (again when the card gives the panel its size: the first look can come before that, at the wrong place)
+    onWidthChanged: if (logOn) Qt.callLater(logAll)
+    onHeightChanged: if (logOn) Qt.callLater(logAll)
 
     readonly property var d: Store.docs["mod.handwriting"] || ({})
     readonly property var fonts: d.fonts || []
@@ -203,6 +206,7 @@ Item {
                         font.family: Theme.fam(text, Theme.families)
                         clip: true
                         onAccepted: p.create()
+                        onActiveFocusChanged: if (activeFocus && p.logOn) console.log("handwriting-focus name")
                         Text {
                             visible: !parent.text
                             text: I18n.tr("mod-handwriting.name_hint")

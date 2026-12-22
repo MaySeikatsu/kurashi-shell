@@ -326,9 +326,14 @@ Scope {
                 property bool waiting: bud || form || enter < 1
                 property bool detached: !bud
                 property bool freed: !bud
-                // Test only (KURASHI_MORPH_DEBUG=1): once it stands free, the card's top from the bar's screen edge and its height.
-                onFreedChanged: if (freed && Quickshell.env("KURASHI_MORPH_DEBUG") === "1")
-                    console.log("toast-card " + nid + " " + Math.round(ly) + " " + Math.round(cardH))
+                // Test only (KURASHI_MORPH_DEBUG=1): once it stands free, the card's top from the bar's screen edge and its
+                // height — again when the height changes (a card that never dripped is free before its words are laid out).
+                function logPlace() {
+                    if (freed && Quickshell.env("KURASHI_MORPH_DEBUG") === "1")
+                        console.log("toast-card " + nid + " " + Math.round(ly) + " " + Math.round(cardH))
+                }
+                onFreedChanged: logPlace()
+                onCardHChanged: logPlace()
                 // After the snap (W36): the card's top and width on the island's springs (see the header). They run only
                 // from the snap until the card stands at rest (Ma).
                 MorphSprings {
@@ -654,6 +659,7 @@ Scope {
                     progress: tRun.sheet ? tRun.p : 1
                     visible: !tRun.sheet || tRun.p > 0
                     source: card
+                    drawsSolid: true
                     onSheetBlurOffChanged: win.sheetsUp += sheetBlurOff ? 1 : -1
                     Component.onDestruction: if (sheetBlurOff) win.sheetsUp -= 1
                 // The card's slot (its place); the card itself moves only when it is swiped (NotificationCard's x).
@@ -689,6 +695,7 @@ Scope {
                         item: d.item
                         width: win.cardW
                         bare: d.drawn
+                        fill: tHost.solid(Theme.panel)
                         contentOpacity: d.freed ? 1 : d.clamp01((d.t - 0.5) / 0.25)
                         carryDy: (win.flip ? -1 : 1) * (d.ly - d.restY)
                         swipeable: !d.leaving

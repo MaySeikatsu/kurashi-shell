@@ -30,6 +30,7 @@ enabled = ["handwriting"]
 TOML
 "$SB" start "$CFG" > /dev/null || fail "the sandbox did not start"
 . "$OUT/niri-env.sh"
+. "$ROOT/frontend/test-lib.sh"   # (the waits; the helpers below stay this suite's own)
 BIN=${KURASHI_BIN_DIR:-${CARGO_TARGET_DIR:-$ROOT/target}/debug}
 K() { timeout 15 "$BIN/kurashi" "$@"; }
 Q=$XDG_RUNTIME_DIR/qs.log
@@ -42,17 +43,22 @@ at() { grep -a "handwriting-place $1 " "$Q" | tail -1 | sed "s/.*handwriting-pla
 shot() { "$SB" shot "$1" "0,0 1920x1080" 0.6 > /dev/null; }
 
 K act mod.panel.open '{"id":"handwriting","panel":"handwriting"}' > /dev/null || fail "the panel did not open"
-for _ in $(seq 50); do [ -n "$(at name)" ] && break; sleep 0.2; done
-sleep 1.5
+wait_for "$Q" 'handwriting-place name' 30 || fail "the panel never said where its name field is"
+# (B165: the place is first logged before the card has given the panel its size; a click there fell beside the card, which
+# closed it. So the last place counts, once the card's paper is on screen and no place has been logged for a second.)
+card_up() { [ "$(pixel 1817 83 | cut -d' ' -f3)" -ge 170 ]; }
+wait_until 20 card_up || { shot no-card; fail "the card is not on screen (shots/no-card.png)"; }
+wait_log_quiet "$Q" 'handwriting-place' 1 15
 # The log says where the window stands on its output and where the panel is in it: the window's coordinates to the screen's.
 read -r nx ny _ _ < <(at name)
 offset() { read -r OFF _ _ _ < <(at win); }
 offset
 ptr click $((nx + OFF + 10)) $((ny + 8)) left
+wait_for "$Q" 'handwriting-focus name' 10 || { shot no-focus; fail "a click on the name field did not focus it (shots/no-focus.png)"; }
 sleep 0.4
 keys m y space h a n d return
 has_font() { [ "$(font name)" = '"my hand"' ]; }
-until_ has_font || fail "the font was not created: $(doc | cut -c1-200)"
+until_ has_font || { shot no-font; fail "the font was not created: $(doc | cut -c1-200)"; }
 sleep 1
 echo "created: on the keyboard"
 

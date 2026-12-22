@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../core"
 
 // Under Shadows (K67, docs/ux/shadows.md "Settings"): one block of the look in effect casting the shadow in effect — the
@@ -38,7 +37,7 @@ Item {
         width: block.width
         height: block.height
         active: sp.soft
-        sourceComponent: RectangularShadow {
+        sourceComponent: RectShadow {
             offset.x: sp.dx
             offset.y: sp.dy
             blur: Theme.softR

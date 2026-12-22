@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 // The notebook's back layer (W69; docs/ux/webdock.md "Page styles" › Notebook): the cover board — a surface container
 // tone with the accent in it (the `book` form's cover recipe), outlined as the look outlines a card — and the two sheets
@@ -11,6 +10,7 @@ Item {
     property var theme: null
     property NotebookGeom geom: null
     property Component box: null
+    property Component shadow: null
 
     readonly property bool keycap: theme ? theme.ringW > 0 : false
     readonly property real castX: keycap ? Math.round(theme.sinkX * 1.5) : 0
@@ -24,20 +24,14 @@ Item {
     readonly property color hair: theme ? Qt.alpha(theme.outline, 0.55) : "#555"
 
     // (soft chrome: the drop shadow under the cover; made only while the theme has one)
-    Loader {
+    FrameShadow {
+        shadow: nb.shadow
+        theme: nb.theme
         x: nb.geom ? nb.geom.cover.x : 0
         y: nb.geom ? nb.geom.cover.y : 0
         width: nb.geom ? nb.geom.cover.width : 0
         height: nb.geom ? nb.geom.cover.height : 0
-        active: nb.theme !== null && nb.theme.softR > 0
-        sourceComponent: RectangularShadow {
-            offset.x: nb.theme.shadowX
-            offset.y: nb.theme.shadowY
-            blur: nb.theme.softR
-            spread: -1
-            radius: nb.coverR
-            color: nb.theme.softColor
-        }
+        radius: nb.coverR
     }
     FrameBox {
         box: nb.box

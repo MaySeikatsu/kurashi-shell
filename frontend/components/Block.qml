@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../core"
 import "decor"
 
@@ -11,7 +10,7 @@ import "decor"
 //   shadow   a hard one in `Theme.line` along the shadow vector `Theme.sinkX/Y` (keycap; K67: the user's strength and
 //            direction, `Theme.shadowDy` straight down by default), or a soft one — `Theme.softR` blur, offset along
 //            `Theme.shadowX/Y`, `Theme.softColor` — under the face (soft chrome; `softScale` of it, 0 for none). The soft
-//            shadow is one RectangularShadow, made only while the chrome has one: static, nothing runs per frame;
+//            shadow is one RectShadow, made only while the chrome has one: static, nothing runs per frame;
 //   press    the face sinks onto its hard shadow, along the vector, and springs back with Theme.overshoot; or it shrinks
 //            to `Theme.pressScale`; a chrome with neither (line, a keycap at strength 0) flashes its fill instead.
 // Children land on the fill. The block's size includes the hard shadow: the face is `height - Theme.shadowDy` tall
@@ -164,7 +163,7 @@ Item {
             anchors.fill: parent
             active: (Theme.glow > 0 || Theme.bloom > 0) && blk.softScale > 0 && !blk.bare && !blk.painted
             sourceComponent: Item {
-                RectangularShadow {
+                RectShadow {
                     anchors.fill: parent
                     visible: Theme.glow > 0
                     blur: Theme.glowR * blk.softScale
@@ -172,7 +171,7 @@ Item {
                     radius: Math.min(face.r, Math.min(width, height) / 2)
                     color: Qt.alpha(Theme.glowColor, Theme.glow)
                 }
-                RectangularShadow {
+                RectShadow {
                     anchors.fill: parent
                     visible: Theme.bloom > 0
                     blur: Theme.bloomR * blk.softScale
@@ -191,7 +190,7 @@ Item {
             readonly property real amount: Theme.elevBlocks * blk.softScale
             active: amount > 0 && !blk.bare && !blk.painted && Theme.softR <= 0 && Theme.sinkX === 0 && Theme.sinkY === 0
                 && face.shownFill.a > 0.99 && blk.width > 0
-            sourceComponent: RectangularShadow {
+            sourceComponent: RectShadow {
                 readonly property real a: parent ? parent.amount : 0
                 offset.x: Theme.elevationDir[0] * 2 * Theme.elevationDir[2] * Theme.elevationStrength * a
                 offset.y: Theme.elevationDir[1] * 2 * Theme.elevationDir[2] * Theme.elevationStrength * a

@@ -9,6 +9,7 @@ import "../../../core"
 // rises over the card, default 0.6), ink: "accent" (the default), "secondary", "tertiary" or "text". The pass is brush.frag.
 SheetForm {
     id: br
+    coverP: 0.97
 
     readonly property string role: params && params.ink ? params.ink : "accent"
     readonly property color ink: role === "secondary" ? Theme.secondary : role === "tertiary" ? Theme.tertiary

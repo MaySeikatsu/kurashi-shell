@@ -47,6 +47,11 @@ Item {
     // it; the Stage says), its far corners rounded, the look's ground pattern across it (a Mac OS X menu extra's drop-down).
     property bool fromBottom: false
     readonly property bool hang: flyout && Theme.decor("flyout.hang", false) === true
+    // The body this view draws itself (view px) and its corners: the Stage blurs behind it once its own shape has given way
+    // (B82: a flyout's translucent ground showed the wallpaper sharp). Empty in the plain card and the phone (solid).
+    readonly property rect chromeBody: flyout ? Qt.rect(fly.side, fly.sideTop, fly.width - 2 * fly.side, fly.height - fly.sideTop - fly.sideBottom)
+        : Qt.rect(0, 0, 0, 0)
+    readonly property real chromeRadius: hang ? 0 : Theme.rLg
     readonly property bool compactTiles: Theme.decor("quick.tiles", "wide") === "compact"
     // W53.5 (`quick.tiles = rows`): a config screen — one row per switch, its value at the right (QuickTile).
     readonly property bool rowTiles: Theme.decor("quick.tiles", "wide") === "rows"
@@ -369,6 +374,13 @@ Item {
             quick.navTurn = true
             quick.openPage(p, null)
         }
+    }
+    // The open page's first control takes the focus (the Stage asks at each opening); false on the tiles.
+    function focusPage() {
+        if (testLog) logTimer.restart()    // (a kept card opened again changes nothing else, and may stand at another module)
+        if (page === "" || pageLoader.item === null) return false
+        pageLoader.item.focusFirst()
+        return true
     }
     Component.onDestruction: if (navOwned && QuickNav.shown === page) QuickNav.showing("", false)
     Component.onCompleted: {
@@ -943,7 +955,8 @@ Item {
         id: fly
         visible: quick.flyout
         width: quick.width
-        // Room round the body for its shadow (a clipping card would cut it off).
+        // The body's margin in its card; its shadow reaches past it, into the window's own room (the Stage does not clip a
+        // flyout's card, B82: the elevation's reach is wider than this, and was cut square 12 px from the body).
         readonly property real side: quick.flyout ? 12 : 0
         // A hanging flyout keeps no shadow room on its bar's side (it meets the bar there).
         readonly property real sideTop: quick.hang && !quick.fromBottom ? 0 : side

@@ -89,7 +89,9 @@ screen_hash() { _tl_screen "${1:-}"; }
 wait_frontend() {
   local log=$1 since=${2:-0} max=${3:-15} quiet=${4:-0.6} bare=${5:-} end t0
   t0=$(_tl_now)
-  wait_for "$log" 'Configuration Loaded' 15 "$since" || return 1
+  # (a sandbox compiles every QML file afresh: 3 s on a quiet machine, over 15 s at a load of 35;
+  # TL_LOAD_S for a frontend that is slow on purpose)
+  wait_for "$log" 'Configuration Loaded' "${TL_LOAD_S:-60}" "$since" || return 1
   _tl_trace loaded "$max" $(( $(_tl_now) - t0 ))
   if [ -n "$bare" ]; then
     end=$(( $(_tl_now) + $(_tl_ms "$max") ))

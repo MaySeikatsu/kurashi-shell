@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../../../core"
 import "../.."
 import ".."
@@ -34,7 +33,7 @@ StartBase {
     Accessible.onPressAction: st.clicked()
 
     // The halo while hovered or open.
-    RectangularShadow {
+    RectShadow {
         anchors.centerIn: orb
         width: orb.width; height: orb.height
         radius: width / 2

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import ".."
 
 // A phone seen from the front (W21, K42; docs/ux/quick-settings.md and docs/ux/webdock.md "Session 9 phone"): the body
@@ -90,7 +89,7 @@ Item {
         width: ph.bodyW
         height: ph.bodyH
         active: ph.theme !== null && ph.theme.softR > 0
-        sourceComponent: RectangularShadow {
+        sourceComponent: RectShadow {
             offset.x: ph.theme.shadowX
             offset.y: ph.theme.shadowY
             blur: ph.theme.softR

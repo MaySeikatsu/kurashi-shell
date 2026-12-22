@@ -1,12 +1,11 @@
 import QtQuick
-import QtQuick.Effects
 import "../core"
 
 // The soft chrome's drop shadow (K45; Vitreus, pleamar): `Theme.softR` blur, offset along the shadow vector
 // (`Theme.shadowX/Y`, K67: the look's `softDy` straight down by default), `Theme.softColor`, `amount` of it. Fill it over
 // the shape it shades (anchors.fill) and give it that shape's radius; as a child with the default z of -1 it draws below
 // its parent. Made only while the theme has a soft shadow (every other chrome, and strength 0: nothing), and it is
-// static: one RectangularShadow, no layer, nothing per frame (Ma); a new direction (a daytime light) moves it once.
+// static: one RectShadow, no layer, nothing per frame (Ma); a new direction (a daytime light) moves it once.
 Loader {
     id: sh
     property real radius: 0
@@ -45,7 +44,7 @@ Loader {
     }
     Component {
         id: shadow
-        RectangularShadow {
+        RectShadow {
         offset.x: Theme.shadowX * sh.amount * sh.mirror
         offset.y: Theme.shadowY * sh.amount * sh.direction
         blur: Theme.softR * sh.amount

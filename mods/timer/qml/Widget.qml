@@ -123,7 +123,8 @@ Item {
         z: -1
         visible: w.showing && !w.vertical
         anchors.verticalCenter: parent.verticalCenter
-        height: Math.min(parent.height, Theme.controlH)
+        // (inside the module's block and its outline: the block is the bar less 8)
+        height: Math.min(parent.height, Theme.barH - 10)
         width: w.ended ? parent.width : Math.round(parent.width * T.elapsed(w.nearest, clock.now))
         radius: Theme.rSm
         color: Qt.alpha(w.ended ? Theme.accent : w.ink, w.ended ? 0.28 : 0.16)

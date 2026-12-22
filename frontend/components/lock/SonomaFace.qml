@@ -177,7 +177,7 @@ FaceBase {
                 sourceSize.height: height
                 source: (c.user && c.user.avatar) ? c.user.avatar
                     : (Quickshell.env("HOME") ? "file://" + Quickshell.env("HOME") + "/.face" : "")
-                layer.enabled: status === Image.Ready
+                layer.enabled: true
             }
         }
         Text {

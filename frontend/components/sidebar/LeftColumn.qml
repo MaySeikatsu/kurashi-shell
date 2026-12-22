@@ -141,6 +141,7 @@ Item {
         ListView {
             id: tabRow
             KineticWheel { view: tabRow; horizontal: true }
+            FocusFollow { view: tabRow }
             orientation: ListView.Horizontal
             visible: lc.shownTabs.length > 1
             x: tabPin.visible && !lc.pinRight ? tabPin.width + Theme.gap : 0
@@ -168,7 +169,7 @@ Item {
                 onClicked: lc.choose(index)
                 onXChanged: lc.logTab(index, tabKey)
                 onYChanged: lc.logTab(index, tabKey)
-                Component.onCompleted: Qt.callLater(function () { lc.logTab(index, tabKey) })
+                Component.onCompleted: if (lc.geometryLog) Qt.callLater(function () { if (lc) lc.logTab(index, tabKey) })
             }
         }
     }
@@ -187,6 +188,7 @@ Item {
     Flickable {
         id: pane
         KineticWheel { view: pane }
+        FocusFollow { view: pane }
         visible: lc.tab !== null && lc.tab.core !== true
         y: bar.height + (bar.visible ? Theme.pad : 0)
         width: lc.width

@@ -8,6 +8,41 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-22
+
+### Changed
+- **The shell's memory grows half as fast in use (B156).** Qt's own shadow type kept memory for every shadow ever drawn; the
+  shell draws its own now, pixel for pixel the same. Side by side under constant use: 210 → 113 MiB an hour.
+- **Less work at rest and in use.** A change re-evaluates only what shows it, not every surface (I417); a window at rest draws no
+  frame because something moved in another one (B57, B119); the screen's round corners are two windows an output, not four (B153).
+- **A surface arrives as it will stand (I694, K184).** Under a motion form the translucency, blur and shadow come in while the form
+  covers its place, not after it, and the frame's outline opens and closes with the surface.
+- **The keyboard focus stays in view** in every list and page, in the shell, Settings and the mods (I689, K185); mod authors have
+  `FocusFollow` in the kit. A card opened by a key or a click takes the keyboard; one opened by hovering does not.
+- **Settings:** the quick settings tiles by name (I643); the island's clicks and scrolls under their own heading (I638); the page
+  list as wide as its names, Japanese too (I644); the bar preview wraps a long zone (I645).
+
+### Fixed
+- A second daemon can no longer take a running one's socket away; it waits for it, and says so if it stays (B41).
+- A palette saved in the same moment as a setting is no longer missed (B66). The login screen wears the saved colours, not a
+  palette still being tried (B67). Settings says when it is still starting (B130).
+- A new wallpaper shows on all outputs at once instead of one after another (B88).
+- Dracula's light scheme is light: its official light colours, Alucard (B81).
+- A mod switched on after the shell started shows up in the views that were waiting for it (B162).
+- The flyout's shadow is whole and its body blurred (B82); a glowing outline casts light, not a shadow over its rim (B79); a top or
+  bottom sidebar ends beside a pinned side column (I692); ink forms end in a rim instead of a straight cut (B115).
+- The terminal's name on the bar is no longer cut (B139), and its text stays on screen as the drop-down leaves (B145). A quick card
+  opened again gives the keyboard to its first control (B92). The timer's fill stays inside its block.
+- Errors in the log while bars are rebuilt (B160, B166).
+
+## [0.8.1] — 2026-12-13
+
+### Fixed
+- **The shell no longer crashes on a workspace switch or an update with tinted app icons on two outputs of different
+  scale (B167).** A window moved to an output of another scale reloads its pictures while Qt walks its items; a tinted
+  icon switched its tint layer off while loading, which deleted two items the walk was about to visit. The tint layer of
+  the dock, launcher, bar, tray and notification icons (and the lock screen's avatar) now follows the tint setting only.
+
 ## [0.8.0] — 2026-11-30
 
 ### Changed

@@ -53,6 +53,7 @@ Item {
     }
     readonly property Component roundBox: Component { RoundBox {} }
     readonly property Component relief: Component { Relief {} }
+    readonly property Component rectShadow: Component { RectShadow {} }
 
     // ---- the frame under the content ----
     DeviceFrame {
@@ -63,6 +64,7 @@ Item {
         wide: card.large ? 1 : 0
         box: card.roundBox
         relief: card.relief
+        shadow: card.rectShadow
         statusLeft: Text {
             height: phone.statusH
             verticalAlignment: Text.AlignVCenter
@@ -82,7 +84,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: card.isNotebook
-        sourceComponent: NotebookBack { theme: Theme; geom: nb; box: card.roundBox }
+        sourceComponent: NotebookBack { theme: Theme; geom: nb; box: card.roundBox; shadow: card.rectShadow }
     }
     Loader {
         x: nb.sheet.x

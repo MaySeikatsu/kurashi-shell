@@ -261,9 +261,9 @@ Item {
             visible: p.mode === "weather" && p.ok && p.d.reason !== undefined
             error: true
             text: p.d.reason !== undefined
-                ? I18n.tr(p.d.reason) + (p.d.next_try_s !== undefined
-                    ? " · " + W.fill(I18n.tr("mod-weather.next_try"), { n: Math.max(1, Math.ceil(p.d.next_try_s / 60)) })
-                    : "")
+                ? (p.d.next_try_s !== undefined
+                    ? I18n.tr(p.d.reason).replace(/[.。]$/, "") + " · " + W.fill(I18n.tr("mod-weather.next_try"), { n: Math.max(1, Math.ceil(p.d.next_try_s / 60)) })
+                    : I18n.tr(p.d.reason))
                 : ""
         }
 

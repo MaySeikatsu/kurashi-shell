@@ -45,7 +45,9 @@ RoundBox {
     width: 340
     implicitHeight: row.height + 2 * Theme.pad
     radius: Theme.rLg
-    color: bare || asTip ? "transparent" : Theme.panel
+    // (a toast's motion form draws it solid until it covers its place, I694)
+    property color fill: Theme.panel
+    color: bare || asTip ? "transparent" : fill
     // The chrome's outline (K42, K45: keycap ink, soft rim, line outline; accent when urgent) and its shadow, hard or soft;
     // flat: a hairline.
     // K62: with a pen in effect the pen draws it instead (over the content's edge, like the border it replaces).
@@ -191,7 +193,7 @@ RoundBox {
             fillMode: Image.PreserveAspectFit
             // The app icons' tint (`theme.colors.app_icons`, K110): an app's icon only, never the notification's own
             // picture (an avatar, a photo).
-            layer.enabled: Theme.iconTint !== "original" && visible && (c.item.image || "") === ""
+            layer.enabled: Theme.iconTint !== "original" && (c.item.image || "") === ""
             layer.effect: IconTint { mode: Theme.iconTint }
         }
         Column {

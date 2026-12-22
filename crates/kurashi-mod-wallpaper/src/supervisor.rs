@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use kurashi_mod_api::{ActionError, ChoicesHandle, Settings};
+use kurashi_mod_api::{ActionError, ChoicesHandle, PictureFilter, Settings};
 use serde_json::{Map, Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
@@ -332,12 +332,9 @@ impl Supervisor {
                 .collect();
             let mut shown = Vec::with_capacity(targets.len());
             for o in &targets {
-                let (filter, picture) = (filter.clone(), PathBuf::from(path));
-                let (size, scale) = ((o.width, o.height), o.scale.max(1) as f32);
-                let file =
-                    tokio::task::spawn_blocking(move || filter.filter(&picture, size, scale))
-                        .await
-                        .unwrap_or_else(|_| PathBuf::from(path));
+                let file = bake(&filter, path, o)
+                    .await
+                    .unwrap_or_else(|_| PathBuf::from(path));
                 shown.push((o.name.clone(), file));
             }
             if shown.iter().any(|(_, f)| f != Path::new(path)) {
@@ -740,6 +737,26 @@ impl Supervisor {
             .filter_map(|o| self.path_of(&o.name).map(|p| (o.name.clone(), p)))
             .filter(|(_, p)| Path::new(p).is_file())
             .collect();
+        // B88: every output's copy is baked before the first one is shown, so the screens change together; `apply` then
+        // finds each file in the filter's cache.
+        if let Some(filter) = self.shared.filter.clone() {
+            let mut seen = Vec::new();
+            let mut jobs = Vec::new();
+            for (name, path) in &plan {
+                let Some(o) = self.outputs.iter().find(|o| &o.name == name) else {
+                    continue;
+                };
+                // (outputs of one size and scale share a file: made once)
+                let file = (path, o.width, o.height, o.scale.max(1));
+                if !seen.contains(&file) {
+                    seen.push(file);
+                    jobs.push(bake(&filter, path, o));
+                }
+            }
+            for job in jobs {
+                let _ = job.await;
+            }
+        }
         for (name, path) in plan {
             if let Err(e) = self.apply(&path, &[name], transition, None).await {
                 self.error = Some(("mod-wallpaper.error.apply".into(), Some(e)));
@@ -924,6 +941,17 @@ impl Supervisor {
             .ok()
             .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
     }
+}
+
+/// The filter's file of `path` for `output` (its size and scale), made on a blocking thread.
+fn bake(
+    filter: &Arc<dyn PictureFilter>,
+    path: &str,
+    output: &Output,
+) -> tokio::task::JoinHandle<PathBuf> {
+    let (filter, picture) = (filter.clone(), PathBuf::from(path));
+    let (size, scale) = ((output.width, output.height), output.scale.max(1) as f32);
+    tokio::task::spawn_blocking(move || filter.filter(&picture, size, scale))
 }
 
 async fn wait_until(due: Option<Instant>) {

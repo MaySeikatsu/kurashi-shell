@@ -6478,7 +6478,14 @@
               "restart": false,
               "since": 3,
               "type": "choice"
-            },
+            }
+          ]
+        },
+        {
+          "icon": "mouse",
+          "id": "clicks",
+          "label": "settings.section.clicks",
+          "rows": [
             {
               "advanced": true,
               "choices": [],

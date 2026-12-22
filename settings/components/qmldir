@@ -41,6 +41,7 @@ SheetHost 1.0 SheetHost.qml
 LightSwatches 1.0 LightSwatches.qml
 ShadowPreview 1.0 ShadowPreview.qml
 Relief 1.0 Relief.qml
+RectShadow 1.0 RectShadow.qml
 TileSheet 1.0 TileSheet.qml
 LightSense 1.0 LightSense.qml
 ShortcutRecorder 1.0 ShortcutRecorder.qml

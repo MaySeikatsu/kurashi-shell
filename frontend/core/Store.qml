@@ -21,16 +21,16 @@ Singleton {
     // retrying cannot succeed and the reconnect loop stops.
     property string refused: ""
 
-    // Reactive document map: Store.docs["svc.media"]. Reassigned (shallow copy) on every change so
-    // bindings re-evaluate; a doc that is not watched, or that the daemon does not serve, is absent.
-    property var docs: ({})
-    // A document that changes while nothing shows it, kept out of `docs`: reassigning `docs` re-evaluates every binding on it,
-    // and the shell's surfaces each draw a frame. `svc.previews` patches after every focus change (K92), for a peek nobody may open.
-    // (W75, B118: the spectrum's 30 patches a second re-evaluated every binding on `docs`; its one reader, LevelBars,
-    // reads it through `current`)
-    readonly property var quietDocs: ({ "svc.previews": true, "svc.audio.spectrum": true })
-    property var quiet: ({})
-    function current(doc) { return quietDocs[doc] ? quiet[doc] : docs[doc] }
+    // Reactive document map: Store.docs["svc.media"]; a doc that is not watched, or that the daemon does not serve, is
+    // absent. Each document is a cell of its own behind the map, so a change re-evaluates the bindings that read *that*
+    // document and no other (I417: the map used to be one value, reassigned on every change, so the clock's minute, a focus
+    // change or the spectrum's 30 patches a second re-evaluated every binding on any document).
+    // `docChanged` is for the code that waits for a change without a binding.
+    signal docChanged(string doc)
+    readonly property var cells: ({})
+    Component { id: cellType; QtObject { property var value } }
+    function cellOf(doc) { return cells[doc] || (cells[doc] = cellType.createObject(root)) }
+    property var docs: new Proxy({}, { get: (t, doc) => typeof doc === "string" ? root.cellOf(doc).value : undefined })
 
     // Socket is up and welcomed.
     property bool connected: false
@@ -57,6 +57,7 @@ Singleton {
         if (n <= 0) return
         if (n > 1) { wanted[doc] = n - 1; return }
         delete wanted[doc]
+        delete absent[doc]
         if (connected) send({ t: "unsub", doc: doc })
         delete revs[doc]
         // The value leaves `docs` on the next turn, not here: unwatch runs when a Watch is destroyed, which a Loader's
@@ -65,17 +66,10 @@ Singleton {
         Qt.callLater(function () { if (!wanted[doc]) setDoc(doc, undefined) })
     }
     function setDoc(doc, v) {
-        if (quietDocs[doc]) {
-            var q = Object.assign({}, quiet)
-            if (v === undefined) delete q[doc]
-            else q[doc] = v
-            quiet = q
-            return
-        }
-        var d = Object.assign({}, docs)
-        if (v === undefined) delete d[doc]
-        else d[doc] = v
-        docs = d
+        var cell = cellOf(doc)
+        if (v === undefined && cell.value === undefined) return
+        cell.value = v
+        docChanged(doc)
     }
 
     // Actions: cb(done, err). `done` is the daemon's reply (done.data may carry a result), `err`
@@ -118,15 +112,26 @@ Singleton {
         for (var i = 0; i < ids.length; i++) fail(ids[i], e)
     }
 
-    // RFC 7386 merge-patch.
+    // RFC 7386 merge-patch, without writing to `t`: the objects on the patched path are new, everything beside it is
+    // shared with the old value. (A patch used to copy its whole document through JSON first, whatever its size.)
     function merge(t, p) {
         if (p === null || typeof p !== "object" || Array.isArray(p)) return p
-        if (t === null || typeof t !== "object" || Array.isArray(t)) t = {}
+        var out = t === null || typeof t !== "object" || Array.isArray(t) ? {} : Object.assign({}, t)
         for (var k in p) {
-            if (p[k] === null) delete t[k]
-            else t[k] = merge(t[k], p[k])
+            if (p[k] === null) delete out[k]
+            else out[k] = merge(out[k], p[k])
         }
-        return t
+        return out
+    }
+
+    // B162: a mod's document asked for before the mod was up answered `err` and stayed absent for good. The `mods` document
+    // changes when a mod comes up: what is still wanted and was refused is asked for once more then (never on a timer).
+    property var absent: ({})
+    function askAbsent() {
+        if (!connected) return
+        var again = absent
+        absent = ({})
+        for (var doc in again) if (wanted[doc]) send({ t: "sub", id: "s:" + doc, doc: doc })
     }
 
     function subscribeAll() {
@@ -141,9 +146,10 @@ Singleton {
             link.settled()
             // Revisions restart per daemon instance; after any reconnect every doc is re-subscribed
             // anyway, so a changed instance only matters for dropping what the new one may not serve.
-            if (instance !== "" && m.instance !== instance) docs = ({})
+            if (instance !== "" && m.instance !== instance) for (var had in cells) setDoc(had, undefined)
             instance = m.instance || ""
             revs = ({})
+            absent = ({})
             connected = true
             subscribeAll()
         } else if (m.t === "snap") {
@@ -151,14 +157,16 @@ Singleton {
             revs[m.doc] = m.rev
             setDoc(m.doc, m.data)
             live = true
+            if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "patch") {
-            if (!wanted[m.doc] || current(m.doc) === undefined) return
+            if (!wanted[m.doc] || docs[m.doc] === undefined) return
             if (revs[m.doc] === undefined || m.rev !== revs[m.doc] + 1) {
                 if (revs[m.doc] === undefined || m.rev > revs[m.doc]) send({ t: "resync", doc: m.doc })
                 return
             }
             revs[m.doc] = m.rev
-            setDoc(m.doc, merge(JSON.parse(JSON.stringify(current(m.doc))), m.ops))
+            setDoc(m.doc, merge(docs[m.doc], m.ops))
+            if (m.doc === "mods") Qt.callLater(askAbsent)
         } else if (m.t === "applied" || m.t === "rejected") {
             var ap = pending[m.id]
             delete pending[m.id]
@@ -174,9 +182,10 @@ Singleton {
             if (q && q.cb && latestQuery[q.kind] === m.id) q.cb(m.items || [], null)
         } else if (m.t === "err") {
             if (m.id && m.id.indexOf("s:") === 0) {
-                // The daemon does not serve this doc: leave it absent, never retry (no storm).
+                // The daemon does not serve this doc: leave it absent, never retry on its own (no storm; `askAbsent`).
                 var doc = m.id.substring(2)
                 delete revs[doc]
+                if (wanted[doc]) absent[doc] = true
                 setDoc(doc, undefined)
                 live = true
             } else if (m.id) {

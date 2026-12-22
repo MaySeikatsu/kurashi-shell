@@ -1,6 +1,6 @@
 import QtQuick
-import QtQuick.Effects
 import "core"
+import "components" as Kit
 
 // A control of the web host's card (docs/ux/webdock.md "Layout per edge", "Keyboard and a11y"): a 32 px glyph button of
 // the header (quiet: a tint on hover, no fill; DESIGN-SYSTEM's 32 px touch target, I99), a drawn device (`shape`: the view and
@@ -73,7 +73,7 @@ Rectangle {
         z: -1
         anchors.fill: parent
         active: b.block && Theme.softR > 0
-        sourceComponent: RectangularShadow {
+        sourceComponent: Kit.RectShadow {
             offset.x: Theme.shadowX * 0.4
             offset.y: Theme.shadowY * 0.4
             blur: Theme.softR * 0.4

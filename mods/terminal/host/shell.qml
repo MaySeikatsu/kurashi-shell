@@ -106,9 +106,10 @@ ShellRoot {
         property var last: ({ output: "", x: 0, y: 0, width: 800, height: 400 })
         Connections {
             target: root
-            function onRestChanged() { if (root.rest) place.last = root.rest }
+            function onRestChanged() { if (root.rest) { place.last = root.rest; place.lastIn = root.shownIn } }
         }
-        Component.onCompleted: if (root.rest) last = root.rest
+        property string lastIn: ""         // the place that rest was
+        Component.onCompleted: if (root.rest) { last = root.rest; lastIn = root.shownIn }
         screen: screenFor(last.output)
         readonly property bool mapped: root.rest !== null && root.active !== "" && Store.connected
         // Shown: follows `mapped`, but an unmap waits for the last still (one frame), so the place can draw the text as it
@@ -130,9 +131,13 @@ ShellRoot {
             else shown = false
         }
         visible: shown
+        // The place withdraws its rest once its still is on screen (B145: on a busy machine the still's frame came after a
+        // fixed wait); 200 ms at most. A rest already gone (a card that closed, a move): two frames.
+        readonly property bool withdrawn: !(root.doc.rests && root.doc.rests[lastIn])
+        onWithdrawnChanged: if (withdrawn && unmapLater.running) { unmapLater.stop(); if (!mapped) shown = false }
         Timer {
             id: unmapLater
-            interval: 17
+            interval: place.withdrawn ? 34 : 200
             onTriggered: if (!place.mapped) place.shown = false
         }
         // Where the text is now, for the places (they put their still away once it is here): reported after the first

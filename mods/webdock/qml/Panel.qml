@@ -262,6 +262,7 @@ Item {
     readonly property int tile: 40
     Flickable {
         id: row
+        FocusFollow { view: row }
         width: panel.width - settingsKey.width - Theme.gap - (sizeKey.visible ? sizeKey.width + Theme.gap : 0)
             - addKey.width - Theme.gap
         height: panel.tile + Theme.shadowDy
