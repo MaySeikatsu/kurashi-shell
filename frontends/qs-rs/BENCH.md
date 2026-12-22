@@ -56,9 +56,9 @@ Tried apart: each on Quickshell where it can be had, each switched off on qs-rs.
 | … with a GL context per window (`QSRS_PER_WINDOW_GL=1`) | 155 | 178 | 213 | 242 | 77 |
 | … giving nothing back after a teardown (`QSRS_NO_RECLAIM=1`) | 167 | 190 | 200 | 212 | 66 |
 
-MiB, Pss + swapped. **Two things carry the whole difference:** the shared GL context (it is what an output costs: 12 MiB instead of 25,
-and 25 MiB of the driver's mappings beside the rows) and the memory given back after a teardown (about 40 MiB). Without either
-one qs-rs is where Quickshell is. The allocator's settings show nothing beyond the runs' spread.
+MiB, Pss + swapped. **Two things carry most of the difference, by one run each:** the shared GL context (it is what an output costs: 12 MiB instead of 25,
+and 25 MiB of the driver's mappings beside the rows) and the memory given back after a teardown (about 40 MiB). Without the
+first qs-rs is where Quickshell is at any number of outputs, without the second with one output. The allocator's settings show nothing beyond the runs' spread.
 
 The render loop by itself, one window with a running animation (the load was not written down):
 
@@ -71,7 +71,7 @@ The render loop by itself, one window with a running animation (the load was not
 
 ## What our Quickshell should take over
 1. **The shared GL context: yes, but not by `QSG_RENDER_LOOP=basic` alone.** That is one variable in our `launch.sh` and saves 23–32 MiB and
-   25 MiB of mappings, but it runs animations past the screen's rate (111 commits a second for 60) and opened the island in the
+   25 MiB of mappings, but it paces nothing (111 commits a second in the table above, where every paced loop makes 77–79) and opened the island in the
    slowest frames of all six runs (32 ms in the median). It needs what patch 06 does here, a frame only when the compositor asks for the
    next, and that is a change in Qt's loop or in Quickshell.
 2. **Giving memory back after a teardown: worth a try from our own QML.** The first of its steps is a JS garbage collection, and

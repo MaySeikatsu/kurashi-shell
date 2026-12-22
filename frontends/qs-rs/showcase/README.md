@@ -68,6 +68,9 @@ QML is copied into the runtime directory and `frontend/` here laid over it (`../
 look and the palette are ordinary user files (`config/`), the pond an ordinary mod (`mods/`). What would make the switch
 needless is asked for in docs/CONTRACT-CHANGE.md, rows 899–901.
 
+**The shell's own suites with the switch on** (qs-rs, 2026-12-22): bar-fit, dock, light-outputs, polkit, real and webdock's test-host pass.
+`settings/test-dock` passes but for one check: it counts Settings' processes by the checkout's path, and Settings runs from the copy.
+
 ## Given up
 - **The window overview itself.** niri draws its own and a shell cannot; the pond is a card of a mod instead, and takes no key.
 - **A mirror behind every card.** A card mirrors its last line in its own padding (13 px). More would cost the content room.
