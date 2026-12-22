@@ -18,7 +18,8 @@ use crate::{
     windows::{self, Kind, Spec},
 };
 
-pub fn spec() -> Spec {
+/// Over the whole output, with all the keys.
+pub fn over() -> Spec {
     Spec {
         layer: Layer::Overlay,
         anchor: Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT,
@@ -29,6 +30,12 @@ pub fn spec() -> Spec {
         zone: -1.0,
         keys: KeyboardInteractivity::Exclusive,
     }
+}
+
+pub fn spec(cx: &mut gpui::App) -> Spec {
+    // (a mod's program that stands over its own card takes the keys while it is the one that is used)
+    let shared = open(cx).is_some_and(|o| o.panel.strip_prefix("mod:").is_some_and(crate::mods::hosts));
+    Spec { keys: if shared { KeyboardInteractivity::OnDemand } else { KeyboardInteractivity::Exclusive }, ..over() }
 }
 
 /// What is open: the panel with the parts that make it another card.
@@ -229,7 +236,7 @@ impl Render for Stage {
 
         let view = cx.entity_id();
         let output = self.output.clone();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let card = cards::card(&self.open, &mut ui);
         let tick = ui.tick;
         let (ground, see) = ui.ground("popup.bg", l.surface);

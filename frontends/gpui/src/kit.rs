@@ -1,11 +1,14 @@
 //! The controls. Each takes the look and what the document says, and hands back an element the caller hangs its action on.
 
-use std::rc::Rc;
+use std::{
+    rc::Rc,
+    sync::{Arc, LazyLock},
+};
 
 use gpui::{
-    App, Bounds, DispatchPhase, Div, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    App, Bounds, DispatchPhase, Div, ElementId, FontFeatures, Hsla, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role as A11y, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, canvas, div, prelude::FluentBuilder, px,
 };
 
 use crate::{
@@ -24,13 +27,22 @@ pub fn col() -> Div {
 
 /// Text of a size and a colour; one line, cut with an ellipsis where it has no room.
 pub fn text(s: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
+    let s = s.into();
+    // Figures that change keep their width; in words the same feature spreads the hyphens.
+    let figures = s.contains(|c: char| c.is_ascii_digit()) && !s.contains(char::is_alphabetic);
     div()
+        .when(figures, |el| el.font_features(tabular()))
         .text_size(px(size))
         .line_height(px((size * 1.4).round()))
         .text_color(color)
         .min_w_0()
         .truncate()
-        .child(s.into())
+        .child(s)
+}
+
+fn tabular() -> FontFeatures {
+    static TNUM: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
+    TNUM.clone()
 }
 
 /// Text over as many lines as it needs, at most `lines`.
@@ -83,6 +95,105 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, primary:
         .relative()
         .children(decor::over("button", l.r_sm, false, l))
         .child(text(label, l.label, fg).font_weight(l.medium()))
+}
+
+/// A button with a glyph before its label; without a name it is a plain one.
+pub fn icon_label(
+    id: impl Into<ElementId>,
+    name: &str,
+    label: impl Into<SharedString>,
+    primary: bool,
+    l: &Look,
+) -> Stateful<Div> {
+    if name.is_empty() {
+        return button(id, label, primary, l);
+    }
+    let label = label.into();
+    let (rest, hover, fg) = if primary {
+        (
+            l.c("button.primary.bg", l.accent),
+            l.c("button.primary.bg.hover", l.accent),
+            l.c("button.primary.fg", l.on_accent),
+        )
+    } else {
+        (l.c("button.bg", l.high), l.c("button.bg.hover", l.highest), l.c("button.fg", l.fg))
+    };
+    press(id, rest, hover, hover, l)
+        .role(A11y::Button)
+        .aria_label(label.clone())
+        .justify_center()
+        .gap(px(l.xs))
+        .h(px(l.t.num("control.height", 36.0) - 4.0))
+        .px(px(l.md))
+        .rounded(px(l.r_sm))
+        .relative()
+        .children(decor::over("button", l.r_sm, false, l))
+        .child(icon(name, l.icon, fg, false, l))
+        .child(text(label, l.label, fg).font_weight(l.medium()))
+}
+
+/// Bars over their names, the one at `lit` in full colour.
+pub fn bars(values: &[f32], names: &[SharedString], height: f32, color: Hsla, lit: usize, l: &Look) -> Div {
+    let most = values.iter().fold(1.0_f32, |a, b| a.max(*b));
+    let mut el = row().w_full().items_end().gap(px(if values.len() > 14 { 2.0 } else { l.xs }));
+    for (i, v) in values.iter().enumerate() {
+        let on = i == lit;
+        let share = (v / most * height).max(if *v > 0.0 { 3.0 } else { 1.0 });
+        let r = l.r_sm.min(4.0);
+        el = el.child(
+            col()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(2.0))
+                .child(div().w_full().h(px(share)).rounded(px(r)).bg(color.opacity(if on { 1.0 } else { 0.45 })))
+                .children(names.get(i).map(|n| text(n.clone(), l.caption, if on { l.fg } else { l.dim }))),
+        );
+    }
+    el
+}
+
+/// A line through its values, with the ground under it filled. A gap in the values is a gap in the line.
+pub fn spark(values: Vec<Option<f32>>, range: (f32, f32), height: f32, color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, _| {
+            let step = f32::from(b.size.width) / (values.len().max(2) - 1) as f32;
+            let of = |v: f32| ((v - range.0) / (range.1 - range.0).max(f32::EPSILON)).clamp(0.0, 1.0);
+            let at = |i: usize, v: f32| {
+                let y = b.bottom() - px(1.0) - (b.size.height - px(2.0)) * of(v);
+                gpui::point(b.left() + px(step * i as f32), y)
+            };
+            let mut runs: Vec<Vec<gpui::Point<gpui::Pixels>>> = vec![Vec::new()];
+            for (i, v) in values.iter().enumerate() {
+                match v {
+                    Some(v) => runs.last_mut().unwrap().push(at(i, *v)),
+                    None => runs.push(Vec::new()),
+                }
+            }
+            for run in runs.into_iter().filter(|run| run.len() > 1) {
+                let mut fill = gpui::PathBuilder::fill();
+                fill.move_to(gpui::point(run[0].x, b.bottom()));
+                let mut line = gpui::PathBuilder::stroke(px(1.5));
+                line.move_to(run[0]);
+                for (i, p) in run.iter().enumerate() {
+                    fill.line_to(*p);
+                    if i > 0 {
+                        line.line_to(*p);
+                    }
+                }
+                fill.line_to(gpui::point(run[run.len() - 1].x, b.bottom()));
+                if let Ok(path) = fill.build() {
+                    window.paint_path(path, color.opacity(0.16));
+                }
+                if let Ok(path) = line.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .w_full()
+    .h(px(height))
 }
 
 /// A square with one icon; `lit` is its pressed-in state.

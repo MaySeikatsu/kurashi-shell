@@ -106,9 +106,8 @@ impl Render for Frame {
         let out = store::layout(cx).of(&self.output);
         let edge = self.edge;
         let whole = window.viewport_size();
-        let view = cx.entity_id();
         let output = self.output.clone();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("bar.bg", l.surface);
         let line = if l.t.on("frame.outline") { l.t.num("chrome.outline", 0.0).max(1.0) } else { 0.0 };
         let ink = l.c("frame.outline_color", l.c("chrome.outline_color", l.outline));

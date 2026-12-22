@@ -153,7 +153,6 @@ impl Render for View {
         let look = self.base.begin(cx);
         let l = &*look;
         let output = self.output.clone();
-        let view = cx.entity_id();
         let p = cx.global::<Polkit>();
         let Some((request, _)) = p.now.clone() else {
             self.base.end(window, cx);
@@ -162,7 +161,7 @@ impl Render for View {
         let (busy, failed, echo, wrong, info) = (p.busy, p.failed, p.echo, p.wrong, p.info.clone());
         let prompt = p.prompt.trim().trim_end_matches([':', ' ']).to_owned();
         let field = self.field.clone();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let shown = ui.m.enter("polkit", 0.0, 1.0, Role::Effects).clamp(0.0, 1.0);
         let prompt: SharedString = match prompt.as_str() {
             "" if echo => ui.tr("polkit.response"),

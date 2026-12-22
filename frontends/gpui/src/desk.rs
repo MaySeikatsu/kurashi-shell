@@ -95,7 +95,7 @@ impl Render for Desk {
         let output = self.output.clone();
         let view = cx.entity_id();
         let list = list(self.side, &output, cx);
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("card.bg", l.surface);
         let radius = l.t.num("radius.widget", l.r_lg);
         let bodies: Vec<AnyElement> = list.iter().filter_map(|id| body(id, &mut ui)).collect();

@@ -185,7 +185,7 @@ impl Render for Sidebar {
         }
         let hidden = !up && still;
         let view = cx.entity_id();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("popup.bg", l.surface);
         // Folded away it draws nothing, so its documents are not watched either.
         let inner = (!hidden).then(|| body(side, stays, &mut ui));
@@ -401,7 +401,7 @@ impl Away {
     }
 
     pub fn spec() -> Spec {
-        Spec { layer: Layer::Top, keys: KeyboardInteractivity::None, ..crate::stage::spec() }
+        Spec { layer: Layer::Top, keys: KeyboardInteractivity::None, ..crate::stage::over() }
     }
 }
 

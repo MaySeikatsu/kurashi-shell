@@ -113,9 +113,8 @@ impl Render for View {
         if !up && p <= 0.01 && self.base.m.still("osd") {
             windows::gone(Kind::Osd, self.output.clone(), cx);
         }
-        let view = cx.entity_id();
         let output = self.output.clone();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let kind = d.text("kind");
         let muted = d.on("muted");
         let title = match kind {

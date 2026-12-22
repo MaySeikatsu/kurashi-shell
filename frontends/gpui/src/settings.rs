@@ -1043,7 +1043,7 @@ impl Render for Settings {
         let n = changed(&schema, &config).len();
         let scope = local::of(cx).scope.clone();
         let output = scope.clone();
-        let mut ui = Ui { l, m: &mut m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut m, window, cx: &mut *cx, output: &output, tick: None };
         let nav = self.nav(n, &mut ui, &me);
         let body = match &*self.page.clone() {
             _ if !query.is_empty() => self.hits(&query, &mut ui),

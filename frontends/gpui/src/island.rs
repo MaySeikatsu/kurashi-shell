@@ -22,6 +22,8 @@ pub struct Face {
     pub text: SharedString,
     pub lit: bool,
     pub level: Option<f32>,
+    /// A share drawn as a ring in the icon's place, and its colour.
+    pub ring: Option<(f32, gpui::Hsla)>,
     pub art: String,
 }
 
@@ -29,7 +31,8 @@ pub struct Face {
 pub fn face(name: &str, ui: &mut Ui) -> Face {
     let island = ui.doc("runtime.island.main");
     let detail = island.get("detail").and_then(|d| d.get(name)).and_then(Value::as_str).unwrap_or("").to_owned();
-    let mut face = Face { icon: String::new(), text: detail.into(), lit: false, level: None, art: String::new() };
+    let mut face =
+        Face { icon: String::new(), text: detail.into(), lit: false, level: None, ring: None, art: String::new() };
     match name {
         "clock" => {
             let d = ui.doc("svc.clock");
@@ -98,11 +101,11 @@ pub fn face(name: &str, ui: &mut Ui) -> Face {
             }
         }
         _ => {
-            face.icon = crate::mods::face_icon(name, ui);
             face.lit = true;
             if face.text.is_empty() {
                 face.text = face_name(name, ui);
             }
+            crate::mods::face(name, &mut face, ui);
         }
     }
     face
@@ -143,7 +146,9 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         inside = inside.child(art);
     }
     let glyph = if f.icon.is_empty() && side { "schedule" } else { f.icon.as_str() };
-    if !glyph.is_empty() {
+    if let Some((v, ink)) = f.ring {
+        inside = inside.child(kit::ring(v, l.icon, 2.5, ink, l));
+    } else if !glyph.is_empty() {
         inside = inside.child(icon(glyph, l.icon, if f.lit { l.accent } else { l.dim }, f.lit, l));
     }
     if let Some(v) = f.level.filter(|_| !side) {

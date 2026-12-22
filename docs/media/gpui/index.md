@@ -17,3 +17,7 @@ Nested niri, 1920×1080, the sandbox's own wallpaper.
 - `04-polkit.png` — the polkit dialog after a wrong password (a stand-in authority on a private bus)
 - `04-settings.png` — Settings as a window; `04-settings-search.png` — its search; `04-settings-keys.png` — recording a shortcut;
   `04-settings-profiles.png` — what a profile would change; `04-settings-mods.png` — the mods
+- `05-dropdown-desk.png` — the drop-down terminal over the desk cards of six mods (the real `kurashid` with every mod on)
+- `05-ai.png`, `05-terminal.png`, `05-wallpaper.png`, `05-handwriting.png`, `05-health.png`, `05-automations.png`,
+  `05-sessions.png`, `05-screentime.png`, `05-voice.png` — the mods' cards; `05-timer.png` — the island as a timer
+- `05-peek.png` — what a module says when the pointer rests on it

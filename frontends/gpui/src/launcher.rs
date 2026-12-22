@@ -22,7 +22,7 @@ const WIDTH: f32 = 640.0;
 const EMOJI: usize = 11;
 
 pub fn spec() -> Spec {
-    crate::stage::spec()
+    crate::stage::over()
 }
 
 pub fn open(cx: &mut App) -> bool {
@@ -463,7 +463,7 @@ impl Launcher {
                 kit::col()
                     .gap(px(l.sm))
                     .child(kit::text(count, l.caption, l.dim))
-                    .child(kit::para(seen, l.label, l.fg, 18).font_family(l.mono()))
+                    .child(kit::para(seen, l.label, l.fg, 18).font_family(l.mono(ui.cx)))
                     .into_any_element()
             }
         };
@@ -504,11 +504,10 @@ impl Render for Launcher {
             windows::gone(Kind::Launcher, self.output.clone(), cx);
         }
         let me = cx.weak_entity();
-        let view = cx.entity_id();
         let output = self.output.clone();
         let items = std::mem::take(&mut self.items);
         let mut motion = std::mem::take(&mut self.base.m);
-        let mut ui = Ui { l, m: &mut motion, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut motion, window, cx: &mut *cx, output: &output, tick: None };
         let emoji = !items.is_empty() && items.iter().all(|i| i.text("kind") == "emoji");
         let mut rows: Vec<AnyElement> = Vec::new();
         if emoji {

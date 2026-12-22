@@ -207,7 +207,7 @@ impl Render for Lock {
         let view = cx.entity_id();
         let output = self.output.clone();
         let locale = store::doc("i18n", cx).text("locale").to_owned();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let says = says(&d, wait, &mut ui);
         let shown = ui.m.enter("lock", 0.0, 1.0, Role::Effects).clamp(0.0, 1.0);
         field.update(ui.cx, |field, _| {

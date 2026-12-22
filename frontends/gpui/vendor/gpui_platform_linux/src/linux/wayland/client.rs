@@ -2523,7 +2523,15 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
                     state.button_pressed = None;
                     state.cursor_hidden_window = None;
 
+                    let modifiers = state.modifiers;
                     drop(state);
+                    // kurashi: the window keeps the pointer's last place and hovers what is there again with its next
+                    // frame, so the pointer goes out of it first.
+                    focused_window.handle_input(PlatformInput::MouseMove(MouseMoveEvent {
+                        position: point(px(-1.0e4), px(-1.0e4)),
+                        pressed_button: None,
+                        modifiers,
+                    }));
                     focused_window.handle_input(input);
                     focused_window.set_hovered(false);
                 }

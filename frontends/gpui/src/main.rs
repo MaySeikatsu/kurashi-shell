@@ -26,6 +26,7 @@ mod modules;
 mod motion;
 mod notes;
 mod osd;
+mod peek;
 mod polkit;
 mod quick;
 mod records;

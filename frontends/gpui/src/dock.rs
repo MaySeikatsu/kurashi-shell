@@ -150,8 +150,7 @@ impl Render for Dock {
         });
         let origin = origin.unwrap_or_default();
         let size = icon_size(&output, cx);
-        let view = cx.entity_id();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("dock.bg", l.surface);
         let list: Vec<AnyElement> = if hidden {
             Vec::new()

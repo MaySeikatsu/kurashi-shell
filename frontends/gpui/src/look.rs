@@ -1,8 +1,10 @@
 //! The theme's tokens as gpui values. Nothing here, and nothing that reads it, knows a look's name (rule 4).
 
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 
-use gpui::{BoxShadow, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, SharedString, point, px};
+use gpui::{
+    App, BoxShadow, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, SharedString, point, px,
+};
 use kurashi_client::{Curves, Rgba, Tokens, Value};
 
 pub fn hsla(c: Rgba) -> Hsla {
@@ -73,7 +75,7 @@ impl Look {
             .collect();
         let font = Font {
             family: t.text("font.family", "Inter").to_owned().into(),
-            features: FontFeatures(Arc::new(vec![("tnum".into(), 1)])),
+            features: FontFeatures::default(),
             fallbacks: Some(FontFallbacks::from_fonts(families)),
             weight: FontWeight(t.num("font.weight.regular", 400.0)),
             style: FontStyle::Normal,
@@ -137,8 +139,35 @@ impl Look {
         self.weight("bold", 700.0)
     }
 
-    pub fn mono(&self) -> SharedString {
-        self.t.text("font.family_mono", "monospace").to_owned().into()
+    /// The first of the look's fixed-width fonts that is there. GPUI knows fonts by their names only, so where the look
+    /// asks for whatever the system calls "monospace", the ones people have are tried.
+    pub fn mono(&self, cx: &App) -> SharedString {
+        thread_local!(static FOUND: RefCell<Option<(String, SharedString)>> = const { RefCell::new(None) });
+        const COMMON: [&str; 8] = [
+            "JetBrains Mono",
+            "Adwaita Mono",
+            "Noto Sans Mono",
+            "DejaVu Sans Mono",
+            "Liberation Mono",
+            "Fira Code",
+            "Hack",
+            "JetBrainsMono Nerd Font",
+        ];
+        let asked = self.t.text("font.family_mono", "monospace");
+        if let Some((_, found)) = FOUND.with_borrow(|f| f.clone().filter(|f| f.0 == asked)) {
+            return found;
+        }
+        let there = cx.text_system().all_font_names();
+        let list = asked.split(',').map(str::trim).chain(COMMON);
+        let found = list
+            .into_iter()
+            .find(|name| there.iter().any(|t| t == name))
+            .or_else(|| there.iter().map(String::as_str).find(|t| t.contains(" Mono")))
+            .unwrap_or(asked)
+            .to_owned();
+        let found = SharedString::from(found);
+        FOUND.set(Some((asked.to_owned(), found.clone())));
+        found
     }
 
     /// The nested corner: what fits inside a corner of `outer` with `gap` between them.

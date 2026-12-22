@@ -10,8 +10,8 @@ use std::{
 
 use base64::Engine as _;
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, EntityId, Hsla, Image, ImageFormat, IntoElement, ObjectFit, ParentElement,
-    Pixels, SharedString, Size, Styled, StyledImage, Window, canvas, div, img, px,
+    AnyElement, App, Bounds, ClickEvent, Hsla, Image, ImageFormat, IntoElement, ObjectFit, ParentElement, Pixels,
+    SharedString, Size, Styled, StyledImage, Window, canvas, div, img, px,
 };
 use kurashi_client::{Look as _, Value, client::Failure, json};
 
@@ -22,7 +22,6 @@ pub struct Ui<'a> {
     pub m: &'a mut Motion,
     pub window: &'a mut Window,
     pub cx: &'a mut App,
-    pub view: EntityId,
     pub output: &'a str,
     /// Asked for by what shows running time; the root view draws again then.
     pub tick: Option<u64>,

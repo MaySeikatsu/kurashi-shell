@@ -182,6 +182,11 @@ pub fn trf(key: &str, values: &[(&str, &str)], cx: &mut App) -> SharedString {
     strings(cx).fill(key, values).into()
 }
 
+/// Keeps a document coming outside a render, for as long as the watch is held.
+pub fn watch(name: &str, cx: &App) -> Watch {
+    cx.global::<Shell>().client.watch(name)
+}
+
 pub fn act(action: &str, args: Value, cx: &App) {
     cx.global::<Shell>().client.act(action, args);
 }

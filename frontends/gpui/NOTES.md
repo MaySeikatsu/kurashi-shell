@@ -20,6 +20,10 @@ crates.io, published 2026-12-09 from [zed-industries/gpui](https://github.com/ze
 | Springs, the motion tokens | `with_animation` with an easing function; no velocity kept over a new target | `src/motion.rs` over the client's `Travel`; a frame is asked for only while a value moves |
 | Text field | the input-method protocol (`EntityInputHandler`), no control | `src/field.rs` |
 | Slider, switch, … | none (they are in the separate gpui-component) | `src/kit.rs` |
+| Fonts of a Nix profile | fontdb reads the folders fontconfig's file names, not `XDG_DATA_DIRS`: Inter was missing and another font took its place with one line in the log | `vendor/gpui_renderer_wgpu` reads them too |
+| "monospace" and other generic families | not resolved: a family is a name in the font database | `Look::mono` takes the first that is there |
+| Hover when the pointer leaves the window | the next frame hovers what was under the pointer's last place | `vendor/gpui_platform_linux`: the pointer goes out of the window before it is said to have left |
+| Another program's window inside a card | none, as in every toolkit | `mods::well`: an empty place in the card that tells the mod its rectangle once it rests, so `qs-terminal` and the web dock's host stand there |
 | Custom shaders | none; quads, paths, shadows, gradients, images, SVG | what the decor packs draw with a shader is marked in PARITY.md |
 
 ## Choices
@@ -34,5 +38,9 @@ crates.io, published 2026-12-09 from [zed-industries/gpui](https://github.com/ze
 - **Settings is a process of its own**, `kurashi-gpui settings`, as in the main shell: the shell's process does not carry
   its images and texts, and a crash there leaves the bars. It reads `KURASHI_SETTINGS_KEY` and `KURASHI_SETTINGS_PAGE`; the
   daemon starts `qs` for now (CONTRACT-CHANGE 898).
+- **A mod is a row in a registry** (`src/mods.rs`): which parts it draws (widget, card, tile, face, desk card, windows of its
+  own) as functions over the mod's own document. The rest of the shell asks the registry and names no mod. A mod without
+  a row still has its tile and its settings from the manifest.
+- **Figures have one width only where a text is figures.** `tnum` over whole sentences spreads Inter's hyphens.
 - **Tests of a locked session** go through `tools/relay.py`: it stands between this frontend and the daemon and replaces one
   document. The real daemon would ask the machine's PAM.

@@ -172,9 +172,8 @@ impl Render for Toasts {
             !(shown.leaving && m.enter(("toast", *id), 0.0, 0.0, Role::Effects) <= 0.01 && m.still(("toast", *id)))
         });
         let bottom = l.t.text("decor.toast.place", "island") == "bottom";
-        let view = cx.entity_id();
         let output = self.output.clone();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("notification.bg", l.surface);
         let mut cards = Vec::new();
         let mut shapes = Vec::new();

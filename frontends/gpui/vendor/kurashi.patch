@@ -42,11 +42,10 @@
  delegate_noop!(WaylandClientStatePtr: ignore xdg_positioner::XdgPositioner);
  delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur_manager::OrgKdeKwinBlurManager);
  delegate_noop!(WaylandClientStatePtr: ignore ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1);
-@@ -1887,6 +1893,51 @@
-         }
+@@ -1888,6 +1894,51 @@
      }
  }
-+
+ 
 +impl Dispatch<ext_session_lock_v1::ExtSessionLockV1, ()> for WaylandClientStatePtr {
 +    fn event(
 +        _: &mut Self,
@@ -91,9 +90,26 @@
 +        }
 +    }
 +}
- 
++
  impl Dispatch<xdg_popup::XdgPopup, ObjectId> for WaylandClientStatePtr {
      fn event(
+         this: &mut Self,
+@@ -2472,7 +2523,15 @@
+                     state.button_pressed = None;
+                     state.cursor_hidden_window = None;
+ 
++                    let modifiers = state.modifiers;
+                     drop(state);
++                    // kurashi: the window keeps the pointer's last place and hovers what is there again with its next
++                    // frame, so the pointer goes out of it first.
++                    focused_window.handle_input(PlatformInput::MouseMove(MouseMoveEvent {
++                        position: point(px(-1.0e4), px(-1.0e4)),
++                        pressed_button: None,
++                        modifiers,
++                    }));
+                     focused_window.handle_input(input);
+                     focused_window.set_hovered(false);
+                 }
 --- a/gpui_platform_linux/src/linux/wayland/session_lock.rs
 +++ b/gpui_platform_linux/src/linux/wayland/session_lock.rs
 @@ -0,0 +1,88 @@
@@ -342,7 +358,17 @@
      features: CosmicFontFeatures,
      has_color_glyphs: bool,
      /// resolved at load time so `layout_line` shares one chain across faces.
-@@ -204,8 +206,10 @@
+@@ -129,7 +131,8 @@
+     }
+ 
+     pub fn new(system_font_fallback: &str) -> Self {
+-        let font_system = FontSystem::new();
++        let mut font_system = FontSystem::new();
++        load_data_dirs(font_system.db_mut());
+ 
+         Self(RwLock::new(CosmicTextSystemState {
+             font_system,
+@@ -204,8 +207,10 @@
          };
  
          let ix = find_best_match(font, candidates, &state)?;
@@ -354,7 +380,7 @@
      }
  
      fn prewarm_fonts(&self, font_ids: &[FontId]) {
-@@ -288,6 +292,33 @@
+@@ -288,6 +293,33 @@
          &self.loaded_fonts[font_id.0]
      }
  
@@ -388,7 +414,7 @@
      fn font_match_properties(&self, font_id: FontId) -> Option<FontMatchProperties> {
          let loaded_font = self.loaded_font(font_id);
          let Some(face) = self.font_system.db().face(loaded_font.font.id()) else {
-@@ -303,7 +334,7 @@
+@@ -303,7 +335,7 @@
              primary_family_name: first_family.0.clone().into(),
              stretch: face.stretch,
              style: face.style,
@@ -397,7 +423,7 @@
              features: loaded_font.features.clone(),
              fallback_chain: Arc::clone(&loaded_font.user_fallback_chain),
          })
-@@ -434,6 +465,7 @@
+@@ -434,6 +466,7 @@
              let font_id = FontId(self.loaded_fonts.len());
              loaded_font_ids.push(font_id);
              self.loaded_fonts.push(LoadedFont {
@@ -405,7 +431,7 @@
                  font,
                  features: cosmic_features.clone(),
                  has_color_glyphs: has_color_glyphs(self.font_system.db(), database_id),
-@@ -446,7 +478,9 @@
+@@ -446,7 +479,9 @@
      }
  
      fn advance(&self, font_id: FontId, glyph_id: GlyphId) -> Result<Size<f32>> {
@@ -416,7 +442,7 @@
          Ok(Size {
              width: glyph_metrics.advance_width(glyph_id.0 as u16),
              height: glyph_metrics.advance_height(glyph_id.0 as u16),
-@@ -526,11 +560,13 @@
+@@ -526,11 +561,13 @@
              params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32 / params.scale_factor,
          );
  
@@ -430,7 +456,7 @@
              .build();
  
          let sources: &[Source] = if params.is_emoji {
-@@ -565,13 +601,17 @@
+@@ -565,13 +602,17 @@
      /// `LoadedFont.features`, as it will have an arbitrarily chosen or empty value. The only
      /// current use of this field is for the *input* of `layout_line`, and so it's fine to use
      /// `font_id_for_cosmic_id` when computing the *output* of `layout_line`.
@@ -450,7 +476,7 @@
          } else {
              let font = self
                  .font_system
-@@ -579,13 +619,14 @@
+@@ -579,13 +620,14 @@
                  .context("failed to get fallback font from cosmic-text font system")?;
              let font_id = FontId(self.loaded_fonts.len());
              self.loaded_fonts.push(LoadedFont {
@@ -466,7 +492,7 @@
          }
      }
  
-@@ -781,7 +822,7 @@
+@@ -781,7 +823,7 @@
              let mut font_id = FontId(glyph.metadata);
              let mut loaded_font = self.loaded_font(font_id);
              if loaded_font.font.id() != glyph.font_id {
@@ -475,10 +501,56 @@
                      std::result::Result::Ok(resolved_id) => {
                          font_id = resolved_id;
                          loaded_font = self.loaded_font(font_id);
-@@ -947,6 +988,26 @@
+@@ -794,6 +836,10 @@
+                         continue;
+                     }
+                 }
++            } else if loaded_font.weight != glyph.font_weight {
++                // kurashi: a fallback of the run's own chain is known in its file's weight.
++                font_id = self.in_weight(font_id, glyph.font_weight);
++                loaded_font = self.loaded_font(font_id);
+             }
+             let shaped_glyph = ShapedGlyph {
+                 id: GlyphId(glyph.glyph_id as u32),
+@@ -947,6 +993,61 @@
      clipped
  }
  
++/// kurashi: the fonts of `XDG_DATA_DIRS`, as fontconfig has them (a Nix profile's, a user's packages): fontdb reads only
++/// what fontconfig's file names. A file that is there already is not loaded twice.
++fn load_data_dirs(db: &mut cosmic_text::fontdb::Database) {
++    use cosmic_text::fontdb::Source;
++    use std::{collections::HashSet, path::PathBuf};
++    let mut seen: HashSet<PathBuf> = db
++        .faces()
++        .filter_map(|face| match &face.source {
++            Source::File(path) | Source::SharedFile(path, _) => path.canonicalize().ok(),
++            Source::Binary(_) => None,
++        })
++        .collect();
++    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
++    let mut dirs: Vec<PathBuf> = dirs.split(':').filter(|d| !d.is_empty()).map(|d| PathBuf::from(d).join("fonts")).collect();
++    while let Some(dir) = dirs.pop() {
++        for path in std::fs::read_dir(dir).into_iter().flatten().flatten() {
++            let std::result::Result::Ok(path) = path.path().canonicalize() else {
++                continue;
++            };
++            if !seen.insert(path.clone()) {
++                continue;
++            }
++            if path.is_dir() {
++                dirs.push(path);
++            } else if path
++                .extension()
++                .and_then(|e| e.to_str())
++                .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "ttf" | "ttc" | "otf" | "otc"))
++            {
++                let _ = db.load_font_file(&path);
++            }
++        }
++    }
++}
++
 +/// kurashi: whether a face has a weight axis.
 +fn variable_weight(font: &CosmicTextFont) -> bool {
 +    font.as_swash().variations().find_by_tag(swash::Tag::from_be_bytes(*b"wght")).is_some()

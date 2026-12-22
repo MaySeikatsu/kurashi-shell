@@ -182,7 +182,7 @@ impl Render for Bar {
         let thick = thick(bar, &layouts);
         let at = Place { edge, thick, origin: origin - full.origin };
         let view = cx.entity_id();
-        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, view, output: &output, tick: None };
+        let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("bar.bg", l.surface);
         let mut zone = |modules: &[Module]| -> Vec<AnyElement> {
             modules.iter().filter_map(|m| modules::module(m, at, &mut ui)).collect()

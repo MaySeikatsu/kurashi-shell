@@ -14,6 +14,7 @@ use crate::{
     icons::icon,
     kit,
     local::{self, Press},
+    peek::Peek,
     store,
     ui::{self, Ui, act, app_icon, placed},
 };
@@ -49,6 +50,7 @@ pub fn module(m: &Module, at: Place, ui: &mut Ui) -> Option<AnyElement> {
         "launcher" => Some(key("launcher", "apps", "layout.module.launcher", false, at, ui, |_, cx| {
             store::act("launcher.toggle", json!({}), cx)
         })),
+        _ if id.starts_with("mod:") => crate::mods::module(&id[4..], at, ui),
         _ => match id.strip_prefix("sidebar_") {
             Some(side) => Some(sidebar(side, at, ui)),
             None => switch(id, at, ui),
@@ -75,6 +77,15 @@ fn slot(id: &str, inner: AnyElement, at: Place, ui: &Ui) -> AnyElement {
         }
     };
     let (menu, by_key) = (note.clone(), note.clone());
+    let peek = {
+        let (rect, id) = (rect.clone(), id.clone());
+        let output = SharedString::from(ui.output.to_owned());
+        move |over: bool, cx: &mut App| {
+            let rect = rect.get();
+            let rect = Bounds::new(rect.origin + at.origin, rect.size);
+            crate::peek::rest(Peek { id: id.clone(), output: output.clone(), edge: at.edge, rect }, over, cx);
+        }
+    };
     div()
         .id(SharedString::from(format!("slot-{id}")))
         .relative()
@@ -85,13 +96,18 @@ fn slot(id: &str, inner: AnyElement, at: Place, ui: &Ui) -> AnyElement {
         .map(|el| if at.side() { el.w(px(at.thick)) } else { el.h(px(at.thick)) })
         .child(inner)
         .child(placed(rect))
-        .on_mouse_down(MouseButton::Left, move |_, _, cx| note(cx))
+        .on_hover(move |over, _, cx| peek(*over, cx))
+        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+            crate::peek::hide(cx);
+            note(cx);
+        })
         .on_key_down(move |e, _, cx| {
             if matches!(e.keystroke.key.as_str(), "enter" | "space") {
                 by_key(cx);
             }
         })
         .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+            crate::peek::hide(cx);
             menu(cx);
             store::act("tray.menu.open", json!({ "id": format!("module:{id}") }), cx);
         })

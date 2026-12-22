@@ -52,7 +52,7 @@ pub fn toggles(ui: &mut Ui) -> AnyElement {
     for pair in saved(ui).iter().filter(|id| TILES.contains(&id.as_str())).collect::<Vec<_>>().chunks(2) {
         el = el.child(pair_row(pair, false, ui));
     }
-    el.into_any_element()
+    el.child(mod_tiles(ui)).into_any_element()
 }
 
 fn pair_row(pair: &[&String], editing: bool, ui: &mut Ui) -> gpui::Div {
@@ -82,6 +82,9 @@ pub fn tiles(ui: &mut Ui) -> AnyElement {
     let small: Vec<&String> = list.iter().filter(|id| TILES.contains(&id.as_str())).collect();
     for pair in small.chunks(2) {
         card = card.child(pair_row(pair, editing, ui));
+    }
+    if !editing {
+        card = card.child(mod_tiles(ui));
     }
     for id in list.iter().filter(|id| WIDE.contains(&id.as_str())) {
         let body = match id.as_str() {
@@ -292,41 +295,95 @@ fn tile(c: &Control, editing: bool, ui: &mut Ui) -> AnyElement {
             .child(remove(id, ui))
             .into_any_element();
     }
-    let a11y = SharedString::from(format!("{}: {line}", c.label));
+    let turn: Do =
+        if able { Rc::new(turn) } else { Rc::new(move |cx| local::change(cx, |l| l.page = page.into())) };
+    let page: Do = Rc::new(move |cx| local::change(cx, |l| l.page = page.into()));
+    halves(body, id, (&c.icon, c.label.clone(), line), (lit, c.on), (ink, quiet), (turn, page), l)
+}
+
+type Do = crate::mods::Do;
+
+/// The glyph of a tile switches, the rest of it opens its page.
+fn halves(
+    body: gpui::Stateful<gpui::Div>,
+    id: &str,
+    (glyph, label, line): (&str, SharedString, SharedString),
+    (lit, on): (bool, bool),
+    (ink, quiet): (gpui::Hsla, gpui::Hsla),
+    (turn, page): (Do, Do),
+    l: &crate::look::Look,
+) -> AnyElement {
+    let radius = l.t.num("quick.tile.radius", l.r_md);
+    let a11y = SharedString::from(format!("{label}: {line}"));
     let clear = ink.opacity(0.0);
-    body.child(
-        kit::press(SharedString::from(format!("sw-{id}")), clear, ink.opacity(0.08), ink.opacity(0.14), l)
-            .role(A11y::Switch)
+    let press = |part: &str| {
+        let id = SharedString::from(format!("{part}-{id}"));
+        kit::press(id, clear, ink.opacity(0.08), ink.opacity(0.14), l)
             .aria_label(a11y.clone())
-            .aria_toggled(c.on.into())
             .h_full()
+            .rounded(px(radius))
+    };
+    body.child(
+        press("sw")
+            .role(A11y::Switch)
+            .aria_toggled(on.into())
             .w(px(48.0))
             .flex_none()
             .justify_center()
-            .rounded(px(radius))
-            .child(icon(&c.icon, l.icon + 4.0, ink, lit, l))
-            .on_click(move |_, _, cx| if able { turn(cx) } else { local::change(cx, |l| l.page = page.into()) }),
+            .child(icon(glyph, l.icon + 4.0, ink, lit, l))
+            .on_click(move |_, _, cx| turn(cx)),
     )
     .child(
-        kit::press(SharedString::from(format!("pg-{id}")), clear, ink.opacity(0.08), ink.opacity(0.14), l)
+        press("pg")
             .role(A11y::Button)
-            .aria_label(a11y)
-            .h_full()
             .flex_1()
             .min_w_0()
             .pr(px(l.sm))
-            .rounded(px(radius))
             .child(
                 kit::col()
                     .flex_1()
                     .min_w_0()
-                    .child(kit::text(c.label.clone(), l.label, ink).font_weight(l.bold()))
+                    .child(kit::text(label, l.label, ink).font_weight(l.bold()))
                     .child(kit::text(line, l.caption, quiet)),
             )
             .child(icon("chevron_right", l.icon - 2.0, quiet, false, l))
-            .on_click(move |_, _, cx| local::change(cx, |l| l.page = page.into())),
+            .on_click(move |_, _, cx| page(cx)),
     )
     .into_any_element()
+}
+
+/// The tiles the mods bring, two to a row, after the shell's own.
+fn mod_tiles(ui: &mut Ui) -> gpui::Div {
+    let l = ui.l;
+    let mut card = kit::col().gap(px(l.sm));
+    let mut tiles = crate::mods::tiles(ui).into_iter().peekable();
+    while tiles.peek().is_some() {
+        let mut row = kit::row().w_full().gap(px(l.sm));
+        for _ in 0..2 {
+            let Some(t) = tiles.next() else {
+                row = row.child(div().flex_1());
+                continue;
+            };
+            let p = ui.m.on(("tile", t.id), t.on).clamp(0.0, 1.0);
+            let ground = l.c("quick.tile.bg", l.high).blend(l.c("quick.tile.on.bg", l.accent).opacity(p));
+            let ink = if t.on { l.c("quick.tile.on.fg", l.on_accent) } else { l.fg };
+            let radius = l.t.num("quick.tile.radius", l.r_md);
+            let body = kit::row()
+                .id(SharedString::from(format!("tile-{}", t.id)))
+                .flex_1()
+                .min_w_0()
+                .h(px(56.0))
+                .rounded(px(radius))
+                .bg(ground)
+                .relative()
+                .children(crate::decor::over("button", radius, t.on, l));
+            let quiet = if t.on { ink.opacity(0.8) } else { l.dim };
+            let words = (&*t.icon, t.label, t.line);
+            row = row.child(halves(body, t.id, words, (t.on, t.on), (ink, quiet), (t.press, t.page), l));
+        }
+        card = card.child(row);
+    }
+    card
 }
 
 fn session(ui: &mut Ui) -> AnyElement {

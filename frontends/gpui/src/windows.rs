@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Render, SharedString, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Pixels, Point, Render, SharedString,
+    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
     layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
     point, px, size,
 };
@@ -33,6 +33,10 @@ pub enum Kind {
     Corners(bool),
     /// The question of a polkit request.
     Polkit,
+    /// What a module says of itself while the pointer rests on it.
+    Peek,
+    /// A mod's own, by its namespace.
+    Mod(&'static str),
     /// The session lock: not a layer, over everything.
     Lock,
     Kit,
@@ -72,6 +76,8 @@ struct Open {
     spec: Spec,
     /// None while gpui is still opening it.
     window: Option<AnyWindowHandle>,
+    /// The same, known from its first frame on.
+    own: Option<AnyWindowHandle>,
     turn: u64,
 }
 
@@ -99,6 +105,7 @@ pub fn start(kit: bool, cx: &mut App) {
         let entity = store::entity(doc, cx);
         cx.observe(&entity, |_, cx| reconcile(cx)).detach();
     }
+    crate::mods::start(cx);
     cx.observe_displays(|_, cx| reconcile(cx)).detach();
     reconcile(cx);
 }
@@ -186,7 +193,13 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         }
     }
     if stage_on(cx).as_ref() == Some(&output.name) {
-        out.push((Kind::Stage, crate::stage::spec()));
+        out.push((Kind::Stage, crate::stage::spec(cx)));
+    }
+    if let Some(spec) = crate::peek::spec(output, cx) {
+        out.push((Kind::Peek, spec));
+    }
+    for (name, spec) in crate::mods::surfaces(output, cx) {
+        out.push((Kind::Mod(name), spec));
     }
     if crate::polkit::on(cx).as_ref() == Some(&output.name) {
         out.push((Kind::Polkit, crate::launcher::spec()));
@@ -201,6 +214,34 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         }
     }
     out
+}
+
+/// The window that is drawn: its kind, its output, and where on that output it begins.
+pub fn here(window: &Window, cx: &mut App) -> Option<(Kind, Output, Point<Pixels>)> {
+    let handle = window.window_handle();
+    let windows = cx.global::<Windows>();
+    let ((kind, name), open) = windows.open.iter().find(|(_, open)| open.own == Some(handle))?;
+    let (kind, spec) = (kind.clone(), open.spec.clone());
+    let output = windows.outputs.iter().find(|o| o.name == *name)?.clone();
+    let whole = size(px(output.width), px(output.height));
+    let room = if spec.zone < 0.0 {
+        Bounds::new(Point::default(), whole)
+    } else {
+        let all = store::layout(cx);
+        crate::bar::free(&all.of(&output.name), &all, whole)
+    };
+    let own = window.viewport_size();
+    let [top, right, bottom, left] = spec.margin.map(px);
+    let along =
+        |a: bool, b: bool, from: Pixels, to: Pixels, before: Pixels, after: Pixels, len: Pixels| match (a, b) {
+            (true, _) => from + before,
+            (false, true) => to - after - len,
+            _ => (from + to - len) / 2.0,
+        };
+    let on = |a| spec.anchor.contains(a);
+    let x = along(on(Anchor::LEFT), on(Anchor::RIGHT), room.left(), room.right(), left, right, own.width);
+    let y = along(on(Anchor::TOP), on(Anchor::BOTTOM), room.top(), room.bottom(), top, bottom, own.height);
+    Some((kind, output, point(x, y)))
 }
 
 pub fn launcher_on(cx: &App) -> Option<SharedString> {
@@ -342,7 +383,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         let windows = cx.global_mut::<Windows>();
         windows.turn += 1;
         let turn = windows.turn;
-        windows.open.insert(slot.clone(), Open { spec: spec.clone(), window: None, turn })
+        windows.open.insert(slot.clone(), Open { spec: spec.clone(), window: None, own: None, turn })
     };
     let out = output.clone();
     let name = output.name.clone();
@@ -370,6 +411,8 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Stage => open(slot, spec, out, move |window, cx| crate::stage::Stage::new(name, window, cx), cx),
         Kind::Toasts => open(slot, spec, out, move |window, cx| crate::notes::Toasts::new(name, window, cx), cx),
         Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
+        Kind::Peek => open(slot, spec, out, move |_, _| crate::peek::View::new(name), cx),
+        Kind::Mod(id) => open(slot, spec, out, move |_, _| crate::mods::View::new(id, name), cx),
         Kind::Polkit => open(slot, spec, out, move |window, cx| crate::polkit::View::new(name, window, cx), cx),
         Kind::Lock => open(slot, spec, out, move |window, cx| crate::lock::Lock::new(name, window, cx), cx),
         Kind::Kit => open(slot, spec, out, crate::gallery::Gallery::new, cx),
@@ -395,6 +438,8 @@ fn namespace(kind: &Kind) -> &'static str {
         Kind::Stage => "kurashi-stage",
         Kind::Toasts => "kurashi-toasts",
         Kind::Osd => "kurashi-osd",
+        Kind::Peek => "kurashi-peek",
+        Kind::Mod(name) => name,
         Kind::Polkit => "kurashi-polkit",
         Kind::Lock => session_lock::NAMESPACE,
         Kind::Kit => "kurashi-kit",
@@ -435,7 +480,13 @@ fn open<V: Render>(
         }),
         ..Default::default()
     };
-    let opened = cx.open_window(options, move |window, cx| cx.new(|cx| build(window, cx)));
+    let of = slot.clone();
+    let opened = cx.open_window(options, move |window, cx| {
+        if let Some(open) = cx.global_mut::<Windows>().open.get_mut(&of).filter(|open| open.turn == turn) {
+            open.own = Some(window.window_handle());
+        }
+        cx.new(|cx| build(window, cx))
+    });
     cx.spawn(async move |cx| {
         let handle = match opened.await {
             Ok(handle) => handle,

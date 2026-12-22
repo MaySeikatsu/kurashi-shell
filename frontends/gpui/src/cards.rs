@@ -27,14 +27,14 @@ pub struct Card {
 pub fn card(open: &Open, ui: &mut Ui) -> Card {
     let (width, body) = match &*open.panel {
         "island" => match &*open.face {
-            "clock" | "" => (340.0, clock(ui)),
+            "clock" | "" => clock(ui),
             "media" => (400.0, media(ui)),
             "volume" => (380.0, volume(ui)),
             "brightness" => (360.0, brightness(ui)),
             "notifications" => (420.0, notifications(ui)),
             "power" => (360.0, quick::page("power", ui)),
             "bluetooth" => (360.0, quick::page("bluetooth", ui)),
-            name => (340.0, generic(name, ui)),
+            name => crate::mods::expanded(name, ui).unwrap_or_else(|| (340.0, generic(name, ui))),
         },
         "quick" => (400.0, quick::panel(ui)),
         "notifications" => (420.0, notifications(ui)),
@@ -45,7 +45,7 @@ pub fn card(open: &Open, ui: &mut Ui) -> Card {
             (400.0, menu::appearance(name.split_once(':').map_or("", |(_, pane)| pane), ui))
         }
         name => match name.strip_prefix("mod:") {
-            Some(part) => (420.0, crate::mods::panel(part, ui)),
+            Some(part) => (crate::mods::width(part), crate::mods::panel(part, ui)),
             None => (300.0, title(ui)),
         },
     };
@@ -108,7 +108,7 @@ fn month_title(day: Date, locale: &str) -> String {
     }
 }
 
-fn clock(ui: &mut Ui) -> AnyElement {
+fn clock(ui: &mut Ui) -> (f32, AnyElement) {
     let l = ui.l;
     let d = ui.doc("svc.clock");
     let part = |k| if d.has(k) { d.text(k).to_owned() } else { "--".into() };
@@ -128,8 +128,22 @@ fn clock(ui: &mut Ui) -> AnyElement {
                 .child(kit::text(d.text("weekday").to_owned(), l.body, l.fg).font_weight(l.medium()))
                 .child(kit::text(d.text("date").to_owned(), l.label, l.dim)),
         );
-    let (month, agenda) = (calendar(ui), crate::mods::agenda(ui));
-    kit::col().gap(px(l.md)).child(head).child(month).child(kit::separator(l)).child(agenda).into_any_element()
+    let month = calendar(ui);
+    let day = match &*local::of(ui.cx).day {
+        "" => d.text("date").to_owned(),
+        day => day.to_owned(),
+    };
+    // What the mods know of the chosen day, and what they set beside the month.
+    let below = crate::mods::slot("clock.expanded.day", &day, ui);
+    let beside = crate::mods::slot("clock.expanded.aside", &day, ui);
+    let main = kit::col().flex_1().min_w_0().gap(px(l.md)).child(head).child(month);
+    let main = main.children(below.into_iter().flat_map(|el| [kit::separator(l).into_any_element(), el]));
+    if beside.is_empty() {
+        return (340.0, main.into_any_element());
+    }
+    let beside = kit::col().w(px(250.0)).flex_none().gap(px(l.lg)).children(beside);
+    let line = div().w(px(1.0)).flex_none().bg(l.line);
+    (640.0, kit::row().items_stretch().gap(px(l.lg)).child(main).child(line).child(beside).into_any_element())
 }
 
 /// One month, turned by its keys; today is marked.
@@ -138,6 +152,7 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
     let today: Option<Date> = ui.doc("svc.clock").text("date").parse().ok();
     let locale = store::strings(ui.cx).locale().to_owned();
     let turned = local::of(ui.cx).month;
+    let chosen = local::of(ui.cx).day.clone();
     let mut card = kit::col().gap(px(l.sm));
     if let Some(today) = today {
         let first = today.first_of_month();
@@ -150,7 +165,10 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
             .gap(px(l.xs))
             .child(kit::text(month_title(first, &locale), l.body, l.fg).font_weight(l.bold()).flex_1())
             .when(turned != 0, |el| {
-                el.child(kit::chip("today", back, false, l).on_click(|_, _, cx| local::change(cx, |l| l.month = 0)))
+                el.child(
+                    kit::chip("today", back, false, l)
+                        .on_click(|_, _, cx| local::change(cx, |l| (l.month, l.day) = (0, "".into()))),
+                )
             })
             .child(
                 kit::icon_button("prev", "chevron_left", prev, 28.0, false, l)
@@ -183,19 +201,45 @@ pub fn calendar(ui: &mut Ui) -> AnyElement {
                     _ if matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday) => l.dim,
                     _ => l.fg,
                 };
+                let iso = SharedString::from(day.to_string());
+                let lit = if chosen.is_empty() { now } else { chosen == iso };
+                let marks = crate::mods::slot("clock.expanded.daymark", &iso, ui);
+                let label = SharedString::from(day.strftime("%-d %B %Y").to_string());
                 line = line.child(
                     div().flex_1().flex().justify_center().child(
-                        div()
-                            .size(px(30.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(15.0_f32.min(l.r_full)))
-                            .when(now, |el| el.bg(l.accent))
-                            .child(
-                                kit::text(day.day().to_string(), l.label, ink)
-                                    .when(now, |el| el.font_weight(l.bold())),
-                            ),
+                        kit::press(
+                            iso.clone(),
+                            if now { l.accent } else { l.high.opacity(0.0) },
+                            l.high,
+                            l.highest,
+                            l,
+                        )
+                        .role(A11y::Button)
+                        .aria_label(label)
+                        .size(px(30.0))
+                        .relative()
+                        .justify_center()
+                        .rounded(px(15.0_f32.min(l.r_full)))
+                        .when(lit && !now, |el| el.border_1().border_color(l.accent))
+                        .child(
+                            kit::text(day.day().to_string(), l.label, ink).when(now, |el| el.font_weight(l.bold())),
+                        )
+                        .when(!marks.is_empty(), |el| {
+                            el.child(
+                                kit::row()
+                                    .absolute()
+                                    .left_0()
+                                    .right_0()
+                                    .bottom(px(-1.0))
+                                    .justify_center()
+                                    .gap(px(1.0))
+                                    .children(marks.into_iter().take(3)),
+                            )
+                        })
+                        .on_click(move |_, _, cx| {
+                            let iso = iso.clone();
+                            local::change(cx, |l| l.day = iso)
+                        }),
                     ),
                 );
             }
@@ -322,6 +366,7 @@ pub fn media(ui: &mut Ui) -> AnyElement {
         }
         card = card.child(row);
     }
+    card = card.children(crate::mods::slot("media.expanded.below", "", ui));
     let audio = ui.doc("svc.audio");
     let sink = ui::first(audio.list("sinks"), "default").map(|s| s.text("description").to_owned());
     let line = match sink {

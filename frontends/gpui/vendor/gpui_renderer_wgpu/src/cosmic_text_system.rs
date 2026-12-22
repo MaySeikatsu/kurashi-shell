@@ -131,7 +131,8 @@ impl CosmicTextSystem {
     }
 
     pub fn new(system_font_fallback: &str) -> Self {
-        let font_system = FontSystem::new();
+        let mut font_system = FontSystem::new();
+        load_data_dirs(font_system.db_mut());
 
         Self(RwLock::new(CosmicTextSystemState {
             font_system,
@@ -835,6 +836,10 @@ impl CosmicTextSystemState {
                         continue;
                     }
                 }
+            } else if loaded_font.weight != glyph.font_weight {
+                // kurashi: a fallback of the run's own chain is known in its file's weight.
+                font_id = self.in_weight(font_id, glyph.font_weight);
+                loaded_font = self.loaded_font(font_id);
             }
             let shaped_glyph = ShapedGlyph {
                 id: GlyphId(glyph.glyph_id as u32),
@@ -986,6 +991,41 @@ fn clip_font_runs(font_runs: &[FontRun], range: Range<usize>) -> SmallVec<[FontR
         }
     }
     clipped
+}
+
+/// kurashi: the fonts of `XDG_DATA_DIRS`, as fontconfig has them (a Nix profile's, a user's packages): fontdb reads only
+/// what fontconfig's file names. A file that is there already is not loaded twice.
+fn load_data_dirs(db: &mut cosmic_text::fontdb::Database) {
+    use cosmic_text::fontdb::Source;
+    use std::{collections::HashSet, path::PathBuf};
+    let mut seen: HashSet<PathBuf> = db
+        .faces()
+        .filter_map(|face| match &face.source {
+            Source::File(path) | Source::SharedFile(path, _) => path.canonicalize().ok(),
+            Source::Binary(_) => None,
+        })
+        .collect();
+    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
+    let mut dirs: Vec<PathBuf> = dirs.split(':').filter(|d| !d.is_empty()).map(|d| PathBuf::from(d).join("fonts")).collect();
+    while let Some(dir) = dirs.pop() {
+        for path in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let std::result::Result::Ok(path) = path.path().canonicalize() else {
+                continue;
+            };
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "ttf" | "ttc" | "otf" | "otc"))
+            {
+                let _ = db.load_font_file(&path);
+            }
+        }
+    }
 }
 
 /// kurashi: whether a face has a weight axis.

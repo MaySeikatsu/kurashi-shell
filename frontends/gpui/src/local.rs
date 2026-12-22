@@ -35,6 +35,8 @@ pub struct Local {
     pub edit: Option<Vec<String>>,
     /// The months the clock's card is turned by.
     pub month: i32,
+    /// The day chosen in it, as a date; empty for today.
+    pub day: SharedString,
     /// The tab each sidebar is on.
     pub tabs: HashMap<String, usize>,
     /// The list that is unfolded, in a menu or a page of Settings.
@@ -55,6 +57,9 @@ pub struct Local {
     /// The entry of a list of records that is being written: the setting, its place in the list, its fields.
     pub draft: Option<(SharedString, usize, Value)>,
     pub press: Option<Press>,
+    /// The module the pointer rests on, and the one whose preview is up.
+    pub over: Option<SharedString>,
+    pub peek: Option<crate::peek::Peek>,
     requests: HashMap<String, Request>,
     /// Edits that came while one of the same key was on its way: only the last is sent, after it (a slider that is dragged).
     waiting: HashMap<String, Value>,
@@ -87,6 +92,12 @@ pub fn note(press: Press, cx: &mut App) {
     local.update(cx, |local, _| local.press = Some(press));
 }
 
+/// Nor from where the pointer is.
+pub fn over(id: Option<SharedString>, cx: &mut App) {
+    let local = cx.global::<Handle>().0.clone();
+    local.update(cx, |local, _| local.over = id);
+}
+
 pub fn recent(cx: &App) -> Option<&Press> {
     of(cx).press.as_ref().filter(|p| p.at.elapsed() < Duration::from_millis(1500))
 }
@@ -106,6 +117,7 @@ pub fn closed(cx: &mut App) {
         l.by = Default::default();
         l.edit = None;
         l.month = 0;
+        l.day = Default::default();
         l.armed = Default::default();
         l.requests.retain(|_, r| matches!(r, Request::Pending));
     });
