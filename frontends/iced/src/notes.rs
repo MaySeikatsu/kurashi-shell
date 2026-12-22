@@ -181,6 +181,7 @@ impl Render for Toasts {
             let to = if shown.leaving { 0.0 } else { 1.0 };
             let p = ui.m.enter(("toast", *id), 0.0, to, Role::Effects).clamp(0.0, 1.0);
             let slide = ui.m.enter(("toast-y", *id), 0.0, to, Role::Auto);
+            let slide = if l.fades("toast", !shown.leaving) { 1.0 } else { slide };
             let body = note(&shown.item, true, &mut ui);
             let from = (1.0 - slide) * if bottom { 24.0 } else { -24.0 };
             cards.push(

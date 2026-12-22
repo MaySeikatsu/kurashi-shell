@@ -46,6 +46,18 @@ pub struct Open {
     pub tray: SharedString,
 }
 
+impl Open {
+    /// The surface the theme's motion knows it as.
+    fn surface(&self) -> &'static str {
+        match &*self.panel {
+            "island" => "island",
+            "notifications" => "centre",
+            "tray" | "dock" => "menu",
+            _ => "panel",
+        }
+    }
+}
+
 pub fn open(cx: &mut el::App) -> Option<Open> {
     let ui = store::doc("runtime.ui", cx);
     let text = |k| SharedString::from(ui.text(k).to_owned());
@@ -235,7 +247,7 @@ impl Render for Stage {
 
         let known = f32::from(self.body.get().height) > 0.0;
         let to = if closing || !known { 0.0 } else { 1.0 };
-        let form = l.t.form("popup", !closing).to_owned();
+        let form = l.t.form(self.open.surface(), !closing).to_owned();
         let p = self.base.m.enter("stage", 0.0, to, Role::Auto);
         let seen = self.base.m.enter("stage-fade", 0.0, to, Role::Effects).clamp(0.0, 1.0);
         if closing && p <= 0.01 && self.base.m.still("stage") {

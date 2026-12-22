@@ -177,7 +177,8 @@ impl Render for Sidebar {
             Edge::Top => Bounds::new(point(px(0.0), inset), size(whole.width, whole.height - inset)),
             Edge::Bottom => Bounds::new(Point::default(), size(whole.width, whole.height - inset)),
         };
-        let rect = slid(side, full, p, whole);
+        let fades = l.fades("sidebar", up);
+        let rect = slid(side, full, if fades { 1.0 } else { p }, whole);
         let input = vec![if up { full } else { strip(side, whole) }];
         if input != self.input {
             window.set_input_region(Some(&input));
@@ -207,7 +208,8 @@ impl Render for Sidebar {
         let name = store::tr(&format!("sidebar.a11y.{}", side.name()), cx);
         let root = div().id("sidebar").size_full().overflow_hidden().font(l.font.clone()).text_color(l.fg);
         let Some(inner) = inner else { return root };
-        root.track_focus(&self.focus)
+        root.when(fades && p < 1.0, |el| el.opacity(p.clamp(0.0, 1.0)))
+            .track_focus(&self.focus)
             .key_context("Sidebar")
             .aria_label(name)
             .on_key_down(|e, window, cx| match e.keystroke.key.as_str() {

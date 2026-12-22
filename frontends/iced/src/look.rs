@@ -133,6 +133,11 @@ impl Look {
         self.weight("medium", 500.0)
     }
 
+    /// Whether the motion profile lets `surface` only fade, without a move.
+    pub fn fades(&self, surface: &str, opening: bool) -> bool {
+        matches!(self.t.form(surface, opening), "none" | "fade")
+    }
+
     pub fn bold(&self) -> FontWeight {
         self.weight("bold", 700.0)
     }
