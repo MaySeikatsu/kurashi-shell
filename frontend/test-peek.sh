@@ -632,8 +632,9 @@ phase_motion() {
     "the reduced-motion peek is drawn under the top bar"
   s=$(size); move 1280 600; sleep 0.6; out_c=$(stage_commits "$s")
   echo "measure reduced motion: the Stage's commits: the peek came in $in_c, and went after its grace in $out_c"
-  check "$([ "$in_c" -le 4 ] && [ "$out_c" -le 4 ] && echo 1 || echo 0)" \
-    "reduced motion: the peek comes and goes in at most 4 frames, with no fade"
+  # (the size asked for, the frame at that size and the text's layout settling: 5 on this Qt; a 120 ms fade adds 7 or more)
+  check "$([ "$in_c" -le 6 ] && [ "$out_c" -le 6 ] && echo 1 || echo 0)" \
+    "reduced motion: the peek comes and goes in at most 6 frames, with no fade"
   qs_errors
   stop_phase
 }

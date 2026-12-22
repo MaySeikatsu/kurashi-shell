@@ -52,7 +52,6 @@ FaceBase {
     readonly property color ink: Theme.fg
     readonly property color pink: Theme.accent
     readonly property color dash: Qt.tint(desk, Qt.rgba(0.55, 0.85, 1.0, 0.55))
-    readonly property bool moves: Theme.motionKind !== "none"
     readonly property int fs: 16 * s
 
     color: desk

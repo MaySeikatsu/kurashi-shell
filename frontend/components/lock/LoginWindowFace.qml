@@ -48,7 +48,6 @@ FaceBase {
     readonly property color face: Theme.color("color.surface_container", "#ededed")
     readonly property color ink: Theme.color("color.on_surface", "#000000")
     readonly property color white: Qt.rgba(1, 1, 1, 1)
-    readonly property bool moves: Theme.motionKind !== "none"
 
     color: ground
 

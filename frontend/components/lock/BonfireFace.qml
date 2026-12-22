@@ -48,7 +48,7 @@ FaceBase {
     readonly property color bone: Theme.fg
     // The message's red: the error role's hue, deep and dull (a lament, not an alarm).
     readonly property color lament: Qt.hsla(Math.max(0, Theme.error.hslHue), 0.55, Theme.darkScheme ? 0.42 : 0.36, 1)
-    readonly property bool moves: Theme.motionKind !== "none"
+    readonly property bool moves: Theme.springOn     // (W119: still under reduced motion too)
     // The ember's breath: 1 at rest; the flicker runs once.
     property real glow: 1
 

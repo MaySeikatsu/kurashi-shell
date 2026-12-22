@@ -48,7 +48,7 @@ FaceBase {
     readonly property color variant: Theme.color("color.on_surface_variant", Theme.dim)
     // The clock's tone: Material You's light primary on a dark ground, the deep one on a light ground — the accent role.
     readonly property color clockInk: Theme.accent
-    readonly property bool moves: Theme.motionKind !== "none"
+    readonly property bool moves: Theme.springOn     // (W119: still under reduced motion too)
 
     color: Theme.color("color.surface_container_lowest", "#0f0d13")
 

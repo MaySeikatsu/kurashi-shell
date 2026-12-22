@@ -43,7 +43,6 @@ FaceBase {
     readonly property color glowA: Theme.color("color.secondary", "#8944ab")
     readonly property color glowB: Theme.accent
     readonly property color white: Qt.rgba(1, 1, 1, 1)
-    readonly property bool moves: Theme.motionKind !== "none"
 
     color: ground
 
