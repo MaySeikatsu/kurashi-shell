@@ -18,7 +18,7 @@ import "../core"
 //   sets `carry` itself, from `windowCarry`). The shader samples the sheet at (output position − carry): the material
 //   moves with the surface, and at rest the carry is 0, so the surface lies exactly on the continuous sheet. The light
 //   stays where it is (taken at the output position). A card that also scales publishes
-//   `sheetScale` and `sheetOrigin` beside it (I180), and the material grows with it.
+//   `sheetScale` and `sheetPivot` beside it (I180), and the material grows with it.
 // - fixed: K59's still sheet (no carry).
 // - separate: every Relief its own sheet from its own top-left corner (no continuity across surfaces).
 // `bandEdge` / `bandWeight`: above `bandEdge` (item px) the carry does not apply and the relief is weighed by
@@ -51,7 +51,7 @@ ShaderEffect {
     // See the header (carried sheet).
     property point carry: windowCarry
     // I180: the carried card's scale (1 at rest) about a point of its window: the material grows with it instead of
-    // swimming under it. The window publishes `sheetScale` and `sheetOrigin` (window px, at rest) beside `sheetCarry`; an
+    // swimming under it. The window publishes `sheetScale` and `sheetPivot` (window px, at rest) beside `sheetCarry`; an
     // owner that sets its own `carry` for a shape that does not scale sets `carryScale: 1`.
     property real carryScale: qsw && qsw.sheetScale !== undefined ? qsw.sheetScale : 1
     property real bandEdge: -1e9
@@ -67,7 +67,7 @@ ShaderEffect {
     readonly property point origin: Light.originOf(qsw)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property point windowCarry: qsw && qsw.sheetCarry !== undefined ? qsw.sheetCarry : Qt.point(0, 0)
-    readonly property point windowPivot: qsw && qsw.sheetOrigin !== undefined ? qsw.sheetOrigin : Qt.point(0, 0)
+    readonly property point windowPivot: qsw && qsw.sheetPivot !== undefined ? qsw.sheetPivot : Qt.point(0, 0)
     readonly property real outW: qsw && qsw.screen ? qsw.screen.width : 0
     readonly property real outH: qsw && qsw.screen ? qsw.screen.height : 0
     // The lamp is this output's only while the pointer light or the spotlight is in use; elsewhere it rests.

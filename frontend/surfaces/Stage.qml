@@ -58,7 +58,7 @@ PanelWindow {
     readonly property point sheetCarry: Qt.point(0, morphMode ? 0 : card.y - roomT)
     // I180: and its scale as it settles, about the edge it comes from (window px at rest).
     readonly property real sheetScale: card.scale
-    readonly property point sheetOrigin: Qt.point(card.x + card.width / 2, morphMode
+    readonly property point sheetPivot: Qt.point(card.x + card.width / 2, morphMode
         ? (flip ? card.y + card.height : card.y) : roomT + (placed ? card.height / 2 : fromFoot ? card.height : 0))
     Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
     LightSense {}

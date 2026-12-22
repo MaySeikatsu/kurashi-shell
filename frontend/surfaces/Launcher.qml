@@ -46,7 +46,7 @@ PanelWindow {
     property var tileSheet: tilesLoader.item
     readonly property point sheetCarry: morph.carry
     readonly property real sheetScale: morph.carryScale
-    readonly property point sheetOrigin: Qt.point(morph.x + morph.carryPivot.x, morph.y + morph.carryPivot.y)
+    readonly property point sheetPivot: Qt.point(morph.x + morph.carryPivot.x, morph.y + morph.carryPivot.y)
     Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
     LightSense {}
     readonly property int rowH: 48
