@@ -74,6 +74,19 @@ fit, not a second UI. Read "The outside code, reviewed" below: it binds.
 **Owned.** `frontends/qs-rs/`; one variable in `frontend/test-lib.sh` and the sandbox scripts to choose the host.
 **Acceptance.** The whole shell opens on nested niri with qs-rs, shots in `docs/media/qs-rs/`; `PARITY.md`; the suites' table; the numbers in `frontends/qs-rs/BENCH.md`.
 
+## W120.3 — pleamar (Opus)
+Worktree `~/.cache/kurashi-wt/pleamar` (from `main`, with `frontends/shared/` taken from `exp/frontend-gpui` by cherry-pick; a fix in it is reported, so
+both branches get it), build dir `~/.cache/kurashi-agents-target/pleamar`. Read "The outside code, reviewed" below first: it binds.
+pleamar is a scene language (`.plm`, logic in Luau) with a Rust runtime. The frontend is written in it, not in Rust.
+1. `frontends/pleamar/`: the nix expression from the pinned commit (its updater, installer and agent skills left out; a patch may switch the
+   skill writing off for good), a launcher script with `PLEAMAR_NO_SKILL_REFRESH=1` and a `HOME`/XDG dirs of its own under the shell's state.
+2. The bridge: how a scene gets the daemon's documents and sends intents. Prefer what the scene language offers (its hosts/feeds) fed by one
+   small program over `kurashi-client`; one process, no polling, only what changed crosses. Say what it costs.
+3. The surfaces in W120.1's stages 2 to 5, theme tokens as scene variables (rule 4), the springs from the motion tokens. Read the language
+   reference and `08-limitations.md` before the design; a thing it cannot do is a PARITY row with the reason, not a workaround that breaks a rule.
+4. W120.1's stage 6: numbers with `tools/bench`.
+**Owned.** `frontends/pleamar/`, fixes in `frontends/shared/`. **Acceptance.** As W120.1: `frontends/pleamar/test.sh`, `PARITY.md`, shots in `docs/media/pleamar/`.
+
 ## The outside code, reviewed 2026-12-22 (source read, nothing run)
 - **qs-rs** v0.1.21 (473a412, LGPL-3.0-only, one author, 12 stars, two months old): the network appears only in `scripts/bundle.sh` (not used by
   us); build scripts call qmake, qsb, wayland-scanner and git only; processes are what QML asks for, polkit's helper and itself for PAM; every

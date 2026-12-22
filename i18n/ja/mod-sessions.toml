@@ -31,6 +31,7 @@
 "sessions.state.folder" = "フォルダー"
 "sessions.state.config" = "設定済み"
 "sessions.state.pinned" = "ピン留め"
+"sessions.state.project" = "プロジェクト"
 
 "sessions.launcher.missing" = "セッションには noren が必要です（programs.kurashi.sessions.enable）"
 "sessions.launcher.missing_dir" = "フォルダーが見つかりません"
