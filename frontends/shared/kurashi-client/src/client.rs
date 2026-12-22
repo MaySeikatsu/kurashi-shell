@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
@@ -14,6 +14,7 @@ use crate::value::merge_patch;
 const PROTOCOL_VERSION: u64 = 1;
 const RETRY_FIRST: Duration = Duration::from_millis(250);
 const RETRY_LAST: Duration = Duration::from_secs(4);
+const RETRY_SOON: Duration = Duration::from_secs(10);
 
 /// Who connects, and where.
 #[derive(Debug, Clone, Default)]
@@ -459,6 +460,7 @@ fn run(shared: &Weak<Shared>, stream: UnixStream) -> bool {
 
 fn keep_connected(shared: Weak<Shared>) {
     let mut wait = RETRY_FIRST;
+    let mut lost = Instant::now();
     loop {
         let Some(strong) = shared.upgrade() else {
             return;
@@ -472,9 +474,13 @@ fn keep_connected(shared: Weak<Shared>) {
             && run(&shared, stream)
         {
             wait = RETRY_FIRST;
+            lost = Instant::now();
         }
         std::thread::sleep(wait);
-        wait = (wait * 2).min(RETRY_LAST);
+        // At login the daemon comes up beside the frontend: the first frame waits for it, so it is asked often then.
+        if lost.elapsed() > RETRY_SOON {
+            wait = (wait * 2).min(RETRY_LAST);
+        }
     }
 }
 
