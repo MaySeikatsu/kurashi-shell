@@ -625,9 +625,10 @@ echo "ok: the sidebar's toggles follow quick.tiles (darkmode,wifi,recorder,focus
 # ---- 5. idle ----
 mv_to "$AWAY_X" "$AWAY_Y"
 wait_settled 3 0.6
+wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]+\.commit\(' 1 10   # (the sidebar's close is over)
 commits() { grep -c 'wl_surface#[0-9]*\.commit(' "$R/qs.log" || true; }
 c0=$(commits)
-sleep 3
+command sleep 3
 idle=$(( $(commits) - c0 ))
 [ "$idle" = 0 ] || fail "idle: the shell committed $idle frames in 3 s with the control modules on the bar"
 echo "ok: idle, the bar with the control modules commits 0 frames in 3 s"

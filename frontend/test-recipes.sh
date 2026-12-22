@@ -146,7 +146,7 @@ sleep 3
 sec() { date +%S | sed 's/^0//'; }
 while [ "$(sec)" -gt 40 ] || [ "$(sec)" -lt 3 ]; do sleep 0.5; done
 wait_log_quiet "$log" 'wl_surface#[0-9]+\.commit\(' 1 10
-off=$(log_size "$log"); sleep 5
+off=$(log_size "$log"); command sleep 5
 n=$(commits "$off" "$log")
 [ "$n" = 0 ] || fail "$n surface commits in 5 s after the close (idle must be 0 frames)"
 qml_errors "$log"

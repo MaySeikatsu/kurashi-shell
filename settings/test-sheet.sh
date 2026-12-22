@@ -177,7 +177,7 @@ shot kami-light
 
 # --- 2. idle: no frame while open and still (Ma) ----------------------------------------------------------------------
 Q goto layout; sleep 2
-f0=$(Q frames); sleep 3; f1=$(Q frames)
+f0=$(Q frames); command sleep 3; f1=$(Q frames)
 [ "$f0" = "$f1" ] || fail "the open sheet drew $((f1 - f0)) frames in 3 s while still"
 echo "idle: 0 frames in 3 s with the sheet open"
 

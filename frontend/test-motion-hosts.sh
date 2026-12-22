@@ -248,7 +248,7 @@ if want idle; then
     off=$(log_size "$log")
     bring "$h" off; wait_for "$log" "sheet layer $sfc [a-z]+ released" 10 "$off" || fail "idle $h: the close never landed"
     wait_log_quiet "$log" 'wl_surface#[0-9]+\.commit\(' 1 10
-    off=$(log_size "$log"); sleep 5
+    off=$(log_size "$log"); command sleep 5
     n=$(commits "$off" "$log")
     [ "$n" = 0 ] || fail "idle $h: $n surface commits in 5 s after the close (idle must be 0 frames)"
     echo "test-motion-hosts: idle $h: 0 commits in 5 s after its form closed"

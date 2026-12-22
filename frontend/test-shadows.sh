@@ -767,7 +767,7 @@ if want ma; then
   c3=$(commits)
   [ "$c3" -gt "$c2" ] || fail "a new light direction did not repaint the shadows"
   sleep 2
-  c4=$(commits); sleep 3; c5=$(commits)
+  c4=$(commits); command sleep 3; c5=$(commits)
   [ "$c5" = "$c4" ] && say "ok   a light change repainted ($((c3 - c2)) commits) and settled (0 in 3 s)" \
     || fail "after a light change the shell kept committing ($((c5 - c4)) in 3 s)"
 fi

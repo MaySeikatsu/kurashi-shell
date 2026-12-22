@@ -254,7 +254,7 @@ for what in "quick card open" "bar only" "island open"; do
   [ "$what" = "bar only" ] && { K act quick.toggle >/dev/null; sleep 3; }
   [ "$what" = "island open" ] && { K act island.expand >/dev/null; sleep 3; }
   quiet_minute
-  s=$(stat -c %s "$R/qs.log"); sleep 10; c=$(commits "$s")
+  s=$(stat -c %s "$R/qs.log"); command sleep 10; c=$(commits "$s")
   say "idle, pen on, $what: $c commits in 10 s"
   [ "$c" = 0 ] || fail "idle with the pen on ($what): $c Wayland commits in 10 s"
 done

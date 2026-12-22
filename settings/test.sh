@@ -2391,6 +2391,7 @@ pick_edge right
 lfocus "toggle:edges.right.bar"
 kp space
 wait_val edges.right.bar true
+sleep 1   # (the switch shows the daemon's answer before it is turned back)
 kp space
 wait_val edges.right.bar false
 pick_edge left

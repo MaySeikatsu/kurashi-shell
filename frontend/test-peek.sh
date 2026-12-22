@@ -693,11 +693,11 @@ phase_measure() {
   move 1280 600
   # (The idle window and its PSS start at least 12 s after the launch, as with the fixed 4 s start before.)
   sleep 6; sleep_rest "$QS_T0" 12
-  s=$(size); sleep 10; idle_c=$(commits "$s"); idle_pss=$(pss_mib "$QS_PID")
+  s=$(size); command sleep 10; idle_c=$(commits "$s"); idle_pss=$(pss_mib "$QS_PID")
   echo "measure idle, no peek (10 s): commits=$idle_c pss=${idle_pss} MiB"
   check "$([ "$idle_c" = 0 ] && echo 1 || echo 0)" "idle with no peek: no Wayland commits in 10 s"
   s=$(size); move 2482 17; sleep 0.9; fade_c=$(stage_commits "$s")
-  s=$(size); sleep 5; held_c=$(commits "$s"); shown_pss=$(pss_mib "$QS_PID")
+  s=$(size); command sleep 5; held_c=$(commits "$s"); shown_pss=$(pss_mib "$QS_PID")
   echo "measure peek on HEADLESS-1: fade-in (0.9 s) Stage commits=$fade_c, held (5 s) commits=$held_c pss=${shown_pss} MiB"
   s=$(size); move 1280 600; sleep 0.9; fadeout_c=$(stage_commits "$s")
   sleep 1; s=$(size); sleep 1; gone_c=$(commits "$s")

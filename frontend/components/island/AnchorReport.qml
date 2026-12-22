@@ -17,7 +17,16 @@ QtObject {
             IslandGeom.register(output, key, target, ar)
             _key = key
             _out = output
+            if (!_laid) _laying = true
         }
+    }
+    // A widget registers as it is made, before its bar has laid it out: who reads its place then gets the bar's corner, and
+    // a card that was open or opening stayed there. So the place is read once more, after the bar's next frame.
+    property bool _laid: false
+    property bool _laying: false
+    property Connections _frame: Connections {
+        target: ar._laying && ar.target ? ar.target.Window.window : null
+        function onFrameSwapped() { ar._laid = true; ar._laying = false; IslandGeom.revision++ }
     }
     onKeyChanged: sync()
     onOutputChanged: sync()

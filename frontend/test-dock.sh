@@ -404,9 +404,9 @@ if [ "${DOCK_MEASURE:-0}" = 1 ]; then
   start_mock; mockdoc "$(cat "$W/theme-$FIRST.json")"
   start_frontend WAYLAND_DEBUG=1
   scene_hidden
-  sleep 5; c0=$(size); sleep 10; hid=$(dock_commits "$c0")
+  sleep 5; c0=$(size); command sleep 10; hid=$(dock_commits "$c0")
   cfgval dock.visibility '"always"'
-  sleep 5; c0=$(size); sleep 10; shown=$(dock_commits "$c0")
+  sleep 5; c0=$(size); command sleep 10; shown=$(dock_commits "$c0")
   stop_phase
   [ "$hid" = 0 ] || fail "idle: the hidden dock committed $hid times in 10 s"
   [ "$shown" = 0 ] || fail "idle: the shown dock committed $shown times in 10 s"
@@ -574,10 +574,10 @@ for d in $LAYOUT_DECORS; do
     ptr move $(( SW / 2 )) $(( SH / 2 ))
     # (Each fixed 3 s before a window is now: no commit for 1 s, at most 3 s. The 5 s windows stay.)
     wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]*\.commit\(' 1 3
-    c0=$(stat -c %s "$R/qs.log"); sleep 5; hid=$(dock_commits "$c0")
+    c0=$(stat -c %s "$R/qs.log"); command sleep 5; hid=$(dock_commits "$c0")
     ptr move $(( SW / 2 + 300 )) $(( SH - 1 ))
     wait_log_quiet "$R/qs.log" 'wl_surface#[0-9]*\.commit\(' 1 3
-    c0=$(stat -c %s "$R/qs.log"); sleep 5; out=$(dock_commits "$c0")
+    c0=$(stat -c %s "$R/qs.log"); command sleep 5; out=$(dock_commits "$c0")
     [ "$hid" = 0 ] || [ "$hid" = none ] || fail "idle: the hover dock, hidden, committed $hid times in 5 s"
     [ "$out" = 0 ] || fail "idle: the revealed dock at rest committed $out times in 5 s"
     echo "ok: idle: a hover dock at rest commits nothing (hidden: $hid, revealed: $out)"

@@ -66,6 +66,9 @@ K set theme.colors.scheme light > /dev/null
 ok "shots: $OUT/shots/settings-tea-{light,dark}.png"
 
 # Killed, it is started again (once) and serves again.
+# (it runs while something watches it, and lingers a little: a read starts it)
+runs() { served && [ -n "$(host_pids)" ]; }
+wait_until 15 runs || true
 pid=$(host_pids | head -1)
 [ -n "$pid" ] || fail "no program of the mod runs in the sandbox"
 kill "$pid"
