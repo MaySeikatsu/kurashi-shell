@@ -122,4 +122,4 @@ dbus-daemon --config-file="$R/bus.conf" --fork
 echo "preview: $what is starting; close its window to end it (logs in $R while it runs)"
 # (in the background: a signal to this script is only answered while it waits)
 niri -c "$R/niri.kdl" > "$R/niri.log" 2>&1 &
-wait $! || { tail -5 "$R/niri.log"; exit 1; }
+wait $! || { [ -d "$R" ] || exit 0; tail -5 "$R/niri.log"; exit 1; }
