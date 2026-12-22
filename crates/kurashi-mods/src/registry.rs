@@ -23,7 +23,7 @@ pub enum Contribution {
     Setting {
         mod_id: String,
         config_key: String,
-        setting: Setting,
+        setting: Box<Setting>,
     },
 }
 
@@ -348,7 +348,7 @@ fn settings_of(m: &Manifest) -> Vec<Contribution> {
         .map(|s| Contribution::Setting {
             mod_id: m.id.clone(),
             config_key: m.config_key(&s.key),
-            setting: s.clone(),
+            setting: Box::new(s.clone()),
         })
         .collect()
 }
