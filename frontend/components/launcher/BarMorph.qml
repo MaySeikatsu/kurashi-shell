@@ -84,6 +84,9 @@ Item {
     // How far the card's body is from its rest place, in output axes (K61: the owner publishes it as its window's carry
     // while the card slides; the shape's own relief carries `shapeCarry`).
     readonly property point carry: morph ? Qt.point(0, 0) : Qt.point(0, -slide * (1 - p))
+    // I180: and the card's scale, about its pivot at rest (this item's px).
+    readonly property alias carryScale: card.scale
+    readonly property point carryPivot: Qt.point(card.x + card.width / 2, card.y - carry.y + (flip ? card.height : 0))
     signal hidden()
 
     // ---- origin: the island pill on this output (read on open, followed only while shown, Ma), else the bar's centre.
@@ -537,6 +540,7 @@ Item {
                 anchors.fill: parent
                 mask: shapeMask
                 carry: m.shapeCarry
+                carryScale: 1
                 bandEdge: m.joined ? shape.hy0 + shape.hh : shape.edgeY
                 bandWeight: m.joined ? 1 : Theme.panel.a
             }

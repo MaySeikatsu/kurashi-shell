@@ -1,11 +1,10 @@
 #version 440
-// splat (I467, K114; docs/ux/motion-engine.md §5 — ink thrown at the surface): drops of ink land one after another, the
-// first where the card came from, and spread; where the ink has landed the card shows a moment later, so every drop is
-// ink first and surface after. Each drop is a blob with lobes (its radius wobbles round it) and a few satellite
-// droplets; the blobs flow into one another (a smooth union) and a last flood carries the ink past every corner, so at
-// p = 1 the card is whole. F is the texel's depth inside the ink in logical px (positive: inside): the card where the
-// ink landed `lead` of p ago, the ink between, nothing outside, with a 1-px edge. Closing runs it back: the card
-// shrinks into drops of ink that go.
+// splat (I467, K114; reworked in W119 for B80; docs/ux/motion-engine.md §5 — ink thrown at the surface): drops of ink hit
+// one after another, the first where the card came from. A hit is a pool that bursts out with fingers — necks that thin
+// and end in a bead — and beads thrown clear of it; it overshoots a little and draws back, as thick ink does. Pools flow
+// into one another (a smooth union) and a last flood carries the ink past every corner, so at p = 1 the card is whole. The
+// ink has a body: a lit rim toward the look's light, a dark one away from it. Where it landed `lead` of p ago the card
+// comes through it. F is the texel's depth inside the ink in logical px (positive: inside). Closing runs it back.
 // The uniform block is SheetForm's (identical in splat.vert).
 
 layout(location = 0) in vec2 vUv;
@@ -62,38 +61,54 @@ float rimAt(vec2 pos, vec2 size, float q) {
     return d + 1.0 + 20.0 * (1.0 - k);
 }
 
+// The smooth union of two depths over k px.
+float join(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(a, b, h) + k * h * (1.0 - h);
+}
 // The ink's depth at `pos` (logical px) when the form stands at `q`.
 float inkAt(vec2 pos, vec2 size, float q) {
     float n = clamp(ubuf.u0.z, 3.0, 12.0);
     float diag = length(size);
+    float flood = smoothstep(0.66, 1.0, q);
     float f = -1e6;
     for (int i = 0; i < 12; i++) {
         float k = float(i);
         if (k >= n) break;
+        float age = clamp((q - 0.62 * k / n) / 0.24, 0.0, 1.0);
+        if (age <= 0.0) break;                            // one after another
         // Where it lands: the first on the origin, the rest scattered (stratified, so no corner waits for the flood).
         vec2 cell = vec2(mod(k, 3.0), floor(k / 3.0));
         vec2 c = i == 0 ? ubuf.u0.xy
-            : (cell + vec2(hash11(k * 3.1 + 1.0), hash11(k * 5.7 + 2.0))) / vec2(3.0, ceil(n / 3.0)) * size;
-        float born = 0.72 * k / n;                       // one after another over the first 72 % of p
-        float age = clamp((q - born) / 0.26, 0.0, 1.0);   // a drop is out in 26 % of p …
-        float burst = 1.0 - pow(1.0 - age, 3.0);          // … fast at first, as thrown ink
-        float big = (0.20 + 0.16 * hash11(k * 7.3)) * diag;
-        // the flood: every drop keeps growing a little, enough to pass the far corner by p = 1
-        float r = big * burst + diag * 1.05 * smoothstep(0.72, 1.0, q) * step(0.001, age);
+            : (cell + 0.15 + 0.7 * vec2(hash11(k * 3.1 + 1.0), hash11(k * 5.7 + 2.0))) / vec2(3.0, ceil(n / 3.0)) * size;
+        float a1 = age - 1.0;
+        float burst = 1.0 + 2.4 * a1 * a1 * a1 + 1.4 * a1 * a1;            // out fast, a little too far, back
+        float big = (0.13 + 0.10 * hash11(k * 7.3)) * diag;
+        float r = big * burst + diag * 1.1 * flood;
         vec2 d = pos - c;
+        float len = length(d);
+        if (len > r + big * 2.2) continue;
         float ang = atan(d.y, d.x);
-        float lobes = 0.16 * sin(ang * (5.0 + floor(hash11(k) * 4.0)) + k * 2.4) + 0.10 * sin(ang * 11.0 + k);
-        float wob = 1.0 + lobes * (1.0 - 0.6 * smoothstep(0.72, 1.0, q));
-        float fi = r * wob - length(d);
-        // three droplets thrown off it
-        for (int j = 0; j < 3; j++) {
-            float a = 6.2832 * hash11(k * 13.0 + float(j) * 3.7);
-            vec2 sc = c + vec2(cos(a), sin(a)) * big * (1.15 + 0.5 * hash11(k + float(j) * 9.1)) * burst;
-            fi = max(fi, big * 0.14 * burst * step(0.2, age) - length(pos - sc));
+        // the pool: a slow wobble round it
+        float fi = r * (1.0 + (1.0 - flood) * (0.07 * sin(ang * 3.0 + k * 2.4) + 0.05 * sin(ang * 7.0 + k))) - len;
+        if (flood < 0.98) {
+            for (int j = 0; j < 7; j++) {
+                float h = hash11(k * 13.0 + float(j) * 3.7);
+                float a = 6.2832 * (float(j) + 0.75 * h) / 7.0 + k;
+                vec2 dir = vec2(cos(a), sin(a));
+                float reach = big * (0.35 + 0.95 * hash11(k * 1.9 + float(j) * 7.1)) * burst;
+                float wide = big * (0.09 + 0.09 * h) * smoothstep(0.0, 0.35, age);
+                // the finger: a neck that thins, a bead at its end
+                float t = clamp(dot(d, dir) - r * 0.8, 0.0, reach + r * 0.2);
+                float s = t / max(1.0, reach + r * 0.2);
+                float neck = mix(wide * 1.3, wide * 0.42, s) - length(d - dir * (r * 0.8 + t));
+                float bead = wide - length(d - dir * (r + reach));
+                fi = join(fi, join(neck, bead, wide * 0.7), big * 0.12);
+                // one bead in two thrown clear of it
+                if (h > 0.5) fi = max(fi, wide * 0.62 * step(0.15, age) - length(d - dir * (r + reach * 1.0 + wide * (2.0 + 2.5 * h) * burst)));
+            }
         }
-        // smooth union (8 px), so drops flow together
-        float h = clamp(0.5 + 0.5 * (fi - f) / 8.0, 0.0, 1.0);
-        f = mix(f, fi, h) + 8.0 * h * (1.0 - h);
+        f = join(f, fi, 10.0);
     }
     float e = rimAt(pos, size, q);
     float g = clamp(0.5 + 0.5 * (e - f) / 8.0, 0.0, 1.0);
@@ -109,10 +124,22 @@ void main() {
     float p = ubuf.uMisc.y;
     vec4 paper = solidAt(vUv);
     if (p >= 0.999) { fragColor = paper * ubuf.qt_Opacity; return; }
-    const float lead = 0.10;
-    float ink = clamp(inkAt(pos, size, p) + 0.5, 0.0, 1.0);          // the ink's cover
-    float card = p <= lead ? 0.0 : clamp(inkAt(pos, size, p - lead) / 6.0, 0.0, 1.0);   // the surface inside it, soft
-    vec3 inkc = ubuf.u1.rgb;
-    vec4 wet = vec4(inkc * paper.a, paper.a);                        // ink only where the card has something
-    fragColor = mix(wet, paper, card) * ink * ubuf.qt_Opacity;
+    const float lead = 0.16;
+    float depth = inkAt(pos, size, p);
+    // The ink's rim: which way its depth falls off, in the item's own axes, against the light.
+    vec2 g = vec2(dFdx(depth) / max(1e-5, abs(dFdx(vUv.x))) * sign(dFdx(vUv.x)) / ubuf.uSize.x,
+                  dFdy(depth) / max(1e-5, abs(dFdy(vUv.y))) * sign(dFdy(vUv.y)) / ubuf.uSize.y);
+    if (depth <= -0.5) { fragColor = vec4(0.0); return; }
+    float cover = clamp(depth + 0.5, 0.0, 1.0);
+    float inner = p <= lead ? -1e6 : inkAt(pos, size, p - lead);
+    float card = clamp(inner / 5.0, 0.0, 1.0);                       // the card inside it, soft
+    vec2 l = ubuf.uLight.xy;
+    l = length(l) > 0.05 ? normalize(l) : vec2(-0.6, -0.8);
+    float slope = 1.0 - smoothstep(0.0, 9.0, depth);
+    float lit = dot(-g / max(0.3, length(g)), l) * slope;
+    vec3 ink = ubuf.u1.rgb * (0.93 + 0.12 * vnoise(pos / 90.0));
+    ink = mix(ink, ubuf.u1.rgb * 0.55, 0.65 * clamp(-lit, 0.0, 1.0));
+    ink = mix(ink, vec3(1.0), 0.60 * pow(clamp(lit, 0.0, 1.0), 2.0) * smoothstep(0.8, 3.0, depth));
+    vec4 wet = vec4(ink * paper.a, paper.a);                         // ink only where the card has something
+    fragColor = mix(wet, paper, card) * cover * ubuf.qt_Opacity;
 }

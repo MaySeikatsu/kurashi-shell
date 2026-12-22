@@ -42,9 +42,11 @@ PanelWindow {
         return c === ":" ? "emoji" : (c === ";" ? "clip" : (c === "?" ? "keys" : "apps"))
     }
     // K59: this window's tile set, shared by its reliefs, and the pointer light's sensor. K61: the card's carry while it
-    // slides in (`texture.sheet = carried`; its scale is not carried); 0 in the morph, whose shape carries its own.
+    // slides in (`texture.sheet = carried`; its scale too, I180); 0 in the morph, whose shape carries its own.
     property var tileSheet: tilesLoader.item
     readonly property point sheetCarry: morph.carry
+    readonly property real sheetScale: morph.carryScale
+    readonly property point sheetOrigin: Qt.point(morph.x + morph.carryPivot.x, morph.y + morph.carryPivot.y)
     Loader { id: tilesLoader; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
     LightSense {}
     readonly property int rowH: 48

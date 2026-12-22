@@ -243,9 +243,14 @@ function scrub(env) {
 
 // A curve run `f` times longer (a form's pace, S21; the Settings preview): a timed curve's duration and a spring's response
 // stretch; spring_q's constants (K42's 16-ms integrator) slow by f² and f, which runs it f times slower.
+// A form that tells its story in steps (pace 1.6 and more: drop, splat, brush, snake; W119, B80) also runs on an even clock:
+// an opening curve does two thirds of its way in a quarter of its time, so the story passed in five frames and the rest of
+// it stood still. EVEN leaves gently, keeps its speed and lands softly, in the same time.
+var EVEN = [0.32, 0.12, 0.62, 0.94, 1, 1]
 function stretch(c, f) {
     if (!c || !(f > 0) || f === 1) return c
     var o = Object.assign({}, c)
+    if (f >= 1.6 && c.kind === "cubic") o.points = EVEN
     if (c.kind === "spring_q") { o.spring = c.spring / (f * f); o.damping = c.damping / f }
     else {
         if (c.ms) o.ms = c.ms * f
