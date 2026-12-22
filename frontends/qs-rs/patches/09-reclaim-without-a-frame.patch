@@ -1,0 +1,32 @@
+The memory taken back after a teardown wakes no window.
+
+Reason: 3 s after a large teardown (a closed panel, a changed look) qs-rs drops the glyph caches nothing uses, and asked
+every window for a frame to do it in. A shell at rest draws nothing here (K budget "idle = 0 frames": test-motion.sh, the
+Settings suite's motion page), and with the shared context the GUI thread can do it itself.
+
+diff --git a/crates/quickshell/src/cpp/windowprivate.cpp b/crates/quickshell/src/cpp/windowprivate.cpp
+index 0e3c7b0..1918796 100644
+--- a/crates/quickshell/src/cpp/windowprivate.cpp
++++ b/crates/quickshell/src/cpp/windowprivate.cpp
+@@ -70,7 +70,7 @@ template struct Expose<LayerTexture, &QQuickShaderEffectSource::m_texture>;
+ void releaseUnusedGlyphCaches(QQuickWindow* window) {
+ 	if (!window->isVisible() || !window->isSceneGraphInitialized()) return;
+ 	if (window->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) return;
+-	window->scheduleRenderJob(QRunnable::create([context = QQuickWindowPrivate::get(window)->context] {
++	auto release = [context = QQuickWindowPrivate::get(window)->context] {
+ 		auto& caches = context->*GlyphCaches::caches;
+ 		for (auto it = caches.begin(); it != caches.end();) {
+ 			if ((*it)->isActive() || !((*it)->*member(RegisteredNodes())).isEmpty()) {
+@@ -82,7 +82,11 @@ void releaseUnusedGlyphCaches(QQuickWindow* window) {
+ 		}
+ 		context->flushGlyphCaches();
+ 		QFont::cleanup();
+-	}), QQuickWindow::BeforeSynchronizingStage);
++	};
++	// With the basic loop this thread is the render thread and no frame is under way here (a timer): at once, without
++	// waking a window at rest for it.
++	if (!qEnvironmentVariableIsSet("QSRS_PER_WINDOW_GL")) return release();
++	window->scheduleRenderJob(QRunnable::create(release), QQuickWindow::BeforeSynchronizingStage);
+ 	window->update();
+ }
+ 

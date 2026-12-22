@@ -1,10 +1,45 @@
-Window sizes: read live, never under 1; the layer changes live.
+Window sizes: a layer surface's is the compositor's, read live, never requested under 1; the layer changes live.
 
-Reason: three things our surfaces met. The Stage's height passes through a negative value while its content is made, which
-reached the compositor as a huge unsigned size: a protocol error, the whole shell gone. A handler of the sidebar's
-`width` that reads `height` saw the old one (two QML bindings, each on its own signal). And the desktop's cards move to the
-top layer while they are edited: the surface was made again for it, although layer-shell sets a layer live since version 2.
+Reason: four things our surfaces met. The Stage's height passes through a negative value while its content is made, which
+reached the compositor as a huge unsigned size: a protocol error, the whole shell gone. PanelWindow wrote its implicit size
+into the window at once, ahead of the compositor's configure: a window's two sizes came in two steps, and a handler of
+`width` that reads `height` (our sidebar, the web dock's card) saw the old one; Quickshell only requests the size and takes
+both from the configure. The sizes were QML bindings, each run on its own signal. And the desktop's cards move to the top
+layer while they are edited: the surface was made again for it, although layer-shell sets a layer live since version 2.
 
+diff --git a/crates/quickshell-wayland/include/layershell.h b/crates/quickshell-wayland/include/layershell.h
+index 0faeda8..6bddd2b 100644
+--- a/crates/quickshell-wayland/include/layershell.h
++++ b/crates/quickshell-wayland/include/layershell.h
+@@ -92,7 +92,7 @@ class QsLayerShell: public QObject {
+ 	QML_SINGLETON;
+ 
+ public:
+-	Q_INVOKABLE void configure(QWindow* window, int anchors, int layer, int keyboard, int exclusiveZone, int left, int top, int right, int bottom, const QString& scope) {
++	Q_INVOKABLE void configure(QWindow* window, int anchors, int layer, int keyboard, int exclusiveZone, int left, int top, int right, int bottom, const QString& scope, int width, int height) {
+ 		if (!window) return;
+ 		auto* ls = LayerShellQt::Window::get(window);
+ 		// Read by QsWindowPool: a frozen window gives way to a fresh one in its layer.
+@@ -104,6 +104,9 @@ public:
+ 		window->setProperty("_qsMargins", QVariantList { left, top, right, bottom });
+ 		window->setProperty("_qsExclusiveZone", exclusiveZone);
+ 		ls->setAnchors(LayerShellQt::Window::Anchors(anchors));
++		// Never under 1: a size a binding passes through on its way (content not made yet) would reach the compositor as a
++		// huge unsigned one, a protocol error that ends the shell. An axis anchored to both edges is sent as 0.
++		ls->setDesiredSize({ qMax(1, width), qMax(1, height) });
+ 		ls->setLayer(LayerShellQt::Window::Layer(layer));
+ 		ls->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivity(keyboard));
+ 		ls->setExclusiveZone(exclusiveZone);
+@@ -127,6 +130,9 @@ public:
+ 	// focused output on Niri); it took the first output for every popup and the session screen.
+ 	Q_INVOKABLE void setOutput(QWindow* window, bool chosen) {
+ 		if (!window) return;
++		// Each show starts without a size, as upstream's (a new window every time): the configure brings both, and handlers
++		// of the sizes run after the content of this show is there. 1, not 0: Qt makes 500 of 0.
++		window->resize(1, 1);
+ 		auto* ls = LayerShellQt::Window::get(window);
+ 		if (chosen) ls->setScreen(window->screen());
+ 		else ls->setWantsToBeOnActiveScreen(true);
 diff --git a/crates/quickshell/include/window.h b/crates/quickshell/include/window.h
 index 884d533..ec071cf 100644
 --- a/crates/quickshell/include/window.h
@@ -79,10 +114,32 @@ index 884d533..ec071cf 100644
  // as in quickshell, every write of exclusiveZone (even of the same value) switches the mode to
  // Normal, so `exclusionMode: Ignore` next to an `exclusiveZone` binding still reserves the zone.
 diff --git a/crates/quickshell/qml/PanelWindow.qml b/crates/quickshell/qml/PanelWindow.qml
-index 6281452..9f7a907 100644
+index 6281452..258aadc 100644
 --- a/crates/quickshell/qml/PanelWindow.qml
 +++ b/crates/quickshell/qml/PanelWindow.qml
-@@ -64,13 +64,13 @@ ProxyWindowBase {
+@@ -45,16 +45,17 @@ ProxyWindowBase {
+         return 0
+     }
+ 
+-    _compositorWidth: anchors.left && anchors.right
+-    _compositorHeight: anchors.top && anchors.bottom
++    // Like upstream's WlrLayershell::trySetWidth: the implicit size is a request to the compositor, the window takes the size
++    // of its configure (both axes in one step), never one ahead of it.
++    _compositorSized: true
+ 
+     readonly property int _anchorBits: (anchors.top ? 1 : 0) | (anchors.bottom ? 2 : 0) | (anchors.left ? 4 : 0) | (anchors.right ? 8 : 0)
+     // Any input change reconfigures the surface; LayerShellQt applies live what the protocol allows.
+-    readonly property var _config: [_anchorBits, _layer, _keyboardFocus, _exclusiveZone, margins.left, margins.top, margins.right, margins.bottom, _namespace]
++    readonly property var _config: [_anchorBits, _layer, _keyboardFocus, _exclusiveZone, margins.left, margins.top, margins.right, margins.bottom, _namespace, implicitWidth, implicitHeight]
+     on_ConfigChanged: if (_window) _configure()
+     function _configure() {
+         const c = _config
+-        QsLayerShell.configure(_window, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
++        QsLayerShell.configure(_window, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10])
+     }
+     // The surface role is fixed when the platform window is created, so configure first.
+     property bool _configured: false
+@@ -64,13 +65,13 @@ ProxyWindowBase {
      // A reused surface keeps its layer and namespace: only a window with the same ones is taken.
      _reuseTag: "panel:" + _layer + ":" + _namespace
  
@@ -99,7 +156,7 @@ index 6281452..9f7a907 100644
      // One the compositor placed follows its output on its own: no recreate.
      onScreenChanged: if (_window && QsWindowSupport.screenChosen(root)) _recreate()
 diff --git a/crates/quickshell/qml/ProxyWindowBase.qml b/crates/quickshell/qml/ProxyWindowBase.qml
-index a21351a..38d6145 100644
+index a21351a..6a8c8ec 100644
 --- a/crates/quickshell/qml/ProxyWindowBase.qml
 +++ b/crates/quickshell/qml/ProxyWindowBase.qml
 @@ -1,11 +1,11 @@
@@ -146,7 +203,17 @@ index a21351a..38d6145 100644
      onUpdatesEnabledChanged: if (_window) QsWindowSupport.setUpdatesEnabled(_window, updatesEnabled)
      function _applyMask() { if (_window) QsWindowSupport.applyMask(_window, root.mask) }
      onMaskChanged: if (_window) _applyMask()
-@@ -77,9 +68,11 @@ QtObject {
+@@ -69,17 +60,16 @@ QtObject {
+         height: root._window ? root._window.height : root.implicitHeight
+     }
+ 
+-    // Axes the compositor sizes (a panel anchored to both opposite edges): like upstream's
+-    // WlrLayershell::trySetWidth, the implicit size never reaches the window there, or a window
+-    // taken over on reload would shrink to it until the next configure.
+-    property bool _compositorWidth: false
+-    property bool _compositorHeight: false
++    // The compositor sizes the window (a layer surface): the implicit size never reaches the window itself.
++    property bool _compositorSized: false
  
      // Bindings and handlers on the window live in the proxy, so they go with it when a reload
      // hands the window to the next generation. RestoreNone: a frozen window must not resize.
@@ -155,8 +222,8 @@ index a21351a..38d6145 100644
      property list<QtObject> _windowBindings: [
 -        Binding { target: root._window; when: !root._compositorWidth; property: "width"; value: root.implicitWidth; restoreMode: Binding.RestoreNone },
 -        Binding { target: root._window; when: !root._compositorHeight; property: "height"; value: root.implicitHeight; restoreMode: Binding.RestoreNone },
-+        Binding { target: root._window; when: !root._compositorWidth; property: "width"; value: Math.max(1, root.implicitWidth); restoreMode: Binding.RestoreNone },
-+        Binding { target: root._window; when: !root._compositorHeight; property: "height"; value: Math.max(1, root.implicitHeight); restoreMode: Binding.RestoreNone },
++        Binding { target: root._window; when: !root._compositorSized; property: "width"; value: Math.max(1, root.implicitWidth); restoreMode: Binding.RestoreNone },
++        Binding { target: root._window; when: !root._compositorSized; property: "height"; value: Math.max(1, root.implicitHeight); restoreMode: Binding.RestoreNone },
          Binding { target: root._window; property: "color"; value: root.color; restoreMode: Binding.RestoreNone }
      ]
      function _applyScreen() {

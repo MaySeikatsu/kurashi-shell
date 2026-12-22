@@ -1,0 +1,81 @@
+No second frame after a frame whose polish dirtied an item.
+
+Reason: with one GL context for every window qs-rs runs Qt's basic render loop, and that loop (Qt 6.12) draws every frame
+twice in a window where a Text is laid out or a Shape changes while it polishes: our glow, 8 steps a second, drew 16 frames
+in the sidebars, the dock and a frame (frontend/test-media-idle.sh: 113 commits a second, budget 100; Quickshell 78).
+
+diff --git a/crates/qs-rs/include/frames.h b/crates/qs-rs/include/frames.h
+index 5b5db20..d5612ca 100644
+--- a/crates/qs-rs/include/frames.h
++++ b/crates/qs-rs/include/frames.h
+@@ -379,6 +379,31 @@ private:
+ 	qint64 since = 0, ticks = 0, tickNs = 0;
+ };
+ 
++// The basic render loop draws a second, unchanged frame after every frame whose polish dirtied an item (a laid out Text,
++// a Shape: both call update() in updatePolish): QSGGuiThreadRenderLoop::maybeUpdate notes the update while it polishes,
++// the frame it is for draws it, and renderWindow then takes the note for a request made during sync and asks for one more
++// (Qt 6.12). Asked for right after afterFrameEnd, with no request before it and nothing dirty: that frame is taken back.
++// The window's event is delivered from here to have a place after renderWindow, so this filter is installed first (it
++// runs last). QSRS_KEEP_POLISH_FRAMES=1 leaves Qt's behaviour (A/B).
++class PolishLeftover: public QObject {
++public:
++	explicit PolishLeftover(QObject* parent): QObject(parent) { qApp->installEventFilter(this); }
++
++	bool eventFilter(QObject* watched, QEvent* event) override {
++		if (event->type() != QEvent::UpdateRequest || !watched->isWindowType()) return false;
++		auto* w = qobject_cast<QQuickWindow*>(watched);
++		// (a frozen window's own filter stops the event, windowpool.h)
++		if (!w || w->property("_qsFrozen").toBool()) return false;
++		QPointer<QQuickWindow> alive(w);
++		bool settled = false;
++		auto end = QObject::connect(w, &QQuickWindow::afterFrameEnd, w, [w, &settled] { settled = !fc::update_pending(w); }, Qt::DirectConnection);
++		static_cast<QObject*>(w)->event(event);
++		QObject::disconnect(end);
++		if (alive && settled && fc::update_pending(w) && !fc::scene_waits(w)) fc::cancel_update(w);
++		return true;
++	}
++};
++
+ // The basic render loop drops every update asked for while any window polishes
+ // (QSGGuiThreadRenderLoop::maybeUpdate returns on m_inPolish, Qt 6.12): it takes the request
+ // for the window being polished, but one window's relayout often changes another's scene (a
+diff --git a/crates/qs-rs/include/host.h b/crates/qs-rs/include/host.h
+index 68c7531..ea8977a 100644
+--- a/crates/qs-rs/include/host.h
++++ b/crates/qs-rs/include/host.h
+@@ -310,6 +310,7 @@ inline void configure_app(bool nativeTextRendering) {
+ 	QQuickWindow::setDefaultAlphaBuffer(true);
+ 	if (nativeTextRendering) QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+ 	QGuiApplication::setQuitOnLastWindowClosed(false);
++	if (!qEnvironmentVariableIsSet("QSRS_PER_WINDOW_GL") && !qEnvironmentVariableIsSet("QSRS_KEEP_POLISH_FRAMES")) new PolishLeftover(qApp);
+ 	// QSRS_QT_ANIMATION_TIMER=1 keeps Qt's 16 ms tick (A/B).
+ 	if (!qEnvironmentVariableIsSet("QSRS_PER_WINDOW_GL") && !qEnvironmentVariableIsSet("QSRS_QT_ANIMATION_TIMER")) {
+ 		(new DisplayAnimationDriver(qApp))->install();
+diff --git a/crates/quickshell/include/frameclock.h b/crates/quickshell/include/frameclock.h
+index 97240aa..7ff30b8 100644
+--- a/crates/quickshell/include/frameclock.h
++++ b/crates/quickshell/include/frameclock.h
+@@ -29,6 +29,9 @@ bool update_pending(QWindow* window);
+ /// needs, asked for or not (src/cpp/windowprivate.cpp).
+ bool scene_waits(QWindow* window);
+ 
++/// Takes back a frame the window asked for (src/cpp/windowprivate.cpp).
++void cancel_update(QWindow* window);
++
+ /// What dirtied a QQuickWindow's coming frame: its dirty items as `Type@file.qml:line`, most
+ /// repeated first, `|`-joined, at most `max` and a `+N` for the rest (src/cpp/windowprivate.cpp).
+ QString dirty_items(QWindow* window, int max);
+diff --git a/crates/quickshell/src/cpp/windowprivate.cpp b/crates/quickshell/src/cpp/windowprivate.cpp
+index 0b22b96..0e3c7b0 100644
+--- a/crates/quickshell/src/cpp/windowprivate.cpp
++++ b/crates/quickshell/src/cpp/windowprivate.cpp
+@@ -94,6 +94,8 @@ bool frameclock::scene_waits(QWindow* window) {
+ 	auto* d = QQuickWindowPrivate::get(qw);
+ 	return d->updatesEnabled && d->isRenderable() && (d->dirtyItemList || !d->itemsToPolish.isEmpty());
+ }
++void frameclock::cancel_update(QWindow* window) { QWindowPrivate::get(window)->updateRequestPending = false; }
++
+ QString frameclock::dirty_items(QWindow* window, int max) {
+ 	auto* qw = qobject_cast<QQuickWindow*>(window);
+ 	if (!qw) return {};

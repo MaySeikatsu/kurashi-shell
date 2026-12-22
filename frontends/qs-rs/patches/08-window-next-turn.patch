@@ -1,0 +1,56 @@
+A window made while the shell runs is shown on the next turn of the event loop, as Quickshell's.
+
+Reason: Quickshell shows such a window from a zero timer (Reloadable::componentComplete); qs-rs did it inside
+Component.onCompleted, in the turn that asked for it. Our pinned sidebars wait for a new bar to be mapped and are made again
+after it: here the new column was there before the old one (deleteLater) was gone, and the old one's goodbye wiped the new
+one's openings out of the bars' rules (frontend/test-sidebar-panel.sh, phase O).
+
+diff --git a/crates/quickshell/include/window.h b/crates/quickshell/include/window.h
+index ec071cf..3473b04 100644
+--- a/crates/quickshell/include/window.h
++++ b/crates/quickshell/include/window.h
+@@ -16,6 +16,7 @@
+ #include <QtQuick/QQuickItem>
+ #include <QtQuick/QQuickWindow>
+ #include "windowpool.h"
++#include "reload.h"
+ #include "contourregion.h"
+ #include <QtQml/QQmlListProperty>
+ #include <algorithm>
+@@ -108,11 +109,21 @@ public:
+ 		emit this->implicitHeightChanged();
+ 		if (!this->mWindow) emit this->heightChanged();
+ 	}
++	// A window made after the shell has loaded is shown on the next turn of the event loop, as upstream's
++	// Reloadable::componentComplete does: what its maker let go of (deleteLater) is gone by then. False: show it now.
++	Q_INVOKABLE bool _shownLater() {
++		auto* generation = QsGeneration::forObject(this);
++		if (generation == nullptr || !generation->reloadComplete) return false;
++		QTimer::singleShot(0, this, [this] { emit this->_showNow(); });
++		return true;
++	}
++
+ 	[[nodiscard]] int width() const { return this->mWindow ? this->mWindow->width() : this->mImplicitWidth; }
+ 	[[nodiscard]] int height() const { return this->mWindow ? this->mWindow->height() : this->mImplicitHeight; }
+ 
+ signals:
+ 	void _windowChanged();
++	void _showNow();
+ 	void implicitWidthChanged();
+ 	void implicitHeightChanged();
+ 	void widthChanged();
+diff --git a/crates/quickshell/qml/ProxyWindowBase.qml b/crates/quickshell/qml/ProxyWindowBase.qml
+index 6a8c8ec..2c4f710 100644
+--- a/crates/quickshell/qml/ProxyWindowBase.qml
++++ b/crates/quickshell/qml/ProxyWindowBase.qml
+@@ -129,7 +129,9 @@ QsWindowExtent {
+     // and it loops once its inputs' own bindings settle.
+     onVisibleChanged: if (_window) _syncVisible()
+     on_ReadyChanged: if (_window) _syncVisible()
+-    Component.onCompleted: {
++    Component.onCompleted: if (!_shownLater()) _begin()
++    on_ShowNow: _begin()
++    function _begin() {
+         _window = QsWindowSupport.acquireWindow(root, _content, _reuseTag, root.screen ? root.screen.name : "")
+         // Also resets a window taken over from a declaration that had it off.
+         QsWindowSupport.setUpdatesEnabled(_window, updatesEnabled)

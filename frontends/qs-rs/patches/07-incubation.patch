@@ -1,0 +1,45 @@
+Async loading as fast as Quickshell's once there is a window.
+
+Reason: qs-rs ported only the event loop's half of upstream's incubation controller: every 10 ms of an async Loader's work
+waits for a timer first (a third of a frame, always), so a view of the Stage is there later than on Quickshell. With a
+window upstream goes on at the end of the event queue, two thirds of a frame at a time.
+
+diff --git a/crates/quickshell/include/reload.h b/crates/quickshell/include/reload.h
+index 5049d2f..92556e8 100644
+--- a/crates/quickshell/include/reload.h
++++ b/crates/quickshell/include/reload.h
+@@ -38,14 +38,25 @@ protected:
+ 	}
+ 
+ private:
++	// Upstream's render loop mode, for a loop that does not interleave incubation (the basic one): there is a window.
++	static bool followsWindows() { return !QGuiApplication::topLevelWindows().isEmpty(); }
++
+ 	void incubateLater() {
++		if (followsWindows()) {
++			this->timer.stop();
++			// Again at the end of the event queue, once however often the count changes.
++			if (this->queued) return;
++			this->queued = true;
++			QMetaObject::invokeMethod(this, [this] { this->queued = false; this->incubate(); }, Qt::QueuedConnection);
++			return;
++		}
+ 		// Wait a while before the next batch so system events are not starved.
+ 		if (!this->timer.isActive()) this->timer.start(this->incubationTime, this);
+ 	}
+ 
+ 	void incubate() {
+ 		if (this->incubatingObjectCount() == 0) return;
+-		this->incubateFor(10);
++		this->incubateFor(followsWindows() ? this->incubationTime * 2 : 10);
+ 		if (this->incubatingObjectCount() != 0) this->incubateLater();
+ 	}
+ 
+@@ -58,6 +69,7 @@ private:
+ 
+ 	QBasicTimer timer;
+ 	int incubationTime = 5;
++	bool queued = false;
+ };
+ 
+ class QsGeneration: public QObject {
