@@ -271,6 +271,12 @@ pub fn legible(paper: Hsla, inks: &[Hsla], words: &[Hsla]) -> f32 {
     low
 }
 
+/// How much ink a half-clear ground of a word keeps off: all once it is clearly faded, none when it hides the ink anyway or is
+/// not there (a box that is only a frame).
+pub(crate) fn faded_ground(alpha: f32) -> f32 {
+    ((1.0 - alpha) * 4.0).min(1.0) * (alpha * 2.0).min(1.0)
+}
+
 fn rgb(c: Hsla) -> [f32; 3] {
     let c = Rgba::from(c);
     [c.r, c.g, c.b]
@@ -848,6 +854,11 @@ mod tests {
         };
         assert_eq!(wash.keeps_off(ink.opacity(0.5)), 1.0);
         assert!((wash.keeps_off(ink) - 5.0 / 6.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn only_a_faded_ground_is_bare_paper() {
+        assert_eq!([0.0, 0.5, 0.7, 1.0].map(faded_ground), [0.0, 1.0, 1.0, 0.0]);
     }
 
     #[test]

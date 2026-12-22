@@ -668,7 +668,7 @@ impl Window {
                     Op::Text { color, .. } => word(*color),
                     Op::Svg { color, opacity, .. } => word(color.unwrap_or(wash.ink).opacity(*opacity)),
                     // What is not to be used now is faded, its ground too: ink would show through it.
-                    Op::Quad { fill: Background::Solid(c), .. } => ((1.0 - c.a) * 4.0).min(1.0),
+                    Op::Quad { fill: Background::Solid(c), .. } => crate::ink::faded_ground(c.a),
                     _ => 0.0,
                 };
                 let at = on.bounds.intersect(card);
