@@ -149,8 +149,15 @@ PanelWindow {
         } else {
             swap.stop()
             pendingKind = ""
-            contentKind = wantedKind
+            show(wantedKind)
         }
+    }
+    // W119: from a card that hangs in the bar to one that stands apart (the appearance menu), or back: no shape leads from
+    // one to the other, so the new one comes as if it had been opened.
+    function show(kind) {
+        var joined = morphMode
+        contentKind = kind
+        if (shown && open && morphMode !== joined) arrive()
     }
     property string pendingKind: ""
     readonly property bool swapping: pendingKind !== ""
@@ -179,8 +186,9 @@ PanelWindow {
         onTriggered: if (stage.pendingKind !== "") {
             // A view not made yet keeps the card's present size meanwhile (I192): the shape stays out, never folds back.
             stage.bridgeSize = { w: card.width, h: card.height }
-            stage.contentKind = stage.pendingKind
+            var kind = stage.pendingKind
             stage.pendingKind = ""
+            stage.show(kind)
         }
     }
     // The card keeps the Stage's one keyboard focus across content changes and reopenings (the menus
@@ -227,7 +235,8 @@ PanelWindow {
     property bool waitedOut: false
     Timer { id: steady; interval: 64 }
     // (later: `stands` reads both)
-    onImplicitHeightChanged: if (open && !reached && !grown) Qt.callLater(steady.restart)
+    onImplicitHeightChanged: if (open && !reached) Qt.callLater(steady.restart)
+    onImplicitWidthChanged: if (open && !reached) Qt.callLater(steady.restart)
     // (an output smaller than the card never gives its window the size asked for)
     Timer {
         interval: 400
@@ -591,16 +600,10 @@ PanelWindow {
             pillGeom = IslandGeom.pillOf(outName)
             Qt.callLater(focusView)
             handBack.stop()
-            if (morphMode) {
-                // The shape starts as its origin (no spring yet) and grows from the first presented frame on; reopened
-                // while it folds back, it grows again from where it is, with its velocity (the targets move, MorphSprings).
-                if (!shown) {
-                    pDrv.snap(1); gate = true; shown = true
-                    fitBox(true)
-                    springs.place(originCx, closedW, closedFoot)
-                }
-            } else if (!shown) { pDrv.snap(0); gate = true; shown = true }
-            else runP(1)
+            // (a shape reopened while it folds back grows again from where it is, with its velocity: the targets move,
+            // MorphSprings)
+            if (!shown) arrive()
+            else if (!morphMode) runP(1)
         } else if (shown) {
             gate = false
             reached = false
@@ -625,6 +628,23 @@ PanelWindow {
         // (a shape form still folding the card ends it itself: `run.landed`)
         onLanded: if (stage.p <= 0 && !stage.open && !run.busy) stage.shown = false
     }
+    property bool arriving: false
+    // A card comes: unseen, or a shape as its origin (no spring yet), until its window has its first frame.
+    function arrive() {
+        reached = false
+        arriving = true
+        pDrv.snap(morphMode ? 1 : 0); gate = true; shown = true
+        run.reset()     // (a form that stood open would fold the new card closed first)
+        contentP = 0
+        arriving = false
+        if (!morphMode) return
+        fitBox(true)
+        springs.place(originCx, closedW, closedFoot)
+    }
+    // W119: a card that slides or fades in does so once its view is made and stands, all of it in its window (a view that
+    // cannot be made does not hold it).
+    readonly property bool comes: shown && open && !gate && !morphMode && (!viewing || view.status !== Loader.Loading) && stands
+    onComesChanged: if (comes && p < 1) runP(1)
     // Run the reveal to `t` from where it stands (a new travel also when `to` is there already: a reopen mid-fold).
     function runP(t) { if (pDrv.to !== t) pDrv.to = t; else pDrv.go() }
     // The first presented frame at the size asked for: the shape grows, or the card comes in, from here on.
@@ -641,7 +661,6 @@ PanelWindow {
             }
             stage.gate = false
             if (stage.morphMode) stage.taken = stage.headMode && !stage.fadesWhole
-            else stage.runP(1)
         }
     }
     Connections {
@@ -1389,6 +1408,9 @@ PanelWindow {
     readonly property real needL: titled ? 0 : Math.floor(Math.min(origin.x, cardOutX) - neckR - slackX)
     readonly property real needR: titled ? outW : Math.ceil(Math.max(origin.x + origin.w, cardOutX + card.width) + neckR + slackX)
     readonly property real needH: Math.ceil(cardFoot + Theme.shadowDy + slackY)
+    // (A box that grows to the left moves the window at once and gets its width one configure later, so a card swapped for
+    // one further left is gone for that round trip (docs/ux/motion.md): niri clamps the width to what lies right of the margin,
+    // so it cannot be asked for first; a window as wide as the output from the start would cost three such buffers.)
     property real boxL: 0
     property real boxR: 0
     property real boxH: 0
@@ -1651,7 +1673,8 @@ PanelWindow {
     // window has its size. Its paper stood there at once, cut off at the window's size before, and only the content faded.
     // The bar keeps its pill meanwhile: the shape's head lies over it with the same face.
     readonly property bool fadesWhole: morphMode && !Theme.springOn && Theme.quickMs > 0
-    readonly property bool arrived: near && (!fadesWhole || stands)
+    // (and with springs its content comes once the window holds all of it: a swap to a wider view showed it cut off)
+    readonly property bool arrived: near && stands
     property bool reached: false
     onArrivedChanged: if (arrived && open && shown && !gate && !swapping && viewReady) reached = true
     onViewReadyChanged: if (viewReady && arrived && open && shown && !gate && !swapping) reached = true
@@ -1672,7 +1695,7 @@ PanelWindow {
     }
     // (a shape form shows the content itself: no fade after it)
     Behavior on contentP {
-        enabled: stage.shown && Theme.quickMs > 0 && !run.formed
+        enabled: stage.shown && !stage.arriving && Theme.quickMs > 0 && !run.formed
         NumberAnimation { duration: stage.contentWanted ? 160 : 90; easing.type: Easing.OutCubic }
     }
     onShownChanged: {

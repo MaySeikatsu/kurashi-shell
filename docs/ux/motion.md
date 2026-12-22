@@ -104,6 +104,12 @@ Every surface was filmed on nested niri frame by frame (`tools/bench/motion_film
 strip and the frames that stood still or jumped). What came out of it holds for a new surface too; each rule has one place:
 - **Start on a frame of the window's own size** (`core/Presented.qml`). A layer window's new size arrives a frame or more
   after it was asked for; a card that moves before that is cut off with a hard edge, then jumps.
+- **The first growth waits for its view** (`stands` in the Stage): a card opened for the first time grew while its view was
+  still finding its size, and content showed cut off. It starts once the size stood still for 64 ms, after 400 ms at the
+  latest. A swap between a card in the bar and one that stands apart (the appearance menu) comes as a fresh opening.
+- **Known gap:** a card swapped for one further left (quick → session) is gone for one configure round trip, two frames on
+  nested niri: a layer window that grows to the left moves at once and gets its width later. A window as wide as the output
+  from the start would close it, for three buffers of that size.
 - **Leave an empty window.** The last frame before a window is given back shows nothing (`spent` in the Stage, BarMorph):
   the compositor moves or drops the window at once and showed the last picture at the wrong place for a frame.
 - **A reversal keeps its speed.** `Glide` and the timed MorphSprings start the new curve at the velocity they had.
