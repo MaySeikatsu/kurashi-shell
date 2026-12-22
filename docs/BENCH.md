@@ -151,7 +151,7 @@ own time. That is the "answer": from the frame callback to the commit.
   within what two runs of one tree differ by.
 - Sekai's launcher had no opening motion before (37 frames: it stood there at once); it now fades and settles, so its rows do not compare.
   Its first openings carry gaps of 96–248 ms.
-- Landing of a sheet form (test-motion): 189–640 px differed from rest at p = 0.9, now 0; fold on the island 156–196 px in one run.
+- Landing of a sheet form (test-motion): 189–640 px differed from rest at p = 0.9, now 0; fold on the island 65–196 px in two runs (slack 300).
 - Idle 0 commits in 5 s (dock, bar, web dock). 50 cycles of quick, launcher and centre: Pss_Anon 334 → 339 → 338 → 338 MiB, flat.
   test-peek's PSS check (≤ 1 MiB over 20 cycles) failed in one run (hover +9.9, retarget +4.6 MiB) and passed in another; it fails on
   the tree before W119 too.

@@ -74,7 +74,8 @@ env DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" \
     PULSE_SERVER="unix:$R/no-pulse/native" PULSE_RUNTIME_PATH="$R/no-pulse" \
     "$W/kurashid" > "$R/server.log" 2>&1 &
 pids+=("$!")
-wait_until 10 K ping || fail "kurashid did not come up (see $R/server.log)"
+# (as test-motion.sh: a debug daemon takes some 5 s to listen, more on a loaded machine)
+wait_until 30 K ping || fail "kurashid did not come up (see $R/server.log)"
 # (the scenes' regions are on a 1920×1080 output)
 if [ "$SCALE" = 1 ]; then
   swaymsg output '*' resolution 1920x1080 >/dev/null 2>&1 || true
