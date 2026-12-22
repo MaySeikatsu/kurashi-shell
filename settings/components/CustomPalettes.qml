@@ -29,12 +29,13 @@ Column {
         return null
     }
     function refresh() {
-        Store.act("palette.list", {}, function (m) { if (m.t === "done") cu.info = m.data || null })
+        Store.act("palette.list", {}, function (m) { if (cu && m.t === "done") cu.info = m.data || null })
     }
     function remove(name) {
         cu.asking = ""
         cu.failure = ""
         Store.act("palette.delete", { name: name }, function (m) {
+            if (!cu) return   // (the page was left before the answer came)
             if (m.t !== "done") cu.failure = Store.actError(m, "palettes.error.write")
             cu.refresh()
             Qt.callLater(function () { var n = cu.findChild(tiles, "palette-new"); if (n) n.forceActiveFocus() })
