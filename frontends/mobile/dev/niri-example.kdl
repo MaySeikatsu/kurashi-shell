@@ -1,0 +1,45 @@
+// UNTESTED ON HARDWARE. What niri needs for the mobile shell on a handheld with two screens, one above the other; leave out
+// the second output and the calibration for a device with one. Include it from ~/.config/niri/config.kdl or copy it.
+// Read the outputs' names with `niri msg outputs` and a key's name with `wev`: the ones here are only what others report.
+
+// The upper screen, 1920x1080 at 6 in, and the lower one, 1240x1080 at 3.92 in, centred under it. Positions are in
+// logical px: the shell takes two small screens for a pair when the lower one starts where the upper one ends (480).
+output "DSI-2" { scale 2.25; position x=0 y=0; focus-at-startup; }
+output "DSI-1" { scale 2.5; position x=178 y=480; }
+
+input {
+    // niri 26.04 maps every touchscreen to this one output. The lower touchscreen then needs a calibration of its own that
+    // moves its points down onto the lower screen, as a udev rule on that device alone:
+    //   ENV{LIBINPUT_CALIBRATION_MATRIX}="0.9 0 1 0 0.58125 0.21016"        (niri lists the panels as turned by 90)
+    //   ENV{LIBINPUT_CALIBRATION_MATRIX}="0.9 0 -0.9 0 0.58125 0.20859"     (by 270)
+    // Worked out on paper (docs/ux/mobile-build.md section 10): touch the four corners first. If it does not fit, sway
+    // maps each touchscreen by itself (`input <id> map_to_output <name>`), and the shell is the same there.
+    touch { map-to-output "DSI-2"; }
+}
+
+// Every app fills its screen, one app a workspace: the shell's "home" is the empty workspace at the end.
+layout {
+    gaps 0
+    focus-ring { off; }
+    border { off; }
+}
+window-rule { open-maximized true; }
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+
+binds {
+    // The device's own key (the kernel's KEY_F24 on some handhelds) opens the shade, also over a game.
+    F24 { spawn "kurashi" "act" "quick.toggle"; }
+    Mod+Space { spawn "kurashi" "act" "launcher.toggle"; }
+    // (the tasks are the view's own until the daemon has an action for them, docs/CONTRACT-CHANGE.md 901)
+    Mod+Tab { spawn "qs" "-p" "/path/to/frontends/mobile" "ipc" "call" "mobile" "tasks"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "kurashi" "act" "audio.volume.up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "kurashi" "act" "audio.volume.down"; }
+    XF86PowerOff allow-when-locked=true { spawn "kurashi" "act" "session.lock"; }
+}
+
+// The apps' keyboard: it follows text fields by itself and keeps its own strip of the screen. The shell brings its own keys.
+spawn-at-startup "wvkbd-mobintl" "--auto" "--hidden"
+// The shell, where Home Manager does not start it (programs.kurashi.frontend.shell = "mobile"):
+// spawn-at-startup "kurashid"
+// spawn-at-startup "sh" "/path/to/frontends/mobile/launch.sh"

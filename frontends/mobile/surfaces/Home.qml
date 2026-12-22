@@ -25,7 +25,7 @@ FocusScope {
     Watch { doc: "config"; active: h.awake }
 
     function key(event) {
-        if (menu.open) return false
+        if (hold.open) return false
         if (event.key === Qt.Key_Escape) return false
         if (event.key === Qt.Key_Delete) return false
         if (Touch.arrow(stage, event)) return true
@@ -39,7 +39,7 @@ FocusScope {
     Keys.onPressed: event => { if (h.key(event)) event.accepted = true; else if (event.key === Qt.Key_Tab) Touch.keys = true }
 
     SwipeAxis {
-        enabled: h.searches && !menu.open
+        enabled: h.searches && !hold.open
         onBegan: { Nav.drawerKeys = false; Nav.drawer.begin(Screens.byName(h.output)) }
         onMoved: d => Nav.drawer.move(-d / h.height)
         onEnded: (d, v) => Nav.drawer.end(-v, h.height)
@@ -101,6 +101,7 @@ FocusScope {
                     cellH: h.cell
                     rows: Math.max(1, Math.min(h.two ? 3 : 4, Math.floor(apps.room / h.cell)))
                     apps: Apps.home
+                    favourites: true
                     onMenu: (app, cell) => h.appMenu(app, cell)
                 }
             }
@@ -114,7 +115,7 @@ FocusScope {
             }
         }
     }
-    function appMenu(app, cell) { menu.show(app.name, AppMenu.entries(app, h.output, function (t) { grid.errText = t }), cell) }
-    HoldMenu { id: menu }
-    property alias menu: menu
+    function appMenu(app, cell) { hold.show(app.name, AppMenu.entries(app, h.output, function (t) { grid.errText = t }), cell) }
+    HoldMenu { id: hold }
+    property alias hold: hold
 }

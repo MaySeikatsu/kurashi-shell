@@ -22,10 +22,13 @@ FocusScope {
         if (i < 0 || i >= pages.length || i === at) return
         Nav.showPage(pages[i])
     }
+    // A page comes in from the side it lies on, however it was asked for.
+    property int was: 0
+    onAtChanged: { if (awake && !dimmed) page.enter(at > was ? 1 : -1); was = at }
     Watch { doc: "config"; active: k.awake }
     Keys.onPressed: event => {
         k.stir()
-        if (menu.open) return
+        if (hold.open) return
         if (event.key === Qt.Key_PageDown) { Touch.keys = true; k.go(k.at + 1); event.accepted = true }
         else if (event.key === Qt.Key_PageUp) { Touch.keys = true; k.go(k.at - 1); event.accepted = true }
         else if (event.key === Qt.Key_Escape) {
@@ -62,8 +65,9 @@ FocusScope {
             Loader { active: Theme.texShell; anchors.fill: parent; sourceComponent: Relief { anchors.fill: parent } }
         }
         SwipeAxis {
+            id: turn
             vertical: false
-            enabled: !menu.open
+            enabled: !hold.open
             onMoved: d => page.x = page.x0 + d * ((d > 0 && k.at === 0) || (d < 0 && k.at === k.pages.length - 1) ? 0.25 : 1)
             onEnded: (d, v) => {
                 var to = Math.abs(v) > Touch.flick ? (v < 0 ? 1 : -1) : Math.abs(d) > k.width * 0.4 ? (d < 0 ? 1 : -1) : 0
@@ -122,7 +126,9 @@ FocusScope {
             height: k.height - y - Touch.pillH - k.inset.bottom - 4
             focus: true
             sourceComponent: ({ apps: appsC, controls: controlsC, notices: noticesC, tasks: tasksC })[Nav.deckPage] || appsC
-            Behavior on x { enabled: Theme.springOn; NumberAnimation { duration: Theme.stdMs; easing.type: Easing.OutCubic } }
+            property bool jumps: false
+            function enter(way) { jumps = true; x = x0 + way * (Theme.springOn ? k.width * 0.3 : 0); jumps = false; x = x0 }
+            Behavior on x { enabled: Theme.springOn && !turn.active && !page.jumps; NumberAnimation { duration: Theme.stdMs; easing.type: Easing.OutCubic } }
         }
     }
     Component {
@@ -143,7 +149,8 @@ FocusScope {
                     width: fl.width
                     columns: Math.max(3, Math.min(6, Math.floor(width / 88)))
                     apps: Apps.home
-                    onMenu: (app, cell) => menu.show(app.name, AppMenu.entries(app, k.output, function (t) { grid.errText = t }), cell)
+                    favourites: true
+                    onMenu: (app, cell) => hold.show(app.name, AppMenu.entries(app, k.output, function (t) { grid.errText = t }), cell)
                 }
             }
             ScrollEdge { view: fl; anchors.fill: fl }
@@ -187,10 +194,10 @@ FocusScope {
             side: 0
             cardW: 200
             cardH: Math.min(height - 8, 260)
-            onMenu: (win, card) => menu.show(card.name, AppMenu.task(win, function (t) { card.errText = t }), card)
+            onMenu: (win, card) => hold.show(card.name, AppMenu.task(win, function (t) { card.errText = t }), card)
         }
     }
-    HoldMenu { id: menu }
+    HoldMenu { id: hold }
 
     // Any touch counts, wherever it lands.
     PointHandler { id: any; onActiveChanged: if (active) k.stir() }

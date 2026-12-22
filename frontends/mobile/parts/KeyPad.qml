@@ -12,6 +12,7 @@ Item {
     property int keyH: 48
     property int gap: 5
     property bool inert: false
+    property bool walks: pad            // the arrows (a pad's D-pad) go from key to key
     property string go: "check"
     property string goGlyph: "✓"
     property string goName: I18n.tr("mobile.keys.done")
@@ -32,6 +33,23 @@ Item {
            ["{more}", "*", "\"", "'", ":", ";", "!", "?", "{del}"], ["{abc}", ",", "{space}", ".", "{go}"]]
     implicitHeight: rows.length * (keyH + gap) - gap + Theme.shadowDy
     function weight(x) { return pad ? 1 : x === "{space}" ? 4.4 : x === "{go}" ? 1.8 : x === "{123}" || (x === "{abc}") ? 1.6 : x.length > 1 ? 1.45 : 1 }
+    // A key marked by the arrows of a surface that may not have the keyboard itself (the lock on a pair: the compositor
+    // chooses the screen): `walk` moves the mark, and the owner presses `at`.
+    property string at: ""
+    function has(x) { return rows.some(function (l) { return l.indexOf(x) >= 0 }) }
+    function middle(line, i) { var s = 0, m = 0; for (var c = 0; c < line.length; c++) { if (c === i) m = s + weight(line[c]) / 2; s += weight(line[c]) } return m / s }
+    function walk(dx, dy) {
+        var r = -1, c = -1
+        for (var i = 0; i < rows.length; i++) if (at !== "" && rows[i].indexOf(at) >= 0) { r = i; c = rows[i].indexOf(at) }
+        if (r < 0) { at = rows[0][0]; return }
+        if (dx !== 0) { var n = rows[r][c + dx]; if (n) at = n; return }
+        var line = rows[r + dy]
+        if (!line) return
+        var m = middle(rows[r], c), best = "", d = 9
+        for (var j = 0; j < line.length; j++) { var e = Math.abs(middle(line, j) - m); if (line[j] !== "" && e < d) { d = e; best = line[j] } }
+        if (best !== "") at = best
+    }
+    onRowsChanged: if (at !== "" && !has(at)) at = rows[0][0]
     function press(x) {
         if (inert || x === "") return
         switch (x) {
@@ -74,7 +92,7 @@ Item {
                         width: line.unit * k.weight(name)
                         height: k.keyH + (line.index === k.rows.length - 1 ? Theme.shadowDy : 0)
                         visible: name !== "" || k.pad
-                        activeFocusOnTab: k.pad && name !== ""
+                        activeFocusOnTab: k.walks && name !== ""
                         Keys.onReturnPressed: k.press(name)
                         Keys.onEnterPressed: k.press(name)
                         Keys.onSpacePressed: k.press(name)
@@ -108,7 +126,7 @@ Item {
                                 }
                             }
                         }
-                        Focus { corner: blk.radius; anchors.bottomMargin: cap.height - blk.faceH }
+                        Focus { shown: Touch.keys && (cap.activeFocus || k.at === cap.name && cap.name !== ""); corner: blk.radius; anchors.bottomMargin: cap.height - blk.faceH }
                         // The key enlarged over the finger.
                         Rectangle {
                             visible: area.pressed && cap.letter && !k.pad

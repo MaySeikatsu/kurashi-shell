@@ -11,6 +11,9 @@ Item {
     property var note: ({})
     property int bodyLines: 4
     signal gone()
+    // (the next notice in the same place starts where a card stands, not where the last one went)
+    readonly property var noteId: note.id
+    onNoteIdChanged: if (!swipe.active) body.x = 0
     readonly property var acts: (note.actions || []).filter(function (a) { return a.key !== "default" })
     readonly property bool hasDefault: (note.actions || []).some(function (a) { return a.key === "default" })
     property string errText: ""
@@ -115,7 +118,7 @@ Item {
                 }
             }
         }
-        Focus { corner: Theme.rLg; anchors.bottomMargin: Theme.shadowDy }
+        Focus { of: c; corner: Theme.rLg; anchors.bottomMargin: Theme.shadowDy }
     }
     SwipeAxis {
         id: swipe

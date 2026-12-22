@@ -25,11 +25,12 @@ Item {
     property string title: ""
     property string errText: ""
     signal menu()
+    signal gone()
     activeFocusOnTab: true
     function ask() { Store.act("window.title", { id: win.id }, function (m) { if (c) c.title = m && m.data && m.data.title ? String(m.data.title) : "" }) }
     Component.onCompleted: ask()
     function raise() { errText = ""; Nav.focusWindow(win.id, function (t) { if (c) c.errText = t }) }
-    function shut() { errText = ""; Store.act("window.close", { id: win.id }, function (d, e) { if (e) { c.errText = Nav.errorText(e); face.y = 0 } }) }
+    function shut() { errText = ""; gone(); Store.act("window.close", { id: win.id }, function (d, e) { if (e) { c.errText = Nav.errorText(e); face.y = 0 } }) }
     Keys.onReturnPressed: raise()
     Keys.onEnterPressed: raise()
     Keys.onSpacePressed: raise()
@@ -103,7 +104,7 @@ Item {
             activeFocusOnTab: false
             onClicked: c.shut()
         }
-        Focus { corner: Theme.rLg; anchors.bottomMargin: Theme.shadowDy }
+        Focus { of: c; corner: Theme.rLg; anchors.bottomMargin: Theme.shadowDy }
     }
     SwipeAxis {
         id: swipe

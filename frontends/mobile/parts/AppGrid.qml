@@ -16,12 +16,23 @@ Item {
     readonly property int shown: rows > 0 ? Math.min(apps.length, rows * columns) : apps.length
     implicitHeight: Math.ceil(shown / Math.max(1, columns)) * cellH + (note.visible ? note.height + Theme.gap : 0)
     signal menu(var app, var cell)
+    // Delete (a pad's Y) takes an app out of the favourites, where these are the favourites.
+    property bool favourites: false
+    function remove(app) {
+        if (!favourites || !Apps.isPinned(app.id)) return
+        errText = Apps.locked
+        if (errText === "") Apps.remove(app.id, function (text) { g.errText = text })
+    }
+    // (a change of their number makes the cells anew: the focus a key had goes to the one in that place)
+    property int marked: -1
+    onShownChanged: if (marked >= 0) Qt.callLater(function () { var c = Touch.keys ? cells.itemAt(Math.min(g.marked, g.shown - 1)) : null; if (c) c.forceActiveFocus() })
     function start(app) {
         errText = ""
         busy = app.id
         Nav.launch(app.id, output, function (text) { g.busy = ""; g.errText = text })
     }
     Repeater {
+        id: cells
         model: g.shown
         delegate: AppCell {
             id: cell
@@ -34,6 +45,7 @@ Item {
             opacity: Store.connected ? 1 : Theme.staleOpacity
             onLaunched: g.start(app)
             onMenu: g.menu(app, cell)
+            onRemoved: { g.marked = index; g.remove(app) }
         }
     }
     Label {

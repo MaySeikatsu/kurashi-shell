@@ -133,4 +133,14 @@ echo "note: without the daemon: $(frames 10) frames in 10 s (the shared link's r
 real_daemon 7>&- 8>&-
 ok "$(LONG=20 soon st 's["connected"] is True')" "with it back the note goes"
 ok "$(soon layers_are -le 3)" "and the surfaces are what they were"
+# ---- memory, in a look without a material and without the traffic log: fresh, and what twenty more openings add ----
+kill "$FRONTEND"; wait "$FRONTEND" 2>/dev/null || true
+sed -i 's/^style = .*/style = "kanso"/' "$XDG_CONFIG_HOME/kurashi/config.toml"; sleep 1.5
+LOUD= mob_start
+open_all() { for a in quick.toggle launcher.toggle; do K act $a >/dev/null; sleep 0.6; K act ui.close >/dev/null; sleep 0.5; done; mob tasks; sleep 0.6; mob tasks; sleep 0.5; }
+sleep 8; fresh=$(pss "$FRONTEND")
+for _ in 1 2 3 4 5 6 7; do open_all; done; sleep 10; m0=$(pss "$FRONTEND")
+for _ in 1 2 3 4 5 6 7; do open_all; done; sleep 10; m1=$(pss "$FRONTEND")
+# (150 is the budget, docs/BENCH.md has the runs; one reading moves by 15 with the allocator and the machine's load)
+ok "$(awk -v a="$fresh" 'BEGIN {print (a <= 165) ? 1 : 0}')" "memory: $fresh MiB fresh, $m0 after 21 openings, $m1 after 42"
 mob_verdict

@@ -30,18 +30,25 @@ Singleton {
         })
     }
     onUsedChanged: learn(used)
-    // The pictures the daemon found, by app id. A favourite that is not among the most used is asked for by its name, one
+    // The pictures and the names (in the shell's language) the daemon found, by app id. A favourite that is not among the most used is asked for by its name, one
     // after the other (the launcher answers only the newest question).
     property var paths: ({})
+    property var names: ({})
     property var tried: ({})
     function learn(rows) {
-        var p = null
-        for (var i = 0; i < rows.length; i++)
+        var p = null, n = null
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].kind === "app" && names[rows[i].id] !== rows[i].name) {
+                if (n === null) n = Object.assign({}, names)
+                n[rows[i].id] = rows[i].name
+            }
             if (rows[i].kind === "app" && rows[i].icon_path && paths[rows[i].id] !== rows[i].icon_path) {
                 if (p === null) p = Object.assign({}, paths)
                 p[rows[i].id] = rows[i].icon_path
             }
+        }
         if (p !== null) paths = p
+        if (n !== null) names = n
     }
     onPinnedChanged: if (asked) askPaths()
     function askPaths() {
@@ -58,13 +65,13 @@ Singleton {
     Connections { target: DesktopEntries; function onApplicationsChanged() { apps.rev++ } }
     function entry(id) { return id ? AppIcons.entryFor(DesktopEntries, id) : null }
     // An app's name from a window's app id.
-    function nameOf(appId) { var r = rev, e = entry(appId); return e ? e.name : String(appId || "") || I18n.tr("tasks.peek.untitled") }
+    function nameOf(appId) { var r = rev, e = entry(appId); return e ? names[e.id] || e.name : String(appId || "") || I18n.tr("tasks.peek.untitled") }
     readonly property var home: {
         var r = rev
         if (!favourites) return used.map(function (x) { return { id: x.id, name: x.name } })
         return pinned.map(function (id) {
             var e = apps.entry(id)
-            return { id: id, name: e ? e.name : id }
+            return { id: id, name: apps.names[id] || (e ? e.name : id) }
         })
     }
     function isPinned(id) { return pinned.indexOf(id) >= 0 }

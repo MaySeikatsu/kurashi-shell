@@ -49,6 +49,7 @@ Scope {
             Block {
                 id: blk
                 y: 8
+                NumberAnimation on y { from: Theme.springOn ? -48 : 8; to: 8; duration: Theme.quickMs; easing.type: Easing.OutCubic }
                 width: parent.width
                 height: 56 + Theme.shadowDy
                 radius: Theme.rFull

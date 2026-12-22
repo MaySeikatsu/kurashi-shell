@@ -10,11 +10,13 @@ Item {
     property int pic: 48
     signal launched()
     signal menu()
+    signal removed()
     activeFocusOnTab: true
     Keys.onReturnPressed: launched()
     Keys.onEnterPressed: launched()
     Keys.onSpacePressed: launched()
     Keys.onMenuPressed: menu()
+    Keys.onDeletePressed: event => { c.removed(); event.accepted = true }
     Keys.onPressed: event => { if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) { c.menu(); event.accepted = true } }
     Accessible.role: Accessible.Button
     Accessible.name: String(app.name || "")

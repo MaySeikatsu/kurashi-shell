@@ -1,0 +1,79 @@
+# UNTESTED ON HARDWARE. A gamepad for the mobile shell and for desktop apps: InputPlumber turns its buttons into the keys the
+# shell understands (docs/ux/mobile.md "Gamepad and keyboard"). Names from InputPlumber's own profiles and capability list
+# (https://github.com/ShadowBlip/InputPlumber). South, East, West and North are places, not letters: a pad with A and B
+# swapped keeps the lower button for "press".
+#
+# While it is loaded games get keys instead of the pad, so load it by hand and load the default again before a game:
+#   busctl call org.shadowblip.InputPlumber /org/shadowblip/InputPlumber/CompositeDevice0 \
+#     org.shadowblip.Input.CompositeDevice LoadProfilePath s /path/to/inputplumber.yaml
+version: 1
+kind: DeviceProfile
+name: Kurashi mobile shell
+description: D-pad and buttons as the keys of the mobile shell
+mapping:
+  - name: D-pad up
+    source_event:
+      gamepad:
+        button: DPadUp
+    target_events:
+      - keyboard: KeyUp
+  - name: D-pad down
+    source_event:
+      gamepad:
+        button: DPadDown
+    target_events:
+      - keyboard: KeyDown
+  - name: D-pad left
+    source_event:
+      gamepad:
+        button: DPadLeft
+    target_events:
+      - keyboard: KeyLeft
+  - name: D-pad right
+    source_event:
+      gamepad:
+        button: DPadRight
+    target_events:
+      - keyboard: KeyRight
+  - name: Press (A)
+    source_event:
+      gamepad:
+        button: South
+    target_events:
+      - keyboard: KeyEnter
+  - name: Back (B)
+    source_event:
+      gamepad:
+        button: East
+    target_events:
+      - keyboard: KeyEsc
+  - name: Menu (X)
+    source_event:
+      gamepad:
+        button: West
+    target_events:
+      - keyboard: KeyCompose
+  - name: Close, dismiss, remove (Y)
+    source_event:
+      gamepad:
+        button: North
+    target_events:
+      - keyboard: KeyDelete
+  - name: Previous page (L1)
+    source_event:
+      gamepad:
+        button: LeftBumper
+    target_events:
+      - keyboard: KeyPageUp
+  - name: Next page (R1)
+    source_event:
+      gamepad:
+        button: RightBumper
+    target_events:
+      - keyboard: KeyPageDown
+  - name: Next control (Select)
+    source_event:
+      gamepad:
+        button: Select
+    target_events:
+      - keyboard: KeyTab

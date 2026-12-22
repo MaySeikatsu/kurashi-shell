@@ -243,6 +243,15 @@ in
         description = "Run the Quickshell frontend as a systemd user service next to kurashid.";
       };
       package = lib.mkPackageOption pkgs "quickshell" { };
+      shell = lib.mkOption {
+        type = lib.types.enum [ "desktop" "mobile" ];
+        default = "desktop";
+        description = ''
+          Which shell runs on the daemon: the desktop one, or the experimental one for phones and handhelds with one or two
+          screens (docs/ux/mobile.md). For the mobile shell set `theme.density = "airy"` and `dock.enabled = true` in
+          `programs.kurashi.settings`: its favourites are `dock.pinned`.
+        '';
+      };
     };
 
     systemd.enable = lib.mkOption {
@@ -648,7 +657,9 @@ in
           Type = "simple";
           # launch.sh pins the EGL vendor of the GPU the session renders on (K16, K-hybrid-egl). It asks
           # wayland-info for the compositor's main device, which the service gets by store path like qs.
-          ExecStart = "${cfg.package}/share/kurashi/frontend/launch.sh";
+          ExecStart = "${cfg.package}/share/kurashi/${
+            if cfg.frontend.shell == "mobile" then "frontends/mobile" else "frontend"
+          }/launch.sh";
           Restart = "on-failure";
           RestartSec = 1;
           RestartSteps = 5;

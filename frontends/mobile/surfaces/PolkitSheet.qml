@@ -117,6 +117,7 @@ Scope {
                     width: parent.width + 16
                     keyH: sheet.cls === "narrow" ? Touch.key : 44
                     both: true
+                    walks: true
                     mode: pd.mode
                     inert: pd.busy
                     goName: I18n.tr("polkit.authenticate")

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../core"
 import "../components"
 import "../state"
@@ -54,10 +55,15 @@ Column {
         dim: true
         text: I18n.tr("notifications.center.empty")
     }
+    // (what is left closes the gap; a key's focus goes to the neighbour of what it dismissed)
+    move: Transition { enabled: Theme.springOn; NumberAnimation { properties: "y"; duration: Theme.stdMs; easing.type: Easing.OutCubic } }
     Repeater {
-        model: l.ids
+        id: rep
+        model: ScriptModel { values: l.ids }
         delegate: NoticeCard {
             required property var modelData
+            required property int index
+            onGone: if (Touch.keys && activeFocus) { var n = rep.itemAt(index + 1) || rep.itemAt(index - 1); if (n) { n.forceActiveFocus(); Touch.reveal(n) } }
             width: l.width
             note: l.byId(modelData)
         }

@@ -33,6 +33,13 @@ let
     (fs.maybeMissing ../frontend/shots)
     (fs.maybeMissing ../settings/shots)
     (fs.maybeMissing ../greeter/shots)
+    # The mobile shell (W116): its pictures, its suites and the sandbox's made-up apps.
+    (fs.maybeMissing ../frontends/mobile/shots)
+    ../frontends/mobile/dev
+    ../frontends/mobile/test-roles.sh
+    ../frontends/mobile/test-mobile.sh
+    ../frontends/mobile/test-mobile-pair.sh
+    ../frontends/mobile/test-mobile-keys.sh
     # W59.2's qmltestrunner tests and their Quickshell stub are for `frontend/test-motion.sh`, not the package.
     (fs.maybeMissing ../frontend/core/motion/tests)
   ];
@@ -97,6 +104,8 @@ let
       ../profiles
       ../templates
       ../frontend
+      # The other shells on the same daemon (W116): each links what it shares from ../frontend.
+      ../frontends
       ../settings
       ../mods
       ../sounds

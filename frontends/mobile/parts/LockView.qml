@@ -15,10 +15,13 @@ FocusScope {
     readonly property bool two: keyed && (cls === "wide" || cls === "large" || cls === "deck")
     readonly property int unread: Number((Store.docs["svc.notifications"] || ({})).unread) || 0
     focus: true
+    readonly property alias pad: keys
+    function claim() { if (keyed && lock) lock.pad = keys }
+    onKeyedChanged: claim()             // (the surface learns its screen after it was made)
     Keys.onPressed: event => { v.lock.key(event); event.accepted = true }
     Loader { active: Theme.texShell; anchors.fill: parent; sourceComponent: Relief { anchors.fill: parent } }
-    Component.onCompleted: { Register.add("lock:" + output, v); forceActiveFocus() }
-    Component.onDestruction: Register.drop("lock:" + output)
+    Component.onCompleted: { Register.add("lock:" + output, v); claim(); forceActiveFocus() }
+    Component.onDestruction: { if (lock.pad === keys) lock.pad = null; Register.drop("lock:" + output) }
     Item {
         id: area
         x: v.inset.left + 16
@@ -88,6 +91,7 @@ FocusScope {
                 id: keys
                 width: parent.width
                 both: true
+                walks: false            // (the lock moves the mark: LockScreen.key)
                 mode: v.lock.mode
                 onModeChanged: v.lock.mode = mode
                 keyH: pad ? Math.max(44, Math.min(56, Math.floor((area.height - 34 - msg.height - 12 - 4 * gap - 4) / 5)))

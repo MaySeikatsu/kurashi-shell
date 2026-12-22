@@ -27,6 +27,9 @@ Item {
     property real side: 0
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
+        // (it follows the finger, and settles when that lets go)
+        Behavior on anchors.horizontalCenterOffset { enabled: Theme.springOn && !drag.active; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: Theme.springOn && !drag.active; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.OutCubic } }
         anchors.horizontalCenterOffset: Math.max(-40, Math.min(40, z.side * 0.35))
         y: z.height - 11 - Math.max(0, Math.min(14, z.lift * 0.2))
         width: Math.min(132, parent.width * 0.34) + (z.axis === 1 ? 12 : 0)

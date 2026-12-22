@@ -30,6 +30,9 @@
  "low": {
   "svc.power": { "percent": 7, "time_to_empty_s": 1500 }
  },
+ "able": {
+  "svc.session": { "available": true, "reason": null }
+ },
  "forced": {
   "svc.bluetooth": { "forced_by": "nix" }
  },

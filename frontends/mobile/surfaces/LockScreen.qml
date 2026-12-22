@@ -51,7 +51,15 @@ Item {
         secret = ""
         Store.send({ t: "intent", key: "lock.submit", value: s, coalesce: false })
     }
+    // The keys' surface, whichever screen the compositor gives the keyboard to: the arrows walk its keys (a handheld may
+    // have a D-pad and no keyboard), Enter presses the marked one; a letter typed takes the mark away.
+    property var pad: null
     function key(event) {
+        var dx = event.key === Qt.Key_Left ? -1 : event.key === Qt.Key_Right ? 1 : 0
+        var dy = event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0
+        if (pad && !inert && (dx !== 0 || dy !== 0)) { Touch.keys = true; pad.walk(dx, dy); return }
+        if (pad && pad.at !== "" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) { pad.press(pad.at); return }
+        if (pad && event.text.length > 0) pad.at = ""
         if (event.key === Qt.Key_CapsLock) { Store.send({ t: "intent", key: "lock.caps", value: null, coalesce: false }); return }
         if (event.key === Qt.Key_Escape) { secret = ""; Store.send({ t: "intent", key: "lock.cancel", value: null, coalesce: false }); return }
         if (inert) return

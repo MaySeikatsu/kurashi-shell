@@ -28,7 +28,7 @@ app demo.calculator "Calculator" "電卓" "Calculator" accessories-calculator "#
 app demo.weather "Firefly" "星空" "Night sky" kstars "#0d1024" "Vega|Altair|Deneb"
 app demo.fire "Firewall" "ファイアウォール" "Network settings" firewall-config "#f4f4f4" "Home network|Public network"
 # A game with a picture of its own, for the pair.
-app demo.game "Paper Boats" "紙の舟" "Game" kstars "#0f1a33" "-"
+app demo.game "Paper Boats" "紙の舟" "Game" kdiamond "#0f1a33" "-"
 cp "$here/DemoGame.qml.in" "$D/demo/demo.game/shell.qml"
 # The data directories the sandbox's programs see (XDG_DATA_DIRS=<dir>/share): icon themes, and none of this machine's apps.
 mkdir -p "$D/share/icons"

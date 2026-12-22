@@ -5,7 +5,7 @@
 #   nix develop -c frontends/mobile/dev/shots.sh [group ...]
 #
 # Groups: phone states wide deck japanese tablet looks (all of them by default). Pictures go to frontends/mobile/shots/<group>-<name>.png
-# at full size; docs/media/mobile keeps the chosen ones (publish.sh). The pair of screens: sway-pair.sh.
+# at full size; docs/media/mobile keeps the chosen ones. The pair of screens: sway-pair.sh.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -49,7 +49,7 @@ shell() { inside timeout 10 qs -p frontends/mobile ipc call mobile "$@" >/dev/nu
 click() { "$SB" click "$@" >/dev/null 2>&1; sleep "${WAIT:-1.8}"; }
 away() { "$SB" move "$((${SIZE%x*} - 1))" "$((${SIZE#*x} - 1))" >/dev/null 2>&1; }
 snap() { away; sleep 0.4; "$SB" shot "$1" "0,0 $G" 1 >/dev/null; mv "$WORK/out/shots/$1.png" "$OUT/$1.png"; echo "  $1"; }
-app() { act launcher.launch "{\"id\": \"$1\"}"; "$SB" niri action focus-workspace-down >/dev/null 2>&1; sleep 1.5; }
+app() { act launcher.launch "{\"id\": \"$1\"}"; sleep 3; "$SB" niri action focus-workspace-down >/dev/null 2>&1; sleep 1.5; }
 checked() { "$SB" log 20 | grep -v 'host portal' && echo "  (warnings above: $1)"; true; }
 
 phone() {
@@ -84,7 +84,7 @@ deck() {
 # What is missing, refused or in between (docs/ux/mobile.md "States").
 states() {
   look washi light; P=state
-  sed -i -e '/^pinned/s/=.*/= []/' -e '/^systemd_scope/a web_search = ""\n\n[osd]\ntimeout_ms = 6000' "$WORK/config.toml"
+  sed -i -e '/^pinned/s/=.*/= []/' -e '/^systemd_scope/a web_search = ""\n\n[osd]\ntimeout_ms = 5000' "$WORK/config.toml"
   up 1080x2340 3 "base"
   app demo.web; app demo.notes; shell home; snap $P-home-most-used
   act quick.toggle; snap $P-no-notices; click 990 240; snap $P-page-bluetooth; act ui.close
@@ -92,7 +92,7 @@ states() {
   (sleep 1.6; snap $P-shade-half) & "$SB" draw 540,20 540,200 540,500 540,800 540,1000 $(printf '540,1100 %.0s' $(seq 80)) 540,900 540,600 540,100 >/dev/null 2>&1; wait $!; sleep 1
   scene base forced; act quick.toggle; snap $P-forced; scene base missing; snap $P-missing; act ui.close
   scene base low net-off; snap $P-low-battery; scene base transient; snap $P-passing; scene base
-  act osd.show '{"kind":"volume","label":"Speakers","icon":"volume_up","value":0.62}'; WAIT=0.3 act osd.show '{"kind":"volume","label":"Speakers","icon":"volume_up","value":0.7}'; snap $P-level
+  WAIT=0.3 act osd.show '{"kind":"volume","label":"Speakers","icon":"volume_up","value":0.7}'; snap $P-level
   act session.menu; snap $P-session; WAIT=0.6 click 540 1950; snap $P-session-armed; act ui.close
   act launcher.toggle; WAIT=0.6; click 540 190; for k in 260,1982 260,1982 260,1982; do click ${k/,/ }; done; WAIT=1.8; snap $P-drawer-none; act ui.close
   act island.expand; snap $P-card; act ui.close
@@ -100,7 +100,7 @@ states() {
   shell home; shell tasks; click 340 2170; sleep 2; shell tasks; snap $P-tasks-empty; shell home
   scene base lock-wrong; snap $P-lock-wrong; scene base lock-wait; snap $P-lock-wait; scene base lock; click 220 2010; snap $P-lock-letters
   scene base; polkit; snap $P-polkit; kill $HARNESS 2>/dev/null; sleep 1
-  kill "$OVERLAY"; OVERLAY=''; sleep 3; snap $P-offline; click 340 20; click 540 40; snap $P-offline-shade
+  kill "$OVERLAY"; OVERLAY=''; sleep 3; snap $P-offline
   checked states
   look washi light large; up 1080x2340 3 "base media notices"; snap $P-large-home; act quick.toggle; snap $P-large-shade; checked large
   look washi light; KURASHI_MOBILE_INSETS=44,0,0,0 up 1080x2340 3 "base media notices"; snap $P-insets; act quick.toggle; snap $P-insets-shade; checked insets

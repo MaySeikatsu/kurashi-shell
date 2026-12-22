@@ -23,22 +23,35 @@ mob_pair() {
 # (LOUD= starts it without the traffic: for the memory).
 mob_start() {
   local before; before=$(screen_hash)
+  [ ! -f "$R/wl.log" ] || cat "$R/wl.log" >> "$R/wl.old"
   : > "$R/wl.log"
-  env -u KURASHI_SOCKET LC_ALL=en_US.UTF-8 ${LOUD-WAYLAND_DEBUG=client} sh "$MOB/launch.sh" > "$R/wl.log" 2>&1 7>&- 8>&- &
+  env -u KURASHI_SOCKET KURASHI_MOBILE_TEST=1 LC_ALL=en_US.UTF-8 ${LOUD-WAYLAND_DEBUG=client} sh "$MOB/launch.sh" > "$R/wl.log" 2>&1 7>&- 8>&- &
   FRONTEND=$!
+  wait_for "$R/wl.log" "Configuration Loaded" 60 || true   # (a loaded machine takes its time)
   wait_frontend "$R/wl.log" 0 25 1 "$before" || die "the mobile shell did not load (see $R/wl.log)"
 }
+# mob_overlay <scenes…>: overlay.py before the daemon, laying made-up fields over its documents (scenes.json); then
+# scene <scenes…> changes them.
+OVERLAY=''
+mob_overlay() {
+  sed "s!@COVER@!file://$W/seed/cover.png!" "$MOB/dev/scenes.json" > "$W/scenes.json"
+  echo "$*" > "$W/scene"
+  python3 -I "$MOB/dev/overlay.py" "$KURASHI_SOCKET" "$W/scenes.json" "$W/scene" >> "$W/overlay.log" 2>&1 &
+  OVERLAY=$!
+}
+scene() { printf '%s\n' "$*" > "$W/scene"; sleep 1.5; }
 # One virtual keyboard for the whole suite, on fd 8 (a keyboard that goes away takes the focus with it): start_keys, then
 # press <wl_keys args…>.
 KEYS_PID=''
 start_keys() {
   rm -f "$W/keys"; mkfifo "$W/keys"
-  python3 -I "$ROOT/tools/bench/wl_keys.py" --serve < "$W/keys" >> "$R/keys.log" 2>&1 7>&- &
+  python3 -I "$MOB/dev/keys.py" --serve < "$W/keys" >> "$R/keys.log" 2>&1 7>&- &
   KEYS_PID=$!
   exec 8> "$W/keys"
 }
 press() { echo "$*" >&8; sleep 0.4; }
 mob_stop() {
+  [ -z "$OVERLAY" ] || kill "$OVERLAY" 2>/dev/null || true
   exec 8>&- 2>/dev/null || true
   [ -z "$KEYS_PID" ] || kill "$KEYS_PID" 2>/dev/null || true
   [ -z "$PTR_PID" ] || kill "$PTR_PID" 2>/dev/null || true
@@ -48,7 +61,7 @@ mob_stop() {
 mob() { timeout 10 qs -p "$MOB" ipc call mobile "$@"; }
 # st <python condition on s, its state>
 st() { mob state 2>/dev/null | python3 -c "import json,sys; s = json.load(sys.stdin); sys.exit(0 if ($1) else 1)" 2>/dev/null; }
-soon() { wait_until "${LONG:-8}" "$@" && echo 1 || echo 0; }
+soon() { wait_until "${LONG:-15}" "$@" && echo 1 || echo 0; }
 # frames <seconds>: the shell's commits in that time, once it has been still for 1.5 s; never across a minute's turn
 # (the clock's one frame a minute is allowed).
 COMMIT='wl_surface[#@][0-9]+\.commit\('
@@ -72,7 +85,8 @@ windows() { swaymsg -t get_tree -r | jq '[.. | select(.app_id? != null and .pid?
 small() { local s; s=$(mob small); ok "$([ "$s" = '{}' ] && echo 1 || echo 0)" "targets of 44 px and more: $1${s:+ $s}"; }
 # (the harness' errors of any file of the folder)
 mob_verdict() {
-  sed -E 's/\x1b\[[0-9;]*m//g' "$R/wl.log" | grep -aE '^ *(WARN|ERROR)|TypeError|ReferenceError|binding loop' \
+  touch "$R/wl.old"
+  cat "$R/wl.old" "$R/wl.log" | sed -E 's/\x1b\[[0-9;]*m//g' | grep -aE '^ *(WARN|ERROR)|TypeError|ReferenceError|binding loop' \
     | grep -avE 'host portal|Socket|kurashi-previews|character encoding|LC_ALL|fontconfig|unexpected wl_keyboard' > "$R/qs.log" || true
   if [ -s "$R/qs.log" ]; then echo "FAIL: warnings from the shell:"; sort "$R/qs.log" | uniq -c | head -12; FAILS=$((FAILS + 1)); fi
   grep -q panicked "$R/kurashid.log" && { echo "FAIL: kurashid panicked"; FAILS=$((FAILS + 1)); }

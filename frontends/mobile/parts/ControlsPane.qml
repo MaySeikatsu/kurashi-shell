@@ -17,7 +17,7 @@ Item {
     implicitHeight: page === "" ? tiles.implicitHeight : (pageLd.item ? pageLd.item.implicitHeight : 0)
     QtObject { id: nav; property string page: "" }
     function open(p) { nav.page = p; if (Touch.keys && pageLd.item && pageLd.item.focusFirst) pageLd.item.focusFirst() }
-    function back() { if (nav.page === "") return false; nav.page = ""; if (Touch.keys) Touch.move(tiles, Qt.Key_Down); return true }
+    function back() { if (nav.page === "") return false; nav.page = ""; home.restart(); if (Touch.keys) Touch.move(tiles, Qt.Key_Down); return true }
 
     WifiControl { id: cWifi; live: pane.live }
     AirplaneControl { id: cAir; live: pane.live }
@@ -55,6 +55,8 @@ Item {
         width: pane.width
         visible: pane.page === ""
         spacing: Theme.gap
+        transform: Translate { id: shiftBack }
+        NumberAnimation { id: home; target: shiftBack; property: "x"; from: Theme.springOn ? -40 : 0; to: 0; duration: Theme.quickMs; easing.type: Easing.OutCubic }
         Grid {
             width: parent.width
             columns: pane.columns

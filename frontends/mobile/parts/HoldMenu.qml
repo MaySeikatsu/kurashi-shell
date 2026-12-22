@@ -21,6 +21,7 @@ FocusScope {
         back = item
         var p = item.mapToItem(m, item.width / 2, item.height / 2)
         at = Qt.point(p.x, p.y)
+        grow.restart()
         forceActiveFocus()
         if (Touch.keys) Touch.first(card)
     }
@@ -37,6 +38,9 @@ FocusScope {
         x: Math.max(12, Math.min(m.width - width - 12, m.at.x - width / 2))
         y: Math.max(12, Math.min(m.height - height - 12, m.at.y - height / 2))
         fill: Theme.panel
+        // It grows out of the thing that was held.
+        transformOrigin: Item.Center
+        NumberAnimation on scale { id: grow; running: false; from: Theme.springOn ? 0.9 : 1; to: 1; duration: Theme.quickMs; easing.type: Easing.OutCubic }
         Column {
             id: col
             x: 8

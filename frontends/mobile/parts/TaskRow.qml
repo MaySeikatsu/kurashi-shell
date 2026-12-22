@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../core"
 import "../components"
 import "../state"
@@ -33,11 +34,14 @@ Item {
         leftMargin: Math.max(r.side, (width - r.ids.length * (r.cardW + spacing) + spacing) / 2)
         rightMargin: leftMargin
         boundsBehavior: Flickable.StopAtBounds
-        model: r.ids
+        model: ScriptModel { values: r.ids }
+        displaced: Transition { enabled: Theme.springOn; NumberAnimation { properties: "x"; duration: Theme.stdMs; easing.type: Easing.OutCubic } }
         currentIndex: -1
         delegate: TaskCard {
             id: card
             required property var modelData
+            required property int index
+            onGone: if (Touch.keys && activeFocus) { var n = list.itemAtIndex(index + 1) || list.itemAtIndex(index - 1); if (n) { n.forceActiveFocus(); Touch.reveal(n) } }
             width: r.cardW
             height: r.cardH
             win: r.byId(modelData)

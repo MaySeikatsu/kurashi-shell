@@ -30,7 +30,8 @@ Item {
             height: blk.faceH - 2 * blk.inset
             Rectangle {
                 id: pic
-                x: 8
+                // (far enough from a round corner of the block that its own corner stays inside)
+                x: Math.max(8, Math.round(0.3 * Math.min(Theme.rLg, blk.faceH / 2)) + 2)
                 anchors.verticalCenter: parent.verticalCenter
                 width: 46
                 height: 46

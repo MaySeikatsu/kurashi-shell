@@ -58,7 +58,7 @@ Sheet {
         }
         function go() { if (rows.length > 0) start(rows[Math.min(sel, rows.length - 1)]) }
         function key(event) {
-            if (menu.open) return false
+            if (hold.open) return false
             var ctl = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
             if (event.key === Qt.Key_Escape && query !== "") { query = ""; Touch.keys = true; return true }
             if (event.key === Qt.Key_Backspace) { if (ctl) query = ""; else erase(); return true }
@@ -165,7 +165,7 @@ Sheet {
                 row: modelData
                 selected: index === body.sel
                 onRun: { body.sel = index; body.start(modelData) }
-                onMenu: if (modelData.kind === "app") menu.show(modelData.name, AppMenu.entries(modelData, "", function (t) { body.errText = t }), res)
+                onMenu: if (modelData.kind === "app") hold.show(modelData.name, AppMenu.entries(modelData, "", function (t) { body.errText = t }), res)
             }
         }
         ScrollEdge { view: list; anchors.fill: list; on: list.visible }
@@ -196,7 +196,7 @@ Sheet {
                     width: parent.width
                     cellH: 100
                     apps: body.empty ? Apps.used : []
-                    onMenu: (app, cell) => menu.show(app.name, AppMenu.entries(app, "", function (t) { grid.errText = t }), cell)
+                    onMenu: (app, cell) => hold.show(app.name, AppMenu.entries(app, "", function (t) { grid.errText = t }), cell)
                 }
                 Label {
                     visible: Apps.used.length >= 30
@@ -211,6 +211,19 @@ Sheet {
             }
         }
         ScrollEdge { view: all; anchors.fill: all; on: all.visible }
+        // No answer after 300 ms: say so in the list's place.
+        Timer { id: slow; interval: 300; running: !body.asked && Store.connected; onTriggered: late = true; property bool late: false }
+        LoadingText {
+            visible: slow.late && !body.asked && (!body.empty || Apps.used.length === 0)
+            loading: visible
+            x: body.x0
+            y: list.y + 24
+            width: body.listW
+            horizontalAlignment: Text.AlignHCenter
+            color: Theme.dim
+            font.pixelSize: Theme.fs
+            words: I18n.tr("frontend.tray.loading")
+        }
         KeyPad {
             id: keys
             visible: body.keysOn
@@ -226,6 +239,6 @@ Sheet {
             onCleared: body.query = ""
             onDone: if (body.empty) Nav.drawerKeys = false; else body.go()
         }
-        HoldMenu { id: menu }
+        HoldMenu { id: hold }
     }
 }
