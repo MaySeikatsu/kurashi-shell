@@ -43,34 +43,11 @@ Item {
         id: card
         width: dc.width
         visible: dc.loaded
+        title: I18n.tr("mod-tasks.title")
+        aside: dc.failed || !dc.d.open ? "" : T.fill(I18n.tr("mod-tasks.open_count"), { n: dc.d.open })
         Column {
             width: parent.width
             spacing: Theme.xs + 2
-
-            // ---- title: the caption and the open count ----
-            Item {
-                width: parent.width
-                height: Math.max(cap.implicitHeight, count.implicitHeight)
-                Text {
-                    id: cap
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.weight: Theme.wBold
-                    font.letterSpacing: 1
-                    font.capitalization: Font.AllUppercase
-                    font.family: Theme.fam(text, Theme.families)
-                    text: I18n.tr("mod-tasks.title")
-                }
-                Chip {
-                    id: count
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !dc.failed
-                    text: T.fill(I18n.tr("mod-tasks.open_count"), { n: dc.d.open || 0 })
-                    fg: (dc.d.open || 0) > 0 ? Theme.fg : Theme.dim
-                }
-            }
 
             // ---- the reason when the file cannot be read ----
             Text {

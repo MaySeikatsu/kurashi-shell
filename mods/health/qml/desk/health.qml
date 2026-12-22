@@ -44,39 +44,18 @@ Item {
     DeskCard {
         id: card
         width: dc.width
-        MouseArea {
-            width: parent.width
-            height: body.implicitHeight
-            cursorShape: Qt.PointingHandCursor
-            onClicked: Store.act("mod.panel.open", { id: "health", panel: "health" }, function () {})
-        }
+        title: dc.tr("mod-health.ui.name")
+        aside: (dc.d.demo === true ? dc.tr("mod-health.ui.demo") + " · " : "")
+            + (dc.src.state === "loading" ? dc.tr("mod-health.ui.state.loading")
+            : dc.src.state === "error" ? dc.tr("mod-health.ui.state.error.short")
+            : H.ago(dc.src.synced_ms, clock.now, dc.tr))
+        asideInk: dc.src.state === "error" ? Theme.error : Theme.dim
+        opens: true
+        onOpened: Store.act("mod.panel.open", { id: "health", panel: "health" }, function () {})
         Column {
             id: body
             width: parent.width
             spacing: Theme.gap + 2
-            Item {
-                width: parent.width
-                height: title.implicitHeight
-                Text {
-                    id: title
-                    text: dc.tr("mod-health.ui.name")
-                    color: Theme.fg
-                    font.pixelSize: Theme.fsLabel
-                    font.weight: Theme.wMedium
-                    font.family: Theme.fam(text, Theme.families)
-                }
-                Text {
-                    anchors.right: parent.right
-                    anchors.baseline: title.baseline
-                    text: (dc.d.demo === true ? dc.tr("mod-health.ui.demo") + " · " : "")
-                        + (dc.src.state === "loading" ? dc.tr("mod-health.ui.state.loading")
-                        : dc.src.state === "error" ? dc.tr("mod-health.ui.state.error.short")
-                        : H.ago(dc.src.synced_ms, clock.now, dc.tr))
-                    color: dc.src.state === "error" ? Theme.error : Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
-                }
-            }
             Grid {
                 id: grid
                 width: parent.width

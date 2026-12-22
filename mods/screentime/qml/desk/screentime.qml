@@ -26,21 +26,13 @@ Item {
     DeskCard {
         id: card
         width: dc.width
+        title: I18n.tr("mod-screentime.ui.name")
+        aside: I18n.tr("mod-screentime.ui.state." + (dc.d.state || "counting"))
+        opens: true
+        onOpened: Store.act("screentime.show", { tab: "day" }, function () {})
         Column {
             width: parent.width
             spacing: Theme.gap
-            Item {
-                width: parent.width
-                height: title.implicitHeight
-                Label { id: title; text: I18n.tr("mod-screentime.ui.name"); font.pixelSize: Theme.fsLabel; font.weight: Theme.wMedium }
-                Label {
-                    anchors.right: parent.right
-                    anchors.baseline: title.baseline
-                    dim: true
-                    font.pixelSize: Theme.fsCaption
-                    text: I18n.tr("mod-screentime.ui.state." + (dc.d.state || "counting"))
-                }
-            }
             Total {
                 ms: dc.today.total_ms || 0
                 aside: (dc.d.avg7_ms || 0) > 0 ? S.fill(I18n.tr("mod-screentime.ui.avg7"), { t: S.short(dc.d.avg7_ms, I18n.tr) }) : ""
@@ -64,7 +56,5 @@ Item {
                 }
             }
         }
-        TapHandler { onTapped: Store.act("screentime.show", { tab: "day" }, function () {}) }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
     }
 }

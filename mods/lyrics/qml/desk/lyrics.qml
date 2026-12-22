@@ -20,30 +20,14 @@ Item {
     readonly property bool wanted: lst.phase === "synced" || lst.phase === "plain"
     implicitHeight: wanted ? card.height : 0
 
-    // The desk's card shape (as Desktop.qml draws its core cards, K43; the tasks mod's DeskCard).
-    Block {
+    DeskCard {
         id: card
         visible: dc.wanted
         width: dc.width
-        height: body.implicitHeight + 2 * Theme.pad + 2 * inset + Theme.shadowDy
-        radius: Theme.rWidget
-        fill: Theme.surfaceAlpha
-        flatBorder: Theme.outline
+        title: I18n.tr("mod-lyrics.title")
         Column {
-            id: body
-            x: Theme.pad
-            y: Theme.pad
-            width: card.width - 2 * Theme.pad - 2 * card.inset
+            width: parent.width
             spacing: Theme.xs
-            Text {
-                color: Theme.dim
-                font.pixelSize: Theme.fsCaption
-                font.weight: Theme.wBold
-                font.letterSpacing: 1
-                font.capitalization: Font.AllUppercase
-                font.family: Theme.fam(text, Theme.families)
-                text: I18n.tr("mod-lyrics.title")
-            }
             Text {
                 width: parent.width
                 elide: Text.ElideRight

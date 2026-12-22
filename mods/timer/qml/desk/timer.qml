@@ -41,36 +41,18 @@ Item {
     readonly property color ink: !shown || lead.state === "paused" ? Theme.dim
         : T.isFocus(lead) ? Theme.accent : lead.kind === "pomodoro" ? Theme.tertiary : Theme.secondary
 
-    Block {
+    DeskCard {
         id: card
         width: dc.width
-        height: body.implicitHeight + 2 * Theme.pad + Theme.shadowDy
-        radius: Theme.rWidget
-        fill: Theme.surfaceAlpha
-        flatBorder: Theme.outline
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            enabled: dc.shown
-            onClicked: Store.act("mod.panel.open", { id: "timer", panel: "timer" }, function () {})
-        }
+        title: dc.tr("mod-timer.desk.title")
+        aside: dc.session !== null && dc.session.kind === "pomodoro"
+            ? T.fill(dc.tr("mod-timer.panel.round"), {n: dc.session.round, rounds: dc.session.rounds}) : ""
+        opens: dc.shown
+        onOpened: Store.act("mod.panel.open", { id: "timer", panel: "timer" }, function () {})
 
         Column {
-            id: body
-            x: Theme.pad
-            y: Theme.pad
-            width: card.width - 2 * Theme.pad
+            width: parent.width
             spacing: Theme.gap
-
-            Label {
-                width: parent.width
-                text: dc.tr("mod-timer.desk.title")
-                dim: true
-                font.pixelSize: Theme.fsCaption
-                Accessible.role: Accessible.Heading
-                Accessible.name: text
-            }
 
             Row {
                 visible: dc.shown
@@ -116,12 +98,6 @@ Item {
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         text: dc.session === null ? "" : T.nameOf(dc.session, "")
-                    }
-                    Label {
-                        visible: dc.session !== null && dc.session.kind === "pomodoro"
-                        dim: true
-                        font.pixelSize: Theme.fsCaption
-                        text: dc.session === null ? "" : T.fill(dc.tr("mod-timer.panel.round"), {n: dc.session.round, rounds: dc.session.rounds})
                     }
                 }
             }
