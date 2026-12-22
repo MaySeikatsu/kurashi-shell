@@ -1,0 +1,33 @@
+import QtQuick
+import Quickshell
+import "core"
+import "state"
+import "surfaces"
+
+// The password sheet on a made-up request (shots.sh, test-mobile.sh): the sandbox must never answer a real one. Any
+// password fails after 300 ms; the typed text is dropped unread.
+ShellRoot {
+    Watch { doc: "theme" }
+    Watch { doc: "i18n" }
+    Watch { doc: "svc.workspaces" }
+    QtObject {
+        id: fake
+        property string message: "Authentication is needed to change the network settings."
+        property string actionId: "demo.network.modify"
+        property var identities: [{ id: 0, string: "root", displayName: "root", isGroup: false }]
+        property var selectedIdentity: identities[0]
+        property bool isResponseRequired: true
+        property string inputPrompt: "Password: "
+        property bool responseVisible: false
+        property string supplementaryMessage: ""
+        property bool supplementaryIsError: false
+        property bool isCompleted: false
+        signal authenticationFailed()
+        signal authenticationRequestCancelled()
+        function submit(value) { isResponseRequired = false; failLater.start() }
+        function cancelAuthenticationRequest() { isCompleted = true; authenticationRequestCancelled(); sheet.fakeFlow = null }
+    }
+    Timer { id: failLater; interval: 300; onTriggered: { fake.authenticationFailed(); fake.isResponseRequired = true } }
+    Timer { interval: 1500; running: true; onTriggered: sheet.fakeFlow = fake }
+    PolkitSheet { id: sheet }
+}

@@ -1,0 +1,50 @@
+{
+ "base": {
+  "svc.clock": { "hh": "14", "mm": "32", "date": "2026-12-21", "weekday": "Mon" },
+  "svc.power": { "available": true, "present": true, "on_battery": true, "percent": 82, "time_to_empty_s": 19800, "profile": "balanced", "profiles": [ "power-saver", "balanced", "performance" ], "reason": null },
+  "svc.network": { "state": "connected", "wifi_enabled": true, "airplane": false, "primary": { "kind": "wifi", "name": "Lantern", "strength": 78 } },
+  "svc.network.scan": { "available": true, "networks": [ { "ssid": "Lantern", "strength": 78, "secure": true, "known": true, "active": true }, { "ssid": "Tea house", "strength": 64, "secure": false, "known": true, "active": false }, { "ssid": "Workshop 5G", "strength": 41, "secure": true, "known": false, "active": false } ] },
+  "svc.bluetooth": { "available": true, "powered": true, "discovering": false, "reason": null, "devices": [ { "address": "02:00:00:00:00:01", "name": "Headphones", "icon": "audio-headphones", "battery": 80, "connected": true, "paired": true } ] },
+  "svc.audio": { "available": true, "muted": false, "volume": 0.62, "reason": null, "sink": { "id": 1, "name": "spk", "description": "Speakers", "default": true }, "sinks": [ { "id": 1, "name": "spk", "description": "Speakers", "default": true } ] },
+  "svc.brightness": { "present": true, "device": "panel", "max": 1000, "percent": 40, "value": 400 },
+  "svc.session": { "available": true, "reason": null }
+ },
+ "media": {
+  "svc.media": { "available": true, "playing": true, "title": "Slow Lantern", "artist": "The Paper Boats", "album": "First Frost", "player": "demo", "art_url": "@COVER@", "length_us": 214000000, "position_us": 83000000, "rate": 1, "can": { "next": true, "prev": true, "play": true, "pause": true, "seek": true }, "players": [ { "id": "demo", "name": "Music", "active": true, "playing": true } ] }
+ },
+ "notices": {
+  "svc.notifications": { "dnd": false, "unread": 2, "toasts": [], "items": [ { "id": 41, "app_name": "Messages", "app_icon": "internet-mail", "summary": "Garden club", "body": "We meet on Saturday at ten. Bring gloves.", "urgency": "normal", "read": false, "resident": false, "transient": false, "time": "@-240", "actions": [ { "key": "open", "label": "Open" }, { "key": "later", "label": "Later" } ] }, { "id": 40, "app_name": "Calendar", "app_icon": "office-calendar", "summary": "Workshop", "body": "Starts in 30 minutes", "urgency": "normal", "read": false, "resident": false, "transient": false, "time": "@-900", "actions": [] }, { "id": 39, "app_name": "Files", "app_icon": "system-file-manager", "summary": "Copy finished", "body": "128 pictures", "urgency": "low", "read": true, "resident": false, "transient": false, "time": "@-5400", "actions": [] } ] }
+ },
+ "notices-ja": {
+  "svc.notifications": { "dnd": false, "unread": 2, "toasts": [], "items": [ { "id": 41, "app_name": "メッセージ", "app_icon": "internet-mail", "summary": "園芸クラブ", "body": "土曜日は10時に集合です。軍手を忘れずに。", "urgency": "normal", "read": false, "resident": false, "transient": false, "time": "@-240", "actions": [ { "key": "open", "label": "開く" }, { "key": "later", "label": "あとで" } ] }, { "id": 40, "app_name": "カレンダー", "app_icon": "office-calendar", "summary": "工房", "body": "30分後に始まります", "urgency": "normal", "read": false, "resident": false, "transient": false, "time": "@-900", "actions": [] }, { "id": 39, "app_name": "ファイル", "app_icon": "system-file-manager", "summary": "コピーが終わりました", "body": "写真 128 枚", "urgency": "low", "read": true, "resident": false, "transient": false, "time": "@-5400", "actions": [] } ] }
+ },
+ "toast": {
+  "svc.notifications": { "toasts": [ 41 ] }
+ },
+ "lock": {
+  "runtime.lock": { "locked": true, "busy": false, "face": "plain", "failures": 0 }
+ },
+ "lock-wrong": {
+  "runtime.lock": { "locked": true, "failures": 1, "message_key": "lock.error.wrong_password" }
+ },
+ "low": {
+  "svc.power": { "percent": 7, "time_to_empty_s": 1500 }
+ },
+ "forced": {
+  "svc.bluetooth": { "forced_by": "nix" }
+ },
+ "missing": {
+  "svc.brightness": { "present": false, "percent": null, "device": null },
+  "svc.power": { "present": false, "percent": null },
+  "svc.bluetooth": { "available": false, "powered": false, "devices": [] }
+ },
+ "net-off": {
+  "svc.network": { "state": "disconnected", "primary": null }
+ },
+ "lock-wait": {
+  "runtime.lock": { "locked": true, "failures": 3, "retry_in_ms": 12000, "message_key": "lock.error.wrong_password" }
+ },
+ "transient": {
+  "runtime.island.main": { "face": "battery", "reason": "transient", "faces": [ "clock", "battery" ], "detail": { "battery": "Charging, full at 16:10" } }
+ }
+}

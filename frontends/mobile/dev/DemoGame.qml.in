@@ -1,0 +1,37 @@
+//@ pragma AppId demo.game
+import QtQuick
+import Quickshell
+
+// A made-up game for the pictures of the pair (seed.sh): paper boats on a lake at night. Still: nothing moves.
+ShellRoot {
+    FloatingWindow {
+        id: w
+        title: "Paper Boats"
+        color: "#0f1a33"
+        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0; color: "#101a38" } GradientStop { position: 0.52; color: "#3b3f6e" } GradientStop { position: 0.6; color: "#c9785f" } GradientStop { position: 0.61; color: "#22335c" } GradientStop { position: 1; color: "#0a1228" } } }
+        Rectangle { x: parent.width * 0.68; y: parent.height * 0.14; width: 74; height: 74; radius: 37; color: "#f4e6c3" }
+        Repeater {
+            model: 46
+            Rectangle { required property int index; x: (index * 197) % w.width; y: (index * 89) % (w.height * 0.42); width: index % 5 === 0 ? 3 : 2; height: width; radius: 2; color: "#e8e4f2"; opacity: 0.35 + (index % 4) * 0.15 }
+        }
+        Canvas {
+            anchors.fill: parent
+            onPaint: {
+                var c = getContext("2d"), W = width, H = height
+                c.fillStyle = "#1a2447"
+                c.beginPath(); c.moveTo(0, H * 0.6); c.lineTo(W * 0.14, H * 0.44); c.lineTo(W * 0.27, H * 0.55); c.lineTo(W * 0.42, H * 0.38)
+                c.lineTo(W * 0.58, H * 0.55); c.lineTo(W * 0.74, H * 0.47); c.lineTo(W, H * 0.6); c.fill()
+                var boat = function (x, y, s, hull) {
+                    c.fillStyle = "rgba(255,196,110,0.16)"; c.beginPath(); c.ellipse(x - 1.7 * s, y - 1.9 * s, 3.4 * s, 3 * s); c.fill()
+                    c.fillStyle = "#ffd98a"; c.fillRect(x - 0.22 * s, y - 0.95 * s, 0.44 * s, 0.6 * s)
+                    c.fillStyle = hull; c.beginPath(); c.moveTo(x - 1.3 * s, y - 0.35 * s); c.lineTo(x + 1.3 * s, y - 0.35 * s); c.lineTo(x + 0.8 * s, y + 0.3 * s); c.lineTo(x - 0.8 * s, y + 0.3 * s); c.fill()
+                    c.fillStyle = "rgba(255,217,138,0.28)"; c.fillRect(x - 0.18 * s, y + 0.45 * s, 0.36 * s, 1.5 * s)
+                }
+                boat(W * 0.2, H * 0.7, 20, "#e9e2d2"); boat(W * 0.8, H * 0.68, 16, "#d9b7a4"); boat(W * 0.62, H * 0.75, 24, "#c6d3dd"); boat(W * 0.4, H * 0.86, 46, "#f6f0e2")
+            }
+        }
+        Text { x: 28; y: 22; text: "Lanterns 7 / 12"; color: "#f4e6c3"; font.pixelSize: 20; font.bold: true }
+        Text { x: parent.width - width - 28; y: 22; text: "03:41"; color: "#f4e6c3"; font.pixelSize: 20; font.bold: true }
+        Rectangle { x: 28; y: 56; width: 180; height: 8; radius: 4; color: "#33ffffff"; Rectangle { width: 105; height: 8; radius: 4; color: "#ffd98a" } }
+    }
+}

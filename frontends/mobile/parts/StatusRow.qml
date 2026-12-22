@@ -15,6 +15,12 @@ Item {
     readonly property bool away: !Store.connected
     Watch { doc: "svc.clock"; active: r.live }
     Watch { doc: "svc.notifications"; active: r.live }
+    // Something the daemon shows for a moment (the power, a device, a timer), in words beside the time. Levels and notices
+    // have their own places here.
+    Watch { doc: "runtime.island.main"; active: r.live }
+    readonly property var island: Store.docs["runtime.island.main"] || ({})
+    readonly property string passing: island.reason === "transient" && ["volume", "brightness", "notifications", "clock"].indexOf(island.face) < 0
+        ? String((island.detail || ({}))[island.face] || "") : ""
     readonly property var notes: Store.docs["svc.notifications"] || ({})
     readonly property int unread: Number(notes.unread) || 0
     PowerControl { id: power; live: r.live }
@@ -32,12 +38,12 @@ Item {
             text: Clock.time
         }
         Label {
-            visible: r.withDate && !r.away && text !== ""
+            visible: (r.withDate || r.passing !== "") && !r.away && text !== ""
             anchors.verticalCenter: parent.verticalCenter
-            dim: true
+            dim: r.passing === ""
             width: Math.min(implicitWidth, r.width - signs.width - 2 * r.pad - 60)
             elide: Text.ElideRight
-            text: r.width < 480 ? Clock.shortDate : Clock.date
+            text: r.passing !== "" ? r.passing : r.width < 480 ? Clock.shortDate : Clock.date
         }
         Label {
             visible: r.away

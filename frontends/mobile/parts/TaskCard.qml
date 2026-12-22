@@ -26,9 +26,9 @@ Item {
     property string errText: ""
     signal menu()
     activeFocusOnTab: true
-    function ask() { Store.act("window.title", { id: win.id }, function (m) { c.title = m && m.data && m.data.title ? String(m.data.title) : "" }) }
+    function ask() { Store.act("window.title", { id: win.id }, function (m) { if (c) c.title = m && m.data && m.data.title ? String(m.data.title) : "" }) }
     Component.onCompleted: ask()
-    function raise() { errText = ""; Nav.focusWindow(win.id, function (t) { c.errText = t }) }
+    function raise() { errText = ""; Nav.focusWindow(win.id, function (t) { if (c) c.errText = t }) }
     function shut() { errText = ""; Store.act("window.close", { id: win.id }, function (d, e) { if (e) { c.errText = Nav.errorText(e); face.y = 0 } }) }
     Keys.onReturnPressed: raise()
     Keys.onEnterPressed: raise()
@@ -79,7 +79,7 @@ Item {
                     asynchronous: true
                     width: c.pic ? c.pic.w * k : 0
                     height: c.pic ? c.pic.h * k : 0
-                    x: (frame.width - width) / 2
+                    x: 0
                     y: -height * c.cut
                 }
                 AppPicture { visible: !still.visible; anchors.centerIn: parent; size: Math.min(72, frame.height * 0.5); appId: c.appId; name: c.name }

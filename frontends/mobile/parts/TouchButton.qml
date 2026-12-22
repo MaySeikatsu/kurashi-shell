@@ -79,7 +79,11 @@ Item {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(implicitWidth, b.width - 8)
+                    width: b.width - 8
+                    horizontalAlignment: Text.AlignHCenter
+                    // (large text in a fifth of a phone: smaller before cut)
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 9
                     elide: Text.ElideRight
                     text: b.text
                     color: b.ink

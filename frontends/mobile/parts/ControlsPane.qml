@@ -68,6 +68,9 @@ Item {
                     enabled: Store.connected
                     opacity: Store.connected ? 1 : Theme.staleOpacity
                     onPageRequested: pane.open(ctl.page)
+                    // (the shared tile's Right opens its page; in two columns it goes to the neighbour first, and the
+                    // Menu key opens the page everywhere)
+                    Keys.onRightPressed: if (!Touch.move(tiles, Qt.Key_Right) && hasPage) pane.open(ctl.page)
                     onSecondaryRequested: Store.act("settings.open", { page: ctl.settingsPage }, function (d, e) { if (!e) Nav.closeAll() })
                 }
             }

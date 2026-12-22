@@ -30,7 +30,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         orientation: ListView.Horizontal
         spacing: 12
-        leftMargin: Math.max(r.side, r.ids.length === 1 ? (width - r.cardW) / 2 : 0)
+        leftMargin: Math.max(r.side, (width - r.ids.length * (r.cardW + spacing) + spacing) / 2)
         rightMargin: leftMargin
         boundsBehavior: Flickable.StopAtBounds
         model: r.ids

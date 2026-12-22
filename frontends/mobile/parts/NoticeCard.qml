@@ -56,8 +56,16 @@ Item {
                     AppIcon {
                         width: 18; height: 18
                         anchors.verticalCenter: parent.verticalCenter
+                        // (many programs send a file instead of a name)
+                        Image {
+                            readonly property string file: String(c.note.app_icon || "")
+                            anchors.fill: parent
+                            sourceSize: Qt.size(36, 36)
+                            asynchronous: true
+                            source: file.charAt(0) === "/" ? "file://" + file : file.indexOf("file://") === 0 ? file : ""
+                        }
                         appId: String(c.note.app_name || "")
-                        entry: { var r = Apps.rev; return Apps.entry(String(c.note.app_icon || c.note.app_name || "")) }
+                        entry: { var r = Apps.rev, i = String(c.note.app_icon || ""); return i !== "" ? ({ icon: i, name: String(c.note.app_name || "") }) : Apps.entry(String(c.note.app_name || "")) }
                     }
                     Label {
                         width: parent.width - 18 - 8 - 8 - when.width

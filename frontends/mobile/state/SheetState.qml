@@ -20,6 +20,7 @@ QtObject {
     readonly property bool up: target || pulling || drv.running || drv.value > 0.001
     signal ask(bool open)
 
+    onAskingChanged: if (asking >= 0) late.restart(); else late.stop()   // (a timer that fires costs every window a frame)
     onWantChanged: if (asking >= 0 && want === (asking === 1)) asking = -1
     onUpChanged: if (!up) byHand = false
     function refused() { asking = -1 }
@@ -38,7 +39,7 @@ QtObject {
         if (!pulling) return
         var open = v > Touch.flick ? true : v < -Touch.flick ? false
             : base < 0.5 ? drv.value >= Touch.openAt : drv.value >= 1 - Touch.openAt
-        if (open !== want) { asking = open ? 1 : 0; late.restart() }
+        if (open !== want) asking = open ? 1 : 0
         pulling = false
         // (release() picks the end by its own rule: the speed handed over makes it this one)
         var sp = v / Math.max(1, span), need = (0.5 - drv.value) * 10
@@ -49,7 +50,7 @@ QtObject {
     function send(open) {
         if (open === target) return
         asking = open === want ? -1 : open ? 1 : 0
-        if (asking >= 0) { late.restart(); ask(open) }
+        if (asking >= 0) ask(open)
     }
     property Driver drv: Driver {
         curves: Theme.motionCurves

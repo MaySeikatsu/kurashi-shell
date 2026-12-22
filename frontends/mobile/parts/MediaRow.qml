@@ -59,6 +59,7 @@ Item {
                 x: parent.width - width - 4
                 anchors.verticalCenter: parent.verticalCenter
                 TouchButton {
+                    visible: m.width >= 320     // (the title needs the room more than the way back does)
                     width: 44; implicitHeight: 48
                     tone: "bare"; icon: "skip_previous"; glyph: "⏮"; filled: true
                     a11y: I18n.tr("island.media.prev")

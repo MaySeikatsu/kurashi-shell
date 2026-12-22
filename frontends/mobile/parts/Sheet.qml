@@ -41,7 +41,6 @@ Scope {
             mask: Region { width: sh.st.target || sh.st.pulling ? w.width : 0; height: w.height }
             property var tileSheet: tiles.item
             Loader { id: tiles; active: Theme.texOn && Theme.texTilePx > 0; sourceComponent: TileSheet {} }
-            LightSense {}
 
             Rectangle {
                 anchors.fill: parent
@@ -53,7 +52,7 @@ Scope {
             Item {
                 id: mover
                 readonly property int foot: sh.full ? Touch.pillH + sh.inset.bottom : Math.max(Theme.pad, sh.inset.bottom + Theme.gap)
-                readonly property int head: sh.full ? (sh.heads ? Math.max(Touch.statusH, sh.inset.top) : sh.inset.top) : 28
+                readonly property int head: sh.full ? (sh.heads ? Math.max(Touch.statusH, sh.inset.top) : 0) : 28
                 readonly property int most: sh.full ? w.width : Math.min(w.width, 560)
                 width: most
                 x: Math.round((w.width - most) / 2)
