@@ -9,6 +9,7 @@ use gpui::{
     layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
     point, px, size,
 };
+use gpui_platform_linux::session_lock;
 use kurashi_client::{Edge, Look as _};
 use uuid::Uuid;
 
@@ -30,6 +31,10 @@ pub enum Kind {
     Osd,
     /// At the foot, or at the top.
     Corners(bool),
+    /// The question of a polkit request.
+    Polkit,
+    /// The session lock: not a layer, over everything.
+    Lock,
     Kit,
 }
 
@@ -88,8 +93,9 @@ pub fn start(kit: bool, cx: &mut App) {
     cx.set_global(Windows { kit, ..Default::default() });
     crate::osd::start(cx);
     crate::apps::start(cx);
+    crate::polkit::start(cx);
     // (the config says which surfaces are on: the desk's cards, the sidebars' sections, the dock's size)
-    for doc in ["runtime.layout", "runtime.ui", "svc.notifications", "config"] {
+    for doc in ["runtime.layout", "runtime.ui", "svc.notifications", "config", "runtime.lock"] {
         let entity = store::entity(doc, cx);
         cx.observe(&entity, |_, cx| reconcile(cx)).detach();
     }
@@ -135,6 +141,9 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         out.push((Kind::Kit, crate::gallery::spec()));
         return out;
     }
+    if crate::lock::locked(cx) {
+        out.push((Kind::Lock, crate::lock::spec()));
+    }
     let doc = store::doc("runtime.layout", cx);
     if doc.is_null() {
         return out;
@@ -179,6 +188,9 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
     if stage_on(cx).as_ref() == Some(&output.name) {
         out.push((Kind::Stage, crate::stage::spec()));
     }
+    if crate::polkit::on(cx).as_ref() == Some(&output.name) {
+        out.push((Kind::Polkit, crate::launcher::spec()));
+    }
     for kind in [Kind::Toasts, Kind::Osd] {
         if cx.global::<Windows>().held.get(&kind) == Some(&output.name) {
             let spec = match kind {
@@ -199,19 +211,21 @@ pub fn stage_on(cx: &App) -> Option<SharedString> {
     cx.global::<Windows>().stage.as_ref().map(|(_, output)| output.clone())
 }
 
+/// The output the user is on, where the compositor tells.
+pub fn focused_name(cx: &mut App) -> Option<SharedString> {
+    let doc = store::doc("svc.workspaces", cx);
+    let outputs = doc.at("outputs")?.as_object()?;
+    let on = outputs
+        .iter()
+        .find(|(name, pills)| *name != "*" && pills.as_array().is_some_and(|p| p.iter().any(|p| p.on("focused"))));
+    on.map(|(name, _)| name.clone().into())
+}
+
 /// The output the user is on.
 pub fn focused(cx: &mut App) -> Option<SharedString> {
-    let doc = store::doc("svc.workspaces", cx);
-    let on = doc.at("outputs").and_then(|o| o.as_object()).and_then(|outputs| {
-        outputs
-            .iter()
-            .find(|(name, pills)| {
-                *name != "*" && pills.as_array().is_some_and(|p| p.iter().any(|p| p.on("focused")))
-            })
-            .map(|(name, _)| name.clone())
-    });
+    let on = focused_name(cx);
     let outputs = &cx.global::<Windows>().outputs;
-    outputs.iter().find(|o| Some(&*o.name) == on.as_deref()).or(outputs.first()).map(|o| o.name.clone())
+    outputs.iter().find(|o| Some(&o.name) == on.as_ref()).or(outputs.first()).map(|o| o.name.clone())
 }
 
 /// Decides, once for each time something comes up, where it does.
@@ -270,6 +284,10 @@ pub fn reconcile(cx: &mut App) {
                 show(slot, spec, output, cx);
             }
         }
+    }
+    if crate::lock::open(cx) {
+        // First the lock ends, then its surfaces go: the other way round shows the compositor's own locked screen.
+        session_lock::unlock();
     }
     let old: Vec<Slot> = cx.global::<Windows>().open.keys().filter(|slot| !keep.contains(slot)).cloned().collect();
     for slot in old {
@@ -352,6 +370,8 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Stage => open(slot, spec, out, move |window, cx| crate::stage::Stage::new(name, window, cx), cx),
         Kind::Toasts => open(slot, spec, out, move |window, cx| crate::notes::Toasts::new(name, window, cx), cx),
         Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
+        Kind::Polkit => open(slot, spec, out, move |window, cx| crate::polkit::View::new(name, window, cx), cx),
+        Kind::Lock => open(slot, spec, out, move |window, cx| crate::lock::Lock::new(name, window, cx), cx),
         Kind::Kit => open(slot, spec, out, crate::gallery::Gallery::new, cx),
     }
     // (the old one goes after the new one is asked for, so an edge is never empty for longer than it takes to map)
@@ -375,6 +395,8 @@ fn namespace(kind: &Kind) -> &'static str {
         Kind::Stage => "kurashi-stage",
         Kind::Toasts => "kurashi-toasts",
         Kind::Osd => "kurashi-osd",
+        Kind::Polkit => "kurashi-polkit",
+        Kind::Lock => session_lock::NAMESPACE,
         Kind::Kit => "kurashi-kit",
     }
 }

@@ -8,15 +8,23 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace]
+exclude = ["vendor"]
+
+# Two of gpui's crates with a small change each (vendor/README.md): the session lock, and the weights of variable fonts.
+[patch.crates-io]
+gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
 
 [dependencies]
 base64 = "0.23"
 env_logger = { version = "0.11", default-features = false }
 futures = "0.3"
 gpui = { version = "=0.3.0", default-features = false, features = ["wayland", "font-kit"] }
+gpui_platform_linux = { version = "=0.3.0", default-features = false, features = ["wayland"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland", "font-kit"] }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 kurashi-client = { path = "../shared/kurashi-client" }
+kurashi-polkit = { path = "../shared/kurashi-polkit" }
 log = "0.4"
 memmap2 = "0.9"
 swash = "0.2"

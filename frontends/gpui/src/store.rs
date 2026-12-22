@@ -16,7 +16,7 @@ use kurashi_client::{Client, Event, Layout, LinkState, Options, Strings, Value, 
 use crate::{blur::Region, look::Look, motion::Motion};
 
 /// The documents every surface needs, held for as long as the shell runs.
-const HELD: [&str; 9] = [
+const HELD: [&str; 10] = [
     "theme",
     "i18n",
     "runtime.layout",
@@ -26,6 +26,7 @@ const HELD: [&str; 9] = [
     "svc.workspaces",
     "svc.notifications",
     "runtime.osd",
+    "runtime.lock",
 ];
 
 pub struct Doc(Option<Arc<Value>>);
@@ -212,6 +213,21 @@ pub fn query(kind: &str, q: &str, then: impl FnOnce(Reply, &mut App) + 'static, 
     cx.global::<Shell>().client.query(kind, q, move |reply| {
         let _ = tx.send(reply);
     });
+    answered(rx, then, cx);
+}
+
+/// Takes back the last change of the config, or puts it on again.
+pub fn undo(back: bool, then: impl FnOnce(Reply, &mut App) + 'static, cx: &App) {
+    let (tx, rx) = oneshot::channel();
+    let client = &cx.global::<Shell>().client;
+    let told = move |reply| {
+        let _ = tx.send(reply);
+    };
+    if back {
+        client.undo(told)
+    } else {
+        client.redo(told)
+    }
     answered(rx, then, cx);
 }
 

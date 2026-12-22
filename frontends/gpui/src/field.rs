@@ -33,6 +33,8 @@ pub struct Field {
     pub secret: bool,
     /// Its own ground and border; without them it stands in one the caller drew.
     pub bare: bool,
+    /// Takes no edits for now.
+    pub held: bool,
     /// Told the text after each change, and with true at Enter.
     pub on: Option<OnText>,
 }
@@ -63,6 +65,7 @@ impl Field {
             selecting: false,
             secret: false,
             bare: false,
+            held: false,
             on: None,
         }
     }
@@ -79,6 +82,11 @@ impl Field {
             self.marked = None;
             cx.notify();
         }
+    }
+
+    /// As Enter does.
+    pub fn done(&mut self, cx: &mut Context<Self>) {
+        self.tell(true, cx);
     }
 
     /// Tells the owner once this field is no longer borrowed: it may set the text in turn.
@@ -126,6 +134,9 @@ impl Field {
     }
 
     fn replace(&mut self, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        if self.held {
+            return;
+        }
         // One line: a pasted break is a space.
         let text = text.replace(['\n', '\r'], " ");
         self.text.replace_range(range.clone(), &text);
@@ -311,6 +322,9 @@ impl EntityInputHandler for Field {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.held {
+            return;
+        }
         let range =
             range.map(|range| self.to_utf8(&range)).or(self.marked.clone()).unwrap_or(self.selected.clone());
         self.text.replace_range(range.clone(), text);
@@ -379,6 +393,7 @@ impl Render for Field {
             el = el
                 .h(px(l.t.num("control.height", 36.0)))
                 .px(px(l.md))
+                .text_size(px(l.body))
                 .rounded(px(l.r_sm))
                 .bg(l.high)
                 .border_1()

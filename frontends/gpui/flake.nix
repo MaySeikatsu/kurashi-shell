@@ -66,6 +66,7 @@
                 fileset = nixpkgs.lib.fileset.unions [
                   ./.
                   ../shared/kurashi-client
+                  ../shared/kurashi-polkit
                 ];
               };
               sourceRoot = "source/gpui";

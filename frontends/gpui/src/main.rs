@@ -18,6 +18,7 @@ mod keys;
 mod kit;
 mod launcher;
 mod local;
+mod lock;
 mod look;
 mod menu;
 mod mods;
@@ -25,9 +26,12 @@ mod modules;
 mod motion;
 mod notes;
 mod osd;
+mod polkit;
 mod quick;
+mod records;
 mod reveal;
 mod schema;
+mod settings;
 mod sidebar;
 mod stage;
 mod store;
@@ -36,16 +40,19 @@ mod windows;
 
 use gpui::{App, QuitMode};
 
+/// `kurashi-gpui`: the shell. `kurashi-gpui settings`: Settings, a process of its own that ends with its window; the
+/// setting or the page to open on comes as the daemon gives it (`KURASHI_SETTINGS_KEY`, `KURASHI_SETTINGS_PAGE`).
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,kurashi_gpui=info")).init();
     let kit = std::env::args().any(|arg| arg == "--kit");
+    let settings = std::env::args().nth(1).as_deref() == Some("settings");
     gpui_platform::application()
         .with_assets(icons::Icons)
         // (a shell without a window, between two outputs, is still the shell)
-        .with_quit_mode(QuitMode::Explicit)
+        .with_quit_mode(if settings { QuitMode::LastWindowClosed } else { QuitMode::Explicit })
         .run(move |cx: &mut App| {
             store::start(cx);
             local::start(cx);
-            windows::start(kit, cx);
+            if settings { settings::start(cx) } else { windows::start(kit, cx) }
         });
 }

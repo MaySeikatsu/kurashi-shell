@@ -13,3 +13,7 @@ Nested niri, 1920×1080, the sandbox's own wallpaper.
 - `03-frame.png` — the frame with a docked bar and the output's round corners
 - `03-menu-island.png`, `03-menu-bar.png` — context menus made of schema rows
 - `03-looks.png` — one card under nine looks: win95, luna, ps2, aero, terminal, kawaii, washi, hallownest, material
+- `04-lock.png`, `04-lock-big-clock.png` — the session lock after a wrong password, and the big clock's face while it waits
+- `04-polkit.png` — the polkit dialog after a wrong password (a stand-in authority on a private bus)
+- `04-settings.png` — Settings as a window; `04-settings-search.png` — its search; `04-settings-keys.png` — recording a shortcut;
+  `04-settings-profiles.png` — what a profile would change; `04-settings-mods.png` — the mods

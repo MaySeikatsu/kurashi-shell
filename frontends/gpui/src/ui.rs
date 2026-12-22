@@ -67,8 +67,9 @@ pub fn act(action: &'static str, args: Value) -> impl Fn(&ClickEvent, &mut Windo
 
 /// What the daemon said no with, in the user's language; `fallback` where it gave no sentence.
 pub fn refusal(failure: &Failure, fallback: &str, cx: &mut App) -> SharedString {
-    let known = store::strings(cx).has(&failure.msg);
-    store::tr(if known { &failure.msg } else { fallback }, cx)
+    let strings = store::strings(cx);
+    let known = [failure.msg.clone(), format!("settings.err.{}", failure.msg)].into_iter().find(|k| strings.has(k));
+    store::tr(known.as_deref().unwrap_or(fallback), cx)
 }
 
 pub fn open_settings(page: &str, cx: &App) {

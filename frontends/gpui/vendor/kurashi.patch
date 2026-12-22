@@ -1,0 +1,504 @@
+--- a/gpui_platform_linux/src/gpui_platform_linux.rs
++++ b/gpui_platform_linux/src/gpui_platform_linux.rs
+@@ -2,3 +2,5 @@
+ mod linux;
+ 
+ pub use linux::{current_platform, linux_platform};
++#[cfg(feature = "wayland")]
++pub use linux::session_lock;
+--- a/gpui_platform_linux/src/linux/wayland/client.rs
++++ b/gpui_platform_linux/src/linux/wayland/client.rs
+@@ -69,6 +69,9 @@
+     xdg_popup, xdg_positioner, xdg_surface, xdg_toplevel, xdg_wm_base,
+ };
+ use wayland_protocols::xdg::system_bell::v1::client::xdg_system_bell_v1;
++use wayland_protocols::ext::session_lock::v1::client::{
++    ext_session_lock_manager_v1, ext_session_lock_surface_v1, ext_session_lock_v1,
++};
+ use wayland_protocols::{
+     wp::cursor_shape::v1::client::{wp_cursor_shape_device_v1, wp_cursor_shape_manager_v1},
+     xdg::dialog::v1::client::xdg_wm_dialog_v1::{self, XdgWmDialogV1},
+@@ -256,6 +259,7 @@
+         Option<wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1>,
+     pub decoration_manager: Option<zxdg_decoration_manager_v1::ZxdgDecorationManagerV1>,
+     pub layer_shell: Option<zwlr_layer_shell_v1::ZwlrLayerShellV1>,
++    pub session_lock: Option<ext_session_lock_manager_v1::ExtSessionLockManagerV1>,
+     pub kde_blur_manager: Option<org_kde_kwin_blur_manager::OrgKdeKwinBlurManager>,
+     pub background_effects_manager:
+         Option<ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1>,
+@@ -308,6 +312,7 @@
+             fractional_scale_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             decoration_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             layer_shell: globals.bind(&qh, 1..=5, ()).ok(),
++            session_lock: globals.bind(&qh, 1..=1, ()).ok(),
+             kde_blur_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             background_effects_manager: globals.bind(&qh, 1..=1, ()).ok(),
+             text_input_manager: globals.bind(&qh, 1..=1, ()).ok(),
+@@ -1694,6 +1699,7 @@
+ delegate_noop!(WaylandClientStatePtr: ignore wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1);
+ delegate_noop!(WaylandClientStatePtr: ignore zxdg_decoration_manager_v1::ZxdgDecorationManagerV1);
+ delegate_noop!(WaylandClientStatePtr: ignore zwlr_layer_shell_v1::ZwlrLayerShellV1);
++delegate_noop!(WaylandClientStatePtr: ignore ext_session_lock_manager_v1::ExtSessionLockManagerV1);
+ delegate_noop!(WaylandClientStatePtr: ignore xdg_positioner::XdgPositioner);
+ delegate_noop!(WaylandClientStatePtr: ignore org_kde_kwin_blur_manager::OrgKdeKwinBlurManager);
+ delegate_noop!(WaylandClientStatePtr: ignore ext_background_effect_manager_v1::ExtBackgroundEffectManagerV1);
+@@ -1887,6 +1893,51 @@
+         }
+     }
+ }
++
++impl Dispatch<ext_session_lock_v1::ExtSessionLockV1, ()> for WaylandClientStatePtr {
++    fn event(
++        _: &mut Self,
++        _: &ext_session_lock_v1::ExtSessionLockV1,
++        event: <ext_session_lock_v1::ExtSessionLockV1 as Proxy>::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        match event {
++            ext_session_lock_v1::Event::Locked => super::session_lock::locked(),
++            ext_session_lock_v1::Event::Finished => super::session_lock::finished(),
++            _ => {}
++        }
++    }
++}
++
++impl Dispatch<ext_session_lock_surface_v1::ExtSessionLockSurfaceV1, ObjectId>
++    for WaylandClientStatePtr
++{
++    fn event(
++        this: &mut Self,
++        _: &ext_session_lock_surface_v1::ExtSessionLockSurfaceV1,
++        event: <ext_session_lock_surface_v1::ExtSessionLockSurfaceV1 as Proxy>::Event,
++        surface_id: &ObjectId,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        let client = this.get_client();
++        let mut state = client.borrow_mut();
++        let Some(window) = get_window(&mut state, surface_id) else {
++            return;
++        };
++        drop(state);
++        if let ext_session_lock_surface_v1::Event::Configure { serial, width, height } = event {
++            // The same steps as for a layer surface: its size is the compositor's word.
++            window.handle_layersurface_event(zwlr_layer_surface_v1::Event::Configure {
++                serial,
++                width,
++                height,
++            });
++        }
++    }
++}
+ 
+ impl Dispatch<xdg_popup::XdgPopup, ObjectId> for WaylandClientStatePtr {
+     fn event(
+--- a/gpui_platform_linux/src/linux/wayland/session_lock.rs
++++ b/gpui_platform_linux/src/linux/wayland/session_lock.rs
+@@ -0,0 +1,88 @@
++//! kurashi: ext-session-lock-v1 for GPUI, which has no window kind for it. A window opened as a layer surface with the
++//! namespace [`NAMESPACE`] becomes the lock surface of its output instead; the first one asks the compositor for the lock,
++//! [`unlock`] ends it. Windows that close, or a process that dies, never unlock: the compositor keeps the session locked.
++
++use std::cell::RefCell;
++
++use anyhow::Context as _;
++use gpui::layer_shell::LayerShellNotSupportedError;
++use wayland_client::{Proxy, protocol::{wl_output, wl_surface}};
++use wayland_protocols::ext::session_lock::v1::client::{
++    ext_session_lock_surface_v1::ExtSessionLockSurfaceV1, ext_session_lock_v1::ExtSessionLockV1,
++};
++
++use super::client::Globals;
++
++/// The namespace that makes a layer window a lock surface.
++pub const NAMESPACE: &str = "ext-session-lock-v1";
++
++struct Held {
++    lock: ExtSessionLockV1,
++    /// The compositor said that the session is locked; before that an unlock is a protocol error.
++    locked: bool,
++    leaving: bool,
++}
++
++thread_local! {
++    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
++}
++
++/// Ends the lock, at once or as soon as the compositor has confirmed it.
++pub fn unlock() {
++    HELD.with_borrow_mut(|held| {
++        match held {
++            Some(Held { lock, locked: true, .. }) => lock.unlock_and_destroy(),
++            Some(held) => {
++                held.leaving = true;
++                return;
++            }
++            None => return,
++        }
++        *held = None;
++    });
++}
++
++/// Whether this process holds the lock, or has asked for it.
++pub fn held() -> bool {
++    HELD.with_borrow(|held| held.as_ref().is_some_and(|held| !held.leaving))
++}
++
++pub(super) fn surface(
++    globals: &Globals,
++    surface: &wl_surface::WlSurface,
++    output: Option<&wl_output::WlOutput>,
++) -> anyhow::Result<ExtSessionLockSurfaceV1> {
++    let manager = globals.session_lock.as_ref().ok_or(LayerShellNotSupportedError)?;
++    let output = output.context("a lock surface needs its output")?;
++    HELD.with_borrow_mut(|held| {
++        let held = held.get_or_insert_with(|| Held {
++            lock: manager.lock(&globals.qh, ()),
++            locked: false,
++            leaving: false,
++        });
++        held.leaving = false;
++        Ok(held.lock.get_lock_surface(surface, output, &globals.qh, surface.id()))
++    })
++}
++
++pub(super) fn locked() {
++    let leave = HELD.with_borrow_mut(|held| {
++        held.as_mut().is_some_and(|held| {
++            held.locked = true;
++            held.leaving
++        })
++    });
++    if leave {
++        unlock();
++    }
++}
++
++/// The compositor will not lock for us (another locker holds the session), or has ended the lock itself.
++pub(super) fn finished() {
++    log::warn!("the compositor ended the session lock");
++    HELD.with_borrow_mut(|held| match held.take() {
++        Some(Held { lock, locked: true, .. }) => lock.unlock_and_destroy(),
++        Some(Held { lock, .. }) => lock.destroy(),
++        None => {}
++    });
++}
+--- a/gpui_platform_linux/src/linux/wayland/window.rs
++++ b/gpui_platform_linux/src/linux/wayland/window.rs
+@@ -31,6 +31,7 @@
+     xdg::dialog::v1::client::xdg_dialog_v1::XdgDialogV1,
+ };
+ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur;
++use wayland_protocols::ext::session_lock::v1::client::ext_session_lock_surface_v1::ExtSessionLockSurfaceV1;
+ use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
+ 
+ use crate::linux::wayland::{display::WaylandDisplay, serial::SerialKind};
+@@ -154,6 +155,8 @@
+     Xdg(WaylandXdgSurfaceState),
+     LayerShell(WaylandLayerSurfaceState),
+     Popup(WaylandPopupSurfaceState),
++    /// kurashi: an output's surface of the session lock.
++    Lock(ExtSessionLockSurfaceV1),
+ }
+ 
+ impl WaylandSurfaceState {
+@@ -167,6 +170,11 @@
+     ) -> anyhow::Result<Self> {
+         // For layer_shell windows, create a layer surface instead of an xdg surface
+         if let WindowKind::LayerShell(options) = &params.kind {
++            if options.namespace == super::session_lock::NAMESPACE {
++                return super::session_lock::surface(globals, surface, target_output.as_ref())
++                    .map(WaylandSurfaceState::Lock);
++            }
++
+             let Some(layer_shell) = globals.layer_shell.as_ref() else {
+                 return Err(LayerShellNotSupportedError.into());
+             };
+@@ -391,6 +399,7 @@
+             WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
+                 xdg_surface.ack_configure(serial);
+             }
++            WaylandSurfaceState::Lock(lock_surface) => lock_surface.ack_configure(serial),
+         }
+     }
+ 
+@@ -418,7 +427,7 @@
+             WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
+                 Some(xdg_surface)
+             }
+-            WaylandSurfaceState::LayerShell(_) => None,
++            WaylandSurfaceState::LayerShell(_) | WaylandSurfaceState::Lock(_) => None,
+         }
+     }
+ 
+@@ -438,7 +447,7 @@
+                 xdg_surface.set_window_geometry(x, y, width, height);
+             }
+             // The layer-shell requested size is independent of the configured drawable size.
+-            WaylandSurfaceState::LayerShell(_) => {}
++            WaylandSurfaceState::LayerShell(_) | WaylandSurfaceState::Lock(_) => {}
+             WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
+                 xdg_surface.set_window_geometry(x, y, width, height);
+             }
+@@ -543,6 +552,7 @@
+                 xdg_popup.destroy();
+                 xdg_surface.destroy();
+             }
++            WaylandSurfaceState::Lock(lock_surface) => lock_surface.destroy(),
+         }
+     }
+ }
+@@ -570,7 +580,7 @@
+         parent: Option<WaylandWindowStatePtr>,
+     ) -> anyhow::Result<Self> {
+         let mut bounds = options.bounds;
+-        if matches!(&surface_state, WaylandSurfaceState::LayerShell(_)) {
++        if matches!(&surface_state, WaylandSurfaceState::LayerShell(_) | WaylandSurfaceState::Lock(_)) {
+             // Zero is a protocol request for layer-shell, but not a valid drawable dimension.
+             bounds.size = bounds
+                 .size
+@@ -897,8 +907,10 @@
+             frame_ping,
+         });
+ 
+-        // Kick things off
+-        surface.commit();
++        // Kick things off. (A lock surface is configured without it, and a commit before that is a protocol error.)
++        if !this.0.is_lock() {
++            surface.commit();
++        }
+ 
+         Ok((this, surface.id()))
+     }
+@@ -922,6 +934,10 @@
+         self.state.borrow().surface_state.xdg_surface().cloned()
+     }
+ 
++    fn is_lock(&self) -> bool {
++        matches!(self.state.borrow().surface_state, WaylandSurfaceState::Lock(_))
++    }
++
+     /// The layer-shell surface backing this window, if it is one. Used to anchor child popups.
+     pub fn layer_surface(&self) -> Option<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1> {
+         self.state.borrow().surface_state.layer_surface().cloned()
+@@ -2214,6 +2230,11 @@
+             }
+         }
+ 
++        // kurashi: a lock surface may not be committed before its first buffer; the next frame carries the region.
++        if matches!(state.surface_state, WaylandSurfaceState::Lock(_)) {
++            return;
++        }
++
+         // Commit so the new input region applies immediately. Otherwise it
+         // waits for the next frame, which could be the very click we want to
+         // allow passing through.
+--- a/gpui_platform_linux/src/linux/wayland.rs
++++ b/gpui_platform_linux/src/linux/wayland.rs
+@@ -8,6 +8,8 @@
+ 
+ /// Contains Types for configuring layer_shell surfaces.
+ pub mod layer_shell;
++/// kurashi: the session lock.
++pub mod session_lock;
+ 
+ pub(crate) use client::*;
+ 
+--- a/gpui_platform_linux/src/linux.rs
++++ b/gpui_platform_linux/src/linux.rs
+@@ -10,6 +10,8 @@
+ mod text_system;
+ #[cfg(feature = "wayland")]
+ mod wayland;
++#[cfg(feature = "wayland")]
++pub use wayland::session_lock;
+ #[cfg(feature = "x11")]
+ mod x11;
+ 
+--- a/gpui_renderer_wgpu/Cargo.toml
++++ b/gpui_renderer_wgpu/Cargo.toml
+@@ -43,11 +43,6 @@
+ path = "src/gpui_renderer_wgpu.rs"
+ doctest = false
+ 
+-[[bench]]
+-name = "layout_line"
+-path = "benches/layout_line.rs"
+-harness = false
+-
+ [dependencies.anyhow]
+ version = "1.0.86"
+ 
+--- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
++++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
+@@ -63,6 +63,8 @@
+ 
+ struct LoadedFont {
+     font: Arc<CosmicTextFont>,
++    /// kurashi: the weight it is drawn in. A variable font is one face for all weights: each asked for is an entry.
++    weight: Weight,
+     features: CosmicFontFeatures,
+     has_color_glyphs: bool,
+     /// resolved at load time so `layout_line` shares one chain across faces.
+@@ -204,8 +206,10 @@
+         };
+ 
+         let ix = find_best_match(font, candidates, &state)?;
++        let id = candidates[ix];
+ 
+-        Ok(candidates[ix])
++        // kurashi: a variable font's face, in the weight that is asked for.
++        Ok(state.in_weight(id, Weight(font.weight.0 as u16)))
+     }
+ 
+     fn prewarm_fonts(&self, font_ids: &[FontId]) {
+@@ -288,6 +292,33 @@
+         &self.loaded_fonts[font_id.0]
+     }
+ 
++    /// kurashi: the entry of a variable font's face for a weight; any other face as it is.
++    fn in_weight(&mut self, id: FontId, weight: Weight) -> FontId {
++        let loaded = self.loaded_font(id);
++        let database_id = loaded.font.id();
++        if loaded.weight == weight || !variable_weight(&loaded.font) {
++            return id;
++        }
++        let same = |other: &LoadedFont| {
++            other.font.id() == database_id
++                && other.weight == weight
++                && other.features == loaded.features
++                && Arc::ptr_eq(&other.user_fallback_chain, &loaded.user_fallback_chain)
++        };
++        if let Some(ix) = self.loaded_fonts.iter().position(same) {
++            return FontId(ix);
++        }
++        let entry = LoadedFont {
++            font: loaded.font.clone(),
++            weight,
++            features: loaded.features.clone(),
++            has_color_glyphs: loaded.has_color_glyphs,
++            user_fallback_chain: Arc::clone(&loaded.user_fallback_chain),
++        };
++        self.loaded_fonts.push(entry);
++        FontId(self.loaded_fonts.len() - 1)
++    }
++
+     fn font_match_properties(&self, font_id: FontId) -> Option<FontMatchProperties> {
+         let loaded_font = self.loaded_font(font_id);
+         let Some(face) = self.font_system.db().face(loaded_font.font.id()) else {
+@@ -303,7 +334,7 @@
+             primary_family_name: first_family.0.clone().into(),
+             stretch: face.stretch,
+             style: face.style,
+-            weight: face.weight,
++            weight: loaded_font.weight,
+             features: loaded_font.features.clone(),
+             fallback_chain: Arc::clone(&loaded_font.user_fallback_chain),
+         })
+@@ -434,6 +465,7 @@
+             let font_id = FontId(self.loaded_fonts.len());
+             loaded_font_ids.push(font_id);
+             self.loaded_fonts.push(LoadedFont {
++                weight: face_weight(self.font_system.db(), database_id),
+                 font,
+                 features: cosmic_features.clone(),
+                 has_color_glyphs: has_color_glyphs(self.font_system.db(), database_id),
+@@ -446,7 +478,9 @@
+     }
+ 
+     fn advance(&self, font_id: FontId, glyph_id: GlyphId) -> Result<Size<f32>> {
+-        let glyph_metrics = self.loaded_font(font_id).font.as_swash().glyph_metrics(&[]);
++        let loaded = self.loaded_font(font_id);
++        let coords = weight_coords(&loaded.font, loaded.weight);
++        let glyph_metrics = loaded.font.as_swash().glyph_metrics(&coords);
+         Ok(Size {
+             width: glyph_metrics.advance_width(glyph_id.0 as u16),
+             height: glyph_metrics.advance_height(glyph_id.0 as u16),
+@@ -526,11 +560,13 @@
+             params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32 / params.scale_factor,
+         );
+ 
++        let coords = weight_coords(&loaded_font.font, loaded_font.weight);
+         let mut scaler = self
+             .swash_scale_context
+             .builder(font_ref)
+             .size(pixel_size * params.scale_factor)
+             .hint(true)
++            .normalized_coords(coords)
+             .build();
+ 
+         let sources: &[Source] = if params.is_emoji {
+@@ -565,13 +601,17 @@
+     /// `LoadedFont.features`, as it will have an arbitrarily chosen or empty value. The only
+     /// current use of this field is for the *input* of `layout_line`, and so it's fine to use
+     /// `font_id_for_cosmic_id` when computing the *output* of `layout_line`.
+-    fn font_id_for_cosmic_id(&mut self, id: cosmic_text::fontdb::ID) -> Result<FontId> {
++    fn font_id_for_cosmic_id(
++        &mut self,
++        id: cosmic_text::fontdb::ID,
++        weight: Weight,
++    ) -> Result<FontId> {
+         if let Some(ix) = self
+             .loaded_fonts
+             .iter()
+             .position(|loaded_font| loaded_font.font.id() == id)
+         {
+-            Ok(FontId(ix))
++            Ok(self.in_weight(FontId(ix), weight))
+         } else {
+             let font = self
+                 .font_system
+@@ -579,13 +619,14 @@
+                 .context("failed to get fallback font from cosmic-text font system")?;
+             let font_id = FontId(self.loaded_fonts.len());
+             self.loaded_fonts.push(LoadedFont {
++                weight: face_weight(self.font_system.db(), id),
+                 font,
+                 features: CosmicFontFeatures::new(),
+                 has_color_glyphs: has_color_glyphs(self.font_system.db(), id),
+                 user_fallback_chain: Arc::from(Vec::new()),
+             });
+ 
+-            Ok(font_id)
++            Ok(self.in_weight(font_id, weight))
+         }
+     }
+ 
+@@ -781,7 +822,7 @@
+             let mut font_id = FontId(glyph.metadata);
+             let mut loaded_font = self.loaded_font(font_id);
+             if loaded_font.font.id() != glyph.font_id {
+-                match self.font_id_for_cosmic_id(glyph.font_id) {
++                match self.font_id_for_cosmic_id(glyph.font_id, glyph.font_weight) {
+                     std::result::Result::Ok(resolved_id) => {
+                         font_id = resolved_id;
+                         loaded_font = self.loaded_font(font_id);
+@@ -947,6 +988,26 @@
+     clipped
+ }
+ 
++/// kurashi: whether a face has a weight axis.
++fn variable_weight(font: &CosmicTextFont) -> bool {
++    font.as_swash().variations().find_by_tag(swash::Tag::from_be_bytes(*b"wght")).is_some()
++}
++
++/// kurashi: where on its axes a variable face has a weight; empty for a face without that axis.
++fn weight_coords(font: &CosmicTextFont, weight: Weight) -> Vec<i16> {
++    let tag = swash::Tag::from_be_bytes(*b"wght");
++    let font = font.as_swash();
++    let Some(axis) = font.variations().find_by_tag(tag) else {
++        return Vec::new();
++    };
++    let weight = f32::from(weight.0).clamp(axis.min_value(), axis.max_value());
++    font.variations().normalized_coords([(tag, weight)]).collect()
++}
++
++fn face_weight(db: &cosmic_text::fontdb::Database, id: cosmic_text::fontdb::ID) -> Weight {
++    db.face(id).map_or(Weight::NORMAL, |face| face.weight)
++}
++
+ #[cfg(feature = "font-kit")]
+ fn find_best_match(
+     font: &Font,

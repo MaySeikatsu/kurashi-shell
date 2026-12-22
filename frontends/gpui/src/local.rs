@@ -45,6 +45,15 @@ pub struct Local {
     pub dock: Option<(SharedString, SharedString)>,
     /// What waits for its second press.
     pub armed: SharedString,
+    /// Settings: the output whose own values are shown and written, empty for all.
+    pub scope: SharedString,
+    /// The shortcut that is being recorded, why the last key was none, and a combination that is another's: `(key, combo,
+    /// the other's key)`.
+    pub recording: SharedString,
+    pub notice: SharedString,
+    pub taken: Option<(SharedString, SharedString, SharedString)>,
+    /// The entry of a list of records that is being written: the setting, its place in the list, its fields.
+    pub draft: Option<(SharedString, usize, Value)>,
     pub press: Option<Press>,
     requests: HashMap<String, Request>,
     /// Edits that came while one of the same key was on its way: only the last is sent, after it (a slider that is dragged).
@@ -123,6 +132,10 @@ fn settle(key: String, reply: Reply, fallback: &'static str, cx: &mut App) {
     match reply {
         Ok(_) => change(cx, |l| {
             l.requests.remove(&key);
+            // What was written is saved: its form closes.
+            if l.draft.as_ref().is_some_and(|(k, ..)| **k == key) {
+                l.draft = None;
+            }
         }),
         Err(failure) => {
             let why = ui::refusal(&failure, fallback, cx);
