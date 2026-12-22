@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Look at one of the shell's frontends in a window on your desktop: a niri inside your compositor, with its own daemon.
 #
-#   tools/preview.sh shell|mobile|gpui|pleamar|qs-rs|iced|slint [config.toml] [wallpaper]
+#   tools/preview.sh shell|mobile|gpui|pleamar|qs-rs|iced|slint [config.toml|showcase] [wallpaper]
+#
+# "showcase" opens the look made for that toolkit (docs/ux/showcases.md), where its branch has one.
 #
 # Close the window (or Ctrl+C) to end it. In it: Alt+Space the launcher, Alt+S quick settings, Alt+B the right sidebar,
 # Alt+Comma Settings, Alt+T a terminal, Alt+Q closes a window. Your own session, settings and mods are not touched: the
@@ -13,6 +15,7 @@
 set -euo pipefail
 what=${1:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
+branch() { case $what in shell) echo main ;; mobile) echo exp/mobile ;; *) echo "exp/frontend-$what" ;; esac; }
 flake() { printf 'git+file://%s?ref=%s%s' "$root" "${KURASHI_PREVIEW_REF:-$1}" "${2:+&dir=$2}"; }
 case $what in
   shell) ref=$(flake main)#kurashi ;;
@@ -22,8 +25,12 @@ case $what in
   iced) ref=$(flake exp/frontend-iced frontends/iced) ;;
   slint) ref=$(flake exp/frontend-slint frontends/slint) ;;
   qs-rs) ref=$(flake exp/frontend-qs-rs frontends/qs-rs)#host ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
 esac
+if [ "${2:-}" = showcase ]; then
+  git -C "$root" cat-file -e "${KURASHI_PREVIEW_REF:-$(branch)}:frontends/$what/showcase" 2>/dev/null \
+    || { echo "preview: $what has no showcase yet" >&2; exit 1; }
+fi
 # The dev shell brings niri, Quickshell and the tools.
 if [ -z "${KURASHI_PREVIEW_IN:-}" ]; then
   export KURASHI_PREVIEW_IN=1
@@ -55,7 +62,13 @@ end() {
 trap end EXIT INT TERM
 mkdir -p "$R"/{home,config/kurashi,state,data,cache,shim}
 
-if [ -n "${2:-}" ]; then cp -L "$2" "$R/config/kurashi/config.toml"; else cat > "$R/config/kurashi/config.toml" <<'TOML'
+show=
+if [ "${2:-}" = showcase ]; then
+  git -C "$root" archive "${KURASHI_PREVIEW_REF:-$(branch)}" "frontends/$what/showcase" | tar -x -C "$R"
+  show=$R/frontends/$what/showcase
+  cp -r "$show/config/." "$R/config/kurashi/"
+  if [ -d "$show/mods" ]; then mkdir -p "$R/data/kurashi" && cp -r "$show/mods" "$R/data/kurashi/"; fi
+elif [ -n "${2:-}" ]; then cp -L "$2" "$R/config/kurashi/config.toml"; else cat > "$R/config/kurashi/config.toml" <<'TOML'
 [idle]
 enabled = false
 [theme]
@@ -69,7 +82,8 @@ TOML
 fi
 chmod u+w "$R/config/kurashi/config.toml"
 wall=${3:-$R/wall.png}
-[ -n "${3:-}" ] || magick -size 480x270 plasma:'#33507a-#c8785a' -blur 0x6 -resize 1920x1080 "$wall"
+[ -n "${3:-}" ] || [ -z "$show" ] || for w in "$show"/wall.*; do [ -f "$w" ] && wall=$w; done
+[ "$wall" != "$R/wall.png" ] || magick -size 480x270 plasma:'#33507a-#c8785a' -blur 0x6 -resize 1920x1080 "$wall"
 
 # What the daemon and the window start. Settings opens as `qs -p …/settings`: the other toolkits bring their own.
 qs=$(command -v qs)
@@ -91,7 +105,7 @@ cat > "$R/start.sh" <<EOF
 $bg/bin/swaybg -i '$wall' -m fill > /dev/null 2>&1 &
 $base/bin/kurashid > '$R/kurashid.log' 2>&1 &
 i=0; while [ ! -S "\$KURASHI_SOCKET" ] && [ \$i -lt 100 ]; do sleep 0.1; i=\$((i + 1)); done
-exec env $run > '$R/frontend.log' 2>&1
+exec env ${show:+KURASHI_SHOWCASE=$show} $run > '$R/frontend.log' 2>&1
 EOF
 cat > "$R/niri.kdl" <<EOF
 blur { on; passes 3; offset 3; noise 0.02; saturation 1.5; }
