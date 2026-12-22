@@ -138,7 +138,7 @@ Column {
                 height: Math.min(fitH, maxH)
                 sourceSize.width: Math.round(cv.width * 2)
             }
-            Text {
+            Label {
                 id: broken
                 visible: img.status === Image.Error
                 width: cv.width

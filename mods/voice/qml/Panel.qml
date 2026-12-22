@@ -41,28 +41,19 @@ Item {
 
     PanelColumn {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         ready: p.d.available === true
         loadingWords: p.tr("mod-voice.ui.loading")
 
-        Row {
+        PanelHead {
             visible: p.d.available === true
-            spacing: Theme.xs
-            Repeater {
-                id: tabRep
+            title: p.tr("mod-voice.tile.label")
+            Tabs {
+                form: "line"
                 model: p.tabs
-                delegate: Button {
-                    required property string modelData
-                    required property int index
-                    icon: modelData === "talk" ? "mic" : modelData === "recordings" ? "graphic_eq" : "tune"
-                    label: p.tr("mod-voice.ui.tab." + modelData)
-                    primary: p.tab === modelData
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: label + (primary ? ": " + p.tr("mod-voice.ui.tab.open") : "")
-                    onClicked: p.show(modelData)
-                    Keys.onRightPressed: p.show(p.tabs[(index + 1) % p.tabs.length])
-                    Keys.onLeftPressed: p.show(p.tabs[(index + p.tabs.length - 1) % p.tabs.length])
-                }
+                current: p.tab
+                label: id => p.tr("mod-voice.ui.tab." + id)
+                onPicked: id => p.tab = id
             }
         }
 

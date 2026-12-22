@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.core
-import qs.components
+import qs.kit
 
 // Make your own font by drawing it (K94, I415, docs/ux/handwriting.md). A list of your fonts and "Create new font"; then one letter at a time in
 // a box with its shadow and lines: cancel, retry, or save and go on. Beside it the whole set: what is drawn shows as drawn, what is not shows its
@@ -14,7 +14,8 @@ Item {
     objectName: "handwriting-panel"
 
     Watch { doc: "mod.handwriting" }
-    property int cardWidth: 1020
+    // The list is a small card; the drawing box and the whole set need the wide one.
+    property int cardWidth: fontId === "" ? 520 : 1020
     width: parent ? parent.width : cardWidth
     implicitHeight: col.implicitHeight
     property real fillHeight: 0
@@ -132,94 +133,41 @@ Item {
         })
     }
 
-    component Btn: Rectangle {
-        id: b
-        property string label: ""
-        property bool primary: false
-        property bool enabled_: true
-        signal clicked()
-        implicitWidth: t.implicitWidth + 2 * Theme.pad
-        implicitHeight: t.implicitHeight + Theme.gap
-        radius: Theme.rSm
-        opacity: enabled_ ? 1 : 0.45
-        color: primary ? Theme.accent : Theme.containerHigh
-        border.width: primary ? 0 : 1
-        border.color: Theme.outline
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Text {
-            id: t
-            anchors.centerIn: parent
-            text: b.label
-            color: b.primary ? Theme.fgOnAccent : Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-        }
-        MouseArea { anchors.fill: parent; enabled: b.enabled_; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
-    }
-
     Column {
         id: col
         width: p.width
         spacing: Theme.gap
 
-        Text {
-            visible: p.message !== ""
-            width: parent.width
-            wrapMode: Text.WordWrap
-            text: p.message
-            color: Theme.accent
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
+        PanelHead {
+            visible: p.fontId === ""
+            title: I18n.tr("mods.handwriting.widget")
+            sub: I18n.tr("mod-handwriting.intro")
         }
+        Note { visible: p.message !== ""; text: p.message }
 
         // ---- your fonts ----
         Column {
             visible: p.fontId === ""
             width: parent.width
             spacing: Theme.gap
-            Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: I18n.tr("mod-handwriting.intro")
-                color: Theme.dim
-                font.pixelSize: Theme.fs
-                font.family: Theme.fam(text, Theme.families)
-            }
             Row {
+                width: parent.width
                 spacing: Theme.gap
-                Rectangle {
-                    width: 320
-                    height: createBtn.height
-                    radius: Theme.rSm
-                    color: Theme.containerHigh
-                    border.width: 1
-                    border.color: Theme.outline
-                    TextInput {
-                        id: nameField
-                        objectName: "handwriting-name"
-                        anchors.fill: parent
-                        anchors.margins: Theme.xs + 2
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.fg
-                        font.pixelSize: Theme.fs
-                        font.family: Theme.fam(text, Theme.families)
-                        clip: true
-                        onAccepted: p.create()
-                        onActiveFocusChanged: if (activeFocus && p.logOn) console.log("handwriting-focus name")
-                        Text {
-                            visible: !parent.text
-                            text: I18n.tr("mod-handwriting.name_hint")
-                            color: Theme.dim
-                            anchors.verticalCenter: parent.verticalCenter
-                            font: parent.font
-                        }
+                TextField {
+                    id: nameField
+                    objectName: "handwriting-name"
+                    width: parent.width - createBtn.width - parent.spacing
+                    placeholder: I18n.tr("mod-handwriting.name_hint")
+                    onAccepted: p.create()
+                    Connections {
+                        target: nameField.input
+                        function onActiveFocusChanged() { if (nameField.input.activeFocus && p.logOn) console.log("handwriting-focus name") }
                     }
                 }
-                Btn {
+                Button {
                     id: createBtn
                     primary: true
-                    enabled_: nameField.text.trim() !== ""
+                    enabled: nameField.text.trim() !== ""
                     label: I18n.tr("mod-handwriting.create")
                     onClicked: p.create()
                 }
@@ -227,11 +175,13 @@ Item {
             Repeater {
                 model: p.fonts
                 Row {
+                    id: fontRow
                     required property var modelData
+                    width: parent.width
                     spacing: Theme.gap
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 480
+                        width: parent.width - openBtn.width - deleteBtn.width - 2 * parent.spacing
                         elide: Text.ElideRight
                         text: parent.modelData.name + "   " + I18n.tr("mod-handwriting.progress")
                             .replace("{done}", Math.max.apply(null, parent.modelData.done)).replace("{all}", p.chars.length)
@@ -240,8 +190,9 @@ Item {
                         font.pixelSize: Theme.fs
                         font.family: Theme.fam(text, Theme.families)
                     }
-                    Btn { label: I18n.tr("mod-handwriting.open"); onClicked: p.open(parent.modelData.id) }
-                    Btn {
+                    Button { id: openBtn; label: I18n.tr("mod-handwriting.open"); onClicked: p.open(parent.modelData.id) }
+                    Button {
+                        id: deleteBtn
                         label: I18n.tr("mod-handwriting.delete")
                         onClicked: Store.act("handwriting.font.delete", { id: parent.modelData.id }, function (m, err) { if (err) p.fail(err) })
                     }
@@ -287,14 +238,14 @@ Item {
                     }
                     Repeater {
                         model: p.font_ ? p.font_.versions : 0
-                        Btn {
+                        Button {
                             required property int index
                             primary: p.version === index + 1
                             label: String(index + 1)
                             onClicked: p.setVersion(index + 1)
                         }
                     }
-                    Btn { label: "+"; enabled_: !!p.font_ && p.font_.versions < 8; onClicked: p.addVersion() }
+                    Button { label: "+"; enabled: !!p.font_ && p.font_.versions < 8; onClicked: p.addVersion() }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: I18n.tr("mod-handwriting.pen")
@@ -304,7 +255,7 @@ Item {
                     }
                     Repeater {
                         model: [32, 56, 84]
-                        Btn {
+                        Button {
                             required property int modelData
                             primary: !!p.font_ && Math.round(p.font_.pen) === modelData
                             label: I18n.tr("mod-handwriting.pen." + modelData)
@@ -329,9 +280,9 @@ Item {
                         }
                         Row {
                             spacing: Theme.gap
-                            Btn { objectName: "handwriting-cancel"; label: I18n.tr("mod-handwriting.cancel"); onClicked: p.fontId = "" }
-                            Btn { id: retryBtn; objectName: "handwriting-retry"; label: I18n.tr("mod-handwriting.retry"); onClicked: box.clear() }
-                            Btn {
+                            Button { objectName: "handwriting-cancel"; label: I18n.tr("mod-handwriting.cancel"); onClicked: p.fontId = "" }
+                            Button { id: retryBtn; objectName: "handwriting-retry"; label: I18n.tr("mod-handwriting.retry"); onClicked: box.clear() }
+                            Button {
                                 id: saveBtn
                                 objectName: "handwriting-save"
                                 primary: true
@@ -372,15 +323,15 @@ Item {
                         }
                         Row {
                             spacing: Theme.gap
-                            Btn {
+                            Button {
                                 id: makeBtn
                                 objectName: "handwriting-make"
                                 primary: p.complete
-                                enabled_: p.doneHere > 0
+                                enabled: p.doneHere > 0
                                 label: I18n.tr("mod-handwriting.make")
                                 onClicked: p.make()
                             }
-                            Btn {
+                            Button {
                                 objectName: "handwriting-use"
                                 visible: p.made.length > 0
                                 primary: true
@@ -393,5 +344,5 @@ Item {
             }
         }
     }
-    Component.onCompleted: { if (p.fonts.length === 0) nameField.forceActiveFocus(); Qt.callLater(p.logAll) }
+    Component.onCompleted: { if (p.fonts.length === 0) nameField.focusField(); Qt.callLater(p.logAll) }
 }

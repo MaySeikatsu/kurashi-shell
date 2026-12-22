@@ -67,38 +67,17 @@ Item {
 
     Column {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         spacing: Theme.pad
 
-        // ---- Where Anki is: one line in words, its freshness under it, Sync and Show Anki at the end.
-        Row {
-            width: parent.width
-            spacing: Theme.gap
-            Column {
-                id: where
-                width: parent.width - syncBtn.width - showBtn.width - 2 * Theme.gap
-                spacing: 2
-                Text {
-                    width: where.width
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fsLabel
-                    font.family: Theme.fam(text, Theme.families)
-                    color: p.anki.state === "error" || p.anki.state === "old" ? Theme.error : Theme.fg
-                    text: p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
-                        : p.tr("mod-anki.ui.where." + (p.anki.by || "user") + (p.anki.by === "shell" ? "." + (p.anki.window || "hidden") : ""))
-                }
-                Text {
-                    width: where.width
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fsCaption
-                    font.family: Theme.fam(text, Theme.families)
-                    color: p.sync.state === "failed" ? Theme.error : Theme.dim
-                    visible: p.fresh !== ""
-                    text: p.fresh
-                }
-            }
+        // ---- Where Anki is and how fresh, in words; Sync and Show Anki at the end.
+        PanelHead {
+            title: p.tr("mod-anki.ui.name")
+            sub: [p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
+                : p.tr("mod-anki.ui.where." + (p.anki.by || "user") + (p.anki.by === "shell" ? "." + (p.anki.window || "hidden") : "")), p.fresh]
+                .filter(function (x) { return x !== "" }).join(" · ")
+            subInk: p.anki.state === "error" || p.anki.state === "old" || p.sync.state === "failed" ? Theme.error : Theme.dim
             IconButton {
-                id: syncBtn
                 icon: "sync"
                 glyph: "↻"
                 lit: p.sync.state === "syncing"
@@ -106,7 +85,6 @@ Item {
                 onClicked: p.act("anki.sync")
             }
             IconButton {
-                id: showBtn
                 icon: "open_in_new"
                 glyph: "⧉"
                 a11y: p.tr("mod-anki.menu.show_anki")
@@ -114,8 +92,10 @@ Item {
             }
         }
 
-        // ---- The tabs, as pills (the review's due count on its own): the kit's Tabs.
+        // ---- The tabs (the review's with its due count): the kit's Tabs.
         Tabs {
+            width: parent.width
+            form: "line"
             model: p.tabs
             current: p.tab
             label: id => p.tr("mod-anki.ui.tab." + id)
@@ -123,12 +103,7 @@ Item {
             onPicked: id => p.tab = id
         }
 
-        Text {
-            visible: p.d.available !== true
-            text: p.tr("mod-anki.ui.off")
-            color: Theme.dim
-            font.pixelSize: Theme.fs
-        }
+        Label { visible: p.d.available !== true; dim: true; text: p.tr("mod-anki.ui.off") }
         Loader {
             id: page
             width: parent.width

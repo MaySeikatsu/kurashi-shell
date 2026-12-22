@@ -2,8 +2,8 @@ import QtQuick
 import "../core"
 
 // Tabs (qs.kit, I631): a view's row of tabs. `model` is the tabs' ids, `current` the open one, `label(id)` its words,
-// `count(id)` a count beside them (-1: none). `form`: `pill` (a row of Pills) or `line` (words on the row's rule, the open
-// one underlined in the ink). Tab reaches the row, Left and Right move along it and open the next, Return, Enter or Space
+// `count(id)` a count beside them (-1: none). `form`: `line` for a panel's views (words on the row's rule, the open one
+// underlined in the ink) or `pill` (a row of Pills) for a choice inside a view. Tab reaches the row, Left and Right move along it and open the next, Return, Enter or Space
 // opens one, a click too: each is `picked(id)` — the owner sets `current` (from its document or its own state). A screen
 // reader hears page tabs, the open one selected. `focusAt(i)` puts the keys on tab `i`.
 Item {
@@ -54,7 +54,7 @@ Item {
                 sourceComponent: t.form === "line" ? lineTab : pillTab
                 activeFocusOnTab: true
                 Accessible.role: Accessible.PageTab
-                Accessible.name: t.form === "pill" && t.count(modelData) >= 0 ? words + ", " + t.count(modelData) : words
+                Accessible.name: t.count(modelData) >= 0 ? words + ", " + t.count(modelData) : words
                 Accessible.selected: on
                 Keys.onLeftPressed: t.step(index - 1)
                 Keys.onRightPressed: t.step(index + 1)
@@ -70,13 +70,13 @@ Item {
                         activeFocusOnTab: false
                         Accessible.ignored: true
                         onPicked: t.picked(tab.modelData)
-                        FocusRing { anchors.fill: parent; anchors.margins: -2; shown: tab.activeFocus; corner: height / 2 }
+                        FocusRing { anchors.fill: parent; anchors.margins: -2; shown: tab.activeFocus; corner: Math.min(Theme.rFull, height / 2) }
                     }
                 }
                 Component {
                     id: lineTab
                     Item {
-                        implicitWidth: words.implicitWidth
+                        implicitWidth: words.implicitWidth + (num.visible ? num.implicitWidth + Theme.xs : 0)
                         implicitHeight: words.implicitHeight + Theme.gap + 3
                         Text {
                             id: words
@@ -86,6 +86,17 @@ Item {
                             font.pixelSize: Theme.fsLabel
                             font.weight: tab.on ? Theme.wMedium : Theme.wRegular
                             font.family: Theme.fam(text, Theme.families)
+                        }
+                        Label {
+                            id: num
+                            visible: t.count(tab.modelData) >= 0
+                            anchors.left: words.right
+                            anchors.leftMargin: Theme.xs
+                            anchors.baseline: words.baseline
+                            text: String(t.count(tab.modelData))
+                            color: t.count(tab.modelData) > 0 ? Theme.dataColor(2) : Theme.dim
+                            font.pixelSize: Theme.fsCaption
+                            font.features: ({ "tnum": 1 })
                         }
                         // The open tab: a short bar in the ink on the row's rule.
                         Rectangle {

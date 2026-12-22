@@ -51,6 +51,7 @@ PickerCore {
         text: I18n.tr("mod-wallpaper.title")
         color: Theme.fg
         font.pixelSize: Theme.fsTitle
+        font.weight: Theme.wBold
         font.family: Theme.fam(text, Theme.families)
     }
     Text {
@@ -71,6 +72,7 @@ PickerCore {
         id: moreButton
         anchors.top: parent.top
         anchors.right: parent.right
+        icon: "more_horiz"
         glyph: "…"
         a11y: I18n.tr("mod-wallpaper.more")
         onClicked: picker.toggleMenu()

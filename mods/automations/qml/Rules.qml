@@ -132,7 +132,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 44
                     height: 24
-                    radius: height / 2
+                    radius: Math.min(Theme.rFull, height / 2)
                     color: on ? Theme.accent : Theme.containerHigh
                     border.width: 1
                     border.color: on ? Theme.accent : Theme.outline

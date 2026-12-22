@@ -26,7 +26,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2
+        radius: Math.min(Theme.rFull, height / 2)
         color: p.on ? Qt.alpha(Theme.accent, 0.18) : hover.hovered ? Qt.alpha(Theme.fg, 0.06) : "transparent"
         border.width: 1
         border.color: p.on ? Theme.accent : Qt.alpha(Theme.outline, 0.9)
@@ -52,7 +52,7 @@ Item {
             anchors.baseline: words.baseline
         }
     }
-    FocusRing { anchors.fill: parent; anchors.margins: -2; shown: p.activeFocus; corner: height / 2 }
+    FocusRing { anchors.fill: parent; anchors.margins: -2; shown: p.activeFocus; corner: Math.min(Theme.rFull, height / 2) }
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: p.picked() }
 }

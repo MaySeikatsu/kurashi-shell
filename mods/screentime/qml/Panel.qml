@@ -115,7 +115,7 @@ Item {
         spacing: 1
         Accessible.role: Accessible.StaticText
         Accessible.name: words + ": " + value
-        Text {
+        Label {
             text: parent.value
             color: Theme.fg
             font.pixelSize: Theme.fs
@@ -152,62 +152,29 @@ Item {
 
     Column {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         spacing: Theme.pad
 
-        Text {
+        Label {
             visible: !p.ok
             text: p.tr("mod-screentime.ui.off")
             color: Theme.dim
             font.pixelSize: Theme.fs
         }
 
-        // ---- Today, and what the counter does now.
-        Row {
+        // ---- What the counter does now, and its two switches.
+        PanelHead {
             visible: p.ok
-            width: parent.width
-            spacing: Theme.gap
-            Column {
-                width: parent.width - pauseBtn.width - hideBtn.width - 2 * Theme.gap
-                spacing: 2
-                Row {
-                    spacing: Theme.pad
-                    Text {
-                        text: S.short(p.today.total_ms || 0, p.tr)
-                        color: Theme.fg
-                        font.pixelSize: Theme.fsDisplay
-                        font.weight: Theme.wMedium
-                        font.features: ({ "tnum": 1 })
-                        Accessible.role: Accessible.StaticText
-                        Accessible.name: S.fill(p.tr("mod-screentime.ui.glance.total"), { t: S.spoken(p.today.total_ms || 0, p.tr) })
-                    }
-                    Text {
-                        anchors.baseline: parent.children[0].baseline
-                        visible: (p.d.avg7_ms || 0) > 0
-                        text: S.fill(p.tr("mod-screentime.ui.avg7"), { t: S.short(p.d.avg7_ms || 0, p.tr) })
-                        color: Theme.dim
-                        font.pixelSize: Theme.fsCaption
-                        font.family: Theme.fam(text, Theme.families)
-                    }
-                }
-                Text {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    color: p.d.state === "counting" ? Theme.fg : Theme.dim
-                    font.pixelSize: Theme.fsLabel
-                    font.family: Theme.fam(text, Theme.families)
-                    text: {
-                        var s = p.tr("mod-screentime.ui.state." + (p.d.state || "counting"))
-                        if (p.d.state === "counting" && p.d.app) s += " · " + nowName.name
-                        else if (p.d.private_now) s += " · " + p.tr("mod-screentime.ui.private")
-                        if (p.d.awake) s += " · " + p.tr("mod-screentime.ui.awake_now")
-                        return s
-                    }
-                    AppName { id: nowName; app: p.d.app || "" }
-                }
+            title: p.tr("mod-screentime.ui.name")
+            sub: {
+                var s = p.tr("mod-screentime.ui.state." + (p.d.state || "counting"))
+                if (p.d.state === "counting" && p.d.app) s += " · " + nowName.name
+                else if (p.d.private_now) s += " · " + p.tr("mod-screentime.ui.private")
+                if (p.d.awake) s += " · " + p.tr("mod-screentime.ui.awake_now")
+                return s
             }
+            AppName { id: nowName; app: p.d.app || "" }
             IconButton {
-                id: pauseBtn
                 icon: p.d.state === "paused" ? "play_arrow" : "pause"
                 glyph: p.d.state === "paused" ? "▶" : "⏸"
                 lit: p.d.state === "paused"
@@ -215,7 +182,6 @@ Item {
                 onClicked: p.act("screentime.pause", {})
             }
             IconButton {
-                id: hideBtn
                 icon: p.d.hidden === "manual" ? "visibility" : "visibility_off"
                 glyph: "◌"
                 lit: p.d.hidden === "manual"
@@ -223,7 +189,6 @@ Item {
                 onClicked: p.act("screentime.privacy", {})
             }
         }
-
         // ---- What the counter cannot tell, and why the names are gone.
         Repeater {
             model: p.ok ? (p.d.notes || []).concat((p.d.history || {}).error ? ["history"] : []).concat(p.hidden ? ["hidden." + p.d.hidden] : []) : []
@@ -242,6 +207,8 @@ Item {
         Tabs {
             id: tabRow
             visible: p.ok
+            width: parent.width
+            form: "line"
             model: p.tabs
             current: p.tab
             label: id => I18n.tr("mod-screentime.ui.tab." + id)
@@ -253,19 +220,28 @@ Item {
             visible: p.ok && p.tab === "day"
             width: parent.width
             spacing: Theme.pad
-            Stepper {
-                title: p.isToday ? p.tr("mod-screentime.ui.today") : (p.date !== "" ? S.dayName(p.date, p.tr) : "")
-                canBack: (p.isToday ? p.todayDate : p.date) > ((p.d.history || {}).first || p.todayDate)
-                canOn: !p.isToday
-                onBack: p.stepDay(-1)
-                onLater: p.stepDay(1)
-            }
-            Text {
-                visible: !p.isToday
-                text: S.fill(p.tr("mod-screentime.ui.day_total"), { t: S.short(p.day.total_ms || 0, p.tr) })
-                color: Theme.fg
-                font.pixelSize: Theme.fs
-                font.weight: Theme.wMedium
+            // The day's total, and the way to the day before.
+            Item {
+                width: parent.width
+                height: Math.max(dayTotal.implicitHeight, daySteps.implicitHeight)
+                Total {
+                    id: dayTotal
+                    anchors.verticalCenter: parent.verticalCenter
+                    ms: p.day.total_ms || 0
+                    aside: (p.d.avg7_ms || 0) > 0 ? S.fill(p.tr("mod-screentime.ui.avg7"), { t: S.short(p.d.avg7_ms, p.tr) }) : ""
+                    Accessible.name: p.isToday ? S.fill(p.tr("mod-screentime.ui.glance.total"), { t: S.spoken(p.today.total_ms || 0, p.tr) })
+                        : S.fill(p.tr("mod-screentime.ui.day_total"), { t: S.spoken(p.day.total_ms || 0, p.tr) })
+                }
+                Stepper {
+                    id: daySteps
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    title: p.isToday ? p.tr("mod-screentime.ui.today") : (p.date !== "" ? S.dayName(p.date, p.tr) : "")
+                    canBack: (p.isToday ? p.todayDate : p.date) > ((p.d.history || {}).first || p.todayDate)
+                    canOn: !p.isToday
+                    onBack: p.stepDay(-1)
+                    onLater: p.stepDay(1)
+                }
             }
             Bars {
                 width: parent.width
@@ -394,7 +370,7 @@ Item {
                 onClicked: Store.act("settings.open", { key: "mods.screentime.daily_limit" }, function () {})
             }
         }
-        Text {
+        Label {
             id: exported
             visible: text !== ""
             width: parent.width

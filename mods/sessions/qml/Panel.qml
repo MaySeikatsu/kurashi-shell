@@ -18,7 +18,7 @@ Item {
 
     width: parent ? parent.width : 420
     implicitWidth: 420
-    implicitHeight: fillHeight > 0 ? fillHeight : Math.min(520, col.implicitHeight + 2 * Theme.pad)
+    implicitHeight: fillHeight > 0 ? fillHeight : Math.min(520, col.implicitHeight)
 
     Watch { doc: "mod.sessions" }
     readonly property var d: Store.docs["mod.sessions"] || ({})
@@ -57,71 +57,49 @@ Item {
 
     Column {
         id: col
-        x: Theme.pad
-        y: Theme.pad
-        width: parent.width - 2 * Theme.pad
+        width: parent.width
         spacing: Theme.gap
 
         // The header: the title, the current project and its desk.
-        Item {
-            width: parent.width
-            height: 32
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: I18n.tr("sessions.panel.title")
-                color: Theme.fg
-                font.pixelSize: Theme.fsTitle
-                Accessible.role: Accessible.Heading
-                Accessible.name: text
-            }
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.xs
-                IconButton {
-                    visible: !panel.missing
-                    icon: "save"
-                    a11y: panel.cur ? I18n.tr("sessions.panel.save.a11y").replace("{name}", panel.cur.name) : I18n.tr("sessions.panel.no_current")
-                    enabled: !!panel.cur && panel.deskOn
-                    onClicked: Store.act("sessions.desk.save", { project: panel.cur.project })
-                }
-                IconButton {
-                    visible: !panel.missing && panel.curDesk
-                    icon: "restore"
-                    a11y: I18n.tr("sessions.panel.restore")
-                    enabled: panel.deskOn && !panel.d.restoring
-                    onClicked: Store.act("sessions.desk.restore", { project: panel.cur.project })
-                }
-                IconButton {
-                    visible: !panel.missing
-                    icon: "refresh"
-                    a11y: I18n.tr("sessions.panel.refresh")
-                    onClicked: Store.act("sessions.refresh")
-                }
-            }
-        }
-        // What is current, what the desk can do, what went wrong.
-        Text {
-            width: parent.width
-            visible: text !== ""
-            wrapMode: Text.WordWrap
-            text: panel.missing ? I18n.tr(panel.noren.reason || "sessions.state.missing")
+        PanelHead {
+            title: I18n.tr("sessions.panel.title")
+            // What is current, what the desk can do, what went wrong.
+            sub: panel.missing ? I18n.tr(panel.noren.reason || "sessions.state.missing")
                 : (panel.d.restoring ? I18n.tr("sessions.panel.restoring")
                 : (panel.noticeText() !== "" ? panel.noticeText()
                 : (!panel.deskOn && panel.d.desk ? I18n.tr(panel.d.desk.reason || "")
                 : (panel.cur ? I18n.tr("sessions.panel.current").replace("{name}", panel.cur.name)
                     + (panel.curDesk ? " · " + I18n.tr("sessions.panel.desk").replace("{n}", panel.d.desks[panel.cur.project].windows) : "")
                 : I18n.tr("sessions.panel.no_current")))))
-            color: panel.missing || (panel.d.notice && /failed|not_opened|spawn|noren/.test(panel.d.notice.key)) ? Theme.error : Theme.dim
-            font.pixelSize: Theme.fsLabel
+            subInk: panel.missing || (panel.d.notice && /failed|not_opened|spawn|noren/.test(panel.d.notice.key)) ? Theme.error : Theme.dim
+            IconButton {
+                visible: !panel.missing
+                icon: "save"
+                a11y: panel.cur ? I18n.tr("sessions.panel.save.a11y").replace("{name}", panel.cur.name) : I18n.tr("sessions.panel.no_current")
+                enabled: !!panel.cur && panel.deskOn
+                onClicked: Store.act("sessions.desk.save", { project: panel.cur.project })
+            }
+            IconButton {
+                visible: !panel.missing && panel.curDesk
+                icon: "restore"
+                a11y: I18n.tr("sessions.panel.restore")
+                enabled: panel.deskOn && !panel.d.restoring
+                onClicked: Store.act("sessions.desk.restore", { project: panel.cur.project })
+            }
+            IconButton {
+                visible: !panel.missing
+                icon: "refresh"
+                a11y: I18n.tr("sessions.panel.refresh")
+                onClicked: Store.act("sessions.refresh")
+            }
         }
         // Nothing to list yet.
         Column {
             width: parent.width
             visible: !panel.missing && panel.entries.length === 0 && panel.noren.state === "ready"
             spacing: 2
-            Text { text: I18n.tr("sessions.panel.empty"); color: Theme.fg; font.pixelSize: Theme.fs }
-            Text { width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("sessions.panel.empty.sub"); color: Theme.dim; font.pixelSize: Theme.fsLabel }
+            Label { text: I18n.tr("sessions.panel.empty"); color: Theme.fg; font.pixelSize: Theme.fs }
+            Label { width: parent.width; wrapMode: Text.WordWrap; text: I18n.tr("sessions.panel.empty.sub"); color: Theme.dim; font.pixelSize: Theme.fsLabel }
         }
         LoadingText {
             visible: panel.noren.state === "loading"
@@ -132,7 +110,7 @@ Item {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(contentHeight, (panel.fillHeight > 0 ? panel.fillHeight : 520) - y - 2 * Theme.pad)
+            height: Math.min(contentHeight, (panel.fillHeight > 0 ? panel.fillHeight : 520) - y)
             visible: !panel.missing && count > 0
             clip: true
             interactive: contentHeight > height
@@ -181,14 +159,14 @@ Item {
                     width: keys.x - x - Theme.gap
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
-                    Text {
+                    Label {
                         width: parent.width
                         elide: Text.ElideRight
                         text: r.e.name
                         color: Theme.fg
                         font.pixelSize: Theme.fs
                     }
-                    Text {
+                    Label {
                         width: parent.width
                         elide: Text.ElideMiddle
                         text: (r.e.missing ? I18n.tr("sessions.launcher.missing_dir") : panel.stateWord(r.e)) + (r.e.dir ? " · " + r.e.dir : "")

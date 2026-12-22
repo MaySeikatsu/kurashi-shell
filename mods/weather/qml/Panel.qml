@@ -206,54 +206,25 @@ Item {
         loadingWords: I18n.tr("mod-weather.loading")
 
         // Header: the place (and its age only when it matters), then refresh, the places toggle and settings.
-        Item {
+        PanelHead {
             id: header
-            width: body.width
-            height: Math.max(titles.implicitHeight, buttons.height)
-            Column {
-                id: titles
-                anchors.left: parent.left
-                anchors.right: buttons.left
-                anchors.rightMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-                Label {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fsTitle
-                    font.weight: Theme.wMedium
-                    text: p.mode === "places" ? I18n.tr("mod-weather.places") : p.d.place ? p.d.place.name : I18n.tr("mod-weather.title")
-                }
-                Label {
-                    width: parent.width
-                    visible: text !== ""
-                    elide: Text.ElideRight
-                    dim: true
-                    font.pixelSize: Theme.fsCaption
-                    text: p.mode !== "weather" ? "" : p.waitS > 0 ? W.fill(I18n.tr("mod-weather.refresh_wait"), { n: p.waitS }) : p.subText
-                }
+            title: p.mode === "places" ? I18n.tr("mod-weather.places") : p.d.place ? p.d.place.name : I18n.tr("mod-weather.title")
+            sub: p.mode !== "weather" ? "" : p.waitS > 0 ? W.fill(I18n.tr("mod-weather.refresh_wait"), { n: p.waitS }) : p.subText
+            IconButton {
+                visible: p.mode === "weather" && p.hasPlace
+                icon: "refresh"
+                glyph: "↻"
+                a11y: I18n.tr("mod-weather.refresh")
+                onClicked: p.refresh()
             }
-            Row {
-                id: buttons
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.xs
-                IconButton {
-                    visible: p.mode === "weather" && p.hasPlace
-                    icon: "refresh"
-                    glyph: "↻"
-                    a11y: I18n.tr("mod-weather.refresh")
-                    onClicked: p.refresh()
-                }
-                IconButton {
-                    icon: p.mode === "places" ? "close" : "location_on"
-                    glyph: p.mode === "places" ? "✕" : "⌖"
-                    lit: p.mode === "places"
-                    a11y: p.mode === "places" ? I18n.tr("mod-weather.forecast") : I18n.tr("mod-weather.places")
-                    onClicked: p.mode = p.mode === "places" ? "weather" : "places"
-                }
-                SettingsLink { key: "mods.weather.place" }
+            IconButton {
+                icon: p.mode === "places" ? "close" : "location_on"
+                glyph: p.mode === "places" ? "✕" : "⌖"
+                lit: p.mode === "places"
+                a11y: p.mode === "places" ? I18n.tr("mod-weather.forecast") : I18n.tr("mod-weather.places")
+                onClicked: p.mode = p.mode === "places" ? "weather" : "places"
             }
+            SettingsLink { key: "mods.weather.place" }
         }
 
         // The failure of the last fetch, beside the data it did not replace (offline, rate limit, server).

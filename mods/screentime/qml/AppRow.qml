@@ -91,7 +91,7 @@ Item {
                 }
             }
         }
-        Text {
+        Label {
             visible: row.showId && row.app !== "?"
             width: parent.width
             elide: Text.ElideMiddle
@@ -100,7 +100,7 @@ Item {
             font.pixelSize: Theme.fsCaption
         }
     }
-    Text {
+    Label {
         id: time
         anchors.right: parent.right
         anchors.rightMargin: Theme.xs

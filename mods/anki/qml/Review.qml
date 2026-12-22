@@ -130,7 +130,7 @@ FocusScope {
                     enabled: (rv.d.due || {}).total > 0
                     onClicked: rv.start()
                 }
-                Text {
+                Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: rv.tr("mod-anki.ui.key.start")
                     color: Theme.dim
@@ -167,7 +167,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.verticalCenter: head.verticalCenter
                 spacing: Theme.xs
-                Text {
+                Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: A.fill(rv.tr("mod-anki.ui.done_n"), { n: rv.r.done || 0 })
                     color: Theme.dim

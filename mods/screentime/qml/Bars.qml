@@ -103,7 +103,7 @@ Item {
         spacing: chart.barGap
         Repeater {
             model: chart.bars
-            Text {
+            Label {
                 required property var modelData
                 required property int index
                 width: (labels.width - chart.barGap * (chart.bars.length - 1)) / Math.max(1, chart.bars.length)

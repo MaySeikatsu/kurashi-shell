@@ -44,7 +44,7 @@ Item {
         id: col
         anchors.centerIn: parent
         spacing: 1
-        Text {
+        Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: g.interval
             visible: text !== ""
@@ -62,7 +62,7 @@ Item {
                 font.weight: Theme.wMedium
                 font.family: Theme.fam(text, Theme.families)
             }
-            Text {
+            Label {
                 anchors.baseline: parent.children[0].baseline
                 text: String(g.key)
                 color: g.primary ? Qt.alpha(Theme.fgOnAccent, 0.7) : Theme.dim
