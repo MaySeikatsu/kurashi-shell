@@ -5,7 +5,7 @@
 id = "wallpaper"
 name = "Wallpaper"
 description = "mods.wallpaper.description"
-version = "0.2.1"
+version = "0.3.0"
 tier = "native"
 kurashi = ">=0.0.1"
 provides = [

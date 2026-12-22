@@ -1,7 +1,7 @@
 id = "automations"
 name = "Automations"
 description = "mods.automations.description"
-version = "0.2.1"
+version = "0.2.2"
 tier = "native"
 kurashi = ">=0.0.1"
 # Automations (W105, docs/ux/automations.md): rules over the shell's own documents and actions — When a state of the desk

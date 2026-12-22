@@ -1,7 +1,7 @@
 id = "voice"
 name = "Voice"
 description = "mods.voice.description"
-version = "0.1.1"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 # Voice (W109, docs/ux/voice.md): dictation into any window or field, spoken commands over the shell's actions, a voice

@@ -8,6 +8,29 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-22
+
+### Added
+- **A mod's Settings page has cards, and shows what matters now (K189).** A `[[setting]]` names its card (`section`) and the setting it
+  waits for (`requires`): AI shows the fields of the provider you picked, the terminal its edge only while it drops from one, voice its
+  cloud fields only for the cloud. Eight mods' pages are sorted into cards.
+- **The settings search knows places and old names**: "taskbar", "screensaver" or "advanced curves" find their rows.
+
+### Changed
+- **Settings, sorted.** What is changed often comes first on every page and card; tuning knobs are under Advanced; two places for one
+  thing are one. What a setting owns appears once the setting calls for it, and the setting says what that would be, so Power is less
+  than half as tall. Controls start at one line, long help folds behind "More", a card says once why its rows wait. New places and
+  names: docs/ux/settings-rework.md §7.4 (Chrome is now *Block style*). No key changed.
+- **Cards, widgets and mod panels from one kit (W118).** Every mod's bar widget has the core modules' form; desk cards share one title
+  line; panels share one head, line tabs and fields; blocks no longer cut what they hold, and the scroll bar no longer covers a key.
+- **The sidebar's picker** lists what is shown first, then the shell's parts, the mods and the groups, by name.
+
+### Fixed
+- Anki, health and screen time say that they are loading instead of "switched off"; Anki's Add starts at your largest deck and its
+  countdown no longer reads a minute too long (I665).
+- Voice words its timers in your language and opens Setup at its top (I679). The notification centre names who holds do not disturb
+  (I662). A session known from your projects no longer shows a raw key.
+
 ## [0.9.0] — 2026-12-22
 
 ### Changed

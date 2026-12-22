@@ -11,7 +11,19 @@ function put(text, fields) {
 // The result line of a turn or a question: `mod-voice.did.<key>` with its fields.
 function said(tr, say) {
     if (!say || !say.key) return ""
-    return put(tr("mod-voice.did." + say.key), say.fields || {})
+    var f = Object.assign({}, say.fields || {})
+    if (f.secs !== undefined) f.time = span(tr, Number(f.secs))
+    return put(tr("mod-voice.did." + say.key), f)
+}
+
+// A length in words: "1 h 30 min", "5 min", "45 s".
+function span(tr, secs) {
+    var parts = []
+    var add = function (unit, n) { parts.push(put(tr("mod-voice.time." + unit), { n: n })) }
+    if (secs >= 3600) add("h", Math.floor(secs / 3600))
+    if (secs % 3600 >= 60) add("min", Math.floor(secs % 3600 / 60))
+    if (secs % 60 > 0 || parts.length === 0) add("s", secs % 60)
+    return parts.join(" ")
 }
 
 // m:ss, or h:mm:ss from an hour.

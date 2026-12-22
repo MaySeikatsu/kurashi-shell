@@ -43,7 +43,7 @@ pub enum Intent {
     CloseWindow,
 }
 
-/// A result line: the i18n key (`mod-voice.did.<key>`) and its fields.
+/// A result line: the i18n key (`mod-voice.did.<key>`) and its fields. A length goes as `secs`; the view words it (`{time}`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Say {
     pub key: String,
@@ -306,7 +306,7 @@ fn parse_en(s: &str, today: NaiveDate) -> Option<Intent> {
             let secs = duration_en(d.as_str())?;
             let min = (secs / 60).max(1);
             args["minutes"] = json!(min);
-            say = Say::new("focus_for").with("time", span(secs));
+            say = Say::new("focus_for").with("secs", secs.to_string());
         }
         return Some(run("timer.focus", args, say));
     }
@@ -419,30 +419,14 @@ fn timer(secs: u64, label: Option<String>) -> Intent {
     } else {
         json!({"seconds": secs.max(1)})
     };
-    let mut say = Say::new("timer").with("time", span(secs));
+    let mut say = Say::new("timer").with("secs", secs.to_string());
     if let Some(l) = label.filter(|l| !l.trim().is_empty()) {
         args["label"] = json!(l.trim());
         say = Say::new("timer_named")
-            .with("time", span(secs))
+            .with("secs", secs.to_string())
             .with("label", l.trim());
     }
     run("timer.start", args, say)
-}
-
-/// "1 h 30 min", "5 min", "45 s" — the face's short form, language-neutral units.
-pub fn span(secs: u64) -> String {
-    let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
-    let mut parts = Vec::new();
-    if h > 0 {
-        parts.push(format!("{h} h"));
-    }
-    if m > 0 {
-        parts.push(format!("{m} min"));
-    }
-    if s > 0 || parts.is_empty() {
-        parts.push(format!("{s} s"));
-    }
-    parts.join(" ")
 }
 
 const ONES: [&str; 20] = [
@@ -805,7 +789,7 @@ fn parse_ja(s: &str, today: NaiveDate) -> Option<Intent> {
         if let Some(d) = c.name("dur") {
             let secs = duration_ja(d.as_str())?;
             args["minutes"] = json!((secs / 60).max(1));
-            say = Say::new("focus_for").with("time", span(secs));
+            say = Say::new("focus_for").with("secs", secs.to_string());
         }
         return Some(run("timer.focus", args, say));
     }

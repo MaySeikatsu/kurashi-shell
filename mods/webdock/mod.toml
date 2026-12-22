@@ -4,7 +4,7 @@
 id = "webdock"
 name = "Web dock"
 description = "mods.webdock.description"
-version = "0.1.2"
+version = "0.2.0"
 tier = "native"
 kurashi = ">=0.0.1"
 provides = [
