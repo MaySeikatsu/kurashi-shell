@@ -87,6 +87,19 @@ pleamar is a scene language (`.plm`, logic in Luau) with a Rust runtime. The fro
 4. W120.1's stage 6: numbers with `tools/bench`.
 **Owned.** `frontends/pleamar/`, fixes in `frontends/shared/`. **Acceptance.** As W120.1: `frontends/pleamar/test.sh`, `PARITY.md`, shots in `docs/media/pleamar/`.
 
+## W120.4 — iced (Opus)
+Worktree `~/.cache/kurashi-wt/iced` (from `main`, with `frontends/shared/` as W120.1 left it), build dir `~/.cache/kurashi-agents-target/iced`.
+The same stages, rules and acceptance as W120.1, in `frontends/iced/`. BAKEOFF's part one has iced's probe and why it lost: read it, then today's
+iced and the crates that add layer shell and session lock (iced_layershell, the COSMIC fork libcosmic uses; compare, pin one revision, write
+the finding with links in `NOTES.md`). The gate before the surfaces: rest = 0 frames, windows per output with hotplug, blur by
+`ext-background-effect-v1`, a form or a spring at the output's rate. Take from `frontends/gpui/` (read-only) what is not GPUI's: the view models over
+the documents, the test script's shape, the PARITY list; what two frontends need moves into `frontends/shared/` and is said in the report.
+**Owned.** `frontends/iced/`, additions in `frontends/shared/`. Shots in `docs/media/iced/`.
+
+## W120.5 — Slint (Opus)
+As W120.4, in `frontends/slint/` (worktree `~/.cache/kurashi-wt/slint`, shots in `docs/media/slint/`). The licence (GPLv3 or the royalty-free one)
+is checked against ours first; layer shell and lock through a platform backend of our own or a maintained crate.
+
 ## The outside code, reviewed 2026-12-22 (source read, nothing run)
 - **qs-rs** v0.1.21 (473a412, LGPL-3.0-only, one author, 12 stars, two months old): the network appears only in `scripts/bundle.sh` (not used by
   us); build scripts call qmake, qsb, wayland-scanner and git only; processes are what QML asks for, polkit's helper and itself for PAM; every
