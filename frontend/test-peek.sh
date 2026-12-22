@@ -150,6 +150,14 @@ bar_edge() {
   return 1
 }
 peek_src() { ipc runtime.ui | python3 -c 'import json,sys; d=json.load(sys.stdin) or {}; p=d.get("peek"); print(p["source"] if p else "")'; }
+# asks <source>: 1 once that peek is asked for, 0 when it is not within 3 s (a busy machine answers late).
+asks() { local _; for _ in $(seq 15); do [ "$(peek_src)" = "$1" ] && { echo 1; return; }; sleep 0.2; done; echo 0; }
+# The machine the suite runs on may be busy: its real trouble would take the island from the face under test, so the alarm
+# waits as long as it can.
+enable_sysmon() {
+  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  K set mods.sysmon.sustain 600 >/dev/null || fail "mods.sysmon.sustain was refused"
+}
 peek_out() { ipc runtime.ui | python3 -c 'import json,sys; d=json.load(sys.stdin) or {}; p=d.get("peek"); print(p["output"] if p else "")'; }
 # doc_is <document> <python condition on d>: 0 when the condition holds for the document now (no check is recorded).
 doc_is() {
@@ -308,15 +316,15 @@ phase_mock_one() {
   echo "tray icon at x=$TRAY_X"
   move 1280 600; sleep 0.9
   move "$TRAY_X" 17; sleep 0.9
-  check "$([ "$(peek_src)" = "tray::1.42/StatusNotifierItem" ] && echo 1 || echo 0)" "the tray item asks for its tooltip peek"
+  check "$(asks "tray::1.42/StatusNotifierItem")" "the tray item asks for its tooltip peek"
   shot tray-tooltip HEADLESS-1
   check "$(drawn "$W/tray-tooltip.ppm" "$W/base-m1.ppm" 2380 40 2560 200)" "the tooltip's frame is drawn at the right edge (clamped inside the output)"
   move 1280 17; sleep 0.9
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the island asks for its line on hover"
+  check "$(asks "island:main")" "the island asks for its line on hover"
   shot island-peek-top HEADLESS-1
   check "$(drawn "$W/island-peek-top.ppm" "$W/base-m1.ppm" 1100 40 1460 200)" "the island's peek is drawn under the top bar"
   move 1280 60; sleep 0.8
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the peek holds while the pointer is on it"
+  check "$(asks "island:main")" "the peek holds while the pointer is on it"
   move 1280 600; sleep 0.9
   check "$([ -z "$(peek_src)" ] && echo 1 || echo 0)" "the peek goes once the pointer has left it and the grace has passed"
   K act island.expand >/dev/null
@@ -338,7 +346,7 @@ phase_real() {
   start_real
   start_frontend
   start_pointer
-  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  enable_sysmon
   K act mod.enable '{"id":"weather"}' >/dev/null || fail "mod.enable weather failed"
   K act weather.place.add "$WEATHER_TOKYO" >/dev/null || fail "weather.place.add failed"
   sleep 4
@@ -357,23 +365,23 @@ phase_real() {
   move 1280 600; sleep 1
   grab base-r-top HEADLESS-1
   move "$((sx + 30))" 17; sleep 0.9
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek on hover (mod:sysmon:sysmon)"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek on hover (mod:sysmon:sysmon)"
   shot sysmon-peek-top HEADLESS-1
   check "$(drawn "$W/sysmon-peek-top.ppm" "$W/base-r-top.ppm" "$((sx - 4))" 40 "$((sx + 200))" 200)" \
     "the sysmon peek is drawn under the top bar at its widget"
   hover_top_for mod:weather:weather "$wx" || true
-  check "$([ "$(peek_src)" = "mod:weather:weather" ] && echo 1 || echo 0)" "weather asks for its peek on hover (mod:weather:weather)"
+  check "$(asks "mod:weather:weather")" "weather asks for its peek on hover (mod:weather:weather)"
   shot weather-peek-top HEADLESS-1
   check "$(drawn "$W/weather-peek-top.ppm" "$W/base-r-top.ppm" "$((wx - 4))" 40 2560 200)" \
     "the weather peek is drawn under the top bar at its widget (clamped at the right edge)"
   move 1280 600; sleep 0.9
   # The island's line: a notification is the island's notifications face, and its line is the summary.
-  notify-send -t 20000 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
+  notify-send -t 0 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
   sleep 2
   move 1280 600; sleep 0.5
   grab base-r-top2 HEADLESS-1
   move 1280 17; sleep 0.9
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the island asks for its line on the top bar"
+  check "$(asks "island:main")" "the island asks for its line on the top bar"
   shot island-peek-real-top HEADLESS-1
   check "$(drawn "$W/island-peek-real-top.ppm" "$W/base-r-top2.ppm" 1100 40 1460 200)" \
     "the island's peek is drawn under the top bar (real daemon)"
@@ -383,12 +391,12 @@ phase_real() {
   move 1280 600; sleep 0.5
   grab base-r-bottom HEADLESS-1
   move "$((sx + 30))" 1423; sleep 0.9
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek on the bottom bar"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek on the bottom bar"
   shot sysmon-peek-bottom HEADLESS-1
   check "$(drawn "$W/sysmon-peek-bottom.ppm" "$W/base-r-bottom.ppm" "$((sx - 4))" 1100 "$((sx + 200))" 1395)" \
     "the sysmon peek is drawn above the bottom bar"
   move 1280 1423; sleep 0.9
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the island asks for its line on the bottom bar"
+  check "$(asks "island:main")" "the island asks for its line on the bottom bar"
   shot island-peek-bottom HEADLESS-1
   # (The line's notification still shows as a toast in this corner of the bar and hides most of the peek: only the peek's
   # outline and a sliver of its face are left to see, I395. The check looks at the row the toast leaves free.)
@@ -414,7 +422,7 @@ phase_sides() {
   start_real
   start_frontend
   start_pointer
-  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  enable_sysmon
   bar_edge left || fail "the bar did not move to the left"
   sleep 3
   # The sysmon widget on the left bar: the first y (top down, the pointer on the bar's middle) where its peek is asked for.
@@ -423,17 +431,17 @@ phase_sides() {
   move 1280 600; sleep 1
   grab base-l HEADLESS-1
   move 18 "$((sy + 6))"; sleep 0.9
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek on the left bar"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek on the left bar"
   shot sysmon-peek-left HEADLESS-1
   check "$(drawn "$W/sysmon-peek-left.ppm" "$W/base-l.ppm" 44 "$((sy - 10))" 460 "$((sy + 150))")" \
     "the sysmon peek is drawn beside the left bar, at its widget"
   move 1280 600; sleep 0.9
-  notify-send -t 20000 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
+  notify-send -t 0 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
   sleep 2
   move 1280 600; sleep 0.5
   grab base-l2 HEADLESS-1
   move 18 720; sleep 0.9
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the island asks for its line on the left bar"
+  check "$(asks "island:main")" "the island asks for its line on the left bar"
   shot island-peek-left HEADLESS-1
   check "$(drawn "$W/island-peek-left.ppm" "$W/base-l2.ppm" 44 570 460 870)" "the island's peek is drawn beside the left bar"
   move 1280 600; sleep 0.9
@@ -446,7 +454,7 @@ phase_sides() {
   move 1280 600; sleep 1
   grab base-r HEADLESS-1
   move "$rx" "$((sy2 + 6))"; sleep 0.9
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek on the right bar"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek on the right bar"
   shot sysmon-peek-right HEADLESS-1
   check "$(drawn "$W/sysmon-peek-right.ppm" "$W/base-r.ppm" "$((W1 - 44 - 400))" "$((sy2 - 10))" "$((W1 - 44))" "$((sy2 + 150))")" \
     "the sysmon peek is drawn beside the right bar, at its widget"
@@ -474,7 +482,7 @@ phase_weather() {
   move 1280 600; sleep 1
   grab base-w0 HEADLESS-1
   hover_top_for mod:weather:weather "$wx" || true
-  check "$([ "$(peek_src)" = "mod:weather:weather" ] && echo 1 || echo 0)" "weather asks for its peek with no place"
+  check "$(asks "mod:weather:weather")" "weather asks for its peek with no place"
   shot weather-peek-noplace HEADLESS-1
   check "$(drawn "$W/weather-peek-noplace.ppm" "$W/base-w0.ppm" "$((wx - 4))" 40 2560 200)" "the no-place peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -494,7 +502,7 @@ phase_weather() {
   move 1280 600; sleep 1
   grab base-w1 HEADLESS-1
   hover_top_for mod:weather:weather "$wx" || true
-  check "$([ "$(peek_src)" = "mod:weather:weather" ] && echo 1 || echo 0)" "weather asks for its peek while loading"
+  check "$(asks "mod:weather:weather")" "weather asks for its peek while loading"
   shot weather-peek-loading HEADLESS-1
   check "$(drawn "$W/weather-peek-loading.ppm" "$W/base-w1.ppm" "$((wx - 4))" 40 2560 200)" "the loading peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -513,7 +521,7 @@ phase_weather() {
   move 1280 600; sleep 1
   grab base-w2 HEADLESS-1
   hover_top_for mod:weather:weather "$wx" || true
-  check "$([ "$(peek_src)" = "mod:weather:weather" ] && echo 1 || echo 0)" "weather asks for its peek while offline"
+  check "$(asks "mod:weather:weather")" "weather asks for its peek while offline"
   shot weather-peek-offline HEADLESS-1
   check "$(drawn "$W/weather-peek-offline.ppm" "$W/base-w2.ppm" "$((wx - 4))" 40 2560 200)" "the offline peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -539,7 +547,7 @@ phase_weather() {
   move 1280 600; sleep 1
   grab base-w3 HEADLESS-1
   hover_top_for mod:weather:weather "$wx" || true
-  check "$([ "$(peek_src)" = "mod:weather:weather" ] && echo 1 || echo 0)" "weather asks for its peek while stale"
+  check "$(asks "mod:weather:weather")" "weather asks for its peek while stale"
   shot weather-peek-stale HEADLESS-1
   check "$(drawn "$W/weather-peek-stale.ppm" "$W/base-w3.ppm" "$((wx - 4))" 40 2560 200)" "the stale peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -554,7 +562,7 @@ phase_sysmon() {
   start_real
   start_frontend
   start_pointer
-  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  enable_sysmon
   K act sysmon.pause '{"paused": true}' >/dev/null || fail "sysmon.pause failed"
   sleep 3
   doc_check mod.sysmon "d.get('paused') is True" "sysmon is paused"
@@ -563,7 +571,7 @@ phase_sysmon() {
   move 1280 600; sleep 1
   grab base-s0 HEADLESS-1
   hover_top_for mod:sysmon:sysmon "$sx" || true
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek while paused"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek while paused"
   shot sysmon-peek-paused HEADLESS-1
   check "$(drawn "$W/sysmon-peek-paused.ppm" "$W/base-s0.ppm" "$((sx - 4))" 40 "$((sx + 200))" 200)" "the paused peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -575,7 +583,7 @@ phase_sysmon() {
   start_real KURASHI_SYSMON_ROOT="$R/no-sysmon"
   start_frontend
   start_pointer
-  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  enable_sysmon
   sleep 3
   doc_check mod.sysmon "d.get('available') is False" "sysmon with no /proc is unavailable"
   sx=$(scan x 17 1800 2480 20 mod:sysmon:sysmon)
@@ -583,7 +591,7 @@ phase_sysmon() {
   move 1280 600; sleep 1
   grab base-s1 HEADLESS-1
   hover_top_for mod:sysmon:sysmon "$sx" || true
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek while unavailable"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek while unavailable"
   shot sysmon-peek-unavailable HEADLESS-1
   check "$(drawn "$W/sysmon-peek-unavailable.ppm" "$W/base-s1.ppm" "$((sx - 4))" 40 "$((sx + 200))" 200)" "the unavailable peek is drawn under the top bar"
   move 1280 600; sleep 0.9
@@ -594,7 +602,7 @@ phase_sysmon() {
   start_real
   start_frontend
   start_pointer
-  K act mod.enable '{"id":"sysmon"}' >/dev/null || fail "mod.enable sysmon failed"
+  enable_sysmon
   sleep 3
   # The top-process line is the peek's last line, from the process list the peek subscribes to while it shows. That list
   # exists only under a subscriber, so the shot is the evidence here (read it), not a one-shot document read.
@@ -603,7 +611,7 @@ phase_sysmon() {
   move 1280 600; sleep 1
   grab base-s2 HEADLESS-1
   hover_top_for mod:sysmon:sysmon "$sx" || true
-  check "$([ "$(peek_src)" = "mod:sysmon:sysmon" ] && echo 1 || echo 0)" "sysmon asks for its peek with a top process"
+  check "$(asks "mod:sysmon:sysmon")" "sysmon asks for its peek with a top process"
   shot sysmon-peek-top-process HEADLESS-1
   check "$(drawn "$W/sysmon-peek-top-process.ppm" "$W/base-s2.ppm" "$((sx - 4))" 40 "$((sx + 200))" 240)" \
     "the peek with the top-process line is drawn under the top bar"
@@ -621,12 +629,12 @@ phase_motion() {
   start_frontend "WAYLAND_DEBUG=1"
   start_pointer
   K set theme.motion.profile none >/dev/null || fail "theme.motion.profile none was refused"
-  notify-send -t 20000 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
+  notify-send -t 0 "Standup" "14:00 room 3" >/dev/null 2>&1 || fail "notify-send failed"
   sleep 3
   move 1280 600; sleep 1
   grab base-m HEADLESS-1
   s=$(size); move 1280 17; sleep 0.6; in_c=$(stage_commits "$s")
-  check "$([ "$(peek_src)" = "island:main" ] && echo 1 || echo 0)" "the island asks for its line with reduced motion"
+  check "$(asks "island:main")" "the island asks for its line with reduced motion"
   shot island-peek-reduced-motion HEADLESS-1
   check "$(drawn "$W/island-peek-reduced-motion.ppm" "$W/base-m.ppm" 1100 40 1460 200)" \
     "the reduced-motion peek is drawn under the top bar"

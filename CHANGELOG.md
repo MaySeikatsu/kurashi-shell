@@ -35,6 +35,7 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   (I662). A session known from your projects no longer shows a raw key.
 - Paper forms no longer jump as they land, and the paper's grain stays put (I180). The launcher has an opening in every look. The key that
   opens a card is lit at once, so the bar no longer redraws beside it (B104).
+- A mod's face on the Island no longer logs a binding loop on a side bar (B169).
 
 ## [0.9.0] — 2026-12-22
 

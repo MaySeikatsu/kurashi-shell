@@ -496,8 +496,12 @@ harness_tree() {
   sed 's|text: card.clock.hh !== undefined ? card.clock.hh + ":" + card.clock.mm : ""|text: "10:24"|' "$root/mods/webdock/qml/Card.qml" > "$2/frontend/harness/Card.qml"
   grep -q 'text: "10:24"' "$2/frontend/harness/Card.qml" || fail "the dock card's clock line changed: update harness_tree"
   # (its page styles: the dock card wears the notebook's)
-  [ ! -d "$root/mods/webdock/qml/frames" ] || cp -rL "$root/mods/webdock/qml/frames" "$2/frontend/harness/"
-  sed 's|^import "core"$|import qs.core|' "$root/mods/webdock/host/HostButton.qml" > "$2/frontend/harness/HostButton.qml"
+  # Quickshell lists a folder's types only for files its scan reaches, and the harness loads the card by its name: a qmldir says them.
+  if [ -d "$root/mods/webdock/qml/frames" ]; then
+    cp -rL "$root/mods/webdock/qml/frames" "$2/frontend/harness/"
+    (cd "$2/frontend/harness/frames" && for f in *.qml; do echo "${f%.qml} 1.0 $f"; done > qmldir)
+  fi
+  sed -e 's|^import "core"$|import qs.core|' -e 's|^import "components" as Kit$|import qs.components as Kit|' "$root/mods/webdock/host/HostButton.qml" > "$2/frontend/harness/HostButton.qml"
   cp "$W/harness-frontend.qml" "$2/frontend/shadow-harness.qml"
   cp "$W/harness-settings.qml" "$2/settings/shadow-harness.qml"
 }
