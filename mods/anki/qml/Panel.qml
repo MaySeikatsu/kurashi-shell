@@ -29,6 +29,8 @@ Item {
     readonly property Item focusTarget: page.item ? page.item.keys : null
 
     readonly property var d: Store.docs["mod.anki"] || ({})
+    // (no document yet is loading, not a mod that is off)
+    readonly property bool waiting: d.available === undefined
     readonly property var r: Store.docs["mod.anki.review"] || ({})
     readonly property var anki: d.anki || ({})
     readonly property var sync: d.sync || ({})
@@ -73,7 +75,7 @@ Item {
         // ---- Where Anki is and how fresh, in words; Sync and Show Anki at the end.
         PanelHead {
             title: p.tr("mod-anki.ui.name")
-            sub: [p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
+            sub: p.waiting ? "" : [p.anki.state !== "ready" ? p.tr("mod-anki.state." + (p.anki.state || "closed"))
                 : p.tr("mod-anki.ui.where." + (p.anki.by || "user") + (p.anki.by === "shell" ? "." + (p.anki.window || "hidden") : "")), p.fresh]
                 .filter(function (x) { return x !== "" }).join(" · ")
             subInk: p.anki.state === "error" || p.anki.state === "old" || p.sync.state === "failed" ? Theme.error : Theme.dim
@@ -103,7 +105,8 @@ Item {
             onPicked: id => p.tab = id
         }
 
-        Label { visible: p.d.available !== true; dim: true; text: p.tr("mod-anki.ui.off") }
+        LoadingText { visible: p.waiting; loading: visible; words: p.tr("mod-anki.ui.loading") }
+        Label { visible: p.d.available !== true && !p.waiting; dim: true; text: p.tr("mod-anki.ui.off") }
         Loader {
             id: page
             width: parent.width

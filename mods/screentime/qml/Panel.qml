@@ -157,7 +157,8 @@ Item {
 
         Label {
             visible: !p.ok
-            text: p.tr("mod-screentime.ui.off")
+            // (no document yet is loading, not a mod that is off)
+            text: p.tr(p.d.available === undefined ? "mod-screentime.ui.loading" : "mod-screentime.ui.off")
             color: Theme.dim
             font.pixelSize: Theme.fs
         }

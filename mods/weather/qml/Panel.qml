@@ -460,7 +460,7 @@ Item {
                 ink: Theme.dataColor(3)
             }
             Fact {
-                visible: p.sunrise !== "" || p.sunset !== "" || (p.d.sun && p.d.sun.polar !== undefined)
+                visible: p.sunrise !== "" || p.sunset !== "" || !!(p.d.sun && p.d.sun.polar !== undefined)
                 width: facts.cellW
                 icon: "wb_twilight"
                 glyph: "◒"

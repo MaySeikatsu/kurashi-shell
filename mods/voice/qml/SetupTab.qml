@@ -55,7 +55,7 @@ Column {
     Block {
         visible: s.consent !== ""
         width: s.width
-        implicitHeight: cc.implicitHeight + 2 * Theme.pad
+        implicitHeight: cc.implicitHeight + 2 * Theme.pad + chromeH
         Column {
             id: cc
             x: Theme.pad

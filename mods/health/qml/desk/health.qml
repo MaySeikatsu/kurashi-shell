@@ -27,6 +27,8 @@ Item {
     readonly property bool ok: d.available === true
     readonly property var src: d.source || ({})
     readonly property int cols: width >= 320 ? 3 : 2
+    // Nothing read yet today: said in words, not as a title over an empty strip.
+    readonly property bool bare: (d.card || []).every(function (id) { return dc.figure(id) === null })
     function tr(k) { return I18n.tr(k) }
     function figure(id) {
         var l = dc.lv.live || {}
@@ -58,6 +60,7 @@ Item {
             spacing: Theme.gap + 2
             Grid {
                 id: grid
+                visible: !dc.bare
                 width: parent.width
                 columns: dc.cols
                 columnSpacing: Theme.pad
@@ -76,7 +79,9 @@ Item {
                     }
                 }
             }
+            Label { visible: dc.bare; width: parent.width; wrapMode: Text.Wrap; dim: true; text: dc.tr("mod-health.ui.no_today") }
             Ribbon {
+                visible: !dc.bare
                 width: parent.width
                 compact: true
                 today: dc.d.today || null

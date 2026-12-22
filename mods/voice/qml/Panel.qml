@@ -2,10 +2,10 @@ import QtQuick
 import qs.core
 import qs.kit
 
-// The voice panel (docs/ux/voice.md "Surfaces"): Talk · Recordings · Setup as pills over the open tab. Opened from
+// The voice panel (docs/ux/voice.md "Surfaces"): Talk · Recordings · Setup as tabs over the open one. Opened from
 // the glance, the tile's arrow, the face, `> voice`, a bind or the module menu (`voice.open {tab}` picks the tab). Only
 // the open tab is made (Ma); the recordings' document is followed only while that tab is open. The keys go to the open
-// tab's first control (`focusTarget`, K171); Left/Right on the pills switch tabs.
+// tab's first control (`focusTarget`, K171); Left/Right on the tabs switch them.
 Item {
     // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
     required property var store
@@ -21,7 +21,7 @@ Item {
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
     width: parent ? parent.width : implicitWidth
     implicitHeight: body.implicitHeight
-    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : (tabRep.itemAt(0) || null)
+    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : null
 
     readonly property var d: Store.docs["mod.voice"] || ({})
     readonly property var rd: Store.docs["mod.voice.recordings"] || ({})

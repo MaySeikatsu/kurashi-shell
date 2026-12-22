@@ -2,6 +2,7 @@
 # マニフェスト・アクション・デーモンの文言は mod-screentime.toml。
 
 "mod-screentime.ui.off" = "スクリーンタイムはオフです。"
+"mod-screentime.ui.loading" = "集計を読み込んでいます…"
 "mod-screentime.ui.today" = "今日"
 "mod-screentime.ui.avg7" = "1日平均 {t}"
 "mod-screentime.ui.empty" = "まだ何も数えていません。"
