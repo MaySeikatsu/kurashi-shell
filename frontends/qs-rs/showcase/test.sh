@@ -14,8 +14,10 @@ took() { log | grep 'frame rendered in' | tail -n +"$(($1 + 1))" | sed -nE 's/.*
 if open; then ok "the pond opens by the shell's own action"; else no "the pond opens by the shell's own action ($(panel))"; fi
 sleep 4; "$SB" shot pond > /dev/null; "$SB" shot pond-full "0,0 1920x1080" 1 > /dev/null
 # Live or honest: read where the pond says what it shows.
-live=$(log | grep -c 'mizukagami: live')
+lives() { log | grep -c 'mizukagami: live'; }
+live=$(lives)
 if [ -n "${KURASHI_NIRI_NESTED:-}" ] && "$HOST/qs" --version 2> /dev/null | grep -qi 'qs-rs'; then
+  until_ 20 eval '[ "$(lives)" -ge 3 ]'; live=$(lives)
   [ "$live" -ge 3 ] && ok "three windows are live" || no "three windows are live (got $live)"
 else
   [ "$live" = 0 ] && ok "no live picture here, and the pond says 'as last seen'" || no "live without a way to it?"

@@ -18,7 +18,8 @@ qsrs() { KURASHI_HOST_BIN=$QSRS one "$@" "$ROOT/frontends/qs-rs/launch.sh" shell
 one() { # one <name> <what> <command …>: the tool writes into its own results folder; the file moves here
   local name=$1 what=$2; shift 2
   case $what in
-    soak) python3 "$ROOT/tools/bench/soak.py" --name "$name" --minutes "$SOAK" -- "$@" > "$OUT/$name.log" 2>&1; mv "$RESULTS/soak-$name.json" "$OUT/" ;;
+    soak) python3 "$ROOT/tools/bench/soak.py" --name "$name" --minutes "$SOAK" -- "$@" > "$OUT/$name.log" 2>&1 || true   # (1: over its limit, a result too)
+      mv "$RESULTS/soak-$name.json" "$OUT/" ;;
     *) python3 "$ROOT/tools/bench/measure.py" --name "$name" --daemon real --passes ab --sandbox-prefix qsrs- \
          --max-load "${BENCH_LOAD:-3}" -- "$@" > "$OUT/$name.log" 2>&1; mv "$RESULTS/$name.json" "$OUT/" ;;
   esac
