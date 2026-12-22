@@ -94,6 +94,15 @@ default = false
 label = "mods.automations.paused"
 help = "mods.automations.paused.help"
 
+# Where the panel opens (K102): under the bar, or a card of its own on the screen.
+[[setting]]
+key = "panel_place"
+type = "enum"
+default = "centre"
+choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
+label = "mods.automations.panel_place"
+help = "mods.automations.panel_place.help"
+
 [[setting]]
 key = "storm"
 type = "int"
@@ -121,15 +130,6 @@ range = [10, 500]
 label = "mods.automations.log_size"
 help = "mods.automations.log_size.help"
 advanced = true
-
-# Where the panel opens (K102): under the bar, or a card of its own on the screen.
-[[setting]]
-key = "panel_place"
-type = "enum"
-default = "centre"
-choices = ["opened", "centre", "top", "bottom", "left", "right", "top_left", "top_right", "bottom_left", "bottom_right"]
-label = "mods.automations.panel_place"
-help = "mods.automations.panel_place.help"
 
 [[action]]
 id = "automations.open"

@@ -26,6 +26,8 @@
 //!   that key is true, e.g. a11y modes. Repeatable.
 //! - `module = "clock"` — the bar module whose right-click menu offers the key (repeatable, I408)
 //! - `restart`, `advanced`, `hidden` — flags (hidden: valid config, not shown in settings).
+//! - `order = <n>` — where the row stands in its section, lower first (default 100: such rows keep the declaration's
+//!   order), so a page reads from what is changed often to what is rarely changed without moving fields.
 //! - `since = <n>` — schema version that introduced the key (default 1).
 //! - `nested` — the field is itself a `KurashiSchema` struct (a sub-table).
 //!

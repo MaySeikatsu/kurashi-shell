@@ -63,20 +63,6 @@ label = "mods.ai.openai_key_env"
 help = "mods.ai.key_env.help"
 
 [[setting]]
-key = "openai_key_secret"
-type = "string"
-default = ""
-label = "mods.ai.openai_key_secret"
-help = "mods.ai.key_secret.help"
-
-[[setting]]
-key = "anthropic_url"
-type = "string"
-default = "https://api.anthropic.com"
-label = "mods.ai.anthropic_url"
-help = "mods.ai.anthropic_url.help"
-
-[[setting]]
 key = "anthropic_model"
 type = "string"
 default = ""
@@ -91,9 +77,33 @@ label = "mods.ai.anthropic_key_env"
 help = "mods.ai.key_env.help"
 
 [[setting]]
+key = "system_prompt"
+type = "string"
+default = ""
+label = "mods.ai.system_prompt"
+help = "mods.ai.system_prompt.help"
+
+[[setting]]
+key = "openai_key_secret"
+type = "string"
+default = ""
+advanced = true
+label = "mods.ai.openai_key_secret"
+help = "mods.ai.key_secret.help"
+
+[[setting]]
+key = "anthropic_url"
+type = "string"
+default = "https://api.anthropic.com"
+advanced = true
+label = "mods.ai.anthropic_url"
+help = "mods.ai.anthropic_url.help"
+
+[[setting]]
 key = "anthropic_key_secret"
 type = "string"
 default = ""
+advanced = true
 label = "mods.ai.anthropic_key_secret"
 help = "mods.ai.key_secret.help"
 
@@ -102,21 +112,16 @@ key = "max_tokens"
 type = "int"
 default = 4096
 range = [256, 128000]
+advanced = true
 label = "mods.ai.max_tokens"
 help = "mods.ai.max_tokens.help"
-
-[[setting]]
-key = "system_prompt"
-type = "string"
-default = ""
-label = "mods.ai.system_prompt"
-help = "mods.ai.system_prompt.help"
 
 [[setting]]
 key = "history"
 type = "int"
 default = 50
 range = [0, 500]
+advanced = true
 label = "mods.ai.history"
 help = "mods.ai.history.help"
 

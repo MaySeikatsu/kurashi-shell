@@ -89,22 +89,6 @@ choices = ["mobile", "desktop"]
 label = "mods.webdock.default_view"
 help = "mods.webdock.default_view.help"
 
-[[setting]]
-key = "width"
-type = "int"
-default = 412
-range = [360, 720]
-unit = "px"
-label = "mods.webdock.width"
-
-[[setting]]
-key = "large"
-type = "int"
-default = 90
-range = [50, 95]
-unit = "%"
-label = "mods.webdock.large"
-
 # W69 (I468; docs/ux/webdock.md "Page styles"): how the card frames its page — a phone (a tablet lying sideways in the
 # large size), one half of an opened spiral notebook, or the shell's plain card.
 [[setting]]
@@ -114,6 +98,49 @@ default = "phone"
 choices = ["phone", "notebook", "plain"]
 label = "mods.webdock.page_style"
 help = "mods.webdock.page_style.help"
+
+# W76 (I497): where words typed in the address field go (`{q}` the words; the daemon decides address or search).
+[[setting]]
+key = "search"
+type = "string"
+default = "https://duckduckgo.com/?q={q}"
+label = "mods.webdock.search"
+help = "mods.webdock.search.help"
+
+# W78 (I499; docs/ux/webdock.md "Local mode"): what the strip lists — every pin (online), or the shell's own views
+# (local: notes, tasks, a timer, any mod's panel or desk card). The strip's switch writes it (`webdock.content`).
+[[setting]]
+key = "content"
+type = "enum"
+default = "online"
+choices = ["online", "local"]
+label = "mods.webdock.content"
+help = "mods.webdock.content.help"
+
+# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[setting]]
+key = "new_tabs"
+type = "enum"
+default = "dock"
+choices = ["dock", "browser"]
+label = "mods.webdock.new_tabs"
+help = "mods.webdock.new_tabs.help"
+
+[[setting]]
+key = "edge"
+type = "enum"
+default = "right"
+choices = ["right", "left", "top", "bottom"]
+label = "mods.webdock.edge"
+
+# How the dock reveals and stays (user decisions, session 8, K40; docs/ux/webdock.md "Modes and transitions").
+[[setting]]
+key = "hover"
+type = "bool"
+default = true
+label = "mods.webdock.hover"
+help = "mods.webdock.hover.help"
 
 # W73 (I488; docs/ux/webdock.md "The card's size"): the page's size in the bar module's card, one for all pins. W74: the
 # edge card's own size (`dock`: `width` × twice that) is the first choice and the default; the card's size key steps on.
@@ -125,6 +152,59 @@ choices = ["dock", "phone", "tablet", "wide"]
 label = "mods.webdock.card_size"
 help = "mods.webdock.card_size.help"
 
+[[setting]]
+key = "pinned"
+type = "bool"
+default = false
+label = "mods.webdock.pinned"
+help = "mods.webdock.pinned.help"
+
+[[setting]]
+key = "reserve"
+type = "bool"
+default = false
+label = "mods.webdock.reserve"
+help = "mods.webdock.reserve.help"
+
+[[setting]]
+key = "reopen_last"
+type = "bool"
+default = true
+label = "mods.webdock.reopen_last"
+help = "mods.webdock.reopen_last.help"
+
+[[setting]]
+key = "bar_site"
+type = "bool"
+default = false
+label = "mods.webdock.bar_site"
+help = "mods.webdock.bar_site.help"
+
+[[setting]]
+key = "bar_playing"
+type = "bool"
+default = false
+label = "mods.webdock.bar_playing"
+help = "mods.webdock.bar_playing.help"
+
+[[setting]]
+key = "width"
+type = "int"
+default = 412
+range = [360, 720]
+unit = "px"
+advanced = true
+label = "mods.webdock.width"
+
+[[setting]]
+key = "large"
+type = "int"
+default = 90
+range = [50, 95]
+unit = "%"
+advanced = true
+label = "mods.webdock.large"
+
 # W76 (I496; docs/ux/webdock.md "Round three"): the card's box the user dragged, one row per output, written by the daemon
 # (`webdock.resize`). The edge card in its own size and the bar card in `dock` take it; `width` × twice that otherwise.
 [[setting]]
@@ -133,6 +213,7 @@ type = "records"
 default = []
 unique = "output"
 item_label = "output"
+advanced = true
 label = "mods.webdock.sizes"
 help = "mods.webdock.sizes.help"
   [[setting.field]]
@@ -153,29 +234,15 @@ help = "mods.webdock.sizes.help"
   range = [300, 8192]
   label = "mods.webdock.sizes.height"
 
-# W76 (I497): where words typed in the address field go (`{q}` the words; the daemon decides address or search).
-[[setting]]
-key = "search"
-type = "string"
-default = "https://duckduckgo.com/?q={q}"
-label = "mods.webdock.search"
-help = "mods.webdock.search.help"
-
 # Session 33 (K150): the launcher prefix that opens an address or a search in the dock; empty: none.
 [[setting]]
 key = "launcher_prefix"
 type = "string"
 default = "/"
 launcher = "web"
+advanced = true
 label = "mods.webdock.launcher_prefix"
 help = "mods.webdock.launcher_prefix.help"
-
-[[setting]]
-key = "edge"
-type = "enum"
-default = "right"
-choices = ["right", "left", "top", "bottom"]
-label = "mods.webdock.edge"
 
 [[setting]]
 key = "unload_after"
@@ -183,6 +250,7 @@ type = "int"
 default = 60
 range = [0, 1440]
 unit = "min"
+advanced = true
 label = "mods.webdock.unload_after"
 help = "mods.webdock.unload_after.help"
 
@@ -191,15 +259,8 @@ key = "max_loaded"
 type = "int"
 default = 4
 range = [1, 12]
+advanced = true
 label = "mods.webdock.max_loaded"
-
-# How the dock reveals and stays (user decisions, session 8, K40; docs/ux/webdock.md "Modes and transitions").
-[[setting]]
-key = "hover"
-type = "bool"
-default = true
-label = "mods.webdock.hover"
-help = "mods.webdock.hover.help"
 
 # W74 (docs/ux/webdock.md "Which place shows the page"): a hover reveal of the edge takes a pin's page from the bar's
 # card or the sidebar (on), or only a click, the dock's key or "Show here" does (off).
@@ -207,6 +268,7 @@ help = "mods.webdock.hover.help"
 key = "hover_takes_page"
 type = "bool"
 default = true
+advanced = true
 label = "mods.webdock.hover_takes_page"
 help = "mods.webdock.hover_takes_page.help"
 
@@ -218,15 +280,9 @@ help = "mods.webdock.hover_takes_page.help"
 key = "site_icons"
 type = "bool"
 default = true
+advanced = true
 label = "mods.webdock.site_icons"
 help = "mods.webdock.site_icons.help"
-
-[[setting]]
-key = "bar_site"
-type = "bool"
-default = false
-label = "mods.webdock.bar_site"
-help = "mods.webdock.bar_site.help"
 
 # I600: how many of the sites marked "on the bar" the bar module shows; the others open from the dock's own icon.
 [[setting]]
@@ -239,37 +295,10 @@ help = "mods.webdock.bar_sites_max.help"
 advanced = true
 
 [[setting]]
-key = "bar_playing"
-type = "bool"
-default = false
-label = "mods.webdock.bar_playing"
-help = "mods.webdock.bar_playing.help"
-
-[[setting]]
-key = "reopen_last"
-type = "bool"
-default = true
-label = "mods.webdock.reopen_last"
-help = "mods.webdock.reopen_last.help"
-
-[[setting]]
-key = "pinned"
-type = "bool"
-default = false
-label = "mods.webdock.pinned"
-help = "mods.webdock.pinned.help"
-
-[[setting]]
-key = "reserve"
-type = "bool"
-default = false
-label = "mods.webdock.reserve"
-help = "mods.webdock.reserve.help"
-
-[[setting]]
 key = "indicator"
 type = "bool"
 default = true
+advanced = true
 label = "mods.webdock.indicator"
 
 [[setting]]
@@ -278,27 +307,8 @@ type = "int"
 default = 56
 range = [40, 64]
 unit = "px"
+advanced = true
 label = "mods.webdock.strip"
-
-[[setting]]
-key = "new_tabs"
-type = "enum"
-default = "dock"
-choices = ["dock", "browser"]
-label = "mods.webdock.new_tabs"
-help = "mods.webdock.new_tabs.help"
-
-# W78 (I499; docs/ux/webdock.md "Local mode"): what the strip lists — every pin (online), or the shell's own views
-# (local: notes, tasks, a timer, any mod's panel or desk card). The strip's switch writes it (`webdock.content`).
-[[setting]]
-key = "content"
-type = "enum"
-default = "online"
-choices = ["online", "local"]
-label = "mods.webdock.content"
-help = "mods.webdock.content.help"
-
-# ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
 
 [[action]]
 id = "webdock.add"

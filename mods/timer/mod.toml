@@ -88,13 +88,6 @@ label = "mods.timer.focus_quiet"
 help = "mods.timer.focus_quiet.help"
 
 [[setting]]
-key = "ambient"
-type = "bool"
-default = true
-label = "mods.timer.ambient"
-help = "mods.timer.ambient.help"
-
-[[setting]]
 key = "daily_goal"
 type = "int"
 default = 8
@@ -103,12 +96,11 @@ label = "mods.timer.daily_goal"
 help = "mods.timer.daily_goal.help"
 
 [[setting]]
-key = "workday"
-type = "string"
-default = ""
-label = "mods.timer.workday"
-help = "mods.timer.workday.help"
-advanced = true
+key = "ambient"
+type = "bool"
+default = true
+label = "mods.timer.ambient"
+help = "mods.timer.ambient.help"
 
 [[setting]]
 key = "sound"
@@ -118,6 +110,14 @@ label = "mods.timer.sound"
 help = "mods.timer.sound.help"
 
 # ---- The integration contract (K154, docs/MODS.md): every action declared; `command` makes it a `>` command.
+
+[[setting]]
+key = "workday"
+type = "string"
+default = ""
+label = "mods.timer.workday"
+help = "mods.timer.workday.help"
+advanced = true
 
 [[action]]
 id = "timer.add"
