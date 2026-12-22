@@ -218,7 +218,22 @@ PanelWindow {
     property var sizeCache: ({})
     property var bridgeSize: null
     readonly property var cachedSize: viewing ? (sizeCache[sizeKey] || bridgeSize) : null
-    readonly property bool sizeKnown: viewReady || cachedSize !== null
+    // (W119: made for the first time it also grows for a few frames as its parts come, and its window follows: the growth
+    // waits until it stands, or it was cut off at each of the window's sizes on the way; `grown`: only the opening waits)
+    readonly property bool sizeKnown: grown || cachedSize !== null || (viewReady && (!viewing || stands))
+    property bool grown: false
+    readonly property bool stands: waitedOut
+        || (!steady.running && width >= implicitWidth - 1 && height >= implicitHeight - 1)
+    property bool waitedOut: false
+    Timer { id: steady; interval: 64 }
+    // (later: `stands` reads both)
+    onImplicitHeightChanged: if (open && !reached && !grown) Qt.callLater(steady.restart)
+    // (an output smaller than the card never gives its window the size asked for)
+    Timer {
+        interval: 400
+        running: stage.shown && stage.open && !stage.gate && !stage.reached && !stage.stands
+        onTriggered: stage.waitedOut = true
+    }
     // (Written in place, with no notify: the size is read at the next open, which `viewing` and `sizeKey` already re-evaluate.
     // A new object here is a loop through `cachedSize` and the card's size, which Qt 6.12 reports.)
     function recordSize() {
@@ -1636,17 +1651,14 @@ PanelWindow {
     // window has its size. Its paper stood there at once, cut off at the window's size before, and only the content faded.
     // The bar keeps its pill meanwhile: the shape's head lies over it with the same face.
     readonly property bool fadesWhole: morphMode && !Theme.springOn && Theme.quickMs > 0
-    readonly property bool arrived: near && (!fadesWhole
-        || (!steady.running && width >= implicitWidth - 1 && height >= implicitHeight - 1))
-    // (a view made for the first time grows for a few frames as its parts come: the fade waits until it stands)
-    Timer { id: steady; interval: 80 }
-    onImplicitHeightChanged: if (fadesWhole && open && !reached) steady.restart()
+    readonly property bool arrived: near && (!fadesWhole || stands)
     property bool reached: false
     onArrivedChanged: if (arrived && open && shown && !gate && !swapping && viewReady) reached = true
     onViewReadyChanged: if (viewReady && arrived && open && shown && !gate && !swapping) reached = true
     onReachedChanged: recordSize()
     onSwappingChanged: reached = false
-    onGateChanged: reached = false
+    onGateChanged: { reached = false; waitedOut = false; grown = false }
+    onExtendedChanged: if (extended) Qt.callLater(function () { stage.grown = stage.extended })
     // S21 (the user): a sheet form folds the card closed WITH its content on the pages, as it unfolded it — the content
     // stays until the form has landed (the capture is live: a content cut at the close's start folded empty paper).
     readonly property bool sheetCloses: run.sheet && run.dir === "close" && run.busy && viewReady
