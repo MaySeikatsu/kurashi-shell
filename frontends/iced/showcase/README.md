@@ -48,22 +48,23 @@ iced makes this short: a primitive of one's own gets the device and the queue be
 
 ## What it costs
 
-The release build on nested niri, 1920×1080, GTX 1060. The machine was busy (load 26 to 36 on 12 threads), so both columns were taken
-in one row; the frame times say how the two compare, not what a quiet machine reaches.
+The release build on nested niri, 1920×1080, GTX 1060. The machine was never quiet: load 7 to 14 on 12 threads, and other programs kept the
+graphics card at up to 99 %. Both columns were taken one after the other.
 
 | | without the switch | with it |
 | --- | --- | --- |
 | Commits at rest: nothing open / a card open and dry | 0 / 0 | 0 / 0 |
 | Memory (PSS) at rest | 117 MiB | 131 MiB |
 | GPU memory at rest / quick settings open / closed again | 15 / 67 / 23 MiB | 17 / 69 / 25 MiB |
-| Frames while quick settings open, median / 95th / 99th | 17.5 / 30.2 / 105 ms | 17.5 / 29.0 / 82 ms |
-| The same for the launcher | 17.4 / 29.1 / 94 ms | 18.0 / 29.9 / 79 ms |
+| Frames while quick settings open, median / 95th / 99th | 17.2 / 24.1 / 59 ms | 21.8 / 24.9 / 46 ms |
+| The same for the launcher | 19.0 / 26.9 / 63 ms | 16.8 / 23.6 / 44 ms |
 | Software renderer, memory at rest / card open | 28 / 31 MiB | 30 / 40 MiB |
 
-An opening asks for frames for about five seconds with the ink, until the sheet is dry; without it for less than one.
+An opening asks for frames for about five seconds with the ink, until the sheet is dry; without it for less than one. In a second
+pair of runs the medians changed places: what the ink adds to a frame is smaller than what the other programs do to it.
 
-**Not shown: the 99th percentile under one frame.** With this load it is missed with the ink and without it; it has to be measured again on a
-quiet machine (`tools/bench/motion_film.py times`).
+**Not reached here: the 99th percentile under one frame**, with the ink or without it. Whether a quiet machine reaches it has to be
+measured there (`tools/bench/motion_film.py times`).
 
 ## Only here
 
