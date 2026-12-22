@@ -117,7 +117,7 @@ esac
 cat > "$R/start.sh" <<EOF
 #!/bin/sh
 $bg/bin/swaybg -i '$wall' -m fill > /dev/null 2>&1 &
-$base/bin/kurashid > '$R/kurashid.log' 2>&1 &
+env ${show:+KURASHI_SHOWCASE=$show} $base/bin/kurashid > '$R/kurashid.log' 2>&1 &
 i=0; while [ ! -S "\$KURASHI_SOCKET" ] && [ \$i -lt 100 ]; do sleep 0.1; i=\$((i + 1)); done
 exec env ${show:+KURASHI_SHOWCASE=$show} $run > '$R/frontend.log' 2>&1
 EOF
