@@ -123,13 +123,15 @@ def report(np, name, step, clip, crop, out, args):
     if not moving:
         print(f"{name:12} {step:6} nothing moved ({n} frames)")
         return
-    # The motion: up to the first pause longer than 250 ms after it began (a clock's tick later is not part of it).
-    first = moving[0]
-    last = first
-    for i in moving:
-        if t[i] - t[last] > args.pause:
-            break
-        last = i
+    # The motion: the run of changes that moved the most, a run ending at a pause longer than `--pause` (a text cursor's
+    # blink before it, a clock's tick after it are runs of their own).
+    runs = [[moving[0]]]
+    for i in moving[1:]:
+        if t[i] - t[runs[-1][-1]] > args.pause:
+            runs.append([])
+        runs[-1].append(i)
+    best = max(runs, key=lambda r: sum(d[i] for i in r))
+    first, last = best[0], best[-1]
     span = last - first + 1
     still, runs = 0, []
     for i in range(first, last + 1):

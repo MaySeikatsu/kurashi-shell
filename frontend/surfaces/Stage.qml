@@ -499,7 +499,7 @@ PanelWindow {
     // Behind the card as drawn: a morphing card's body follows the springs every frame (the blur never stands ahead of
     // the shape, I295, and a grown card is blurred at rest, I296); the head and the neck's fillets stay unblurred.
     BackgroundEffect.blurRegion: !Theme.blur ? emptyRegion
-        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf && !peekHost.sheetBlurOff ? peekShapeBlur : emptyRegion) : peekHost.sheetBlurOff ? emptyRegion : peekBlur) : (!shown ? emptyRegion : (ownChrome && !cardHost.sheetBlurOff && (morphMode ? !shapeBox.visible : p >= 1) ? chromeBlur : morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff ? emptyRegion : cardBlur)))
+        : peekLayout ? (peekMorph ? (peekShapeBox.visible && !peekSf && !peekHost.sheetBlurOff ? peekShapeBlur : emptyRegion) : peekHost.sheetBlurOff ? emptyRegion : peekBlur) : (!shown ? emptyRegion : (ownChrome && !cardHost.sheetBlurOff && (morphMode ? !shapeBox.visible : p >= 1) ? chromeBlur : morphMode ? (shapeBox.visible && formBlurs && !cardHost.sheetBlurOff ? shapeBlur : emptyRegion) : (run.busy && run.mode === "shape" || cardHost.sheetBlurOff || (cardComes && p < 0.6) ? emptyRegion : cardBlur)))
     // K83: a shape form that fades its card in (stamp) or draws only an outline keeps the blur off until the card stands
     // (a blurred box before its card would show); an iris blurs inside its circle (shapeBlur's ellipse).
     readonly property bool formBlurs: !sf || sf.below >= 0.999
@@ -564,6 +564,7 @@ PanelWindow {
             bridgeSize = null
             swap.stop()
             pendingKind = ""
+            spent = false
             var k = kindNow()
             contentKind = k === "" ? "island" : k
             // (a kept view opens at its top, as a fresh one does: I493)
@@ -595,18 +596,35 @@ PanelWindow {
     // W53.5: a stepped look (`motion.kind = stepped`) opens on its own staircase and time and folds on its close one; the
     // card itself grows out of its middle (below), so the content's Entrance stays still.
     readonly property bool stepped: Theme.motionKind === "stepped"
-    readonly property var enterCurve: ({ kind: "cubic", ms: Theme.stdMs, points: Theme.enterCurve })
+    // (W119: on the profile's own curves, as every other surface; the enter curve it ran was two thirds there on its first
+    // frame, which on a whole card is a cut)
     Driver {
         id: pDrv
         curves: stage.stepped ? ({ open: { kind: "cubic", ms: Theme.openMs, points: Theme.openCurve },
                                    close: { kind: "cubic", ms: Theme.closeMs, points: Theme.closeCurve } })
-            : ({ open: stage.enterCurve, close: stage.enterCurve })
-        keepVelocity: false
+            : Theme.motionCurves
         // (a shape form still folding the card ends it itself: `run.landed`)
         onLanded: if (stage.p <= 0 && !stage.open && !run.busy) stage.shown = false
     }
     // Run the reveal to `t` from where it stands (a new travel also when `to` is there already: a reopen mid-fold).
     function runP(t) { if (pDrv.to !== t) pDrv.to = t; else pDrv.go() }
+    // The first presented frame at the size asked for: the shape grows, or the card comes in, from here on.
+    Presented {
+        waiting: stage.gate
+        wantW: stage.implicitWidth
+        wantH: stage.implicitHeight
+        onReady: {
+            // The shape starts at its origin, read now (runtime.ui may name the panel a moment after the Stage opened).
+            if (stage.morphMode) {
+                springs.place(stage.originCx, stage.closedW, stage.closedFoot)
+                if (stage.debugLog) console.log("stage-morph open " + stage.contentKind + " origin=" + Math.round(stage.origin.x) + ","
+                    + Math.round(stage.origin.w) + "," + stage.origin.kind + " t0=" + Date.now() + " " + stage.firstLog())
+            }
+            stage.gate = false
+            if (stage.morphMode) stage.taken = stage.headMode
+            else stage.runP(1)
+        }
+    }
     Connections {
         target: card.Window.window
         function onFrameSwapped() {
@@ -616,18 +634,6 @@ PanelWindow {
                 && Math.round(card.height) !== stage.frameH) {
                 stage.frameH = Math.round(card.height)
                 console.log("stage-menu-frame " + stage.shownTray + " " + stage.frameH)
-            }
-            if (stage.gate) {
-                // The shape starts at its origin, read now (runtime.ui may name the panel a moment after the Stage
-                // opened), and grows from here on.
-                if (stage.morphMode) {
-                    springs.place(stage.originCx, stage.closedW, stage.closedFoot)
-                    if (stage.debugLog) console.log("stage-morph open " + stage.contentKind + " origin=" + Math.round(stage.origin.x) + ","
-                        + Math.round(stage.origin.w) + "," + stage.origin.kind + " t0=" + Date.now() + " " + stage.firstLog())
-                }
-                stage.gate = false
-                if (stage.morphMode) stage.taken = stage.headMode
-                else stage.runP(1)
             }
             if (stage.peekGate) {
                 stage.peekGate = false
@@ -1518,12 +1524,17 @@ PanelWindow {
             handBack.start()
         }
     }
+    // W119: a shape that has gone back leaves an empty frame first (`spent`) and gives its window back a moment later. Both
+    // at once put the last picture — a sliver, or the pill — at the idle window's place for a frame: the compositor moves
+    // a layer window as soon as it is told, and shows the new picture when it has been drawn.
+    property bool spent: false
     Timer {
         id: handBack
-        interval: stage.headMode ? 80 : 0
+        interval: stage.headMode || stage.spent ? 80 : 0
         onTriggered: {
             if (stage.open) return
-            stage.shown = false
+            if (stage.morphMode && !stage.spent) { stage.spent = true; restart() }
+            else stage.shown = false
         }
     }
     // Test only: the morph's state twice a second while the shape is out (KURASHI_STAGE_DEBUG=1).
@@ -1641,6 +1652,7 @@ PanelWindow {
     }
     onShownChanged: {
         if (!shown) {
+            spent = false
             frameH = 0
             run.reset()
             // I493 (session 30, `bar.card_keep_loaded`; as the sidebars, K139): the view a card showed stays made for a
@@ -1671,13 +1683,20 @@ PanelWindow {
     // (I606: a large card's limits are its own size)
     readonly property real maxCardH: large ? largeH : screen ? Math.max(160, Math.round(screen.height * Number(bars.valueOf("bar.card_max_height", 50)) / 100)) : 100000
     readonly property real maxCardW: large ? largeW : screen ? Math.max(400, Math.round(screen.width * Number(bars.valueOf("bar.card_max_width", 33)) / 100)) : 100000
+    // W119: a card that slides in (no shape draws it) moves as one thing. Its content used to come and go in the look's
+    // form inside a panel that stood there whole — it lay open and empty at the end of a close, then was gone in a frame.
+    // The look's content form (`cardHost`) moves the whole card; where that form is the shape's own growth (`grow`), or
+    // the card stands free on the output — where a travel would be cut at its window's edge — it fades, rises and settles.
+    readonly property bool cardComes: !morphMode && !stepped && !run.formed
+    readonly property bool cardFades: cardComes && (placed || cardHost.family === "shape" || cardHost.family === "none")
+    readonly property real cardIn: cardFades ? Math.max(0, Math.min(1, p)) : 1
     // A view with its own chrome: the shape dissolves into it (all of it but the bar's rule copy, I161).
     readonly property real shapeFade: ownChrome ? 1 - contentP : 1
 
     // ---- K83 (W59.3): the card-level form host — the WHOLE card as drawn (the shape: fill, material, outline, ring,
     // shadows, the head and its face; the card: its view, and its own fill and frame where it does not morph) in one item,
     // so a sheet form (W59.4: fold, roll, book, crumple …) captures all of it while it moves. Its progress is the form's
-    // while a sheet form is latched, else 1 (identity: today's content forms stay with the inner Entrance, the morph with
+    // while a sheet form is latched, the card's own where it slides in (`cardComes`), else 1 (identity: the morph stays with
     // the springs). `origin`: the pill's or the widget's box in this window; `edge`: the hinge (the bar's side). Inside,
     // `formLayer` draws through the shape forms' mask while one moves (iris, stamp, outline: FormMask, a layer only then).
     FormHost {
@@ -1689,7 +1708,7 @@ PanelWindow {
             stage.flip ? stage.morphH - stage.closedFoot : stage.originTop,
             stage.closedW, Math.max(1, stage.closedFoot - stage.originTop))
         direction: run.dir
-        progress: run.sheet ? run.p : 1
+        progress: run.sheet ? run.p : stage.cardComes && !stage.cardFades ? stage.p : 1
         pressAt: isNaN(stage.pressAt.x) ? stage.pressAt : Qt.point(stage.pressAt.x, stage.flip ? stage.morphH - stage.pressAt.y : stage.pressAt.y)
         // (W59.9a: on a morph the sheet captures the body's box only — `bodySrc`; SheetRest draws the rest)
         source: stage.morphMode && run.sheet ? bodySrc : card
@@ -1702,13 +1721,19 @@ PanelWindow {
     Item {
         id: formLayer
         anchors.fill: parent
-        layer.enabled: run.masked && stage.morphMode
+        // (W119: and a card that fades does it as one picture; without it every part shines through the next)
+        layer.enabled: (run.masked && stage.morphMode) || (stage.cardIn > 0 && stage.cardIn < 1)
+        opacity: stage.cardIn
         // (kept whole: the bar's strip up to its edge, less the 1-px band a strip's card lays over the bar's edge in its
         // own fill — it comes with the card; a ruled strip's band is the rule itself, which the bar leaves to the shape)
-        layer.effect: FormMask {
+        layer.effect: run.masked && stage.morphMode ? stageMask : null
+        Component {
+            id: stageMask
+        FormMask {
             form: run.shape
             keep: stage.barEdgeY - (Theme.outlineW > 0 || stage.joined ? 0 : Theme.surfaceLineW)
             flipped: stage.flip
+        }
         }
     // W59.9a: the whole drawing (the shape, its material and face, the card): while a sheet form warps the card on a morph,
     // SheetRest takes it into one layer at its rest geometry, and the sheet captures the body's box of it (`bodySrc`).
@@ -1719,7 +1744,7 @@ PanelWindow {
 
     Item {
         id: shapeBox
-        visible: stage.shown && stage.morphMode && stage.shapeFade > 0.001
+        visible: stage.shown && !stage.spent && stage.morphMode && stage.shapeFade > 0.001
         width: stage.morphW
         height: stage.morphH
         transform: Scale { yScale: stage.flip ? -1 : 1; origin.y: stage.morphH / 2 }
@@ -1890,7 +1915,7 @@ PanelWindow {
     // The island's face, in the shape's head where the pill was (it moves to the card's centre as the shape widens).
     CompactFace {
         id: headFace
-        active: stage.shown && stage.morphMode && stage.headMode
+        active: stage.shown && !stage.spent && stage.morphMode && stage.headMode
         // Not visible while idle: its geometry follows the pill (hover), and a visible item that moves costs a frame (Ma).
         visible: active
         face: stage.pillGeom ? (stage.pillGeom.face || "clock") : "clock"
@@ -1918,7 +1943,9 @@ PanelWindow {
         height: card.height
         radius: card.radius
         level: 3
-        opacity: stage.p * cardHost.sheetShadow
+        opacity: (stage.cardComes ? 1 : stage.p) * cardHost.sheetShadow
+        scale: card.scale
+        transformOrigin: card.transformOrigin
     }
     RoundBox {
         id: card
@@ -1926,7 +1953,7 @@ PanelWindow {
         TextSpawnAll { root: card; shown: stage.shown && stage.open }
         // (a sheet of its own where no shape draws it: its corners take the sheet's corner shape, I489)
         sheet: true
-        visible: stage.shown
+        visible: stage.shown && !stage.spent
         // Media, the calendar and the quick settings card (docs/ux/quick-settings.md) need the wider card; a mod panel
         // asks for its card width (contract row 66); the session menu is as wide as its row of tiles; the rest keep 360 px.
         // I192: while the view is being made, the size it had last time (see `cachedSize`).
@@ -1973,12 +2000,12 @@ PanelWindow {
         // The island's card (W21): the shape draws it; this holds the view where the grown shape will be, fading in after it.
         x: stage.morphMode ? stage.cardOutX - stage.boxL : stage.placedRoom
         y: stage.morphMode ? (stage.flip ? stage.morphH - stage.cardTop - height : stage.cardTop)
-            : stage.roomT + (inner.form === "grow" ? -stage.slide * (1 - stage.p) : 0)   // above the surface edge = clipped away
+            : stage.roomT + (stage.cardFades && !stage.placed && Theme.springOn ? (stage.fromFoot ? 1 : -1) * stage.slide * (1 - stage.p) : 0)
         // (K83: a shape form shows the content as its form says — revealed, through the iris, landing with the stamp, or
         // not until the outline has stepped out; the 0.98 → 1 settle is the grow's)
         opacity: stage.morphMode ? (stage.sf ? stage.sf.content : stage.contentP) : 1
-        scale: stage.morphMode && !stage.sf ? 0.98 + 0.02 * stage.contentP : 1
-        transformOrigin: stage.flip ? Item.Bottom : Item.Top
+        scale: stage.morphMode ? (stage.sf ? 1 : 0.98 + 0.02 * stage.contentP) : stage.cardFades && Theme.springOn ? 0.96 + 0.04 * stage.p : 1
+        transformOrigin: !stage.morphMode ? (stage.placed ? Item.Center : stage.fromFoot ? Item.Bottom : Item.Top) : stage.flip ? Item.Bottom : Item.Top
         // W53.5: a stepped look's card grows out of its middle in held steps (FF6's boxes open from the centre strip).
         // K83 (stamp): the card scales with its shape about the bar's edge.
         transform: [
@@ -2117,17 +2144,12 @@ PanelWindow {
             width: cutRight - cutLeft
             height: cutBottom - cutTop
             clip: cuts
-        // The look's form (W53, row 591; decor/Entrance): sliding in, the card's content arrives as the look moves on the
-        // card's progress; `grow` (the default) leaves it to the card's slide, and the morph is the shape's own motion.
-        Entrance {
+        Item {
             id: inner
-            surface: stage.formSurface
             x: -reveal.cutLeft
             y: -reveal.cutTop
             width: card.width
             height: card.height
-            progress: stage.morphMode || stage.stepped || run.formed ? 1 : stage.p
-            edge: stage.flip ? "bottom" : "top"
 
         // W53.0b (K80): the card's title bar, where the style draws one (`runtime.ui.title`, the daemon's: the buttons
         // and what each does). The style's own strip (`decor.title`, components/decor/title/<Name>.qml) when it loads,

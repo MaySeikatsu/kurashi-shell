@@ -62,6 +62,13 @@ PanelWindow {
     readonly property int listH: menuOn ? menuH : sysMenu ? sysH : startGrid ? startH : mode === "emoji"
         ? Math.max(1, Math.min(Math.ceil(results.length / cols), gridRows)) * cellH
         : Math.max(rowH, Math.min(contentH, maxListH))
+    // The height the rows are drawn at (W119): a card standing on the output runs to its new height instead of jumping there,
+    // and its window has the room before the card needs it (`roomH`); grown out of the island, the shape's springs do it.
+    property real listNow: listH
+    Behavior on listNow {
+        enabled: morph.shown && !morph.gate && !morph.morph && Theme.springOn && Theme.stdMs > 0
+        NumberAnimation { duration: Theme.stdMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.continuousCurve }
+    }
     readonly property bool footer: mode !== "apps" && !menuOn
     readonly property bool shown: morph.shown
     property var results: []
@@ -146,7 +153,7 @@ PanelWindow {
     readonly property real scrW: scr ? scr.width : 1920
     readonly property real scrH: scr ? scr.height : 1080
     // The card at its tallest: one that stands on the output keeps its top while the rows come and go.
-    readonly property real tallH: card.height - listH + Math.max(listH, maxListH) + 2 * morph.shade
+    readonly property real tallH: card.height - listNow + Math.max(listH, maxListH) + 2 * morph.shade
     readonly property real fixedX: Number(bars.valueOf("launcher.place_x", 50)) / 100
     readonly property real fixedY: Number(bars.valueOf("launcher.place_y", 50)) / 100
     // I428, dynamic: a launcher opened at a button on a bar stands on that bar, joined to it as the dock is, and merges with what
@@ -642,6 +649,9 @@ PanelWindow {
         open: lp.want
         cardW: card.width
         cardH: card.height
+        // (opening, the room for the most rows: they come a moment after the card and would outrun the window's new size)
+        roomH: card.height - lp.listNow + (lp.want && morph.p < 1 ? Math.max(lp.listH, lp.maxListH) : lp.listH)
+        foot: lp.footAnchored
         slide: 12
         slideScale: 0.96
         // S21: a start menu's sheet form pours out of its start button (the window's frame: its margins off the screen).
@@ -669,7 +679,7 @@ PanelWindow {
             readonly property real t0: Theme.pad + inset + lp.skinHeader
             readonly property real w0: width - l0 - Theme.pad - inset
             // (a system menu keeps a menu's 4 px above and below its rows, not the search's padding)
-            height: (lp.sysMenu ? 8 : 2 * Theme.pad) + 2 * inset + (lp.sysMenu ? 0 : 44 + Theme.gap) + (lp.err !== "" ? errRow.height + Theme.gap : 0) + lp.listH
+            height: (lp.sysMenu ? 8 : 2 * Theme.pad) + 2 * inset + (lp.sysMenu ? 0 : 44 + Theme.gap) + (lp.err !== "" ? errRow.height + Theme.gap : 0) + lp.listNow
                 + footH + lp.skinHeader + lp.skinFooter + (morph.morph ? 0 : Theme.shadowDy)
             // W57 (K78): the launcher stands highest (level 4).
             Elevation {
@@ -921,7 +931,7 @@ PanelWindow {
                 x: list.x + list.width + Theme.pad
                 y: list.y
                 width: Math.max(0, card.l0 + card.w0 - x)
-                height: lp.listH
+                height: lp.listNow
                 readonly property var entry: lp.results[lp.sel] || null
                 readonly property bool isClip: !!entry && entry.kind === "clip"
                 readonly property bool isImage: isClip && !!entry.image
@@ -1033,7 +1043,7 @@ PanelWindow {
                 x: card.l0
                 y: lp.err !== "" ? errRow.y + errRow.height + Theme.gap : box.y + box.height + Theme.gap
                 width: card.w0
-                height: lp.listH
+                height: lp.listNow
                 sourceComponent: AppearanceMenu {
                     host: "launcher"
                     pane: lp.menuPane
@@ -1052,7 +1062,7 @@ PanelWindow {
                 x: card.l0
                 y: lp.err !== "" ? errRow.y + errRow.height + Theme.gap : box.y + box.height + (lp.sysMenu ? 0 : Theme.gap)
                 width: lp.clipSplit ? lp.clipListW : card.w0 - (listBar.shown ? listBar.width + 4 : 0)
-                height: lp.listH
+                height: lp.listNow
                 clip: true
                 interactive: false
                 // Only the rows on screen exist, so only their thumbnails are asked for (Ma).
@@ -1382,7 +1392,7 @@ PanelWindow {
                 x: list.x
                 y: list.y
                 width: list.width
-                height: lp.listH
+                height: lp.listNow
                 sourceComponent: Item {
                     id: sv
                     function ink(on) { return on ? ms.ink(Theme.fg) : Theme.fg }
@@ -1538,7 +1548,7 @@ PanelWindow {
                 x: list.x
                 y: list.y
                 width: list.width
-                height: lp.listH
+                height: lp.listNow
                 clip: true
                 interactive: false
                 cacheBuffer: 0
@@ -1626,7 +1636,7 @@ PanelWindow {
             Item {
                 visible: lp.footer
                 x: card.l0
-                y: list.y + lp.listH + Theme.gap
+                y: list.y + lp.listNow + Theme.gap
                 width: card.w0
                 height: 18
                 readonly property var cur: lp.results[lp.sel] || null

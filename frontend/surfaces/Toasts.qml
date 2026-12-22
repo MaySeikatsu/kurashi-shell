@@ -392,11 +392,14 @@ Scope {
                     snapF1 = f1R
                     snapF2 = f2R
                     snapCx = ncx
+                    // (read before `detached`: from there on the card's top is the spring's, which has not been placed yet —
+                    // the card stood on the bar for a frame and fell back down)
+                    var y = by0
                     // The stack's springs first: the room the drop took while it pulled is given back on a spring.
                     root.detached()
                     detached = true
                     // From where the drop is, still; then towards the card's place and width.
-                    back.place(win.width / 2, win.cardW * (1 - 1.25 * win.squash), by0)
+                    back.place(win.width / 2, win.cardW * (1 - 1.25 * win.squash), y)
                     back.retarget(1)
                     back.retarget(2)
                 }
@@ -499,6 +502,13 @@ Scope {
                 readonly property string linePath: !drawn ? "" : Corner.squircled(detached ? free(win.ow / 2, 0) + " " + stub(0, false) : attached(win.ow / 2, 0, false), Theme.squircle, Theme.joinCorner)
                 readonly property string shadowPath: !drawn || (win.shadowSx === 0 && win.shadowSy === 0) ? ""
                     : Corner.squircled(detached ? free(0, win.shadowSy) : attached(0, win.shadowSy, false) + " Z", Theme.squircle, Theme.joinCorner)
+                // W119: the drop is a piece of what it hangs from — the strip's sheet, or the pill's block — and turns into the
+                // card's panel as it pulls down; once it stands free the card's own look settles in over it (`chrome`), and
+                // a see-through drop gives way to it, so the two never lie on each other.
+                readonly property color rootFill: win.joined ? Qt.alpha(Theme.containerHigh, Theme.panel.a) : Theme.surfaceAlpha
+                readonly property color dripFill: Qt.alpha(ColorFlow.mix(rootFill, Theme.panel, v), lerp(rootFill.a, Theme.panel.a, v))
+                readonly property real chromeK: !drawn ? 1 : melt
+                readonly property real dripK: Theme.panel.a < 0.999 ? 1 - (drawn ? melt : 0) : 1
                 // (the frame's line where the frame draws one, as every surface's: session 29)
                 readonly property color lineColor: card.urgent ? Theme.accent
                     : (Theme.frameOutline ? Theme.frameOutlineColor : (Theme.outlineW > 0 ? Theme.outlineColor : Theme.outline))
@@ -562,7 +572,8 @@ Scope {
                 // The drip's shape (in the mirrored layer for a bottom bar).
                 Item {
                     id: dripLayer
-                    visible: d.drawn
+                    visible: d.drawn && d.dripK > 0
+                    opacity: d.dripK
                     width: win.width
                     height: win.height
                     transform: Scale { yScale: win.flip ? -1 : 1; origin.y: win.height / 2 }
@@ -573,6 +584,7 @@ Scope {
                         height: d.bh
                         radius: d.r
                         amount: d.drawn ? 1 : 0
+                        opacity: 1 - d.melt
                         direction: win.flip ? -1 : 1
                     }
                     // W57 (K78): a toast stands highest (level 4).
@@ -583,6 +595,7 @@ Scope {
                         height: d.bh
                         radius: d.r
                         level: 4
+                        opacity: 1 - d.melt
                         mirrorY: win.flip ? -1 : 1
                     }
                     // The hard shadow (K67): its own layer, moved across by the vector's x (its path carries the y).
@@ -604,7 +617,7 @@ Scope {
                         ShapePath {
                             strokeWidth: -1
                             strokeColor: "transparent"
-                            fillColor: Theme.panel
+                            fillColor: d.dripFill
                             PathSvg { path: d.fillPath }
                         }
                         ShapePath {
@@ -683,8 +696,8 @@ Scope {
                         bleed: Math.ceil(tElev.reach)
                     Elevation {
                         id: tElev
-                        visible: !d.drawn
-                        opacity: tHost.sheetShadow
+                        visible: d.chromeK > 0
+                        opacity: d.chromeK * tHost.sheetShadow
                         width: win.cardW
                         height: card.height
                         radius: card.radius
@@ -694,7 +707,8 @@ Scope {
                         id: card
                         item: d.item
                         width: win.cardW
-                        bare: d.drawn
+                        bare: d.chromeK <= 0
+                        chrome: d.chromeK
                         fill: tHost.solid(Theme.panel)
                         contentOpacity: d.freed ? 1 : d.clamp01((d.t - 0.5) / 0.25)
                         carryDy: (win.flip ? -1 : 1) * (d.ly - d.restY)

@@ -54,7 +54,7 @@ FaceBase {
 
     onFollowUpChanged: { input.text = ""; refocus() }
     onBusyChanged: if (!busy) refocus()
-    onErrorTextChanged: if (errorText !== "" && c.visible && c.moves) shake.restart()
+    onErrorTextChanged: if (errorText !== "" && c.visible) shake.restart()
     function refocus() { input.forceActiveFocus() }
     function submit() {
         if (input.text === "" || c.busy || c.waiting) return
@@ -136,18 +136,9 @@ FaceBase {
         visible: c.primary
         width: Math.round(440 * c.s)
         height: header.height + body.height
-        x: Math.round((c.width - width) / 2) + shakeX
+        x: Math.round((c.width - width) / 2)
         y: Math.round(c.height * 0.44 - height / 2)
-        property real shakeX: 0
-        SequentialAnimation {
-            id: shake
-            NumberAnimation { target: win; property: "shakeX"; to: -14 * c.s; duration: 50 }
-            NumberAnimation { target: win; property: "shakeX"; to: 14 * c.s; duration: 80 }
-            NumberAnimation { target: win; property: "shakeX"; to: -10 * c.s; duration: 70 }
-            NumberAnimation { target: win; property: "shakeX"; to: 8 * c.s; duration: 60 }
-            NumberAnimation { target: win; property: "shakeX"; to: -4 * c.s; duration: 50 }
-            NumberAnimation { target: win; property: "shakeX"; to: 0; duration: 40 }
-        }
+        transform: Shake { id: shake; amount: 16 * c.s }
         RectShadow {
             anchors.fill: parent
             radius: Math.round(6 * c.s)

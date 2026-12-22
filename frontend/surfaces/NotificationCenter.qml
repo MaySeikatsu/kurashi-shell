@@ -156,7 +156,8 @@ PanelWindow {
             border.width: !chrome ? 0 : Theme.surfaceLineW
             border.color: Theme.surfaceLineColor
             SoftShadow { anchors.fill: parent; radius: card.radius; amount: card.chrome ? 1 : 0 }
-            Elevation { anchors.fill: parent; radius: card.radius; level: 3 }
+            // (W119: only where the card draws itself — under the see-through card of the morph it lay on the paper as grey)
+            Elevation { visible: card.chrome; anchors.fill: parent; radius: card.radius; level: 3 }
             // K59: the card is a material area; the relief lies under the content (over it with texture.text).
             Loader {
                 z: Theme.texText ? 2 : 0

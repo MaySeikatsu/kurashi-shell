@@ -357,13 +357,7 @@ Scope {
                                 radius: box.radius
                                 color: win.failed ? Theme.error : Theme.line
                             }
-                            SequentialAnimation {
-                                id: shake
-                                NumberAnimation { target: box; property: "x"; to: 10; duration: Math.round(Theme.quickMs * 0.42) }
-                                NumberAnimation { target: box; property: "x"; to: -10; duration: Math.round(Theme.quickMs * 0.67) }
-                                NumberAnimation { target: box; property: "x"; to: 6; duration: Math.round(Theme.quickMs * 0.58) }
-                                NumberAnimation { target: box; property: "x"; to: 0; duration: Math.round(Theme.quickMs * 0.42) }
-                            }
+                            transform: Shake { id: shake }
                             Icon {
                                 id: keyIcon
                                 anchors { left: parent.left; leftMargin: Theme.pad; verticalCenter: parent.verticalCenter }

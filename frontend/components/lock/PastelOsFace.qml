@@ -59,7 +59,7 @@ FaceBase {
 
     onFollowUpChanged: { input.text = ""; refocus() }
     onBusyChanged: if (!busy) refocus()
-    onErrorTextChanged: if (errorText !== "" && c.visible && c.moves) shake.restart()
+    onErrorTextChanged: if (errorText !== "" && c.visible) shake.restart()
     function refocus() { input.forceActiveFocus() }
     function submit() {
         if (input.text === "" || c.busy || c.waiting) return
@@ -111,16 +111,9 @@ FaceBase {
         visible: c.primary
         width: 220 * c.p
         height: frameCol.height + 16 * c.p
-        x: Math.round((c.width - width) / 2) + shakeX
+        x: Math.round((c.width - width) / 2)
         y: Math.round((c.height - height) / 2 - 20 * c.p)
-        property real shakeX: 0
-        SequentialAnimation {
-            id: shake
-            NumberAnimation { target: win; property: "shakeX"; to: -6 * c.p; duration: 50 }
-            NumberAnimation { target: win; property: "shakeX"; to: 6 * c.p; duration: 70 }
-            NumberAnimation { target: win; property: "shakeX"; to: -4 * c.p; duration: 60 }
-            NumberAnimation { target: win; property: "shakeX"; to: 0; duration: 50 }
-        }
+        transform: Shake { id: shake; amount: 6 * c.p; grid: c.p }
         // The frame: violet, mint, violet; the paper inside.
         Rectangle { anchors.fill: parent; color: c.violet; antialiasing: false }
         Rectangle { anchors { fill: parent; margins: c.p } color: c.mint; antialiasing: false }

@@ -19,8 +19,9 @@ import "../../core/motion/curves.js" as C
 // - `neckScale`: the neck's wobble on landing (1 at rest; thinner while the foot overshoots, fuller as it rebounds).
 // Timed (K74, K83: the profile's open curve is a cubic, steps or linear — expressive, the looks): every axis runs the
 // curve instead of its spring (core/motion/curves.js) — from where it is to its target, `Theme.motionCurve("open")` on
-// the way out, `"close"` back, over the curve's `ms`; a new target starts a new curve from where the axis stands. The
-// curve's own overshoot is the bounce (no soft limit, no squash). A `spring` curve (closed form, W59 packs) runs each
+// the way out, `"close"` back, over the curve's `ms`; a new target starts a new curve from where the axis stands and with
+// the speed it has (W119: a cubic's first handle takes the slope, as Driver's; a reversal turns round instead of stopping
+// dead). The curve's own overshoot is the bounce (no soft limit, no squash). A `spring` curve (closed form, W59 packs) runs each
 // axis on it, keeping velocity. KURASHI_MOTION_SCRUB=<p> holds every axis at p of its travel (`scrubTo`).
 // `on` false (motion off, or before the first frame) snaps every axis to its target. The driver (a FrameAnimation) runs
 // only while an axis is still moving: idle, nothing runs (Ma). `place()` sets the values without motion (the start).
@@ -64,8 +65,9 @@ QtObject {
     property var t0: [0, 0, 0]
     property var tEl: [0, 0, 0]
     property var tV0: [0, 0, 0]
-    property real tDur: 1
-    property var tCurve: C.prepare(null)
+    // (per axis: each has its own slope after a retarget)
+    property var tDur: [1, 1, 1]
+    property var tCurve: [C.prepare(null), C.prepare(null), C.prepare(null)]
     property var sp: ({ d: 0, v: 0 })
     readonly property real scrub: C.scrub(Quickshell.env("KURASHI_MOTION_SCRUB"))
     function soft(v, to, span) {
@@ -94,7 +96,7 @@ QtObject {
         pcx = prog(cx, cxTo, scx)
         pw = prog(w, wTo, sw)
         ph = prog(h, hTo, sh)
-        squeeze = squash > 0 ? squash * Math.max(-1, Math.min(1, vh / Math.max(600, Math.abs(sh) * 5))) : 0
+        squeeze = squash > 0 && runner !== "timed" ? squash * Math.max(-1, Math.min(1, vh / Math.max(600, Math.abs(sh) * 5))) : 0
         neckScale = squash > 0 && expanding && Math.abs(sh) > 4
             ? 1 - Math.max(-0.45, Math.min(0.6, (h - hTo) / Math.abs(sh) * 7 * squash / 0.07)) : 1
     }
@@ -122,17 +124,21 @@ QtObject {
         // read with the other runner's state).
         if (r !== runner) {
             t0 = [cx, w, h]; tEl = [0, 0, 0]; tV0 = [vcx, vw, vh]
+            tCurve = [cv, cv, cv]; tDur = [Math.max(1, cv.ms), Math.max(1, cv.ms), Math.max(1, cv.ms)]
             runner = r
         }
         if (r !== "q") {
-            t0[axis] = [cx, w, h][axis]
+            var at = [cx, w, h][axis], vel = [vcx, vw, vh][axis], dist = [cxTo, wTo, hTo][axis] - at
+            t0[axis] = at
             tEl[axis] = 0
-            tV0[axis] = [vcx, vw, vh][axis]
+            tV0[axis] = vel
+            if (cv.kind === "cubic" && driver.running && Math.abs(vel) > 1 && Math.abs(dist) > 0.5)
+                cv = C.retarget(cv, vel * cv.ms / 1000 / dist)
             // (a peek's stiffer spring keeps its damping ratio: the response shortens by √stiffness)
             if (r === "spring" && stiffness !== 1)
                 cv = C.prepare({ kind: "spring", ms: cv.ms, response: cv.response / Math.sqrt(stiffness), bounce: cv.bounce })
-            tCurve = cv
-            tDur = Math.max(1, cv.ms)
+            tCurve[axis] = cv
+            tDur[axis] = Math.max(1, cv.ms)
         }
         lcx = cxTo; lw = wTo; lh = hTo
         if (!driver.running) { acc = 0; fresh = true }
@@ -184,7 +190,7 @@ QtObject {
         // S21: every axis's timed/closed-form travel ends here too — a later target change on ONE axis restarts the
         // runner for all three, and an axis left with its old start (t0) would run that travel again (the card that
         // jumped back to its origin's width once a sheet form had landed and its height moved).
-        t0 = [cxTo, wTo, hTo]; tEl = [tDur, tDur, tDur]; tV0 = [0, 0, 0]
+        t0 = [cxTo, wTo, hTo]; tEl = tDur.slice(); tV0 = [0, 0, 0]
         publish()
     }
     // The start of a morph: values set, no velocity, nothing runs until a target moves.
@@ -195,6 +201,7 @@ QtObject {
         vcx = 0; vw = 0; vh = 0
         scx = 0; sw = 0; sh = 0
         lcx = cxTo; lw = wTo; lh = hTo
+        t0 = [c, ww, hh]; tEl = [0, 0, 0]; tV0 = [0, 0, 0]
         publish()
     }
 
@@ -238,14 +245,14 @@ QtObject {
     function advanceTimed(dt) {
         var step = (fresh ? 0.016 : Math.min(dt, 0.05)) * 1000
         fresh = false
-        var to = [cxTo, wTo, hTo], v = [cx, w, h], done = true
+        var to = [cxTo, wTo, hTo], v = [cx, w, h], vel = [0, 0, 0], done = true
         for (var a = 0; a < 3; a++) {
-            tEl[a] = Math.min(tDur, tEl[a] + step)
-            var p = tEl[a] / tDur
-            v[a] = p >= 1 ? to[a] : t0[a] + (to[a] - t0[a]) * C.at(tCurve, p)
-            if (p < 1) done = false
+            tEl[a] = Math.min(tDur[a], tEl[a] + step)
+            var p = tEl[a] / tDur[a], span = to[a] - t0[a]
+            v[a] = p >= 1 ? to[a] : t0[a] + span * C.at(tCurve[a], p)
+            if (p < 1) { vel[a] = span * C.slope(tCurve[a], p) * 1000 / tDur[a]; done = false }
         }
-        vcx = 0; vw = 0; vh = 0
+        vcx = vel[0]; vw = vel[1]; vh = vel[2]
         cx = v[0]; w = v[1]; h = v[2]
         publish()
         if (done) driver.running = false
@@ -257,7 +264,7 @@ QtObject {
         var to = [cxTo, wTo, hTo], v = [cx, w, h], vel = [0, 0, 0], done = true
         for (var a = 0; a < 3; a++) {
             tEl[a] += step
-            C.springEval(tCurve, t0[a] - to[a], tV0[a], tEl[a], sp)
+            C.springEval(tCurve[a], t0[a] - to[a], tV0[a], tEl[a], sp)
             if (Math.abs(sp.d) < 0.3 && Math.abs(sp.v) < 4) { v[a] = to[a]; vel[a] = 0 }
             else { v[a] = to[a] + sp.d; vel[a] = sp.v; done = false }
         }
