@@ -9,6 +9,10 @@ enabled = false
 [bar]
 card_large_width = 75
 card_large_height = 60
+# (floating: the shelf its icons stand on, with their mirror images under them)
+[dock]
+enabled = true
+draw = "floating"
 [mods]
 loaded = ["mizukagami", "timer", "tasks", "calendar", "sysmon", "weather"]
 enabled = ["mizukagami", "timer", "tasks", "calendar", "sysmon", "weather"]

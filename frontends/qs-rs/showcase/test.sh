@@ -1,53 +1,13 @@
 #!/usr/bin/env bash
 # The showcase on nested niri: the switch, the pond's keys and presses, its live pictures, what it costs in motion and at rest.
-#   nix develop -c frontends/qs-rs/showcase/test.sh [out dir]      KURASHI_HOST_BIN: the host (unset: the PATH's Quickshell)
-# KURASHI_NIRI_NESTED=<dir with the niri of `nix build .#niri-nested`>: with it the windows are live on qs-rs; without it, and on
-# Quickshell, the pond must fall back to the still pictures and say so. SCHEME=light|dark, REDUCED=1 (motion off).
-# Exits 1 when a check fails. Pictures and frames.txt land in the out dir.
-set -uo pipefail
-HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd)
-OUT=$(mkdir -p "${1:-/tmp/kurashi-showcase-out}" && cd "${1:-/tmp/kurashi-showcase-out}" && pwd)
-export KURASHI_NIRI_SB_NAME=${KURASHI_NIRI_SB_NAME:-mizukagami} KURASHI_NIRI_SB_OUT=$OUT KURASHI_SHOWCASE=$HERE QT_LOGGING_RULES="qt.scenegraph.time.renderloop=true"
-SB=$ROOT/tools/bench/niri-sandbox.sh; R=/tmp/kurashi-sb-$KURASHI_NIRI_SB_NAME; BIN=$OUT/bin
-n=0 bad=0
-ok() { n=$((n + 1)); echo "ok: $*"; }
-no() { n=$((n + 1)); bad=$((bad + 1)); echo "FAIL: $*"; }
-rm -rf "$BIN" "$OUT/shots" "$OUT/seed"; mkdir -p "$BIN" "$OUT/shots" "$OUT/seed/kurashi"
-trap 'cp "$R/qs.log" "$OUT/host.log" 2> /dev/null; "$SB" stop > /dev/null 2>&1; rm -rf "$OUT/seed" "$OUT/bin"' EXIT
-# One bin/ for the sandbox's PATH: the host under the switch's wrapper (qs.sh), and the niri that casts.
-HOST=${KURASHI_HOST_BIN:-$(dirname "$(command -v qs)")}
-for b in "$HOST"/qs-*; do [ -x "$b" ] && ln -s "$b" "$BIN/"; done
-sed -e "s#@sh@#/bin/sh#g; s#@qs@#$HOST/qs#; s#@overlay@#$HERE/../tools/overlay.sh#" "$HERE/../tools/qs.sh" > "$BIN/qs"; chmod +x "$BIN/qs"
-[ -z "${KURASHI_NIRI_NESTED:-}" ] || ln -s "$KURASHI_NIRI_NESTED/niri" "$BIN/niri"
-export KURASHI_HOST_BIN=$BIN
-cp -r "$HERE/mods" "$OUT/seed/kurashi/"; export KURASHI_NIRI_SB_SEED=$OUT/seed
-sed "/^palette/a scheme = \"${SCHEME:-dark}\"" "$HERE/config/config.toml" > "$OUT/config.toml"
-# (the monitor's own alerts would draw while the machine is busy)
-printf '[mods.sysmon]\n' >> "$OUT/config.toml"
-for k in cpu mem temp; do printf '%s_activity = 0\n%s_critical = 0\n' $k $k; done >> "$OUT/config.toml"
-[ -z "${REDUCED:-}" ] || printf '[theme.motion]\nprofile = "none"\n' >> "$OUT/config.toml"
-# (the palettes are read when the daemon starts: they go in as soon as the sandbox has made its config home)
-rm -rf "$R"
-( for _ in $(seq 1200); do [ -d "$R/xdg/config/kurashi" ] && { cp -r "$HERE/config/looks" "$HERE/config/palettes" "$R/xdg/config/kurashi/"; break; }; sleep 0.05; done ) &
-"$SB" start "$OUT/config.toml" "$HERE/wall.jpg" > /dev/null || { echo "the sandbox did not start"; exit 1; }
-log() { sed -E 's/\x1b\[[0-9;]*m//g' "$R/qs.log"; }
-# until <seconds> <command …>
-until_() { local t=$(($(date +%s) + $1)); shift; while ! "$@" > /dev/null 2>&1; do [ "$(date +%s)" -lt "$t" ] || return 1; sleep 0.25; done; }
-loaded() { log | grep -q "Configuration Loaded"; }
-until_ 60 loaded || { no "the shell loads"; log | grep ERROR | head; exit 1; }
-win() { "$SB" niri -j windows | jq "${1:-length}"; }
-# page <title> <font size> <ground> <ink> <demo.py's arguments …>
-page() { local n; n=$(win); "$SB" spawn foot --title="$1" -f "monospace:size=$2" -o cursor.blink=no -o pad=0x0 -o colors-dark.background="$3" -o colors-dark.foreground="$4" python3 -I "$HERE/demo.py" "${@:5}"; until_ 15 eval '[ "$(win)" -gt '"$n"' ]'; }
-page Letter 22 f3ead9 203040 letter
-page Tide 7 0e1c2a e8f0f8 tide "${TIDE:-0.4}"
-page Garden 7 1f3a2e e8f0d8 garden
+#   nix develop -c frontends/qs-rs/showcase/test.sh [out dir]      (the variables: lib.sh)
+# With KURASHI_NIRI_NESTED the windows are live on qs-rs; without it, and on Quickshell, the pond must fall back to the still
+# pictures and say so. Exits 1 when a check fails. Pictures and frames.txt land in the out dir.
+. "$(dirname "$0")/lib.sh"
 # The pointer comes to the module: the stills are taken. (its place: the drop, right of the island)
 sleep 2; "$SB" move 1311 15 > /dev/null 2>&1; sleep 4; "$SB" move 1311 300 > /dev/null 2>&1
 echo "stills: $("$SB" act --json sub svc.previews --count 0 2> /dev/null | head -c 300)"
 "$SB" niri action focus-workspace 2 > /dev/null; sleep 1
-panel() { "$SB" act --json sub runtime.ui --count 0 2> /dev/null | jq -r '.. | .panel? // empty' | head -1; }
-open() { "$SB" act act mod.panel.open '{"id":"mizukagami","panel":"pond"}' > /dev/null; until_ 10 eval '[ "$(panel)" = mod:mizukagami:pond ]'; }
-key() { "$SB" spawn wtype -k "$1"; sleep 0.7; }
 frames() { log | grep -c 'frame rendered in'; }
 took() { log | grep 'frame rendered in' | tail -n +"$(($1 + 1))" | sed -nE 's/.*frame rendered in ([0-9]+)ms.*/\1/p' | sort -n; }
 
@@ -63,8 +23,7 @@ fi
 # ---- in motion: the pointer goes over the water ----
 f0=$(frames)
 timeout 40 "$SB" move 700 600 > /dev/null 2>&1
-( . "$OUT/sway-env.sh"
-  for x in 1 2 3; do timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" sweep 560 560 1800 640 1.4; timeout 20 python3 -I "$ROOT/tools/bench/wl_pointer.py" sweep 1800 640 560 520 1.4; done ) > /dev/null 2>&1 &
+( for _ in 1 2 3; do sweep 560 560 1800 640 1.4; sweep 1800 640 560 520 1.4; done ) &
 sleep 5; "$SB" shot ripples "0,0 1920x1080" 1 > /dev/null; wait $!
 m=$(took "$f0"); c=$(grep -c . <<< "$m")
 # The pond's own window is the one that drew most of it.

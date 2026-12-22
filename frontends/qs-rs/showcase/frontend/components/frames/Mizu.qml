@@ -32,7 +32,15 @@ FrameBase {
             up = up.parent
         }
     }
-    Component.onCompleted: if (!small) Qt.callLater(look)
+    // A card opens before it holds anything, and grows: it looks again once its size has stood still for a moment, and when
+    // what it mirrored is gone.
+    Timer { id: soon; interval: 140; onTriggered: if (f.visible && f.card) f.look() }
+    function later() { if (f.card && !f.ground) soon.restart() }
+    onHeightChanged: later()
+    onWidthChanged: later()
+    onVisibleChanged: if (visible) later(); else soon.stop()
+    onHeldChanged: if (held === null) later()
+    Component.onCompleted: later()
 
     Rectangle {
         visible: !f.ground
