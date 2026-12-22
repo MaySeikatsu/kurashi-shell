@@ -349,6 +349,7 @@ A.mod_panel = function(part)
     local id = split(part)
     local m = native(id)
     return width(m), function(s)
+        s.large = m and m.large
         if enabled(id) and m and m.panel then
             m.panel(s, part)
             return Q.error(s, "mod:" .. id)

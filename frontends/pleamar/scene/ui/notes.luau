@@ -62,7 +62,7 @@ function N.center(s)
     end
     for _, g in groups do
         if #g > 1 then s:head(("%s · %d"):format(g.app, #g)) else s:rule() end
-        for n, i in g do
+        for n, i in ipairs(g) do
             if n > 1 then s:rule() end
             N.note(s, i, false)
         end

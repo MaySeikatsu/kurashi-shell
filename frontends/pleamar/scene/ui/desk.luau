@@ -47,8 +47,11 @@ for side, n in { left = 6, right = 7 } do
             if write and #s.grounds < 6 then s:ground(function() write(s) end, L.card_bg) end
         end
         if #s.rows == 0 then return K.fold(n) end
-        local _, h = S.size(first)
-        local x = side == "left" and SIDE - 4 or 372 - SIDE - CARD - 4
+        local w, h = S.size(first)
+        local x1, _, x2 = S.free(S.layout(S.name(first)), first)
+        -- (beside a bar on that edge, as far from it as from the bare edge; the surface has room for 36 more)
+        local beside = math.min(side == "left" and x1 or w - x2, 36)
+        local x = side == "left" and SIDE - 4 + beside or 372 - SIDE - CARD - 4 - beside
         text[model_text] = table.concat(on, ", ")
         K.put(n, s:show({
             there = true, up = true, bare = true, fade = true, w = CARD + 8, x = x, y = h / 2, ox = x, oy = h / 2 - s.h / 2, ow = CARD + 8, oh = s.h, edge = 2, pad = 16, most = h - 80,

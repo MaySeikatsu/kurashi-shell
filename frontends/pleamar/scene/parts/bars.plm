@@ -21,10 +21,10 @@ part Bars {
             on press right whole { emit tap(-1 - edge, screen.index, 0, 1, pointer.x, pointer.y) }
             on enter whole { emit over(-1 - edge, screen.index, 0, 1, 0) }
             on leave whole { emit over(-1 - edge, screen.index, 0, 0, 0) }
-            group { show: b.own == false; Ground(long, thick, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: b.pad - 6, 0; show: b.own and first.count > 0; Ground(first.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: long / 2 - middle.width / 2 - 6, 0; show: b.own and middle.count > 0; Ground(middle.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: long - b.pad - last.width - 6, 0; show: b.own and last.count > 0; Ground(last.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
+            group { show: b.own == false; Ground(long, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: b.pad - 6, 0; show: b.own and first.count > 0; Ground(first.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: long / 2 - middle.width / 2 - 6, 0; show: b.own and middle.count > 0; Ground(middle.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: long - b.pad - last.width - 6, 0; show: b.own and last.count > 0; Ground(last.width + 12, thick, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
             row first { at: b.pad, thick / 2; anchor: left center; gap: b.gap; align: center
                 for c in b.start { Cell(c, 100 + edge * 10, screen.index) } }
             row middle { at: long / 2, thick / 2; anchor: center center; gap: b.gap; align: center
@@ -51,10 +51,10 @@ part Bars {
             on press right whole { emit tap(-1 - edge, screen.index, 0, 1, pointer.x, pointer.y) }
             on enter whole { emit over(-1 - edge, screen.index, 0, 1, 0) }
             on leave whole { emit over(-1 - edge, screen.index, 0, 0, 0) }
-            group { show: b.own == false; Ground(thick, long, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: 0, b.pad - 6; show: b.own and first.count > 0; Ground(thick, first.height + 12, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: 0, long / 2 - middle.height / 2 - 6; show: b.own and middle.count > 0; Ground(thick, middle.height + 12, b.radius, b.tone, b.alpha, b.glass) }
-            group { move: 0, long - b.pad - last.height - 6; show: b.own and last.count > 0; Ground(thick, last.height + 12, b.radius, b.tone, b.alpha, b.glass) }
+            group { show: b.own == false; Ground(thick, long, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: 0, b.pad - 6; show: b.own and first.count > 0; Ground(thick, first.height + 12, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: 0, long / 2 - middle.height / 2 - 6; show: b.own and middle.count > 0; Ground(thick, middle.height + 12, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
+            group { move: 0, long - b.pad - last.height - 6; show: b.own and last.count > 0; Ground(thick, last.height + 12, b.radius, b.tone, b.alpha, b.glass, b.last, b.gloss) }
             column first { at: thick / 2, b.pad; anchor: center top; gap: b.gap; align: center
                 for c in b.start { Cell(c, 100 + edge * 10, screen.index) } }
             column middle { at: thick / 2, long / 2; anchor: center center; gap: b.gap; align: center

@@ -88,8 +88,8 @@ end
 local seen, up, hold = nil, false, nil
 D.view("osd", function()
     local d = D.doc("runtime.osd")
-    -- The number there at the start is an old one's.
-    if d.seq and seen == nil then seen = d.seq end
+    -- The number there at the start is an old one's; there is none before the first.
+    if seen == nil and D.has("runtime.osd") then seen = d.seq or -1 end
     if d.seq and d.seq ~= seen and d.seq >= 0 then
         seen, up = d.seq, true
         if hold then cancel(hold) end

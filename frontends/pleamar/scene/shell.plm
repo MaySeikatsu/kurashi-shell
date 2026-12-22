@@ -12,4 +12,5 @@ scene Shell {
     include "parts/bars.plm"
     include "parts/panel.plm"
     include "parts/sheets.plm"
+    include "parts/lock.plm"
 }

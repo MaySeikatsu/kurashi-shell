@@ -1,0 +1,38 @@
+// Kurashi's Settings: a window of its own, in a process of its own (`kurashi-pleamar settings`). settings.luau draws it from
+// the daemon's schema.
+language 0.15
+
+import "lib:kurashi/conf"
+
+scene Settings {
+    permissions { run: "kurashi-pleamar" }
+    surface { size: 980, 720; min_size: 620, 400; kind: window; title: "Kurashi"; app_id: "kurashi-settings"; keyboard: on_demand }
+
+    include "parts/kit.plm"
+    include "parts/pane.plm"
+
+    event window(w, h) ->
+    event measure_again
+    on change screen.width { emit window(screen.width, screen.height) }
+    on change screen.height { emit window(screen.width, screen.height) }
+    on measure_again { emit window(screen.width, screen.height) }
+
+    fact stale = 0
+    box { from: 0, 0; size: screen.width, screen.height; color: c_surface }
+    group {
+        move: pages.0.x, pages.0.y
+        Pane(pages.0, 20, ask_pages) { column { at: 0, 0; gap: 2
+            for r in pages_rows key r.id { Line(r, 20, pages.0.w - 2 * pages.0.pad) } } }
+    }
+    group {
+        move: page.0.x, page.0.y; opacity: if(stale, 0.6, 1)
+        Pane(page.0, 21, ask_page) { column { at: 0, 0; gap: 4
+            for r in page_rows key r.id { Line(r, 21, page.0.w - 2 * page.0.pad) } } }
+    }
+    group {
+        move: head.0.x, head.0.y
+        box { from: 0, 0; size: head.0.w, 56; color: c_low }
+        Pane(head.0, 22, ask_head) { column { at: 0, 0; gap: 14
+            for r in head_rows key r.id { Line(r, 22, head.0.w - 2 * head.0.pad) } } }
+    }
+}

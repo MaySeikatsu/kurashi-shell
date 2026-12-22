@@ -1,0 +1,60 @@
+// The lock screen: a lock surface over every monitor (ext-session-lock) while the daemon says locked. It is asked over its
+// socket; the letters typed here go to it and nowhere else.
+
+part Lock {
+    fact locked = false
+    //  1: a clock whose hours stand over its minutes.
+    fact lock.face = 0
+    //  Nothing can be written: an answer is checked, or a wait after wrong ones runs.
+    fact lock.shut = 0
+    fact lock.bad = 0
+    fact lock.wrong = 0
+    fact lock.caps = 0
+    text ask_lock = ""
+    text ask_echo = ""
+    fact lock.echo = 0
+    text lock_hh = "--"
+    text lock_mm = "--"
+    text lock_date = ""
+    text lock_prompt = ""
+    text lock_says = ""
+    text lock_hint = ""
+    text lock_media = ""
+    text lock_gone = ""
+
+    surface cover {
+        kind: lock; size: 900, 860; open: locked
+        prop here = 0 ~effects
+        follow here = locked
+        prop shake = 0 ~spring(900, 18)
+        on change lock.wrong while lock.wrong > 0 { impulse shake 700 }
+        let down = if(lock.face == 1, 640, 470)
+        body {
+            gradient: 0, 0 to 900, 860, c_glow, c_surface 60%, c_surface
+            box { from: -5000, -5000; size: 10900, 10860 }
+        }
+        zone box all { from: -5000, -5000; size: 10900, 10860 }
+        on press all { emit lock_felt }
+        group {
+            opacity: clamp(here, 0, 1)
+            text "{lock_hh}:{lock_mm}" { at: 450, 300; anchor: center; size: 96; weight: 700; family: face; color: c_fg; show: lock.face == 0 }
+            text lock_date { at: 450, if(lock.face == 1, 60, 384); anchor: center; size: if(lock.face == 1, 24, 18); weight: 500; family: face; color: c_fg }
+            text lock_hh { at: 450, 230; anchor: center; size: 210; weight: 500; family: face; color: c_ring; show: lock.face == 1 }
+            text lock_mm { at: 450, 430; anchor: center; size: 210; weight: 500; family: face; color: c_ring; show: lock.face == 1 }
+            group {
+                move: 260 + shake, down
+                opacity: if(lock.shut > 0, 0.6, 1)
+                box { from: 0, 0; size: 380, 48; corner: 18; color: c_high }
+                box { from: 0.5, 0.5; size: 379, 47; corner: 18; stroke: 1; color: if(lock.bad > 0, c_error, c_line) }
+                text "lock" { at: 16, 24; anchor: left center; size: 19; family: icons; color: c_dim }
+                input ask_lock { at: 46, 15; width: 318; size: 16; color: c_fg; family: face; secret: true; placeholder: lock_prompt; show: lock.shut == 0 and lock.echo == 0 and locked }
+                input ask_echo { at: 46, 15; width: 318; size: 16; color: c_fg; family: face; placeholder: lock_prompt; show: lock.shut == 0 and lock.echo > 0 and locked }
+            }
+            text lock_says { at: 450, down + 72; anchor: center; size: 13; family: face; color: if(lock.bad > 0, c_error, c_dim); lines: 2; width: 600; align: center }
+            text lock_hint { at: 450, down + 100; anchor: center; size: 13; family: face; color: if(lock.caps > 0, c_warning, c_dim) }
+            text lock_media { at: 450, down + 128; anchor: center; size: 13; family: face; color: c_dim; lines: 1; width: 600; align: center }
+        }
+        text lock_gone { at: 450, 830; anchor: center; size: 13; family: face; color: c_dim }
+    }
+    event lock_felt ->
+}

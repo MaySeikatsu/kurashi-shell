@@ -418,8 +418,9 @@ end
 -- ── a row ───────────────────────────────────────────────────────────────
 
 -- Its name, its control, and under it why it is held or what failed. `help`: with its description and where its value
--- comes from, and its gallery open: a page of Settings.
-function X.row(s, row, help)
+-- comes from, and its gallery open: a page of Settings. `lit`: the one a
+-- link led to.
+function X.row(s, row, help, lit)
     local key = row.key
     local entry = X.entry(key)
     local value = entry.value
@@ -430,7 +431,7 @@ function X.row(s, row, help)
     local open = help and GALLERY[row.choices_from or ""]
     local kind = (entry.source or {}).kind
     local own = kind == "user" or kind == "gui"
-    local cells = { K.text(label, { grow = true, h = 34, tink = inert and L.dim or L.fg }) }
+    local cells = { K.text(label, { grow = true, h = 34, tink = lit and L.accent or inert and L.dim or L.fg, wt = lit and L.bold or nil }) }
     if not open then for _, c in X.control(row, value, inert, help and 220 or nil) do cells[#cells + 1] = c end end
     if help then
         cells[#cells + 1] = own and not inert and K.key("undo", tr("settings.reset"), function() X.reset(key) end, { side = 26 }) or K.space(26)

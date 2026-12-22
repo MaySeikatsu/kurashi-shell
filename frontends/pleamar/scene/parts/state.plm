@@ -4,7 +4,7 @@
 part State {
     //  The bars: a record per monitor, in the order of `$screen`.
     model tops max 4 {
-        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
+        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; last: number = 21; gloss: number; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
         list start max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -12,7 +12,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list center max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -20,7 +20,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list end max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -28,10 +28,10 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
     }
     model foots max 4 {
-        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
+        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; last: number = 21; gloss: number; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
         list start max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -39,7 +39,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list center max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -47,7 +47,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list end max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -55,10 +55,10 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
     }
     model ports max 4 {
-        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
+        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; last: number = 21; gloss: number; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
         list start max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -66,7 +66,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list center max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -74,7 +74,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list end max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -82,10 +82,10 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
     }
     model stars max 4 {
-        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
+        there: bool; out: bool; hides: bool; thick: number = 32; inset: number; from: number; till: number; tone: number = 21; last: number = 21; gloss: number; alpha: number = 1; glass: number; radius: number; gap: number = 4; pad: number = 8; dim: number = 1; own: bool
         list start max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -93,7 +93,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list center max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -101,7 +101,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         list end max 14 {
             w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
             tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
@@ -109,7 +109,7 @@ part State {
             t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
             s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
             v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
     }
 
     //  What each edge of a monitor keeps for itself.
@@ -126,7 +126,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 96 {
+        list rows max 48 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -136,7 +136,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model lefts max 1 {
@@ -144,7 +144,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 96 {
+        list rows max 56 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -154,7 +154,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model rights max 1 {
@@ -162,7 +162,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 96 {
+        list rows max 56 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -172,28 +172,10 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model flats max 1 {
-        there: bool; up: bool; head: number; from: number; till: number; x: number; y: number; w: number = 400; most: number = 600; tall: number; pad: number = 16; radius: number = 18; gap: number = 4; edge: number
-        tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
-        ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
-        list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 64 {
-            id: number; h: number = 32; top: number; x: number; gap: number = 8
-            para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
-            list cells max 12 {
-                w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
-                tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
-                ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
-                t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
-                s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
-                v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
-        }
-    }
-    model notes max 1 {
         there: bool; up: bool; head: number; from: number; till: number; x: number; y: number; w: number = 400; most: number = 600; tall: number; pad: number = 16; radius: number = 18; gap: number = 4; edge: number
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
@@ -208,7 +190,25 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
+        }
+    }
+    model notes max 1 {
+        there: bool; up: bool; head: number; from: number; till: number; x: number; y: number; w: number = 400; most: number = 600; tall: number; pad: number = 16; radius: number = 18; gap: number = 4; edge: number
+        tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
+        ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
+        list grounds max 6 { y: number; h: number; tone: number }
+        list rows max 24 {
+            id: number; h: number = 32; top: number; x: number; gap: number = 8
+            para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
+            list cells max 12 {
+                w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
+                tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
+                ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
+                t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
+                s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
+                v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model finder max 1 {
@@ -216,7 +216,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 64 {
+        list rows max 32 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -226,7 +226,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model deskl max 1 {
@@ -234,7 +234,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 48 {
+        list rows max 40 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -244,7 +244,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model deskr max 1 {
@@ -252,7 +252,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 48 {
+        list rows max 40 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -262,7 +262,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model tip max 1 {
@@ -270,7 +270,7 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 12 {
+        list rows max 10 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
             list cells max 12 {
@@ -280,7 +280,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model drop max 1 {
@@ -298,7 +298,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model dock max 1 {
@@ -306,17 +306,17 @@ part State {
         tone: number = 30; alpha: number = 1; glass: number; bare: bool; ox: number; oy: number; ow: number; oh: number; fade: bool; to: number; host: bool
         ask: bool; ax: number; ay: number; aw: number; ah: number = 20; as: number = 13; secret: bool; hint: text
         list grounds max 6 { y: number; h: number; tone: number }
-        list rows max 32 {
+        list rows max 24 {
             id: number; h: number = 32; top: number; x: number; gap: number = 8
             para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
-            list cells max 32 {
+            list cells max 24 {
                 w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
                 tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
                 ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
     model osd max 1 {
@@ -334,7 +334,7 @@ part State {
                 t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
                 s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
                 v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
-                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number }
+                val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool }
         }
     }
 
@@ -353,6 +353,7 @@ part State {
     text osd_on = ""
     text drop_on = ""
     //  Voice's microphone, while it is on.
+    fact stage_dim = 0
     fact mic_live = 0
     text mic_glyph = "mic"
     text mic_label = ""

@@ -9,13 +9,14 @@
 rustPlatform.buildRustPackage {
   pname = "kurashi-pleamar";
   version = "0.1.0";
-  # The client crate lies beside this folder.
+  # The client and the polkit agent lie beside this folder.
   src = lib.fileset.toSource {
     root = ../../.;
     fileset = lib.fileset.unions [
       ../bridge
       ../scene
       ../../shared/kurashi-client
+      ../../shared/kurashi-polkit
     ];
   };
   sourceRoot = "source/pleamar/bridge";

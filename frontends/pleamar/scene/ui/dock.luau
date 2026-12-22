@@ -35,7 +35,7 @@ local function tile(t, size, name, edge, k)
     c.middle = function() P.launch(t.id) end
     c.tip = failed and t.name .. "  !" or t.name
     c.also = function(p)
-        H.press = { output = name, edge = edge, x = edge == "right" and p.x + S.size(k) - DEEP or p.x, y = edge == "bottom" and p.y + select(2, S.size(k)) - DEEP or p.y, at = os.clock(), dock = true }
+        H.press = { output = name, edge = edge, x = edge == "right" and p.x + S.size(k) - DEEP or p.x, y = edge == "bottom" and p.y + select(2, S.size(k)) - DEEP or p.y, at = os.clock(), dock = side + 2 * PAD + 8 }
         H.set({ dock = { output = name, key = t.key } })
     end
     return c

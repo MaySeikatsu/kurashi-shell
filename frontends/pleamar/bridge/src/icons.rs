@@ -66,6 +66,16 @@ impl Icons {
     }
 }
 
+/// The drawing of a symbolic icon, for the scene to paint in its own ink: pleamar's tint is a fixed colour.
+pub fn drawing(path: &str) -> Option<String> {
+    let small = std::fs::metadata(path).is_ok_and(|m| m.len() < 64 * 1024);
+    if !small || !path.ends_with("-symbolic.svg") {
+        return None;
+    }
+    let text = std::fs::read_to_string(path).ok()?;
+    Some(text[text.find("<svg")?..].to_owned())
+}
+
 fn there(dir: &Path, name: &str) -> Option<String> {
     ["svg", "png"].iter().find_map(|ext| {
         let path = dir.join(format!("{name}.{ext}"));

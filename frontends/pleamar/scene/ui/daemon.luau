@@ -8,6 +8,7 @@ local next_id = 0
 local views, dirty, order = {}, {}, {}
 local now, flushing = nil, false
 local icons = {}     -- name -> path, false where there is none, or "" while it is looked for
+local masks = {}     -- name -> the drawing of a symbolic one
 local bridge
 
 local function say(msg) write(bridge, json.encode(msg) .. "\n") end
@@ -139,9 +140,17 @@ function D.act(action, args, back) ask({ act = action, args = args or {} }, back
 function D.after_close(fn) D.act("ui.close", {}, fn) end
 function D.then_open(page) D.after_close(function() D.act("settings.open", page) end) end
 function D.query(kind, q, back) ask({ query = kind, q = q }, back) end
+function D.undo(back) ask({ undo = true }, back) end
+function D.redo(back) ask({ redo = true }, back) end
+function D.polkit(what, more)
+    local msg = more or {}
+    msg.polkit = what
+    say(msg)
+end
 function D.apply(ops, back) ask({ apply = ops }, back) end
 function D.intent(key, value) say({ intent = key, value = value }) end
 
+function D.mask(name) return masks[name or ""] end
 -- The file of an icon's name: "" until it is known, and where there is none.
 function D.icon(name)
     if not name or name == "" then return "" end
@@ -194,8 +203,9 @@ end
 -- ── the line to the bridge ──────────────────────────────────────────────
 
 local function heard(line)
-    local m = json.decode(line)
-    if not m then return end
+    -- (what the bridge says of itself comes the same way)
+    local ok, m = pcall(json.decode, line)
+    if not ok or type(m) ~= "table" then return log("bridge", line) end
     if m.doc then
         local d = docs[m.doc]
         if d then
@@ -209,10 +219,14 @@ local function heard(line)
         if back then back(m.err == nil, m.err or m.ok) end
     elseif m.icon then
         icons[m.icon] = m.path or false
+        masks[m.icon] = m.mask
         if m.path and icons[0] then
             for view in icons[0] do D.touch(view) end
             icons[0] = nil
         end
+    elseif m.polkit or m.open then
+        local on_it = D.told[m.polkit and "polkit" or "open"]
+        if on_it then on_it(m.open or m) end
     elseif m.link ~= nil then
         D.up = m.link
         for _, view in order do D.touch(view) end
@@ -229,6 +243,7 @@ function D.clock()
 end
 
 D.changed = {}
+D.told = {}   -- what the bridge says that is no document: polkit's questions, the page Settings opens at
 -- (a null is not told from "not there", so the bridge has a word for "taken away")
 D.null = "\1"
 

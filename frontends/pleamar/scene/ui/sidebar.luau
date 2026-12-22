@@ -26,7 +26,7 @@ local function stays(edge, name, s) return s.visibility == "always" or D.set("si
 local function title(id)
     local m = id:match("^mod:([^:]+)")
     if m then return A.mod_name and A.mod_name(m) or m end
-    local key = "sidebar.section." .. id
+    local key = "config.choice.sidebar_section." .. id
     return D.has_word(key) and tr(key) or (id:gsub("^group:", ""))
 end
 local function pin(edge, stay)
@@ -147,13 +147,14 @@ local function draw(edge, n)
         text[edge .. "_on"] = table.concat(on, ", ")
         K.put(n, s:show(rec))
     else
-        local tall = math.min(lay.height or 300, STRIP - 20)
+        local tall = math.min(math.round(h * (lay.height or 45) / 100), STRIP - inset - 8)
         local room = w - a - b
         local wide = room * math.clamp(lay.length or 100, 20, 100) / 100
         rec.w, rec.tall, rec.x = wide, tall + past, a + (room - wide) / 2
         rec.edge = 0
         rec.y = edge == "top" and inset - past or STRIP - inset - tall
         rec.head = edge == "top" and past or 0
+        rec["from"], rec.till = edge == "top" and inset or 0, edge == "top" and STRIP or STRIP - inset
         rec.ox, rec.oy, rec.ow, rec.oh = rec.x, edge == "top" and -rec.tall - 8 or STRIP + 8, wide, rec.tall
         fact.flat_y = edge == "top" and 0 or h - STRIP
         local s = K.sheet(n, wide - 2 * L.lg)

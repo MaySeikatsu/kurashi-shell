@@ -1,0 +1,90 @@
+A list inside a record is read with four rows at first, or with all of them where there are few, and the whole scene again
+(over a second) when one has more. `PLEAMAR_ROWS_CUT` says what few is, and `PLEAMAR_ROWS_FILE` keeps how long each list
+became, so only what is used is made, and at once the next time.
+
+--- a/src/language/rows.rs	2026-12-22 06:01:37.027716988 +0100
++++ b/src/language/rows.rs	2026-12-22 06:01:37.057716955 +0100
+@@ -39,6 +39,32 @@
+ /// `CUT_ABOVE` records of it): most records' lists are empty or short.
+ pub const INNER_FIRST: usize = 4;
+ 
++/// (Kurashi) `PLEAMAR_ROWS_CUT=N`: a list inside a record is cut when the model holds more than N of it, not `CUT_ABOVE`.
++fn inner_cut_above() -> usize {
++    std::env::var("PLEAMAR_ROWS_CUT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(CUT_ABOVE)
++}
++
++/// (Kurashi) `PLEAMAR_ROWS_FILE=F`: how long each list became, a line of name and number for each, read before the first
++/// reading and written when one grows. A scene that was read once with rows enough is not read twice the next time.
++fn kept_in() -> Option<std::path::PathBuf> {
++    std::env::var_os("PLEAMAR_ROWS_FILE").filter(|f| !f.is_empty()).map(Into::into)
++}
++
++/// What was asked for of the scene at `path`, with what the file says at first.
++fn asked_of<'a>(all: &'a mut Option<HashMap<String, HashMap<String, usize>>>, path: &str) -> &'a mut HashMap<String, usize> {
++    all.get_or_insert_with(HashMap::new).entry(path.to_owned()).or_insert_with(|| {
++        let text = kept_in().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
++        text.lines().filter_map(|l| l.split_once(' ')).filter_map(|(k, n)| Some((k.to_owned(), n.trim().parse().ok()?))).collect()
++    })
++}
++
++fn keep(asked: &HashMap<String, usize>) {
++    let Some(file) = kept_in() else { return };
++    let mut lines: Vec<String> = asked.iter().filter(|(k, _)| *k != ALL).map(|(k, n)| format!("{k} {n}\n")).collect();
++    lines.sort();
++    let _ = std::fs::write(file, lines.concat());
++}
++
+ /// What a reading of a scene may make, while it is read on this thread.
+ struct Limits {
+     first: usize,
+@@ -69,7 +95,7 @@
+ /// The second value says whether some `for` made fewer rows than its model holds.
+ pub fn reading<T>(path: &str, read: impl FnOnce() -> T) -> (T, bool) {
+     let Some(first) = first() else { return (read(), false) };
+-    let wanted = WANTED.lock().unwrap().as_ref().and_then(|w| w.get(path)).cloned().unwrap_or_default();
++    let wanted = asked_of(&mut WANTED.lock().unwrap(), path).clone();
+     if wanted.contains_key(ALL) {
+         return (read(), false);
+     }
+@@ -82,13 +108,15 @@
+ 
+ /// The rows asked for so far of model `model` of the scene at `path` (0: none).
+ pub fn wanted(path: &str, model: &str) -> usize {
+-    WANTED.lock().unwrap().as_ref().and_then(|w| w.get(path)).and_then(|w| w.get(model).or_else(|| w.get(ALL))).copied().unwrap_or(0)
++    let mut w = WANTED.lock().unwrap();
++    let w = asked_of(&mut w, path);
++    w.get(model).or_else(|| w.get(ALL)).copied().unwrap_or(0)
+ }
+ 
+ /// What the readings of the scene at `path` are asked to make now, in words: two readings
+ /// with the same words, of the same files, make the same rows.
+ pub fn asked(path: &str) -> String {
+-    let mut w: Vec<(String, usize)> = WANTED.lock().unwrap().as_ref().and_then(|w| w.get(path)).map(|m| m.iter().map(|(k, v)| (k.clone(), *v)).collect()).unwrap_or_default();
++    let mut w: Vec<(String, usize)> = asked_of(&mut WANTED.lock().unwrap(), path).iter().map(|(k, v)| (k.clone(), *v)).collect();
+     w.sort();
+     format!("{:?} {w:?}", first())
+ }
+@@ -105,8 +133,12 @@
+ /// Asks for at least `rows` of model `model` in the next readings of the scene at `path`.
+ pub fn want(path: &str, model: &str, rows: usize) {
+     let mut w = WANTED.lock().unwrap();
+-    let e = w.get_or_insert_with(HashMap::new).entry(path.to_owned()).or_default().entry(model.to_owned()).or_insert(0);
+-    *e = (*e).max(rows);
++    let w = asked_of(&mut w, path);
++    let e = w.entry(model.to_owned()).or_insert(0);
++    if rows > *e {
++        *e = rows;
++        keep(w);
++    }
+ }
+ 
+ /// How many rows a `for` over `model`, of `capacity` records, makes in this reading.
+@@ -128,7 +160,7 @@
+ /// list in every record (`said.*.opts`, see `shape`), `capacity` its `max`, and `across` how
+ /// many records of it the model holds (160 × 12).
+ pub(crate) fn inner_rows_for(shape: &str, capacity: usize, across: usize) -> usize {
+-    if across <= CUT_ABOVE || capacity <= INNER_FIRST {
++    if across <= inner_cut_above() || capacity <= INNER_FIRST {
+         return capacity;
+     }
+     let made = LIMITS.with(|l| l.borrow().as_ref().map(|l| capacity.min(INNER_FIRST.max(l.wanted.get(shape).copied().unwrap_or(0)))));

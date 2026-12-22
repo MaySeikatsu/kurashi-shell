@@ -21,6 +21,9 @@ rustPlatform.buildRustPackage {
     ./patches/rest.patch
     ./patches/namespace.patch
     ./patches/reserve.patch
+    ./patches/no-socket.patch
+    ./patches/rows.patch
+    ./patches/caret.patch
   ];
   cargoLock.lockFile = "${src}/Cargo.lock";
   nativeBuildInputs = [

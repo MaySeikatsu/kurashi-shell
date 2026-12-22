@@ -45,12 +45,21 @@ fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
     for dir in [&run, &run.join("sockets"), &state] {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    first_conf(&run).map_err(|e| format!("{}: {e}", run.display()))?;
+    // The springs of the last time stand until the bridge finds others: they seldom are, and the scene is read once.
+    if !conf::path(&state).exists() {
+        first_conf(&state).map_err(|e| format!("{}: {e}", state.display()))?;
+    }
+    // How long its lists became, which it keeps itself; at first what a usual shell needs.
+    let rows = state.join(format!("rows-{scene}"));
+    if !rows.exists() {
+        let _ = std::fs::copy(scenes.join(format!("rows-{scene}")), &rows);
+    }
     let pleamar = var("KURASHI_PLEAMAR_BIN").unwrap_or("pleamar".into());
     let mut cmd = Command::new(pleamar);
     cmd.env("KURASHI_USER_HOME", &user)
         .env("KURASHI_USER_DATA", var("XDG_DATA_HOME").unwrap_or(user.join(".local/share")))
-        .env("KURASHI_PLEAMAR_RUN", &run)
+        .env("KURASHI_PLEAMAR_RUN", &state)
+        .env("KURASHI_PLEAMAR_SCENE", scene)
         .env("HOME", &state)
         .env("XDG_CONFIG_HOME", state.join("config"))
         .env("XDG_DATA_HOME", state.join("data"))
@@ -62,8 +71,17 @@ fn prepare(scene: &str) -> Result<(Command, PathBuf), String> {
         .env("PLEAMAR_NO_PORTAL", "1")
         .env("PLEAMAR_NO_RELAUNCH", "1")
         .env("PLEAMAR_NAMESPACE", if scene == "shell" { "kurashi" } else { "kurashi-settings" })
+        // What a scene let go of goes back to the system at once, and in small pages: a fifth of its memory.
+        .env("MIMALLOC_PURGE_DELAY", "0")
+        .env("MIMALLOC_ALLOW_THP", "0")
+        .env("PLEAMAR_ROWS_CUT", "0")
+        .env("PLEAMAR_ROWS_FILE", rows)
         .arg("--lib")
-        .arg(run.join("lib"));
+        .arg(state.join("lib"));
+    if var("KURASHI_PLEAMAR_SAY").is_none() {
+        // Its command socket could set the fact that holds the lock screen up.
+        cmd.env("PLEAMAR_NO_SOCKET", "1");
+    }
     Ok((cmd, scenes.join(format!("{scene}.plm"))))
 }
 

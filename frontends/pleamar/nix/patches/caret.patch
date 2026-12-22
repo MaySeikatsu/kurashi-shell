@@ -1,0 +1,33 @@
+The text cursor blinks for as long as a field has the keyboard: two wakes a second behind an open launcher or a locked
+screen, for hours. Five seconds after the last key it stands still.
+
+--- a/src/render.rs	2026-12-22 06:17:19.388280843 +0100
++++ b/src/render.rs	2026-12-22 06:17:27.062775206 +0100
+@@ -62,6 +62,8 @@
+ /// stack, never shown, never counted. An identity no stack reaches (they
+ /// count up from 5), and one a fact holds exactly.
+ const ASIDE: u32 = 999_999;
++/// (Kurashi) So many seconds after the last key the text cursor blinks; then it stands.
++const CARET_BLINKS: f32 = 5.0;
+ 
+ /// The workspaces of the scene's windows: which one each window is on, which
+ /// one each monitor shows, and the window that last had the keyboard on each
+@@ -5575,12 +5577,16 @@
+         // after typing. Between blinks there is no need to paint.
+         let view = editing.as_ref().map(|e| {
+             let t = (now - last_key).as_secs_f32();
+-            appointments.push(now + Duration::from_secs_f32(0.53 - t % 0.53 + 0.001));
++            // (Kurashi) Not for ever: a field left open would wake the desktop twice a second.
++            let blinks = t < CARET_BLINKS;
++            if blinks {
++                appointments.push(now + Duration::from_secs_f32(0.53 - t % 0.53 + 0.001));
++            }
+             crate::gpu::FieldView {
+                 text: e.field,
+                 cursor: e.cursor,
+                 anchor: e.anchor,
+-                visible: (t % 1.06) < 0.53,
++                visible: !blinks || (t % 1.06) < 0.53,
+                 preedit: e.preedit.as_ref().map(|(p, at)| (std::sync::Arc::from(p.as_str()), at.map_or(p.len(), |c| c.0))),
+             }
+         });

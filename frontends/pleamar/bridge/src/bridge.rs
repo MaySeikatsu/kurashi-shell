@@ -1,8 +1,8 @@
 //! Lines of JSON between the scene's logic (stdin, stdout) and the daemon's socket.
 //!
 //! In: `{watch: doc}`, `{unwatch: doc}`, `{act, args, id?}`, `{query, q, id}`, `{apply: ops, id}`, `{intent, value}`,
-//! `{icon: name}`, `{undo: true}`. Out: `{link}`, `{doc, is}` (whole), `{doc, to}` (a merge patch), `{re, ok}` or
-//! `{re, err: {kind, msg}}`, `{icon, path?}`.
+//! `{icon: name}`, `{undo: true}`, `{redo: true}`, `{polkit: "answer"|"choose"|"cancel", …}`. Out: `{link}`, `{doc, is}` (whole), `{doc, to}` (a merge patch), `{re, ok}` or
+//! `{re, err: {kind, msg}}`, `{icon, path?, mask?}`, `{open: {page?, key?}}` (Settings), `{polkit, …}` (polkit.rs).
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -13,12 +13,14 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use kurashi_client::client::Reply;
 use kurashi_client::{Client, Event, LinkState, Look as _, Options, Value, Watch, json};
 
-use crate::{conf, diff::diff, icons::Icons};
+use crate::{conf, diff::diff, icons, icons::Icons, polkit};
 
 enum Msg {
     Heard(Event),
     Said(String),
     Answer(Value, Reply),
+    Asks(kurashi_polkit::Event),
+    Agent(kurashi_polkit::Agent),
     End,
 }
 
@@ -32,8 +34,9 @@ struct Bridge {
     client: Client,
     docs: HashMap<String, Doc>,
     icons: Icons,
-    dir: PathBuf,
+    dir: PathBuf, // where the springs are written
     tx: Sender<Msg>,
+    agent: Option<kurashi_polkit::Agent>,
 }
 
 pub fn run(dir: &str) -> Result<(), String> {
@@ -53,8 +56,24 @@ pub fn run(dir: &str) -> Result<(), String> {
             let _ = said.send(Msg::End);
         })
         .map_err(|e| e.to_string())?;
-    let bridge = Bridge { client, docs: HashMap::new(), icons: Icons::new(), dir: dir.into(), tx };
-    bridge.serve(&rx).map_err(|e| e.to_string())
+    let env = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
+    let settings = env("KURASHI_PLEAMAR_SCENE").is_some_and(|scene| scene == "settings");
+    let mut first = Vec::new();
+    if settings {
+        first.push(json!({"open": {"page": env("KURASHI_SETTINGS_PAGE"), "key": env("KURASHI_SETTINGS_KEY")}}));
+    } else {
+        let (asks, agent) = (tx.clone(), tx.clone());
+        polkit::start(
+            move |event| {
+                let _ = asks.send(Msg::Asks(event));
+            },
+            move |new| {
+                let _ = agent.send(Msg::Agent(new));
+            },
+        );
+    }
+    let bridge = Bridge { client, docs: HashMap::new(), icons: Icons::new(), dir: dir.into(), tx, agent: None };
+    bridge.serve(&rx, first).map_err(|e| e.to_string())
 }
 
 /// Luau has one kind of number; the daemon's arguments tell 1 from 1.0.
@@ -73,10 +92,9 @@ fn whole(v: &mut Value) {
 
 impl Bridge {
     /// Sleeps until something is said or heard; what came together goes out together.
-    fn serve(mut self, rx: &Receiver<Msg>) -> std::io::Result<()> {
+    fn serve(mut self, rx: &Receiver<Msg>, mut lines: Vec<Value>) -> std::io::Result<()> {
         let mut out = std::io::stdout().lock();
         while let Ok(first) = rx.recv() {
-            let mut lines = Vec::new();
             let mut next = Some(first);
             while let Some(msg) = next {
                 match msg {
@@ -90,12 +108,14 @@ impl Bridge {
                             json!({"re": id, "err": {"kind": f.kind, "msg": code.unwrap_or(f.msg)}})
                         }
                     }),
+                    Msg::Asks(event) => lines.push(polkit::line(event)),
+                    Msg::Agent(agent) => self.agent = Some(agent),
                     Msg::Heard(Event::Link(link)) => lines.push(json!({"link": link == LinkState::Up})),
                     Msg::Heard(Event::Doc(name)) => self.changed(&name, &mut lines),
                 }
                 next = rx.try_recv().ok();
             }
-            for line in lines {
+            for line in lines.drain(..) {
                 serde_json::to_writer(&mut out, &line)?;
                 out.write_all(b"\n")?;
             }
@@ -126,7 +146,8 @@ impl Bridge {
 
     fn said(&mut self, line: &str, lines: &mut Vec<Value>) {
         let Ok(mut msg) = serde_json::from_str::<Value>(line) else {
-            eprintln!("kurashi-pleamar: no message: {line}");
+            // (not said which: it may hold a password)
+            eprintln!("kurashi-pleamar: a line from the scene is no message");
             return;
         };
         whole(&mut msg);
@@ -166,9 +187,19 @@ impl Bridge {
         } else if let Some(key) = text("intent") {
             self.client.intent(key, msg.get("value").cloned().unwrap_or(Value::Null));
         } else if let Some(name) = text("icon") {
-            lines.push(json!({"icon": name, "path": self.icons.find(name)}));
+            let path = self.icons.find(name);
+            let mask = path.as_deref().and_then(icons::drawing);
+            lines.push(json!({"icon": name, "path": path, "mask": mask}));
         } else if msg.get("undo").is_some() {
             self.client.undo(answer);
+        } else if msg.get("redo").is_some() {
+            self.client.redo(answer);
+        } else if let (Some(what), Some(agent)) = (text("polkit"), &self.agent) {
+            match what {
+                "answer" => agent.answer(text("secret").unwrap_or("").to_owned()),
+                "choose" => agent.choose(msg.get("user").and_then(Value::as_u64).unwrap_or(0) as usize),
+                _ => agent.cancel(),
+            }
         }
     }
 }

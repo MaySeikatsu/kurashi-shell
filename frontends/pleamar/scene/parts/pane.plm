@@ -1,0 +1,79 @@
+// Settings' three panes: rows as a sheet has them (parts/state.plm), but only the ones near what is scrolled to are here.
+// The logic knows how tall every row is, and asks for the others when `rolled` says where the pane went.
+
+part Panes {
+    model pages max 1 {
+        x: number; y: number; w: number = 200; tall: number = 400; pad: number = 16; full: number; to: number; turn: number; tone: number; alpha: number; radius: number
+        ask: bool; ax: number; ay: number; aw: number; secret: bool; hint: text
+        list grounds max 12 { y: number; h: number; tone: number }
+    }
+    model pages_rows max 64 {
+        id: number; h: number = 32; top: number; x: number; gap: number = 8
+        para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
+        list cells max 12 {
+            w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
+            tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
+            ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
+            t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
+            s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
+            v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool } }
+    model page max 1 {
+        x: number; y: number; w: number = 200; tall: number = 400; pad: number = 16; full: number; to: number; turn: number; tone: number; alpha: number; radius: number
+        ask: bool; ax: number; ay: number; aw: number; secret: bool; hint: text
+        list grounds max 12 { y: number; h: number; tone: number }
+    }
+    model page_rows max 64 {
+        id: number; h: number = 32; top: number; x: number; gap: number = 8
+        para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
+        list cells max 12 {
+            w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
+            tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
+            ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
+            t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
+            s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
+            v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool } }
+    model head max 1 {
+        x: number; y: number; w: number = 200; tall: number = 400; pad: number = 16; full: number; to: number; turn: number; tone: number; alpha: number; radius: number
+        ask: bool; ax: number; ay: number; aw: number; secret: bool; hint: text
+        list grounds max 12 { y: number; h: number; tone: number }
+    }
+    model head_rows max 4 {
+        id: number; h: number = 32; top: number; x: number; gap: number = 8
+        para: bool; md: bool; pen: bool; tall: number; p: text; ps: number = 13; pl: number = 3; pink: number = 1; fam: text; img: image 960, 480; draw: image 960, 120; iw: number; ih: number
+        list cells max 12 {
+            w: number; h: number; hug: bool; pad: number; rad: number; fill: number; fa: number; line: number
+            tap: bool; hear: bool; drag: bool; off: bool; on: bool; label: text
+            ic: text; icon: bool; fam: text; picture: bool; pic: image 48, 48; ix: number; iy: number; is: number = 17; iink: number = 1
+            t: text; tx: number; ty: number; tw: number = 9999; ts: number = 13; wt: number = 400; tink: number = 1; al: number
+            s: text; sub: bool; sy: number; ss: number = 11; sink: number = 2
+            v: text; tail: bool; vs: number = 12; vink: number = 2; vfam: text
+            val: number; bx: number; bw: number; bh: number; bt: number; bf: number; bk: number; br: number; sw: bool; rr: number; rw: number; rx: number; over: number; raised: bool } }
+
+    text ask_pages = ""
+    text ask_page = ""
+    text ask_head = ""
+    text ask_secret = ""
+
+    component Pane(s: record, n: number, typed: text) {
+        size: s.w, s.tall
+        prop roll = 0 ~fast
+        let past = max(s.full - s.tall + 2 * s.pad, 0)
+        let line = s.pad + s.ay - min(roll, past)
+        on change s.turn { roll: clamp(s.to, 0, past) }
+        zone box felt { from: 0, 0; size: s.w, s.tall }
+        on press felt { emit tap(n, -1, 0, 0, 0, 0) }
+        on scroll felt { roll: clamp(roll - wheel * 90, 0, past); emit rolled(n, clamp(roll - wheel * 90, 0, past)) }
+        group {
+            clip box { from: 0, 0; size: s.w, s.tall }
+            group {
+                move: s.pad, s.pad - min(roll, past)
+                for g in s.grounds { group { move: 0 - 12, g.y - 12; Ground(s.w - 2 * s.pad + 24, g.h + 24, s.radius, g.tone, 1, 0) } }
+                children
+            }
+        }
+        input typed { at: s.pad + s.ax, line; width: s.aw; size: 14; color: c_fg; family: face; placeholder: s.hint; show: s.ask and line > 0 and line < s.tall - 16 }
+        box { from: s.w - 7, 4 + (s.tall - 8) * min(roll, past) / max(s.full + 2 * s.pad, 1); size: 4, max((s.tall - 8) * s.tall / max(s.full + 2 * s.pad, 1), 24); corner: 2; color: c_dim; opacity: 0.35; show: past > 1 }
+    }
+}

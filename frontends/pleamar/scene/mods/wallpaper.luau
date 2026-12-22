@@ -6,7 +6,7 @@ local L = require("ui/look")
 local K = require("ui/kit")
 local Q = require("ui/quick")
 local tr = D.tr
-local C = { width = 760 }
+local C = { width = 760, large = true }
 
 local PAGE = 40
 local function k(part, values) return tr("mod-wallpaper." .. part, values) end

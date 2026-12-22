@@ -59,7 +59,7 @@ local function bar(edge, k)
     B.gone[name .. edge] = gone
     local rec = {
         there = true, inset = r.inset, thick = r.thick, from = r.from, till = r.till, pad = pad, gap = gap,
-        radius = floating and L.r_lg or 0, tone = L.bar_bg, alpha = L.alpha, glass = L.glass, own = not e.bar,
+        radius = floating and L.r_lg or 0, tone = L.bar_bg, last = L.bar_last, gloss = L.bar_gloss, alpha = L.alpha, glass = L.glass, own = not e.bar,
         hides = (e.visibility or "always") ~= "always",
         -- (the daemon is gone: what stands here is the last it said)
         dim = D.up and 1 or 0.6,

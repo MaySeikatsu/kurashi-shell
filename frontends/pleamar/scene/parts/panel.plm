@@ -26,7 +26,7 @@ part Panels {
             opacity: if(s.fade, clamp(p * 1.5, 0, 1), 1); show: s.there and p > 0.002
             group { show: s.bare == false; Ground(w, h, s.radius, s.tone, s.alpha, s.glass) }
             zone box felt { from: 0, 0; size: w, h; active: s.bare == false and n != 10 }
-            on scroll felt { roll: clamp(roll - wheel * 72, 0, past) }
+            on scroll felt { roll: clamp(roll - wheel * 72, 0, past); emit rolled(n, clamp(roll - wheel * 72, 0, past)) }
             on press felt { emit tap(n, -1, 0, 0, 0, 0) }
             on enter felt { emit over(n, -1, 0, 1, 0) }
             on leave felt { emit over(n, -1, 0, 0, 0) }
@@ -40,6 +40,11 @@ part Panels {
                     }
                 }
             }
+            //  A clip hides what was scrolled out of it, but the pointer would still press it there.
+            zone box over_it { from: 0, -4000; size: w, 4000 + s.head; active: past > 0 and roll > 0 }
+            zone box under_it { from: 0, h; size: w, 4000; active: past > 0 }
+            on press over_it { emit shut(n) }
+            on press under_it { emit shut(n) }
             input typed { at: s.pad + s.ax, line; width: s.aw; size: letter; color: c_fg; family: face; placeholder: s.hint
                           show: s.ask and s.secret == false and line > 0 and line < h - 16 }
             children

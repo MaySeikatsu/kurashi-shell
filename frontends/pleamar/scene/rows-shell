@@ -1,0 +1,13 @@
+card.*.rows 26
+card.*.rows.*.cells 8
+deskl.*.rows 12
+deskr.*.rows 12
+finder.*.rows 20
+finder.*.rows.*.cells 11
+flats.*.rows 23
+flats.*.rows.*.cells 8
+lefts.*.rows 12
+rights.*.rows 50
+rights.*.rows.*.cells 8
+tops.*.end 13
+tops.*.start 6

@@ -52,7 +52,7 @@ local function ask(words)
             local again = V.of == words
             got = got or {}
             P.learn(got)
-            V.items = got
+            V.items, V.came = got, os.clock()
             if not again then
                 V.at = 1
                 for i, x in got do if chosen(x) then V.at = i break end end
@@ -105,7 +105,7 @@ local function go(by)
         if math.abs(by) == 1 then to = (to - 1 + by) % n + 1 else to = math.clamp(to + by, 1, n) end
         if chosen(V.items[to]) or math.abs(by) > 1 then break end
     end
-    V.at, V.clearing = to, false
+    V.at, V.clearing, V.came = to, false, os.clock()
     look()
     redraw()
 end
@@ -161,7 +161,8 @@ local function row(n, i)
         t = name, wt = L.medium, sub = sub, h = tall, grow = true, tink = on and L.color("list.selected.fg", L.fg) or L.fg, fill = L.selected, fa = on and 1 or 0, on = on, near = 14, pad = 12,
         value = on and tr(GO[kind] or "launcher.run") or nil, go = function() run(n) end, label = name,
         hover = function(over)
-            if over and V.at ~= n and chosen(i) then
+            -- (a row that came under a pointer that rests was not pointed at)
+            if over and V.at ~= n and chosen(i) and os.clock() - (V.came or 0) > 0.5 then
                 V.at = n
                 look()
                 redraw()
@@ -180,7 +181,7 @@ local function row(n, i)
         path = path:sub(1, 1) == "/" and path or D.icon(path)
         if path ~= "" then o.pic, o.ps = path, 32
         elseif kind == "app" then
-            return { K.app(D, icon, name, 32), K.cell(o) }
+            o.icon, o.letter, o.is, o.iink, o.near = K.cut(name, 1):upper(), true, 26, L.fg, 20
         else o.icon, o.is, o.iink = icon ~= "" and not icon:find("/", 1, true) and icon or OWN[kind] or "chevron_right", L.icon + 5, L.dim end
     else o.icon, o.is, o.iink = icon ~= "" and icon or OWN[kind] or "chevron_right", L.icon + 5, L.dim end
     return { K.cell(o) }

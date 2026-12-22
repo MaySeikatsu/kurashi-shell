@@ -1,0 +1,56 @@
+# What pleamar gives a shell
+
+Found while building this frontend. Pinned: **pleamar 0.8.16** (language 0.15), commit `1214261` of
+[k4ditano/pleamar](https://github.com/k4ditano/pleamar), built by nix with the patches in `nix/patches/`.
+
+## How it is put together
+
+| Part | What it does |
+| --- | --- |
+| `bridge/` | `kurashi-pleamar` prepares a home for pleamar and becomes it. The scene's logic starts `kurashi-pleamar bridge`, and the two speak JSON lines: the logic says which documents it reads, the bridge sends each whole once and then only the merge patch of what changed. One process, one thread that waits; nothing is polled |
+| `scene/shell.plm`, `scene/parts/` | what can be drawn: a cell (a ground, an icon or a picture, two lines of words, a word at its end, a track or a ring), a row of cells, a ground, a sheet that grows and scrolls, and the surfaces they stand on |
+| `scene/ui/` | the logic: `daemon` (documents, views), `look` (tokens), `kit` (cells and sheets), then one file for each surface |
+| `scene/mods/` | one file for each bundled mod |
+| `scene/settings.*` | Settings, a window in a process of its own |
+
+A view is a function that reads documents and hands the scene a record. It is drawn again when a document it read changes,
+and a document that no view reads is let go, so the daemon stops the service behind it (rule 5).
+
+## What it offers, and what was made here
+
+| Need | pleamar 0.8.16 | Here |
+| --- | --- | --- |
+| Layer shell | `surface` with an anchor, a level, a margin; `screens: each` makes a copy on every output, four at most | every surface ignores what others reserve and counts from the screen's corner, as the daemon's layout does; four surfaces of a pixel keep the room (`parts/bars.plm`) |
+| Room kept | `reserve:` is a written number | `reserve.patch`: `reserve: by <expression>` |
+| Namespaces | every layer is `pleamar` | `namespace.patch`: `kurashi-<surface>`, so a compositor's rule and the suite can tell them apart |
+| Rest | the renderer sleeps; the scene's files were looked at 4 and 8 times a second for as long as it ran | `rest.patch`: after ten quiet seconds the two watchers wait for inotify. 0 commits at rest |
+| Blur | `glass` in a `body` asks for `ext-background-effect` in the shape's own outline | used as it is |
+| Springs | `~spring`, with the velocity kept over a new target; the springs are fixed when the scene is read | the bridge writes `lib/kurashi/conf.plm` from the motion tokens and the scene is read again when they change. A timed curve comes as the spring that settles in the same time |
+| Session lock | `kind: lock` (`ext-session-lock-v1`) | `parts/lock.plm`; `locked` ends only on the daemon's `locked: false`. If pleamar dies the session stays locked |
+| Polkit | a `service polkit`; a scene that names it is the agent while it runs, and only the first user can answer | `../shared/kurashi-polkit` in the bridge: it can be left out (the test sandbox must be) and offers every user |
+| Window of its own | `kind: window` | Settings |
+| Lists | `for r in list` makes elements for the most rows the scene says; with a list inside a record four at first, and the **whole scene is read again** when there are more (1.2 s here) | `rows.patch` keeps how long each list became, so that happens once in the life of a user's shell and not once a session; `scene/rows-*` has what a usual one needs. Settings' pages give only the rows near what is scrolled to |
+| A value for each row | facts and texts of a record; sizes, families and colours may be expressions | a colour is one whole number: the scene knows no colour's name |
+| A picture made while it runs | `sys.call("image.data", …)` with an SVG | `K.svg`: charts, strokes, symbolic icons in the theme's ink |
+| Clipped rows | what is scrolled out of a `clip` is not painted, but the pointer still presses it | two zones over and under each sheet take those presses (`parts/panel.plm`) |
+| Its command socket | `pleamar --say` sets any fact of a running scene, the lock's too | `no-socket.patch`: closed, but in the suite (`KURASHI_PLEAMAR_SAY=1`) |
+| Icons by name | one theme, no `index.theme`, no profile folders of nix | `bridge/src/icons.rs` looks them up as the main shell does; a symbolic one comes as its drawing |
+| Another program's window inside a card | none, as in every toolkit | `ui/well.luau`: an empty place in the card that tells the mod its rectangle once it rests |
+| Custom shaders | `shader` blocks exist | none is used: a decor pack's textures are not drawn |
+
+## Choices
+
+- **The logic is the layout engine.** The language has rows, columns and measured words, but a row's kind has to be written
+  in the scene, and each kind costs elements for as many rows as the list may have. One general cell and rows of cells keep
+  the scene small and let a mod be one file of Luau.
+- **One process for the shell, one for Settings**, as in the main shell.
+- **pleamar's own services are not used** (sound, network, media, …): the daemon owns state (rule 1).
+- **Errors in the logic end a view, not the shell**: a view that fails is said in the log and keeps what it showed.
+- **The caret blinks only while a field has the keyboard.**
+
+## What stands in the way of using it every day
+
+- Memory: a scene keeps everything that *could* be drawn (`BENCH.md`).
+- Half a millisecond of CPU for a frame that changed little, and a scene read again when a list outgrows its rows.
+- One author, releases several times a week, and a program that writes into other programs' folders and listens on a socket
+  by itself. Every move of the pin is a review.

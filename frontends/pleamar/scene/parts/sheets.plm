@@ -4,6 +4,9 @@ part Sheets {
     //  Cards, menus, quick settings: one at a time, over everything, with the keyboard.
     surface stage { size: full, full; anchor: top_left; level: overlay; reserve: -1; screens: stage_on
                     keyboard: exclusive while card.0.up and card.0.host == false; open: card.0.there
+        prop dusk = 0 ~effects
+        follow dusk = stage_dim * 0.4
+        box { from: 0, 0; size: stage.width, stage.height; color: #000000; opacity: dusk; show: dusk > 0.002 }
         zone box beside { from: 0, 0; size: stage.width, stage.height; active: card.0.up }
         on press beside { emit shut(0) }
         on press right beside { emit shut(0) }

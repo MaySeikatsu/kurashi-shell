@@ -5,7 +5,7 @@ local H = require("ui/here")
 local K = {}
 
 -- The sheets by number: the model that holds each, and the field that can be typed into on it.
-K.NAMES = { [0] = "card", "lefts", "rights", "flats", "notes", "finder", "deskl", "deskr", "tip", "dock", "osd", "drop", [20] = "pages", [21] = "page" }
+K.NAMES = { [0] = "card", "lefts", "rights", "flats", "notes", "finder", "deskl", "deskr", "tip", "dock", "osd", "drop", [20] = "pages", [21] = "page", [22] = "head" }
 
 local ICONS, FILLED = "Kurashi Icons", "Kurashi Icons Filled"
 
@@ -41,18 +41,24 @@ end
 
 -- ── cells ───────────────────────────────────────────────────────────────
 
+-- What the pointer may do with it.
+local function wake(c)
+    c.tap = c.go ~= nil and not c.off
+    c.hear = c.wheel ~= nil or c.hover ~= nil or c.also ~= nil or c.middle ~= nil or c.tip ~= nil or c.module ~= nil
+    c.drag = c.slide ~= nil and not c.off
+    c.raised = L.raised and c.go ~= nil and (c.fa or 0) > 0
+end
 local function base(c)
     c.h = c.h or L.control
     c.rad = c.rad or L.r_sm
     c.t = c.t or ""
-    c.tap = c.go ~= nil and not c.off
-    c.hear = c.wheel ~= nil or c.hover ~= nil or c.also ~= nil or c.middle ~= nil or c.tip ~= nil or c.module ~= nil
-    c.drag = c.slide ~= nil and not c.off
+    wake(c)
     c.label = c.label or c.t
     return c
 end
 
 -- The general one: an icon or a picture, a title over a line, a word at the end.
+--   `over`: so much further goes its ground, under the next cell. `letter`: the icon is one, for want of a picture.
 --   icon, filled, is, iink · pic · t, ts, wt, tink · sub · value, vink · trail (an icon at the end) · w | grow | hug
 function K.cell(o)
     local c = o
@@ -65,7 +71,7 @@ function K.cell(o)
     c.ic = name or ""
     c.is = o.is or L.icon
     c.iink = o.iink or o.tink or L.fg
-    c.fam = o.filled and FILLED or ICONS
+    c.fam = o.letter and L.family or o.filled and FILLED or ICONS
     c.picture = o.pic ~= nil and o.pic ~= ""
     c.pic = c.picture and o.pic or nil
     if c.picture then c.icon, c.is = false, o.ps or o.is or 20 end
@@ -273,10 +279,19 @@ function K.pic(path, side, o)
     return K.cell(o)
 end
 
+-- A symbolic icon's drawing in one ink.
+local function inked(s, ink)
+    local head = s:match("<svg[^>]*>") or ""
+    local w = tonumber(head:match("%swidth=[\"'](%d+)")) or tonumber(head:match("viewBox=[\"'][%d%.%-]+%s+[%d%.%-]+%s+([%d%.]+)")) or 16
+    return K.svg(('<filter id="ink" x="0" y="0" width="1" height="1"><feFlood flood-color="%s"/><feComposite operator="in" in2="SourceGraphic"/></filter><g filter="url(#ink)">%s</g>'):format(L.hex(ink), s), w, w, true)
+end
+
 -- An app's icon, or its first letter on a tile where the themes have none.
 function K.app(D, name, label, side, o)
     o = o or {}
     local path = D.icon(name)
+    local mask = D.mask(name)
+    if mask then return K.pic(inked(mask, o.tink or L.fg), side, o) end
     if path ~= "" and path then return K.pic(path, side, o) end
     local letter = K.cut(label ~= "" and label or name or "", 1):upper()
     o.t, o.ts, o.w, o.h, o.al, o.pad = letter, side * 0.5, o.w or side, o.h or side, 0.5, 0
@@ -290,7 +305,7 @@ function K.field(o)
     local on = o.always or H.of().writing == o.key
     local value = o.value or ""
     local c = K.cell({
-        icon = o.icon, iink = L.dim, t = on and "" or value ~= "" and (o.secret and ("•"):rep(utf8.len(value) or 1) or value) or o.hint or "", tink = value ~= "" and L.fg or L.dim,
+        icon = o.icon, iink = L.dim, t = on and " " or value ~= "" and (o.secret and ("•"):rep(utf8.len(value) or 1) or value) or o.hint or "", tink = value ~= "" and L.fg or L.dim,
         fill = L.field_bg, fa = 1, line = on and L.accent or 0, h = o.h or 36, w = o.w, grow = o.w == nil, off = o.off, label = o.label or o.hint,
         go = not on and function() H.set({ writing = o.key }) end or nil,
     })
@@ -354,6 +369,7 @@ function Sheet:line(cells, o)
         if c.grow then c.w = math.max(left, 0) * (type(c.grow) == "number" and c.grow or 1) / growing end
         if c.track and not c.bw then c.bw = c.w end
         fit(c)
+        wake(c)
         if c.write then self.ask = { o = c.write, x = along + c.tx, y = self.h - self.gap - h / 2, w = c.tw } end
         along += guess(c) + gap
     end
@@ -465,6 +481,8 @@ function Sheet:empty(icon, t)
     return self
 end
 
+-- (how tall a paragraph was reckoned; the scene measures it)
+local reckoned = setmetatable({}, { __mode = "k" })
 -- Writes it out: `o` is what the surface around it needs (parts/state.plm's sheets).
 local asked = {}
 function Sheet:show(o)
@@ -488,14 +506,84 @@ function Sheet:show(o)
             after(30, function() if asked[self.n] == key then focus(name) end end)
         else focus() end
     end
-    for _, r in self.rows do r.est = nil end
+    for _, r in self.rows do reckoned[r], r.est = r.est, nil end
     return o
 end
 
+-- Of a long sheet only the rows near what is scrolled to are given: the scene makes elements for as many as it was ever
+-- given. What stands for the others is as tall as they are. A pane of Settings (from `PANE` on) has them in a list of its own.
+local PANE, NEAR, ROWS = 20, 260, 60
+local ROOM = { [0] = 46, 54, 54, 30, 22, 30 }   -- what parts/state.plm has room for, less the two that stand for the rest
+local CLOSE = 140   -- so far outside a sheet its rows are given; a pane, which is scrolled more, has `NEAR`
+K.rolled = {}
+local shown_at = {}
+local function tall_of(r) return r.para and (r.tall or reckoned[r] or 20) or (r.h or 0) + (r.top or 0) end
+local function near(n, rec, from, tall)
+    local NEAR, ROWS = n < PANE and CLOSE or NEAR, ROOM[n] or ROWS
+    shown_at[n] = from
+    local rows, y, skipped = {}, 0, 0
+    local below = 0
+    for _, r in rec.rows do
+        local h = tall_of(r) + rec.gap
+        if y + h < from - NEAR then skipped += h
+        elseif y > from + tall + NEAR or #rows >= ROWS then below += h
+        else rows[#rows + 1] = r end
+        y += h
+    end
+    if skipped > 0 then table.insert(rows, 1, { id = 100001, h = skipped - rec.gap, cells = {} }) end
+    if below > 0 then rows[#rows + 1] = { id = 100002, h = below - rec.gap, cells = {} } end
+    return rows
+end
+local function sheet(n, rec)
+    local tall = rec.tall or rec.most or 9999
+    if #rec.rows < 16 or tall > 4000 then
+        model[K.NAMES[n]] = { rec }
+        return
+    end
+    local out = table.clone(rec)
+    out.rows = near(n, rec, K.rolled[n] or 0, tall)
+    model[K.NAMES[n]] = { out }
+end
+local function pane(n, rec)
+    local from = math.min(K.rolled[n] or 0, math.max(rec.full - rec.tall + 2 * rec.pad, 0))
+    local rows = near(n, rec, from, rec.tall)
+    local grounds = {}
+    for _, g in rec.grounds or {} do
+        if g.y + g.h > from - NEAR and g.y < from + rec.tall + NEAR and #grounds < 12 then grounds[#grounds + 1] = g end
+    end
+    model[K.NAMES[n] .. "_rows"] = rows
+    local out = table.clone(rec)
+    out.rows, out.grounds = nil, grounds
+    model[K.NAMES[n]] = { out }
+end
+-- Where the pane is to go; `turn` tells the scene, which may be at `to` already.
+local turns = 0
+function K.roll(n, to)
+    local rec = K.last[n]
+    if not rec then return end
+    turns += 1
+    K.rolled[n] = math.max(to, 0)
+    rec.to, rec.turn = K.rolled[n], turns
+    pane(n, rec)
+end
+on("rolled", function(p)
+    K.rolled[p.sheet] = p.to
+    local rec = K.last[p.sheet]
+    if rec and math.abs(p.to - (shown_at[p.sheet] or 0)) > (p.sheet < PANE and CLOSE or NEAR) * 0.6 then (p.sheet < PANE and sheet or pane)(p.sheet, rec) end
+end)
+
 -- Hands a sheet's record to the scene.
 function K.put(n, rec)
+    local was = K.last[n]
     K.last[n] = rec
-    model[K.NAMES[n]] = { rec }
+    if n >= PANE then
+        rec.to, rec.turn = rec.to or was and was.to or 0, rec.turn or was and was.turn or 0
+        pane(n, rec)
+    else
+        if rec.up and not (was and was.up) then K.rolled[n] = 0 end
+        if rec.to and rec.to ~= (was and was.to) then K.rolled[n] = rec.to end
+        sheet(n, rec)
+    end
 end
 K.last = {}
 -- It folds back into where it came from; what was on it goes with it.
@@ -531,7 +619,7 @@ local function typed(name, n)
         if o.done then o.done(v) end
     end)
 end
-for _, n in { 0, 1, 2, 3, 5, 20, 21 } do typed("ask_" .. K.NAMES[n], n) end
+for _, n in { 0, 1, 2, 3, 5, 20, 21, 22 } do typed("ask_" .. K.NAMES[n], n) end
 typed("ask_secret", 0)
 
 -- ── the keyboard ────────────────────────────────────────────────────────
@@ -547,23 +635,30 @@ function K.leave(n)
         show_at()
     end
 end
+-- (`K.chain`: sheets that stand beside each other, walked as one)
+K.chain = {}
 function K.step(n, by)
-    local rec, hands = K.last[n], K.hands[n]
-    if not rec or not rec.up then return end
-    local list, now, y = {}, nil, 0
-    for _, r in rec.rows or {} do
-        for i = 0, #(r.cells or {}) - 1 do
-            local h = hands[r.id] and hands[r.id][i]
-            if h and (h.go or h.slide) and not r.cells[i + 1].off then
-                list[#list + 1] = { n = n, id = r.id, cell = i, y = y }
-                if at and at.n == n and at.id == r.id and at.cell == i then now = #list end
+    local list, now = {}, nil
+    for _, m in K.chain[n] or { n } do
+        local rec, hands, y = K.last[m], K.hands[m], 0
+        if rec and (rec.up or m >= PANE) then
+            for _, r in rec.rows or {} do
+                for i = 0, #(r.cells or {}) - 1 do
+                    local h = hands[r.id] and hands[r.id][i]
+                    if h and (h.go or h.slide) and not r.cells[i + 1].off then
+                        list[#list + 1] = { n = m, id = r.id, cell = i, y = y }
+                        if at and at.n == m and at.id == r.id and at.cell == i then now = #list end
+                    end
+                end
+                y += (r.h or r.tall or 20) + (r.top or 0) + (rec.gap or 0)
             end
         end
-        y += (r.h or r.tall or 20) + (r.top or 0) + (rec.gap or 0)
     end
     if #list == 0 then return end
     at = list[now and (now - 1 + by) % #list + 1 or by > 0 and 1 or #list]
     show_at()
+    if at.n >= PANE then return K.roll(at.n, math.max(at.y - 160, 0)) end
+    local rec = K.last[n]
     rec.to = math.max(at.y - 120, 0)
     K.put(n, rec)
 end

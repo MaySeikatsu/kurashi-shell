@@ -12,14 +12,40 @@ part Kit {
     fact hue.track = 3684408
     fact hue.shadow = 0
     fact hue.mic = 13189195
+    fact hue.dim = 12169894
+    fact hue.surface = 1776158
+    fact hue.glow = 3021350
+    fact hue.high = 3091507
+    fact hue.low = 2170916
+    fact hue.error = 14969186
+    fact hue.warning = 14721851
+    fact hue.light = 16777215
+    fact hue.light2 = 14671839
+    fact hue.dark = 0
+    fact hue.dark2 = 8421504
+    fact hue.inner = 0
     let c_fg = rgb(floor(hue.fg / 65536) / 255, floor(mod(hue.fg / 256, 256)) / 255, mod(hue.fg, 256) / 255)
     let c_line = rgb(floor(hue.line / 65536) / 255, floor(mod(hue.line / 256, 256)) / 255, mod(hue.line, 256) / 255)
     let c_ring = rgb(floor(hue.ring / 65536) / 255, floor(mod(hue.ring / 256, 256)) / 255, mod(hue.ring, 256) / 255)
     let c_track = rgb(floor(hue.track / 65536) / 255, floor(mod(hue.track / 256, 256)) / 255, mod(hue.track, 256) / 255)
     let c_shadow = rgb(floor(hue.shadow / 65536) / 255, floor(mod(hue.shadow / 256, 256)) / 255, mod(hue.shadow, 256) / 255)
+    let c_dim = rgb(floor(hue.dim / 65536) / 255, floor(mod(hue.dim / 256, 256)) / 255, mod(hue.dim, 256) / 255)
+    let c_surface = rgb(floor(hue.surface / 65536) / 255, floor(mod(hue.surface / 256, 256)) / 255, mod(hue.surface, 256) / 255)
+    let c_glow = rgb(floor(hue.glow / 65536) / 255, floor(mod(hue.glow / 256, 256)) / 255, mod(hue.glow, 256) / 255)
+    let c_high = rgb(floor(hue.high / 65536) / 255, floor(mod(hue.high / 256, 256)) / 255, mod(hue.high, 256) / 255)
+    let c_low = rgb(floor(hue.low / 65536) / 255, floor(mod(hue.low / 256, 256)) / 255, mod(hue.low, 256) / 255)
+    let c_error = rgb(floor(hue.error / 65536) / 255, floor(mod(hue.error / 256, 256)) / 255, mod(hue.error, 256) / 255)
+    let c_light = rgb(floor(hue.light / 65536) / 255, floor(mod(hue.light / 256, 256)) / 255, mod(hue.light, 256) / 255)
+    let c_light2 = rgb(floor(hue.light2 / 65536) / 255, floor(mod(hue.light2 / 256, 256)) / 255, mod(hue.light2, 256) / 255)
+    let c_dark = rgb(floor(hue.dark / 65536) / 255, floor(mod(hue.dark / 256, 256)) / 255, mod(hue.dark, 256) / 255)
+    let c_dark2 = rgb(floor(hue.dark2 / 65536) / 255, floor(mod(hue.dark2 / 256, 256)) / 255, mod(hue.dark2, 256) / 255)
+    let c_inner = rgb(floor(hue.inner / 65536) / 255, floor(mod(hue.inner / 256, 256)) / 255, mod(hue.inner, 256) / 255)
+    let c_warning = rgb(floor(hue.warning / 65536) / 255, floor(mod(hue.warning / 256, 256)) / 255, mod(hue.warning, 256) / 255)
 
     text face = "Inter"
     fact look.edge = 1
+    fact look.bevel = 0
+    fact look.inner = 0
     fact look.soft = 0
     fact look.soft_dy = 0
     fact look.soft_a = 0
@@ -37,22 +63,37 @@ part Kit {
     event turn(sheet, id, cell, by) ->
     event over(sheet, id, cell, on, x) ->
     event pen(sheet, x, y, phase) ->
+    event rolled(sheet, to) ->
     //  Where the keyboard stands: a sheet, a row's id, a cell.
     fact at.sheet = -1
     fact at.id = -1
     fact at.cell = -1
 
     // ── the ground of a card, a bar, a toast ─────────────────────
-    component Ground(w: number, h: number, corner: number, tone: number, alpha: number = 1, glass: number = 0) {
+    //  `last`: the colour it ends in at its foot; `gloss`: a light over its upper half.
+    component Ground(w: number, h: number, corner: number, tone: number, alpha: number = 1, glass: number = 0, last: number = -1, gloss: number = 0) {
         size: w, h
+        let foot = if(last < 0, tone, last)
         body {
-            color: rgb(floor(tone / 65536) / 255, floor(mod(tone / 256, 256)) / 255, mod(tone, 256) / 255)
+            gradient: 0, 0 to 0, h, rgb(floor(tone / 65536) / 255, floor(mod(tone / 256, 256)) / 255, mod(tone, 256) / 255), rgb(floor(foot / 65536) / 255, floor(mod(foot / 256, 256)) / 255, mod(foot, 256) / 255)
             opacity: alpha
             glass: glass; lens: false; highlight: 0%; rim: 0%
             shadow: look.dx, look.dy + look.soft_dy, look.soft, look.soft_a, c_shadow
             box { from: 0, 0; size: w, h; corner: corner }
         }
+        body { gradient: 0, 0 to 0, h / 2, #ffffff 0%, #ffffff 100%; opacity: gloss * 0.3; show: gloss > 0; box { from: 0, 0; size: w, h / 2; corner: min(corner, h / 4) } }
         box { from: 0.5, 0.5; size: w - 1, h - 1; corner: corner; stroke: 1; color: c_line; opacity: look.edge * alpha }
+        Bevel(w, h, corner, 0)
+        box { from: 4, 4; size: w - 8, h - 8; corner: max(corner - 4, 0); stroke: look.inner; color: c_inner; show: look.inner > 0 }
+    }
+    //  Light from the upper left on an edge of two lines. The colours change where the corners off that diagonal are.
+    component Bevel(w: number, h: number, corner: number, down: number) {
+        size: w, h
+        let far = 2 * w * h / (w * w + h * h)
+        body { show: look.bevel > 0; gradient: 0, 0 to h * far, w * far, mix(c_light, c_dark, down), mix(c_light, c_dark, down) 50%, mix(c_dark, c_light, down) 50%, mix(c_dark, c_light, down)
+               box { from: look.bevel / 2, look.bevel / 2; size: w - look.bevel, h - look.bevel; corner: corner; stroke: look.bevel } }
+        body { show: look.bevel > 0; gradient: 0, 0 to h * far, w * far, mix(c_light2, c_dark2, down), mix(c_light2, c_dark2, down) 50%, mix(c_dark2, c_light2, down) 50%, mix(c_dark2, c_light2, down)
+               box { from: look.bevel * 1.5, look.bevel * 1.5; size: w - 3 * look.bevel, h - 3 * look.bevel; corner: corner; stroke: look.bevel } }
     }
 
     component Cell(c: record, sheet: number, id: number) {
@@ -68,8 +109,9 @@ part Kit {
         prop fa = 0 ~effects
         follow fa = c.fa
 
-        box { from: 0, 0; size: wide, c.h; corner: c.rad
+        box { from: 0, 0; size: wide + c.over, c.h; corner: c.rad
               color: rgb(floor(c.fill / 65536) / 255, floor(mod(c.fill / 256, 256)) / 255, mod(c.fill, 256) / 255); opacity: fa * if(c.off, 0.5, 1) }
+        group { show: c.raised and look.bevel > 0 and c.off == false; Bevel(wide + c.over, c.h, c.rad, max(c.on, hit.pressed)) }
         box { from: 0, 0; size: wide, c.h; corner: c.rad; color: rgb(floor(c.tink / 65536) / 255, floor(mod(c.tink / 256, 256)) / 255, mod(c.tink, 256) / 255)
               opacity: c.tap * (hit.hover * 0.08 + hit.pressed * 0.08); show: c.tap }
         box { from: 0.5, 0.5; size: wide - 1, c.h - 1; corner: c.rad; stroke: 1

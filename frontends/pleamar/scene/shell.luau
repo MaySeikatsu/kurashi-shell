@@ -14,6 +14,8 @@ require("ui/notes")
 require("ui/dock")
 require("ui/desk")
 require("ui/mods")
+require("ui/polkit")
+local U = require("ui/lock")
 Y.close = T.close
 
 local EDGE = { "top", "bottom", "left", "right" }
@@ -73,6 +75,7 @@ K.over = function(p, h)
 end
 
 on("key_down", function(name)
+    if U.key(name) then return end
     if W.up() then return end
     local n = D.peek("runtime.ui").sidebar ~= "" and E.open() or 0
     if K.last[0] and K.last[0].up then n = 0 end

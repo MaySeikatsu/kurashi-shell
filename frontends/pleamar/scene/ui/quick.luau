@@ -88,10 +88,10 @@ local function tile(t, w)
     local ground = lit and L.tile_on or L.tile_bg
     local r = L.num("quick.tile.radius", L.r_md)
     return {
-        K.key(t.icon, t.label, t.press, { side = 40, w = 44, h = 52, fill = ground, on = lit, filled = lit, tink = ink, rad = r, fa = 1 }),
+        K.key(t.icon, t.label, t.press, { side = 40, w = 44, h = 52, fill = ground, on = lit, filled = lit, tink = ink, rad = r, fa = 1, over = w - 44 }),
         K.cell({
             t = t.label, sub = t.line, ts = L.label, wt = L.bold, tink = ink, sink = t.failed and L.error or lit and ink or L.dim, w = w - 44, h = 52,
-            fill = ground, fa = 1, rad = r, trail = t.page and "chevron_right" or nil, vink = lit and ink or L.dim, go = t.page or t.press, on = lit, pad = 6,
+            rad = r, trail = t.page and "chevron_right" or nil, vink = lit and ink or L.dim, go = t.page or t.press, on = lit, pad = 6,
             label = t.label .. ": " .. t.line,
         }),
     }

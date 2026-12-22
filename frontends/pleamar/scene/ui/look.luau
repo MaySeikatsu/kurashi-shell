@@ -66,6 +66,20 @@ function L.mix(a, b, t)
     return out
 end
 
+-- How well one colour is read on another (WCAG).
+local function light(n)
+    local out = 0
+    for unit, part in { [65536] = 0.2126, [256] = 0.7152, [1] = 0.0722 } do
+        local v = n // unit % 256 / 255
+        out += part * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
+    end
+    return out
+end
+function L.contrast(a, b)
+    local x, y = light(a), light(b)
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+end
+
 local NUMBERS = {
     xs = { "space.xs", 4 }, sm = { "space.sm", 8 }, md = { "space.md", 12 }, lg = { "space.lg", 16 }, xl = { "space.xl", 24 },
     r_sm = { "radius.sm", 6 }, r_md = { "radius.md", 12 }, r_lg = { "radius.lg", 18 }, r_full = { "radius.full", 999 },
@@ -109,10 +123,25 @@ local function read()
     if not L.blur then L.alpha = 1 end
     L.glass = L.blur and 1 or 0
     fact["hue.fg"], fact["hue.line"], fact["hue.ring"], fact["hue.track"], fact["hue.shadow"], fact["hue.mic"] = L.fg, L.rule, L.ring, L.track, L.shadow, L.error
+    fact["hue.dim"], fact["hue.surface"], fact["hue.high"], fact["hue.error"], fact["hue.warning"] = L.dim, L.surface, L.high, L.error, L.warning
+    fact["hue.low"] = L.low
+    fact["hue.glow"] = L.mix(L.surface, L.accent, 0.14)
     fact["look.edge"] = L.num("chrome.outline", 1) > 0 and 1 or 0
     fact["look.soft"] = L.num("chrome.soft", 0)
     fact["look.soft_dy"] = L.num("chrome.soft_dy", 0)
     fact["look.soft_a"] = L.num("chrome.soft", 0) > 0 and L.num("chrome.soft_alpha", 0.45) or 0
+    fact["look.bevel"] = L.num("bevel.width", 0)
+    fact["look.inner"] = L.text("decor.border.line", "") ~= "" and L.num("decor.border.line_width", 0) or 0
+    fact["hue.light"], fact["hue.light2"] = L.color("bevel.light", 0xffffff), L.color("bevel.light2", 0xdfdfdf)
+    fact["hue.dark"], fact["hue.dark2"] = L.color("bevel.dark", 0), L.color("bevel.dark2", 0x808080)
+    fact["hue.inner"] = L.color("decor.border.color", L.line)
+    L.raised = L.num("bevel.width", 0) > 0
+    -- The bar's own ground, where the look has one, and an ink that is read on it.
+    local fills = tokens["decor.bar.fill"]
+    local first, last = L.rgb(type(fills) == "table" and fills[1] or nil), L.rgb(type(fills) == "table" and fills[#fills] or nil)
+    L.bar_bg, L.bar_last = first or L.bar_bg, last or first or L.bar_bg
+    L.bar_gloss = L.num("decor.bar.gloss", 0)
+    if first and L.contrast(L.bar_fg, first) < 4.5 then L.bar_fg = L.contrast(0xffffff, first) > L.contrast(0, first) and 0xffffff or 0 end
     fact["look.dx"] = L.num("shadow.dx", 0)
     fact["look.dy"] = L.num("shadow.dy", 0)
 end
@@ -120,6 +149,7 @@ end
 for _, c in COLORS do L[c[1]] = L[c[3]] or L.rgb(c[3]) end
 for name, n in NUMBERS do L[name] = n[2] end
 L.family, L.mono, L.alpha, L.glass, L.blur, L.appearance = "Inter", "monospace", 1, 0, false, {}
+L.bar_last, L.bar_gloss, L.raised = L.bar_bg, 0, false
 -- (the first view there is: what is drawn after it in the same round has the new theme already)
 D.view("look", read)
 

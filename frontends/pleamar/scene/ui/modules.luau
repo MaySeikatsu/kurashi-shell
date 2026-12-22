@@ -193,8 +193,9 @@ function ACT.tray(at)
     for _, i in d.available and d.items or {} do
         if i.status ~= "Passive" and #cells < 10 then
             local pixels = i.icon_pixmap and i.icon_pixmap.png_base64
-            local own = (i.icon_theme_path or "") ~= "" and D.icon(i.icon_theme_path .. "/" .. (i.icon_name or "")) or ""
-            if own == "" then own = D.icon(i.icon_name) end
+            local name = (i.icon_theme_path or "") ~= "" and i.icon_theme_path .. "/" .. (i.icon_name or "") or ""
+            if name == "" or D.icon(name) == "" then name = i.icon_name or "" end
+            local own = D.icon(name)
             local menu = function() D.act("tray.menu.open", { id = i.id }) end
             local o = {
                 w = at.thick - 6, h = at.thick - 6, label = i.title, tip = i.title, also = menu,
@@ -202,8 +203,7 @@ function ACT.tray(at)
                 middle = function(p) D.act("tray.secondary", { id = i.id, x = math.floor(p.x), y = math.floor(p.y) }) end,
                 wheel = function(by) D.act("tray.scroll", { id = i.id, delta = by > 0 and 120 or -120, orientation = "vertical" }) end,
             }
-            cells[#cells + 1] = (own ~= "" and own or pixels) and K.pic(own ~= "" and own or "data:image/png;base64," .. pixels, L.icon, o)
-                or K.app(D, "", i.title or "", L.icon + 2, o)
+            cells[#cells + 1] = own == "" and pixels and K.pic("data:image/png;base64," .. pixels, L.icon, o) or K.app(D, name, i.title or "", L.icon + (own == "" and 2 or 0), o)
         end
     end
     return cells

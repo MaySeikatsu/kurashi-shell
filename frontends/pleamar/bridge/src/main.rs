@@ -5,6 +5,7 @@ mod bridge;
 mod conf;
 mod diff;
 mod icons;
+mod polkit;
 mod start;
 
 fn main() {

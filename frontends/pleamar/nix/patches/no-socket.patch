@@ -1,0 +1,16 @@
+A scene listens on a socket for `pleamar --say`: any program of the user could set the fact that holds the lock screen up.
+`PLEAMAR_NO_SOCKET=1` leaves the socket out; the bridge sets it unless KURASHI_PLEAMAR_SAY=1 (tests).
+
+--- a/src/platform/mod.rs	2026-12-22 05:45:26.746037947 +0100
++++ b/src/platform/mod.rs	2026-12-22 05:45:26.790476965 +0100
+@@ -693,6 +693,10 @@
+ #[cfg(unix)]
+ pub fn listen_for_commands(scene: &str, receive: Commands) {
+     use std::io::{BufRead, BufReader, Write};
++    // (Kurashi) Whoever may say `fact locked 0` opens the lock screen: a shell that locks listens to nobody.
++    if std::env::var_os("PLEAMAR_NO_SOCKET").is_some() {
++        return;
++    }
+     let Some(mut path) = command_socket_path(scene) else { return };
+     let _ = std::fs::create_dir_all(path.parent().unwrap());
+     // If there's already ANOTHER scene with this name listening, the socket is its.
