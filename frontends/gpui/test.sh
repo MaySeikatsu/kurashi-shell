@@ -103,6 +103,7 @@ mods() {
   if until_ 20 has kurashi-bar && until_ 5 has kurashi-dock && until_ 5 has kurashi-desktop && rest; then
     ok "bar, dock and desk with every mod come and rest"
   else fail "no bar, dock and desk at rest"; return; fi
+  typed
   local id
   for id in $MODS; do panel "$id" mod.panel.open "{\"id\":\"$id\",\"panel\":\"$id\"}"; done
   pointer
@@ -114,6 +115,15 @@ mods() {
     if rest; then ok "Settings comes and rests"; else fail "Settings keeps drawing"; fi
     [ -z "${GPUI_SHOTS:-}" ] || { sb shot settings "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/settings.png" "$GPUI_SHOTS/"; }
   else fail "no Settings"; fi
+}
+# What the words bring moves into place, and then nothing does (with the whole list there: the showcase's wall is full).
+typed() {
+  act launcher.toggle
+  if ! until_ 5 has kurashi-launcher; then fail "no launcher to write in"; return; fi
+  sb keys t e >/dev/null
+  if rest; then ok "a search is found and rests"; else fail "a search keeps drawing"; fi
+  sb keys escape >/dev/null
+  if until_ 5 hasnt kurashi-launcher && rest; then ok "Escape leaves the search"; else fail "the launcher stays"; fi
 }
 relayed() { echo "$2" > "$R/relay/.new"; mv "$R/relay/.new" "$R/relay/$1.json"; }
 # The decoration's window is there while the pointer moves, and goes by itself.
