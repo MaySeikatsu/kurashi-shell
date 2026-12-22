@@ -6,7 +6,10 @@ import ".."
 // other content to the bar or remove it). A sheet over the column listing everything a sidebar can show — the daemon's
 // offers for `sidebar.<side>.sections` (the core sections, every mod panel, the named groups) — each with a check mark;
 // a tick adds it at the end, an untick takes it out: one apply each, so `kurashi undo` steps back. A list the configuration
-// forces is shown inert with its reason (Shōjiki). Keyboard: Up/Down, Space or Return toggles, Esc closes.
+// forces is shown inert with its reason (Shōjiki). In order (W118): what the sidebar shows, as it stands there; then the
+// shell's own sections, the mods' panels and the groups, each by name. The order is the one the sheet opened with, so a tick
+// never moves the row under the pointer.
+// Keyboard: Up/Down, Space or Return toggles, Esc closes.
 // Ma: `schema.settings` is watched only while the sheet is open.
 FocusScope {
     id: sp
@@ -29,7 +32,29 @@ FocusScope {
     readonly property var entry: ((Store.docs["config"] || ({})).values || ({}))[key] || null
     readonly property var current: entry && Array.isArray(entry.value) ? entry.value : []
     readonly property string forcedBy: entry && entry.forced_by ? String(entry.forced_by) : ""
-    readonly property var choices: row && Array.isArray(row.choices) ? row.choices : []
+    readonly property var offers: row && Array.isArray(row.choices) ? row.choices : []
+    property var opened: []      // what the sidebar showed when the sheet opened
+    function nameOf(o) { return I18n.tr(String(o.label || o.value)) }
+    function groupOf(o) {
+        var v = String(o.value)
+        return opened.indexOf(v) >= 0 ? "shown" : v.indexOf("mod:") === 0 ? "mods" : v.indexOf("group:") === 0 ? "groups" : "shell"
+    }
+    // (through its text: the settings document comes anew after each tick, and an equal list must not rebuild the rows)
+    readonly property var choices: JSON.parse(sorted)
+    readonly property string sorted: {
+        var seen = {}, by = { shown: [], shell: [], mods: [], groups: [] }
+        offers.forEach(function (o) {
+            var v = String(o.value)
+            if (seen[v]) return
+            seen[v] = true
+            by[groupOf(o)].push({ value: v, name: nameOf(o), enabled: o.enabled !== false, group: groupOf(o) })
+        })
+        by.shown.sort(function (a, b) { return opened.indexOf(a.value) - opened.indexOf(b.value) })
+        ;[by.shell, by.mods, by.groups].forEach(function (l) {
+            l.sort(function (a, b) { return a.enabled !== b.enabled ? (a.enabled ? -1 : 1) : a.name.localeCompare(b.name) })
+        })
+        return JSON.stringify(by.shown.concat(by.shell, by.mods, by.groups))
+    }
     function toggle(v) {
         if (forcedBy !== "") return
         var list = current.slice(), i = list.indexOf(v)
@@ -38,7 +63,7 @@ FocusScope {
         Store.apply([{ set: key, value: list }])
     }
     function close() { open = false; closed() }
-    onOpenChanged: if (open) { list.currentIndex = 0; Qt.callLater(function () { list.forceActiveFocus() }) }
+    onOpenChanged: if (open) { opened = current.map(String); list.currentIndex = 0; Qt.callLater(function () { list.forceActiveFocus() }) }
     Keys.onEscapePressed: close()
 
     Block {
@@ -98,48 +123,63 @@ FocusScope {
         Accessible.name: I18n.tr("sidebar.sections.title")
         Keys.onSpacePressed: if (currentItem) sp.toggle(currentItem.value)
         Keys.onReturnPressed: if (currentItem) sp.toggle(currentItem.value)
-        delegate: Item {
-            id: rowItem
+        delegate: Column {
+            id: cell
             required property var modelData
             required property int index
             readonly property string value: String(modelData.value)
-            readonly property bool on: sp.current.indexOf(value) >= 0
-            readonly property bool usable: modelData.enabled !== false && sp.forcedBy === ""
-            width: list.width
-            height: 34
-            opacity: usable ? 1 : Theme.staleOpacity
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: label.text
-            Accessible.checkable: true
-            Accessible.checked: on
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.rSm
-                color: Theme.selected
-                visible: rowItem.ListView.isCurrentItem && list.activeFocus || hover.hovered
-                opacity: 0.6
-            }
-            Icon {
-                id: mark
+            // The group's name over its first row.
+            Caption {
+                visible: cell.index === 0 || (sp.choices[cell.index - 1] || {}).group !== cell.modelData.group
                 x: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                name: rowItem.on ? "check_box" : "check_box_outline_blank"
-                glyph: rowItem.on ? "☑" : "☐"
-                filled: rowItem.on
-                color: rowItem.on ? Theme.accent : Theme.dim
+                width: list.width - 2 * Theme.gap
+                topPadding: cell.index === 0 ? 0 : Theme.gap
+                bottomPadding: Theme.xs
+                text: I18n.tr("sidebar.sections.group." + cell.modelData.group)
             }
-            Text {
-                id: label
-                anchors { left: mark.right; leftMargin: Theme.gap; right: parent.right; rightMargin: Theme.gap
-                          verticalCenter: parent.verticalCenter }
-                text: I18n.tr(String(rowItem.modelData.label || rowItem.value))
-                color: Theme.fg
-                elide: Text.ElideRight
-                font.pixelSize: Theme.fs
-                font.family: Theme.fam(text, Theme.families)
+            Item {
+                id: rowItem
+                readonly property var modelData: cell.modelData
+                readonly property int index: cell.index
+                readonly property string value: cell.value
+                readonly property bool on: sp.current.indexOf(value) >= 0
+                readonly property bool usable: modelData.enabled !== false && sp.forcedBy === ""
+                width: list.width
+                height: 34
+                opacity: usable ? 1 : Theme.staleOpacity
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: label.text
+                Accessible.checkable: true
+                Accessible.checked: on
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.rSm
+                    color: Theme.selected
+                    visible: cell.ListView.isCurrentItem && list.activeFocus || hover.hovered
+                    opacity: 0.6
+                }
+                Icon {
+                    id: mark
+                    x: Theme.gap
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: rowItem.on ? "check_box" : "check_box_outline_blank"
+                    glyph: rowItem.on ? "☑" : "☐"
+                    filled: rowItem.on
+                    color: rowItem.on ? Theme.accent : Theme.dim
+                }
+                Text {
+                    id: label
+                    anchors { left: mark.right; leftMargin: Theme.gap; right: parent.right; rightMargin: Theme.gap
+                              verticalCenter: parent.verticalCenter }
+                    text: rowItem.modelData.name
+                    color: Theme.fg
+                    elide: Text.ElideRight
+                    font.pixelSize: Theme.fs
+                    font.family: Theme.fam(text, Theme.families)
+                }
+                HoverHandler { id: hover }
+                TapHandler { onTapped: { list.currentIndex = rowItem.index; if (rowItem.usable) sp.toggle(rowItem.value) } }
             }
-            HoverHandler { id: hover }
-            TapHandler { onTapped: { list.currentIndex = rowItem.index; if (rowItem.usable) sp.toggle(rowItem.value) } }
         }
     }
 }

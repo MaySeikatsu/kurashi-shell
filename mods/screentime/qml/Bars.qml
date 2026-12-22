@@ -92,7 +92,7 @@ Item {
         y: plot.height - plot.height * Math.min(1, chart.avg / chart.peak)
         spacing: 3
         Repeater {
-            model: Math.floor(chart.width / 7)
+            model: Math.max(0, Math.floor(chart.width / 7))
             Rectangle { width: 4; height: 1; color: Theme.dim }
         }
     }

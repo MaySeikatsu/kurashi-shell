@@ -192,7 +192,9 @@ PanelWindow {
             for (var i = 0; i < l.length; i++)
                 if (available.indexOf(l[i]) >= 0 && !seen[l[i]]) { seen[l[i]] = true; out[side].push(l[i]) }
         }
-        for (var j = 0; j < available.length; j++) if (!seen[available[j]]) out[mainSide].push(available[j])
+        // (the shown ones first, so the edit mode's hidden cards stand together at the end; W118)
+        var rest = available.filter(function (id) { return !seen[id] })
+        out[mainSide] = out[mainSide].concat(rest.filter(function (id) { return !hiddenIn(id) }), rest.filter(function (id) { return hiddenIn(id) }))
         return out
     }
     function modelOf(side) { return side === "left" ? leftModel : rightModel }
