@@ -17,6 +17,27 @@ Updated at the **end of every session** (K14). Newest entry on top; keep the las
 
 ---
 
+## 2026-12-22 — session 40 (machine A): Settings and cards sorted, motion refined, five frontends — 0.10.0
+**State.** `feat/s40` → `main` as 0.10.0; the merge commit carries the gate line. Not merged, on purpose, each in its worktree under
+`~/.cache/kurashi-wt/`: `exp/mobile` and the frontends `exp/frontend-{gpui,qs-rs,pleamar,iced,slint}`. gpui, qs-rs and slint are
+finished and pushed; the iced and pleamar agents were on their last round when 0.10.0 was merged.
+**Done.** CHANGELOG 0.10.0 and K189 on. The suites wait by the machine's load (`tools/testkit/pace.sh`); a sandbox's `stop` ends every
+process of its own (it missed those with a large environment); `tools/preview.sh <frontend> [showcase]` opens a frontend in a window.
+**Next steps (in order).**
+1. iced and pleamar: take the agents' reports, push the branches.
+2. W120.6: all frontends against Quickshell with `tools/bench`, on a quiet machine → `docs/BAKEOFF.md` part two. With it: qs-rs's five
+   suites, Mizukagami's `test.sh`, Katsuji's frame intervals, Shinbun's whole page (108–164 ms at load 31, over its budget).
+3. The frontends' contract wishes (rows 896–920 in their `docs/CONTRACT-CHANGE.md`): what they share goes into `kurashi-ipc` once.
+4. The four lines under B145 in `docs/INBOX.md` (timer clicks, the system monitor's End, Escape in the calendar's details, the
+   webdock widget's click): a live check, then tick them.
+5. B181 (replies to pages that were left), I705 (live window pictures as a mod), I704 (what Quickshell could take from qs-rs), B178, B179.
+6. The mobile shell on the real device; `test-launcher`'s cold open on a quiet machine (B113).
+**Open decisions for the user.** B153 (budgets, or unmapping the Stage and launcher), B119 (render loop), I693, I640, I568, I611; the
+mobile plan's five questions (`docs/ux/mobile.md` on `exp/mobile`); old local branches.
+**Risks.** The disk: 56 GB free on `/`, and another project builds beside us; check before `just gate`.
+
+---
+
 ## 2026-12-22 — session 39 (machine A): fixes, memory and idle, the design rules — 0.9.0
 **State.** `feat/s39` → `main` as 0.9.0; the merge commit carries the gate line. `exp/mobile` (worktree
 `~/.cache/kurashi-wt/mobile`) holds the mobile shell and is **not** merged: the user wants it apart for now.
@@ -118,35 +139,3 @@ stacked on `feat/s37c`: `gate: passed on 51ce073f at 2026-11-30T18:14Z: check, s
 4. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
 **Open decisions for the user.** I640, I568, I611 (unchanged).
 
----
-
-
-## 2026-11-29 — session 38 (machine A): session 37's agents finished and merged — gate fixes, kit, red suites, light core, voice
-**State.** `main` = 0.5.0. **PR #65** (`feat/s37`, 0.6.0) still open. **`feat/s37c`** (0.7.0) carries everything since,
-PR **#66** against `feat/s37` (retarget to `main` once #65 merges): gate passed on `8928d015` (check, suites — merge set, 1 known failing as on main —, hm-eval, nix build). `just check` 1808 tests, the clone
-ratchet at its baseline (rs 745 / qml 1110 / sh 1566). The agents' worktrees, branches and build dirs are gone; only the
-main checkout is left; 89G free. The user's live shell: their `kurashi.nix` got `firstPartyMods.enable = true;` (every
-bundled mod loaded and on, whisper on CPU); they switch with the `--override-input … feat/s37c` rebuild themselves.
-Tea wait (a sandbox mod from an earlier test, in their `~/.local/share/kurashi/mods`) is switched off on their machine,
-its folder kept.
-**Merged into `feat/s37c`** (all five agents were cut off by the usage limit; the lead finished and checked each).
-- Gate fixes from `feat/s37b-gate` (Settings window shown, context menus, motion, launcher).
-- W106 kit consolidation; the lead added kit `Note` and `PanelColumn` and voice's `ModeRow` to keep the clone ratchet.
-- W107 red suites (B145): calendar and sysmon fixed and in the merge set. **Terminal and the web dock's `test-dock` went
-  back out**: terminal fails at a different check each run, the dock's growth check reads 8–56 MiB per 20 cycles (B156).
-- W108 light core (K177, schema 9): the Lightweight mode and its first moves; I673–I675 hold the rest.
-- W109 voice mod (K178): whisper.cpp + piper, dictate / command / ask / record, HM `programs.kurashi.voice`
-  (`acceleration` cpu/vulkan/cuda/rocm, keybinds Mod+Alt+Space/C/A/R), eval test `nix/tests/voice-eval.nix`. Fixed on
-  the way: native mods now start after every core action is registered (a mod enabled from config whose `uses` named
-  `launcher.open` was refused at start); Settings' sticky header showed a raw section key until the strings loaded.
-**Next steps (in order).**
-1. The user's test of the live switch (voice, Anki, the light core): their findings into `docs/INBOX.md` / BACKLOG.
-2. After #65 merges: retarget #66 to `main`; after the user merges it, tag `v0.7.0` on `main` and push the tag.
-3. Small links: Anki's due count in health's morning brief (I634), a Pomodoro break counting as health's break (I654);
-   voice's follow-ups I676–I679, the `ModWidget` base (I680).
-4. B145's two suites (terminal: wait on conditions; the dock's growth judged as a trend or fixed with B156).
-5. Then the parked structure session (B156, W92 rows 4–6, W95, W96) unless the user asks for features.
-**Open decisions for the user.** I640 (which built-in features become mods); the backlog triage (I568); I611 (the
-program question). I655 (the voice mod) is answered: built as W109.
-
----

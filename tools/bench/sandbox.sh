@@ -176,7 +176,8 @@ case $action in
     pids=()
     for p in $(pgrep -u "$(id -u)" . || true); do
       [ "$p" = $$ ] || [ "$p" = "$PPID" ] && continue   # never the caller's own shell
-      if { tr "\0" "\n" < "/proc/$p/environ"; } 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$R"; then pids+=("$p"); fi
+      # (no pipe: grep -q closes it at the match, and under pipefail a large environment then counted as no match)
+      if grep -qzxF "XDG_RUNTIME_DIR=$R" "/proc/$p/environ" 2>/dev/null; then pids+=("$p"); fi
     done
     [ -f "$R/dbus.out" ] && pids+=("$(sed -n 2p "$R/dbus.out")")
     [ ${#pids[@]} -gt 0 ] && kill "${pids[@]}" 2>/dev/null || true
