@@ -1214,7 +1214,7 @@ echo "appearance A1-A2: Style, Look, Palette blocks; categories $(Q categories t
 # A3. changed from the style: two appearance values of yours (and a contrast, which is not the style's) → the line names
 #     them; Reset to Washi takes them away (one undo step: Undo brings them back, Redo removes them again).
 K '{"t":"apply","id":"ap1","ops":[{"set":"theme.chrome","value":"keycap"},{"set":"theme.shape.corners","value":"none"},{"set":"theme.colors.contrast","value":"medium"}]}' | grep -q applied || fail "appearance: the user's values were refused"
-wait_differs "2 settings differ from Washi: Chrome, Corners"
+wait_differs "2 settings differ from Washi: Block style, Corners"
 Q scrollTo block:theme.style
 ashot differs
 Q resetToStyle
@@ -1222,13 +1222,13 @@ wait_differs ""
 [ "$(src theme.chrome)" = theme ] || fail "appearance: Reset to Washi kept the user's chrome ($(src theme.chrome))"
 [ "$(val theme.colors.contrast)" = '"medium"' ] || fail "appearance: Reset to Washi took the contrast too"
 Q undo
-wait_differs "Chrome"
+wait_differs "Block style"
 K '{"t":"redo","id":"rd"}' | grep -q applied || fail "appearance: redo of the reset was refused"
 wait_differs ""
 echo "appearance A3: the differs line came with chrome and corners, Reset to Washi took it away (undo, redo)"
 # A4. a style card: earlier appearance values of yours are gone, the contrast stays; its category opens.
 K '{"t":"apply","id":"ap2","ops":[{"set":"theme.chrome","value":"soft"}]}' | grep -q applied || fail "appearance: chrome refused"
-wait_differs "Chrome"
+wait_differs "Block style"
 Q pick theme.style '"sekai"'
 wait_ap style sekai
 [ "$(src theme.chrome)" != user ] || fail "appearance: applying sekai kept the user's chrome"
