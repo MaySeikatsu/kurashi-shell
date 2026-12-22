@@ -2,7 +2,7 @@
 # This frontend's suite, on a nested niri nobody sees: every surface comes, rests at 0 commits, goes, and leaves the bar
 # at 0 commits. Two rounds: kurashi-mock for the shell's own surfaces, the real kurashid for the bundled mods' cards.
 #
-#   test.sh [mock|mods]      one round, else both. Run in the shell's `nix develop`; the binaries are built before:
+#   test.sh [mock|mods|still]  one round, else all (`still`: reduced motion on paper, with the showcase). Run in the shell's `nix develop`; the binaries are built before:
 #   KURASHI_SLINT_BIN (this frontend, default $CARGO_TARGET_DIR/debug/kurashi-slint), KURASHI_BIN_DIR (the daemon's).
 #   SLINT_SHOTS=<dir>         keeps a picture of every surface there
 #   KURASHI_SLINT_SHOWCASE=1  the same with the showcase on
@@ -75,7 +75,8 @@ mock() {
   theme > "$CFG/mock.toml"
   KURASHI_SLINT_MOCK=1 KURASHI_MOCK_ARGS='--outputs winit --fixed-time 09:41' sb start "$CFG/mock.toml" >/dev/null
   sb move 600 700 >/dev/null
-  if until_ 20 has kurashi-bar && rest; then ok "the bar comes and rests"; else fail "no bar at rest"; return; fi
+  # (long: in a new home fontconfig reads every font first)
+  if until_ 60 has kurashi-bar && rest; then ok "the bar comes and rests"; else fail "no bar at rest"; return; fi
   # A card opened by a press on the bar: the pointer never enters the card's window.
   sb move 1860 16 >/dev/null
   if has kurashi-desk-catch; then ok "the desktop takes its right click"; else fail "no kurashi-desk-catch"; fi
@@ -116,7 +117,7 @@ mods() {
   } > "$CFG/mods.toml"
   KURASHI_SLINT_RELAY=1 sb start "$CFG/mods.toml" >/dev/null
   sb move 600 700 >/dev/null
-  if until_ 20 has kurashi-bar && until_ 5 has kurashi-dock && until_ 5 has kurashi-desktop && rest; then
+  if until_ 60 has kurashi-bar && until_ 5 has kurashi-dock && until_ 5 has kurashi-desktop && rest; then
     ok "bar, dock and desk with every mod come and rest"
   else fail "no bar, dock and desk at rest"; return; fi
   local id
@@ -130,6 +131,36 @@ mods() {
     if rest; then ok "Settings comes and rests"; else fail "Settings keeps drawing"; fi
     [ -z "${SLINT_SHOTS:-}" ] || { sb shot settings "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/settings.png" "$SLINT_SHOTS/"; }
   else fail "no Settings"; fi
+}
+# Reduced motion on paper: a card is there at once, and nothing turns over. (A fade would be eight frames and more.)
+# The setting is heard of after the look it belongs to, as can happen at a start.
+still() {
+  { cat "$HERE/showcase/config/config.toml"; printf '\n[a11y]\nreduce_motion = true\n'; } > "$CFG/still.toml"
+  KURASHI_SLINT_RELAY=1 sb start "$CFG/still.toml" >/dev/null
+  sb move 600 700 >/dev/null
+  if ! until_ 60 has kurashi-bar || ! rest; then fail "no bar at rest on paper"; return; fi
+  relayed config "$(document config False)"
+  sleep 1
+  relayed theme "$(document theme False)"
+  rest
+  relayed config "$(document config True)"
+  rest
+  local a n least=99
+  for _ in 1 2 3; do  # (the least: a minute that turns over draws too)
+    a=$(commits); act quick.toggle; until_ 5 has kurashi-stage; rest; n=$(($(commits) - a))
+    [ "$n" -ge "$least" ] || least=$n
+    act ui.close; until_ 5 hasnt kurashi-stage; rest
+  done
+  if [ "$least" -le 5 ]; then ok "a card comes in a cut with reduced motion ($least frames)"
+  else fail "with reduced motion a card takes $least frames"; fi
+}
+# document <name> <True|False>: what the daemon says, with reduced motion as asked
+document() {
+  sb act sub "$1" --count 0 | python3 -I -c 'import json, sys
+data = json.loads(next(l for l in sys.stdin if l.startswith("{")))["data"]
+row = data.get("values", {}).get("a11y.reduce_motion")
+if row: row["value"] = sys.argv[1] == "True"
+print(json.dumps(data))' "$2"
 }
 relayed() { echo "$2" > "$R/relay/.new"; mv "$R/relay/.new" "$R/relay/$1.json"; }
 # The decoration's window is there while the pointer moves, and goes by itself.
@@ -148,7 +179,13 @@ settings() { sb niri --json windows | grep -q kurashi; }
 case "${1:-all}" in
 mock) mock ;;
 mods) mods ;;
-all) mock; sb stop >/dev/null; mods ;;
+still) still ;;
+all)
+  mock
+  sb stop >/dev/null
+  mods
+  [ -z "${KURASHI_SLINT_SHOWCASE:-}" ] || { sb stop >/dev/null; still; }
+  ;;
 *) sed -n '2,8p' "$0"; exit 2 ;;
 esac
 echo "slint: $good ok, $bad failed"

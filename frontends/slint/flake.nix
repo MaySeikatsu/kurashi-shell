@@ -25,7 +25,11 @@
           src = nixpkgs.lib.fileset.toSource {
             root = ../.;
             fileset = nixpkgs.lib.fileset.unions [
-              ./.
+              # (what is only read or run by hand is left out: a changed word is no reason to compile again)
+              ./Cargo.toml
+              ./Cargo.lock
+              ./src
+              ./tree
               ../shared/kurashi-client
               ../shared/kurashi-polkit
             ];

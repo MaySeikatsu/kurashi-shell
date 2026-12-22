@@ -35,6 +35,8 @@ pub struct Look {
     pub doc: Arc<Value>,
     pub t: Tokens,
     pub curves: Curves,
+    /// Reduced motion while the showcase is on: nothing there may move or turn over.
+    pub still: bool,
     pub fg: Ink,
     pub dim: Ink,
     pub accent: Ink,
@@ -93,6 +95,7 @@ impl Look {
             t.text("font.family", "Inter").split(',').next().unwrap_or("Inter").trim().trim_matches('"').into();
         Look {
             curves: t.curves(),
+            still: false,
             fg: c("color.on_surface", 0xe9e4d8),
             dim: c("color.on_surface_variant", 0xb9b2a6),
             accent: c("color.accent", 0xc9404b),

@@ -585,7 +585,7 @@ impl Win {
             self.turned.set(None);
             damage.append(&mut sheet.inverted);
         }
-        if !changed.is_empty() {
+        if paper::worth(&changed) {
             // One inversion for a change after a pause, and one for all windows; what goes on changing is only printed.
             let calm = self.changed.replace(Some(started)).is_none_or(|at| at.elapsed() > paper::CALM);
             let calm = calm && s.turned.get().is_none_or(|at| at.elapsed() > paper::CALM);
@@ -1054,6 +1054,8 @@ pub struct Wl {
     handle: LoopHandle<'static, Wl>,
     keyboard: Option<WlKeyboard>,
     focus: Option<WlSurface>,
+    /// As the compositor last said, before the views have heard of it: a key may come in the same turn.
+    held: Mods,
     touch: Option<WlTouch>,
     touched: Vec<(i32, WlSurface, (f64, f64))>,
     /// What an input method is composing, until its `done`.
@@ -1124,6 +1126,7 @@ pub fn run(start: impl FnOnce()) -> Result<(), Box<dyn std::error::Error>> {
         handle,
         keyboard: None,
         focus: None,
+        held: Mods::default(),
         touch: None,
         touched: Vec::new(),
         commit: None,
@@ -1592,7 +1595,7 @@ impl Wl {
         if event.keysym.is_modifier_key() {
             return;
         }
-        let mods = self.shared.mods.get();
+        let mods = self.held;
         let key = match named(event.keysym) {
             Some((name, _)) => name.to_owned(),
             None => match event.keysym.key_char() {
@@ -1621,6 +1624,7 @@ impl KeyboardHandler for Wl {
         self.tell(Ev::Active(surface.clone(), true));
     }
     fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlKeyboard, surface: &WlSurface, _: u32) {
+        self.held = Mods::default();
         self.tell(Ev::Mods(surface.clone(), Mods::default(), false));
         self.tell(Ev::Active(surface.clone(), false));
         self.focus = None;
@@ -1632,7 +1636,7 @@ impl KeyboardHandler for Wl {
         self.pressed(event, true);
     }
     fn release_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlKeyboard, _: u32, event: KeyEvent) {
-        if let (Some(surface), Some(text)) = (self.focus.clone(), slint_text(&event, self.shared.mods.get())) {
+        if let (Some(surface), Some(text)) = (self.focus.clone(), slint_text(&event, self.held)) {
             self.tell(Ev::KeyUp(surface, text));
         }
     }
@@ -1647,6 +1651,7 @@ impl KeyboardHandler for Wl {
         _: u32,
     ) {
         let mods = Mods { ctrl: m.ctrl, alt: m.alt, shift: m.shift, logo: m.logo };
+        self.held = mods;
         if let Some(surface) = self.focus.clone() {
             self.tell(Ev::Mods(surface, mods, m.caps_lock));
         }

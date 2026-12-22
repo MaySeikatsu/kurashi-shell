@@ -7,7 +7,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use crate::el::{AnyElement, App, ClickEvent, Ink, IntoElement, LeafKind, ObjectFit, SharedString, Window, div, img, px};
+use crate::el::{
+    AnyElement, App, ClickEvent, Ink, IntoElement, LeafKind, ObjectFit, SharedString, Window, div, img, px,
+};
 use base64::Engine as _;
 use kurashi_client::{Look as _, Value, client::Failure, json};
 

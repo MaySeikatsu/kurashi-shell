@@ -28,6 +28,12 @@ pub const CALM: Duration = Duration::from_millis(450);
 /// How long an inversion stands.
 pub const FLASH: Duration = Duration::from_millis(70);
 
+/// Whether a change is large enough to be turned over. A key that lights up is only printed, so that the card it opens has
+/// the inversion.
+pub fn worth(changed: &[Rect]) -> bool {
+    changed.iter().map(|r| r.2 as i64 * r.3 as i64).sum::<i64>() >= 64 * 64
+}
+
 #[derive(Debug, Clone)]
 pub struct Inks {
     /// From the darkest to the lightest, as the buffer has them.
@@ -66,7 +72,16 @@ impl Inks {
                 let share = if hi > lo { ((light(v) - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.0 };
                 // (a tone next to an ink is that ink: a few lost dots under a word help nobody)
                 let dots = (share * 64.0).round() as u8;
-                (at as u8, if dots <= 3 { 0 } else if dots >= 61 { 64 } else { dots })
+                (
+                    at as u8,
+                    if dots <= 3 {
+                        0
+                    } else if dots >= 61 {
+                        64
+                    } else {
+                        dots
+                    },
+                )
             })
             .collect();
         Inks {
@@ -76,6 +91,15 @@ impl Inks {
             faint,
             mix,
         }
+    }
+
+    /// The ink a pixel has already.
+    fn exact(&self, p: Pixel) -> Option<u8> {
+        if p.alpha != 255 {
+            return None;
+        }
+        let of = u32::from_ne_bytes(rgba(p));
+        self.colors.iter().position(|c| u32::from_ne_bytes(rgba(*c)) == of).map(|at| at as u8)
     }
 
     fn nearest(&self, grey: u8, but: u8) -> u8 {
@@ -193,17 +217,40 @@ impl Sheet {
             // (a neighbour's edge may lie in what was drawn)
             let (x0, y0) = ((x - 1).max(0), (y - 1).max(0));
             let (x1, y1) = ((x + dw + 1).min(w), (y + dh + 1).min(h));
+            if x0 >= x1 || y0 >= y1 {
+                continue;
+            }
+            let part = (x0 as usize, y0 as usize, (x1 - x0) as usize, (y1 - y0) as usize);
+            let inks = self.inks_of(part);
             let mut found = (i32::MAX, i32::MAX, 0, 0);
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    let i = y as usize * self.size.0 + x as usize;
-                    let ink = self.ink(x as usize, y as usize);
-                    let was = self.at(i);
+            for (y, line) in (y0..y1).zip(inks.chunks_exact(part.2)) {
+                let start = y as usize * self.size.0 + x0 as usize;
+                let (mut first, mut last) = (usize::MAX, 0);
+                let mut differs = |at: usize, was: u8, ink: u8| {
                     if ink != was {
-                        self.put(i, ink);
                         count += (was != NEW || ink != CLEAR) as u64;
-                        found = (found.0.min(x), found.1.min(y), found.2.max(x + 1), found.3.max(y + 1));
+                        (first, last) = (first.min(at), last.max(at + 1));
                     }
+                };
+                // Two pixels are one byte of the sheet; the first and the last may share theirs with others.
+                let lead = start & 1;
+                let pairs = (line.len() - lead) / 2;
+                for at in (0..lead).chain(lead + 2 * pairs..line.len()) {
+                    differs(at, self.at(start + at), line[at]);
+                    self.put(start + at, line[at]);
+                }
+                let held = &mut self.held[(start + lead) / 2..][..pairs];
+                for (i, (held, two)) in held.iter_mut().zip(line[lead..].as_chunks::<2>().0).enumerate() {
+                    let new = two[0] | two[1] << 4;
+                    if new != *held {
+                        differs(lead + 2 * i, *held & 15, two[0]);
+                        differs(lead + 2 * i + 1, *held >> 4, two[1]);
+                        *held = new;
+                    }
+                }
+                if last > 0 {
+                    let (first, last) = (x0 + first as i32, x0 + last as i32);
+                    found = (found.0.min(first), found.1.min(y), found.2.max(last), y + 1);
                 }
             }
             if found.2 > 0 {
@@ -213,36 +260,26 @@ impl Sheet {
         (changed, count)
     }
 
-    fn ink(&self, x: usize, y: usize) -> u8 {
-        let (w, inks) = (self.size.0, &*self.inks);
-        let p = self.page[y * w + x];
-        if p.alpha == 0 {
-            return CLEAR;
-        }
-        if p.alpha == 255
-            && let Some(at) = inks.colors.iter().position(|c| rgba(*c) == rgba(p))
-        {
-            return at as u8;
-        }
-        let (mut low, mut high, mut thin, mut thick) = (255u8, 0u8, 255u8, 0u8);
-        for ny in y.saturating_sub(1)..(y + 2).min(self.size.1) {
-            for n in &self.page[ny * w + x.saturating_sub(1)..ny * w + (x + 2).min(w)] {
-                let v = grey(n);
-                (low, high) = (low.min(v), high.max(v));
-                (thin, thick) = (thin.min(n.alpha), thick.max(n.alpha));
-            }
-        }
-        // Shadows and what is let through are dots with the desktop between them; a round corner is cut.
-        let covered = match p.alpha {
-            255 => true,
-            a if thick - thin > 2 * EDGE => a >= 128,
-            a => a >> 2 > MATRIX[y & 7][x & 7],
+    /// The inks of a part, one byte for each pixel. A large part is shared among a few threads, which end with it.
+    fn inks_of(&self, (x, y, w, h): (usize, usize, usize, usize)) -> Vec<u8> {
+        let mut out = vec![0; w * h];
+        let threads = match w * h {
+            0..LARGE => 1,
+            _ => std::thread::available_parallelism().map_or(1, |n| n.get().min(4)),
         };
-        if !covered {
-            return CLEAR;
-        }
-        let v = grey(&p);
-        if high - low > EDGE { inks.edge(v, low, high) } else { inks.dot(v, x, y) }
+        let rows = h.div_ceil(threads);
+        let (page, size, inks) = (&*self.page, self.size, &*self.inks);
+        std::thread::scope(|scope| {
+            let mut parts = out.chunks_mut(rows * w).enumerate();
+            let first = parts.next();
+            for (i, out) in parts {
+                scope.spawn(move || inks_in(page, size, inks, (x, y + i * rows), w, out));
+            }
+            if let Some((_, out)) = first {
+                inks_in(page, size, inks, (x, y), w, out);
+            }
+        });
+        out
     }
 
     /// Copies a part of what is printed into a frame.
@@ -270,6 +307,70 @@ impl Sheet {
             }
         }
     }
+}
+
+/// From how many pixels on the work is shared: a quarter of a million.
+const LARGE: usize = 1 << 18;
+
+/// The inks of the lines from `y` on, `w` pixels from `x`, as many as `out` has room for.
+fn inks_in(page: &[Pixel], size: (usize, usize), inks: &Inks, (x, y): (usize, usize), w: usize, out: &mut [u8]) {
+    let (from, to) = (x.saturating_sub(1), (x + w + 1).min(size.0));
+    let n = to - from;
+    // The greys of three lines, each made once, then the darkest and the lightest of every column of three.
+    let mut greys = [vec![0u8; n], vec![0u8; n], vec![0u8; n]];
+    let mut has = [usize::MAX; 3];
+    let (mut lows, mut highs) = (vec![0u8; n + 2], vec![0u8; n + 2]);
+    let (mut low, mut high) = (vec![0u8; n], vec![0u8; n]);
+    for (y, line) in (y..).zip(out.chunks_exact_mut(w)) {
+        let near = [y.saturating_sub(1), y, (y + 1).min(size.1 - 1)];
+        for ny in near {
+            if has[ny % 3] != ny {
+                has[ny % 3] = ny;
+                let of = &page[ny * size.0 + from..ny * size.0 + to];
+                greys[ny % 3].iter_mut().zip(of).for_each(|(v, p)| *v = grey(p));
+            }
+        }
+        let [a, b, c] = near.map(|ny| &greys[ny % 3][..n]);
+        // (one more on each side, so that every pixel has two beside it)
+        for i in 0..n {
+            lows[i + 1] = a[i].min(b[i]).min(c[i]);
+            highs[i + 1] = a[i].max(b[i]).max(c[i]);
+        }
+        (lows[0], lows[n + 1], highs[0], highs[n + 1]) = (lows[1], lows[n], highs[1], highs[n]);
+        for i in 0..n {
+            low[i] = lows[i].min(lows[i + 1]).min(lows[i + 2]);
+            high[i] = highs[i].max(highs[i + 1]).max(highs[i + 2]);
+        }
+        let beside = b.iter().zip(&low).zip(&high).skip(x - from);
+        let of = &page[y * size.0 + x..][..w];
+        for ((x, out), (&p, ((&v, &low), &high))) in (x..).zip(line).zip(of.iter().zip(beside)) {
+            *out = if p.alpha == 0 {
+                CLEAR
+            } else if let Some(ink) = inks.exact(p) {
+                ink
+            } else if !covered(page, size, p.alpha, x, y) {
+                CLEAR
+            } else if high - low > EDGE {
+                inks.edge(v, low, high)
+            } else {
+                inks.dot(v, x, y)
+            };
+        }
+    }
+}
+
+/// Shadows and what is let through are dots with the desktop between them; a round corner is cut.
+fn covered(page: &[Pixel], size: (usize, usize), alpha: u8, x: usize, y: usize) -> bool {
+    if alpha == 255 {
+        return true;
+    }
+    let (mut thin, mut thick) = (255u8, 0u8);
+    for ny in y.saturating_sub(1)..(y + 2).min(size.1) {
+        for n in &page[ny * size.0 + x.saturating_sub(1)..ny * size.0 + (x + 2).min(size.0)] {
+            (thin, thick) = (thin.min(n.alpha), thick.max(n.alpha));
+        }
+    }
+    if thick - thin > 2 * EDGE { alpha >= 128 } else { alpha >> 2 > MATRIX[y & 7][x & 7] }
 }
 
 /// Dots that grow, on a screen at 45 degrees: how a newspaper prints a photograph. From 0 to 63.
@@ -351,6 +452,12 @@ mod tests {
             let wanted = (v as f32 / 255.0).powf(2.2);
             assert!((printed(v) - wanted).abs() < 0.025, "{v}: {} for {wanted}", printed(v));
         }
+    }
+
+    #[test]
+    fn a_key_is_printed_and_a_card_turned_over() {
+        assert!(!worth(&[]) && !worth(&[(1883, 3, 33, 26)]));
+        assert!(worth(&[(8, 8, 364, 87)]));
     }
 
     #[test]
