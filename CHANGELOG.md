@@ -24,12 +24,17 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
 - **Cards, widgets and mod panels from one kit (W118).** Every mod's bar widget has the core modules' form; desk cards share one title
   line; panels share one head, line tabs and fields; blocks no longer cut what they hold, and the scroll bar no longer covers a key.
 - **The sidebar's picker** lists what is shown first, then the shell's parts, the mods and the groups, by name.
+- **Motion refined (W119).** Surfaces start at their own size and keep their speed when they turn back; notifications and launcher rows make
+  room for each other; tabs slide; the lock and the login screen fade in. The brush, splat and snake forms are drawn anew (B80).
+  Under reduced motion cards, the notification centre and sidebars fade as a whole.
 
 ### Fixed
 - Anki, health and screen time say that they are loading instead of "switched off"; Anki's Add starts at your largest deck and its
   countdown no longer reads a minute too long (I665).
 - Voice words its timers in your language and opens Setup at its top (I679). The notification centre names who holds do not disturb
   (I662). A session known from your projects no longer shows a raw key.
+- Paper forms no longer jump as they land, and the paper's grain stays put (I180). The launcher has an opening in every look. The key that
+  opens a card is lit at once, so the bar no longer redraws beside it (B104).
 
 ## [0.9.0] — 2026-12-22
 
