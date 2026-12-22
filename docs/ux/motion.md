@@ -112,7 +112,10 @@ strip and the frames that stood still or jumped). What came out of it holds for 
   from the start would close it, for three buffers of that size.
 - **A picture of a card lies as its window does** (`WindowLayer`, `LayerBox`). The paper's dots and grain are placed by the
   window's pixel; in a layer on OpenGL they lay mirrored, so every sheet form showed another part of the sheet and jumped
-  as it landed (part of I694). `test-motion.sh` landings: 189 to 640 px off before, 0 now.
+  as it landed (part of I694). `test-motion.sh` landings: 189 to 640 px off before, 0 to 196 now (slack 300).
+- **A sheet form's own line and shadow come as it lands** (`SheetRest`): they stood round the empty place ahead of the paper.
+- **A look's shape form needs a shape** (`formed` in BarMorph): stamp, iris, outline and expand draw the morph from the bar;
+  a launcher standing free of it had no motion at all with them (sekai). It takes the fallback's fade and settle.
 - **Leave an empty window.** The last frame before a window is given back shows nothing (`spent` in the Stage, BarMorph):
   the compositor moves or drops the window at once and showed the last picture at the wrong place for a frame.
 - **A reversal keeps its speed.** `Glide` and the timed MorphSprings start the new curve at the velocity they had.
@@ -129,8 +132,9 @@ strip and the frames that stood still or jumped). What came out of it holds for 
   `fades` in the sidebar), begun once its view is made and its window has its size. The paper used to stand there at once,
   cut off at the window's old size, and the sidebar cut. The bar keeps its pill meanwhile. Motion off cuts.
 - **Reading a film.** Nested niri sends frame callbacks 33 ms apart while an animation of its own runs (a workspace switch)
-  or while two layer windows move at once. The shell answers each within about a millisecond, so "every second frame
-  still" there is the nesting, not the shell: `motion_film.py times` reads the commits and tells the two apart.
+  or while two layer windows move at once, so "every second frame still" there is the nesting. `motion_film.py times` tells
+  the two apart: its "answer" lines are the shell's own time (0.3 ms for most frames, but 17–45 ms for one to three of an
+  opening: docs/BENCH.md, W119).
 
 ## The expressive profile (K74, session 15)
 User: "in dynamic they should look and feel like they do in caelestia shell" — grow out of the border, fillets that track

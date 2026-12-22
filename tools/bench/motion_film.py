@@ -9,7 +9,8 @@ the user's display. Two passes, because an encoder beside the shell would be mea
                                             the middle of the motion (hitch), the largest single step and where it fell, and
                                             how much of the whole change the last moving frame made (a jump at landing)
   motion_film.py times <out dir> <case>…     the shell's own commits (WAYLAND_DEBUG): request to first frame, p50/p95/p99/max
-                                            between frames, frames over 1.5 refreshes. Needs the frontend started with
+                                            between frames, frames over 1.5 refreshes; "answer" lines: from a frame
+                                            callback to the commit, the shell's own share of a frame. Needs the frontend started with
                                             KURASHI_NIRI_SB_WLDEBUG=1. A number counts only on a quiet machine: the load is
                                             printed with it, and --lock holds heavy.sh's lock meanwhile, so no build runs
 
@@ -204,6 +205,27 @@ def commits(log, since):
     return out, names
 
 
+def answers(log, since):
+    """How long the shell took to draw a frame: from the compositor's frame callback to its next commit, per surface (ms),
+    inside a motion (the commit before was under 60 ms ago). What the compositor's own pacing adds is not in it."""
+    data = re.sub(rb"\x1b\[[0-9;]*m", b"", log.read_bytes()[since:])
+    asked, ready, last, out = {}, {}, {}, {}
+    for m in re.finditer(rb"^(\[[^\]]*\]).*?(?:wl_surface[@#](\d+)\.(?:frame\(new id wl_callback[@#](\d+)|(commit)\()|"
+                         rb"wl_callback[@#](\d+)\.done)", data, re.M):
+        t, sid, new, commit, done = stamp(m.group(1)), m.group(2), m.group(3), m.group(4), m.group(5)
+        if new:
+            asked[new] = sid
+        elif done:
+            if done in asked:
+                ready.setdefault(asked.pop(done), t)
+        elif commit:
+            if sid in ready and t - last.get(sid, -1e9) < 60:
+                out.setdefault(sid.decode(), []).append(t - ready[sid])
+            ready.pop(sid, None)
+            last[sid] = t
+    return out
+
+
 def clock_like(ms_log):
     """The log's clock now, for the request's own time: libwayland prints the wall clock (µs mod 2^32, or h:m:s)."""
     now = time.time()
@@ -221,6 +243,7 @@ def times(args):
         lock = open(os.path.expanduser("~/.cache/kurashi-agents-target/heavy.lock"), "w")
         fcntl.flock(lock, fcntl.LOCK_EX)
     rows = {}
+    began = log.stat().st_size
     print(f"load {os.getloadavg()[0]:.1f}")
     for case in args.cases:
         name, a, b, _ = parse_case(case)
@@ -276,6 +299,11 @@ def times(args):
                                     "max": max(g), "slow": len(slow), "frames": sum(e["n"])}
         print(f"{name:12} {step:6} {e['who'][:22]:22} first {pct(e['first'], .5):5.0f} ms  p50 {pct(g, .5):5.1f}  p95 {pct(g, .95):5.1f}"
               f"  p99 {pct(g, .99):5.1f}  max {max(g):5.1f}  >25 ms {len(slow):2d}/{len(g)} {slow[:8]} also {others}")
+    names = commits(log, began)[1]
+    for sid, v in sorted(answers(log, began).items()):
+        if len(v) >= 50:
+            print(f"answer {names.get(sid, sid):24} {len(v):5} frames  p50 {pct(v, .5):5.1f}  p95 {pct(v, .95):5.1f}"
+                  f"  p99 {pct(v, .99):5.1f}  max {max(v):5.1f}  over 16.6 ms: {sum(x > 16.6 for x in v)}")
     pathlib.Path(args.out).mkdir(parents=True, exist_ok=True)
     (pathlib.Path(args.out) / "times.json").write_text(json.dumps(result, indent=1))
 
