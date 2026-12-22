@@ -35,13 +35,12 @@ log() { sed -E 's/\x1b\[[0-9;]*m//g' "$R/qs.log"; }
 until_() { local t=$(($(date +%s) + $1)); shift; while ! "$@" > /dev/null 2>&1; do [ "$(date +%s)" -lt "$t" ] || return 1; sleep 0.25; done; }
 loaded() { log | grep -q "Configuration Loaded"; }
 until_ 60 loaded || { no "the shell loads"; log | grep ERROR | head; exit 1; }
-printf '#!/bin/sh\ni=0; while :; do printf "\\033[3%%dm  %%s\\033[0m\\n" $((i %% 6 + 1)) "tide $i  ~~~~~~~~~~~~~~~~~~~~~~"; i=$((i + 1)); sleep "${TIDE:-0.4}"; done\n' > "$R/tide"
-printf '#!/bin/sh\nprintf "\\033[?25l\\n   $1\\n\\n   $2\\n"; exec sleep 100000\n' > "$R/page"
-chmod +x "$R/tide" "$R/page"
 win() { "$SB" niri -j windows | jq "${1:-length}"; }
-"$SB" spawn foot --title=Letter -o cursor.blink=no -o colors-dark.background=f3ead9 -o colors-dark.foreground=203040 "$R/page" "A letter" "It does not move."; until_ 15 eval '[ "$(win)" = 1 ]'
-"$SB" spawn foot --title=Tide -o cursor.blink=no -o colors-dark.background=0e1c2a "$R/tide"; until_ 15 eval '[ "$(win)" = 2 ]'
-"$SB" spawn foot --title=Garden -o cursor.blink=no -o colors-dark.background=1f3a2e -o colors-dark.foreground=e8f0d8 "$R/page" "A garden" "Moss, stones, one pond."; until_ 15 eval '[ "$(win)" = 3 ]'
+# page <title> <font size> <ground> <ink> <demo.py's arguments …>
+page() { local n; n=$(win); "$SB" spawn foot --title="$1" -f "monospace:size=$2" -o cursor.blink=no -o pad=0x0 -o colors-dark.background="$3" -o colors-dark.foreground="$4" python3 -I "$HERE/demo.py" "${@:5}"; until_ 15 eval '[ "$(win)" -gt '"$n"' ]'; }
+page Letter 22 f3ead9 203040 letter
+page Tide 7 0e1c2a e8f0f8 tide "${TIDE:-0.4}"
+page Garden 7 1f3a2e e8f0d8 garden
 # The pointer comes to the module: the stills are taken. (its place: the drop, right of the island)
 sleep 2; "$SB" move 1311 15 > /dev/null 2>&1; sleep 4; "$SB" move 1311 300 > /dev/null 2>&1
 echo "stills: $("$SB" act --json sub svc.previews --count 0 2> /dev/null | head -c 300)"
@@ -73,6 +72,9 @@ own=$(log | grep 'frame rendered in' | tail -n +"$((f0 + 1))" | grep -oE 'window
 rested() { log | grep 'frame rendered in' | grep -c "window $own"; }
 p() { sed -n "$((c * $1 / 100 > 0 ? c * $1 / 100 : 1))p" <<< "$m"; }
 echo "motion: $c frames, ms p50 $(p 50) p95 $(p 95) p99 $(p 99) max $(tail -1 <<< "$m"), load $(cut -d' ' -f1 /proc/loadavg)" | tee "$OUT/frames.txt"
+# (a threaded loop's own time holds the wait for the screen, so the hosts compare by the time from frame to frame; gaps over 100 ms are pauses of the pointer)
+log | grep "window $own" | sed -nE 's/.*(perWindowFrameDelta=|elapsed since last call: )([0-9]+).*/\2/p' | tail -n "$c" | awk '$1 < 100' | sort -n > "$OUT/gaps"
+g=$(wc -l < "$OUT/gaps"); echo "from frame to frame: ms p50 $(sed -n "$((g / 2 + 1))p" "$OUT/gaps") p95 $(sed -n "$((g * 95 / 100 + 1))p" "$OUT/gaps") p99 $(sed -n "$((g * 99 / 100 + 1))p" "$OUT/gaps") ($g)" | tee -a "$OUT/frames.txt"
 [ "$c" -gt 0 ] && [ -n "$own" ] && ok "frames are counted" || no "no frame was logged: the numbers above say nothing"
 if [ -n "${REDUCED:-}" ]; then [ "$c" -lt 90 ] && ok "motion off: the water lies still ($c frames)" || no "motion off: $c frames"; fi
 # ---- at rest: only the window that changes draws ----

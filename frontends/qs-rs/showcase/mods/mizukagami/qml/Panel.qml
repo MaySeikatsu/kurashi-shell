@@ -91,10 +91,11 @@ Item {
                 id: row
                 readonly property real gap: 2 * Theme.pad
                 readonly property real capH: Theme.controlH
-                readonly property real aspects: {
+                property real aspects: 1.6
+                function measure() {
                     var s = 0
                     for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); s += it ? it.aspect : 1.6 }
-                    return Math.max(0.1, s)
+                    aspects = Math.max(0.1, s)
                 }
                 // The tallest that lets all stand side by side; from 110 px down the row scrolls instead.
                 readonly property real picH: Math.round(Math.max(110, Math.min(pond.horizon - capH - Theme.xs,
@@ -138,16 +139,20 @@ Item {
                 }
                 Repeater {
                     id: rep
-                    model: pond.windows
+                    // (by id: a list that changes keeps the panes of the windows that stay, and their pictures)
+                    model: ScriptModel { values: pond.windows.map(function (w) { return w.id }) }
+                    onItemAdded: row.measure()
+                    onItemRemoved: Qt.callLater(row.measure)
                     Pane {
-                        required property var modelData
+                        required property int modelData
                         required property int index
-                        win: modelData
-                        still: pond.previews[modelData.id] || null
+                        win: pond.windows.find(function (w) { return w.id === modelData }) || ({ id: modelData, app_id: "" })
+                        onAspectChanged: row.measure()
+                        still: pond.previews[modelData] || null
                         canLive: host.canLive
                         open: pond.visible
                         picH: row.picH
-                        title: pond.titles[modelData.id] || ""
+                        title: pond.titles[modelData] || ""
                         current: index === pond.at
                         onPicked: pond.go(index)
                         // A window that changes stirs the water at its foot, at most four times a second.
