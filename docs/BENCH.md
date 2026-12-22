@@ -998,3 +998,29 @@ Suites (session 33's last full run, `-j 4`): the merge set of 50 took 38 min wal
 .#kurashi` from nothing: 657 s (the dependencies in release, then our crates). After `[workspace.package] version` alone
 changed: 280 s, and the log has no `kurashi-deps>` line — the dependency derivation is the same store path for both
 versions (`nix eval --raw .#kurashi.cargoArtifacts.drvPath`). Before, every bump rebuilt the ~400 dependencies (~11 min).
+
+## Mobile shell (`frontends/mobile`, W116, 2026-12-22; machine A, headless sway, gles2 on NVIDIA, Quickshell 0.3.2, Qt 6.12)
+The real `kurashid`, twelve made-up apps on Home, no window open, motion on. Medians of three starts after two that filled the
+sandbox's shader caches; PSS as everywhere here, `/dev/nvidia*` left out. The machine was shared but calm (load 3–6 on 12
+threads). One start moves by ±15 MiB.
+
+| | Budget | Measured |
+|---|---|---|
+| PSS, one screen (360×780 at 3), material off (kanso) | ≤ 150, aimed at 110 | **130 MiB** (118–152) |
+| … with washi's paper | – | 151 MiB (140–154) |
+| … the very first start, shaders not cached | – | 187 kanso, 217 washi |
+| Second screen (853×480 at 2.25 above, 496×432 at 2.5 below) | ≤ +12 | **+52 MiB** kanso (133 → 185), +43 washi (140 → 183): **missed** |
+| Openings of shade, drawer and tasks, kanso | ≤ +2 after 20 | 152 before; 148, 169, 153 after 21, 42, 63: no trend, ±15 of noise, so 2 MiB cannot be told apart |
+| Lower screen unplugged and back, six times, washi | – | 310–317 MiB each time (cold caches): nothing kept |
+| Frames at rest, 30 s on Home | 0 | 0; 0 in 10 s with the shade, drawer or tasks open, over an app, and on the Deck's pages |
+| CPU at rest, 30 s | < 0.5 % | shell 3–4 ticks (0.1 %), daemon 0 |
+| Finger past the slop → first frame of the sheet | ≤ 2 frames (33 ms) | 20–33 ms, then one each 16–18 ms (five pulls) |
+| Surfaces at rest | ≤ 3, 2 on main of a pair | 3; 2 + 3 |
+
+- Against the desktop shell on the same screen and machine (one start each, earlier the same day, loaded): kanso 264 MiB and
+  the mobile shell 151; washi 295 and 161.
+- Where the second screen's memory is: its content 22 MiB, its ground window 11, its status bar about 10, almost all of it
+  anonymous memory of the GL driver (one context and its own shader programs a window). One render thread for all
+  (`QSG_RENDER_LOOP=basic`) reads 155 and 173 MiB on a pair, within the noise of the threaded loop; not taken. Another driver
+  (the devices have Mesa) will read differently: measure there before spending work on it.
+- Without the daemon the shell draws 6–9 frames in 10 s (the shared link's retry timer).

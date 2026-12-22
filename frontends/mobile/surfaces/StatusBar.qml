@@ -38,6 +38,9 @@ PanelWindow {
         MouseArea {
             property bool edge: true
             anchors.fill: parent
+            onPressed: Nav.shade.warm(w.modelData)
+            onReleased: Nav.shade.cool()
+            onCanceled: Nav.shade.cool()
             onClicked: { Touch.keys = false; Nav.openShade("tiles") }
         }
         SwipeAxis {
@@ -61,5 +64,5 @@ PanelWindow {
         Accessible.onPressAction: Nav.openShade("tiles")
     }
     Component.onCompleted: Register.add("status:" + modelData.name, all)
-    Component.onDestruction: Register.drop("status:" + modelData.name)
+    Component.onDestruction: Register.drop(all)
 }

@@ -50,5 +50,5 @@ PanelWindow {
         }
     }
     Component.onCompleted: Register.add("ground:" + modelData.name, ld)
-    Component.onDestruction: Register.drop("ground:" + modelData.name)
+    Component.onDestruction: Register.drop(ld)
 }

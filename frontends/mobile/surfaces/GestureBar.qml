@@ -25,5 +25,5 @@ PanelWindow {
         span: w.modelData.height
     }
     Component.onCompleted: Register.add("pill:" + modelData.name, pill)
-    Component.onDestruction: Register.drop("pill:" + modelData.name)
+    Component.onDestruction: Register.drop(pill)
 }

@@ -42,7 +42,9 @@ Item {
         id: area
         property bool edge: true
         anchors.fill: parent
-        onPressed: Touch.keys = false
+        onPressed: { Touch.keys = false; if (z.onHome && !Nav.anyUp && !(Screens.pair && Nav.deckOn)) Nav.drawer.warm(Screens.byName(z.output)) }
+        onReleased: Nav.drawer.cool()
+        onCanceled: Nav.drawer.cool()
         onClicked: z.tap()
     }
     Timer {

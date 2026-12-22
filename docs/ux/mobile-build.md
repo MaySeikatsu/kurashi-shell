@@ -1,6 +1,6 @@
 # Mobile shell — build plan
 
-For W116. The brief is [mobile.md](mobile.md): what it says about sizes, gestures and states is not repeated here. Everything
+Status: built (W116, stages 1–5; section 14 says what building changed). The brief is [mobile.md](mobile.md): what it says about sizes, gestures and states is not repeated here. Everything
 named below exists at 45c88fd6 unless marked **new** (this plan makes it) or **request** (the daemon lacks it).
 
 ## 1. Process and folder
@@ -19,23 +19,27 @@ frontends/mobile/                    (all new)
     links.txt            the one list of what is taken from frontend/ (section 2)
     TextureOverlay.qml -> ../../../frontend/surfaces/TextureOverlay.qml
   state/
-    qmldir               singletons Screens, Nav, Touch, Apps
+    qmldir               singletons Screens, Nav, Touch, Apps, Clock, Register
     Screens.qml          roles, classes, insets
-    Nav.qml              what is open and where; goHome(), launch(), openPanel(), close()
-    Touch.qml            thresholds, lastInput ("touch" | "key"), hit-area checker for tests
-    Apps.qml             launcher rows, favourites
+    Nav.qml              what is open and where; goHome(), launch(), openShade(), closeAll()
+    SheetState.qml       one panel's way between shut and open: the daemon's word, a finger, the answer awaited
+    Touch.qml            measures, thresholds, whether a key was used last, the focus moved by arrows, the 44 px check
+    Apps.qml             favourites, most used, names, icons
+    AppMenu.qml          the entries of the menus held open
+    Register.qml         the surfaces on screen by name, for the tests
     roles.js             pure functions: roleOf(screens, env), classOf(w, h)   (tested without a shell)
   surfaces/
-    StatusBar.qml  GestureBar.qml  Home.qml  Shade.qml  Drawer.qml  Tasks.qml
-    HeadsUp.qml  LevelToast.qml  SessionSheet.qml  ModSheet.qml  LockScreen.qml  PolkitSheet.qml
+    StatusBar.qml  GestureBar.qml  Ground.qml (Home.qml or Deck.qml)  Shade.qml  Drawer.qml  Tasks.qml  HeadsUp.qml
+    LevelToast.qml  SessionSheet.qml  ModSheet.qml  LockScreen.qml  PolkitSheet.qml  Remote.qml (the IpcHandler)
   parts/
-    Sheet.qml            the full-screen Overlay window every panel uses (section 5)
-    SwipeAxis.qml        DragHandler + Driver
-    AppCell.qml AppRow.qml AppGrid.qml TaskCard.qml TaskRow.qml NoticeList.qml ControlsPane.qml
-    Keys.qml             the in-shell keyboard: modes "digits", "letters"
-    TouchButton.qml  HoldMenu.qml  EmptyState.qml  Glance.qml  ClockBlock.qml  DeckTabs.qml
-  test-mobile.sh  test-mobile-pair.sh  test-roles.sh
-  dev/                   config.toml, config-flat.toml, sway-pair.sh, shots.sh, niri-example.kdl, inputplumber.yaml
+    Sheet.qml            the window every panel stands in (section 5)
+    SwipeAxis.qml  PillZone.qml  Press.qml  Focus.qml      gestures, the pill, a press, the ring
+    AppCell.qml  AppGrid.qml  AppPicture.qml  ResultRow.qml  TaskCard.qml  TaskRow.qml  NoticeCard.qml  NoticeList.qml
+    ControlsPane.qml  MediaRow.qml  StatusRow.qml  ClockBlock.qml  FooterKeys.qml  TouchButton.qml  HoldMenu.qml
+    KeyPad.qml  LockView.qml                               the shell's own keyboard ("digits", "letters"); a locked screen
+  test-mobile.sh  test-mobile-pair.sh  test-mobile-keys.sh  test-roles.sh
+  dev/                   config.toml, overlay.py with scenes.json, seed.sh (made-up apps), shots.sh, sway-pair.sh, keys.py,
+                         niri-example.kdl, inputplumber.yaml
   shots/                 ignored by git (**/shots/)
 i18n/en/mobile.toml, i18n/ja/mobile.toml        (new, keys mobile.*)
 docs/media/mobile/                              (new) the screenshots kept for the user, sandbox data only
@@ -98,6 +102,7 @@ Environment (until R1):
 | `KURASHI_MOBILE_SCREENS` | `single`, `single=<output>`, or `main=<output>,companion=<output>`; `companion=<output>` alone draws the Deck on the only output (for shots) |
 | `KURASHI_MOBILE_INSETS` | `top,right,bottom,left` in px, or `<output>:t,r,b,l` several times with `;` |
 | `KURASHI_MOBILE_DIM_S` | the Deck's dimming delay, default 30, 0 = never |
+| `KURASHI_MOBILE_TEST` | `1` lets `mobile.state()` say which key of the lock is marked; never set it on a device |
 
 **Nav.qml.** The daemon owns what it knows: `runtime.ui` says which panel is open; Nav maps it and opens nothing by itself.
 
@@ -142,7 +147,7 @@ Window rules: `WlrLayershell.namespace` is `kurashi-mobile-<name>`. Bars set `ex
 | Shade, ControlsPane | `config` (`quick.tiles`), `svc.audio`, `svc.brightness`, `svc.network`, `svc.bluetooth`, `svc.media`, `svc.session` and what each `*Control` watches; `svc.network.scan` only with the Wi-Fi page open | the controls' own; intents `audio.volume`, `brightness.set`; `settings.open`, `session.lock`, `session.menu`, `ui.close` |
 | NoticeList | `svc.notifications` (`items`) | `notify.dismiss`, `notify.invoke`, `notify.mark_read`, `notify.dnd` |
 | Drawer | query `launcher` | `launcher.launch`, `launcher.toggle`, `ui.close` |
-| Tasks | `svc.workspaces`, `svc.previews` (only while open: its subscription is what captures) | `window.focus`, `window.close`, `window.move`, `window.title`, `preview.refresh` |
+| Tasks | `svc.workspaces`, `svc.previews` (while a window is open: section 14) | `window.focus`, `window.close`, `window.move`, `window.title`, `preview.refresh` |
 | HeadsUp | `svc.notifications` (`toasts`) | `notify.dismiss`, `notify.invoke` |
 | LevelToast | `runtime.osd` (`seq`, `kind`, `value`, `muted`, `icon`, `timeout_ms`; `place` is ignored) | none; empty input region |
 | SessionSheet | `svc.session` | `session.lock`; `session.suspend`, `.logout`, `.reboot`, `.poweroff` with `{confirm: true}` on a second press within 3 s |
@@ -151,7 +156,7 @@ Window rules: `WlrLayershell.namespace` is `kurashi-mobile-<name>`. Bars set `ex
 | PolkitSheet | Quickshell's `PolkitAgent` flow | `ui.polkit {active}` |
 
 Notes for the hard ones:
-- **Sheet.** Window made at the first moved pixel (or when `runtime.ui` opens it), destroyed when closed and at rest. Content at
+- **Sheet.** Window made when a finger rests where a pull may start (or when `runtime.ui` opens it), destroyed when closed and at rest. Content at
   `y = (value - 1) * height` from a `Driver { curves: Theme.motionCurves }`. A pull calls `track(p)`, the release `release(v)`. If it
   ends open, send the action; if the action is refused, travel back. While the action is on its way the sheet stays where the
   finger left it: `runtime.ui` confirms. An already open sheet pulled shut sends `ui.close`.
@@ -160,7 +165,7 @@ Notes for the hard ones:
 - **SwipeAxis** uses `DragHandler` with its default devices, so mouse drags of the sandbox work as touches do.
 - **Shade vs lists.** A list scrolls first; a drag up at its end closes the shade only when it started at the end.
 - **Shared pages** open inside ControlsPane with PageHeader and slide sideways; Esc or Back returns to the tiles.
-- **Keys.qml** emits `typed(text)`, `erased()`, `done()`. The drawer's and the lock's field is a `Label` over a string, **not a
+- **KeyPad.qml** emits `typed(text)`, `erased()`, `done()`. The drawer's and the lock's field is a `Label` over a string, **not a
   TextInput**: a focused text input would raise the external keyboard on top of ours. Physical keys arrive by `Keys.onPressed`.
 - **LockScreen** follows `frontend/surfaces/Lock.qml` (`WlSessionLock`, one `WlSessionLockSurface` a screen): read it first. The secret
   is a string property cleared **before** `Store.send({t: "intent", key: "lock.submit", value: s, coalesce: false})`, never logged,
@@ -200,8 +205,9 @@ Each ends with a commit, its tests green and its shots taken; the shell is usabl
    into docs/BENCH.md, the shots copied to `docs/media/mobile/`, requests filed as rows of docs/CONTRACT-CHANGE.md.
 
 ## 8. Test setups (nothing on the user's display)
-Real `kurashid` where possible; the mock for states a sandbox has no hardware for (`mock.doc {doc, patch}`, `mock.notify`,
-`--outputs A,B`, `--fixed-time 14:32`). Build with the card's own `CARGO_TARGET_DIR`.
+The real `kurashid` always; for states a sandbox has no hardware for, `dev/overlay.py` stands between it and the shell and lays
+the fields of `dev/scenes.json` over its documents (the mock has no launcher rows and no windows, so it could not show the
+whole shell). `KURASHI_BIN_DIR` names the binaries; nothing here builds.
 
 | Setup | How |
 |---|---|
@@ -216,9 +222,9 @@ Real `kurashid` where possible; the mock for states a sandbox has no hardware fo
 - Swipes: `wl_pointer.py --serve` with `draw x0,y0 x1,y1 …` (press, move through the points, release); coordinates are the
   sandbox sway's layout px (on niri: the nested output's device px). `draw` waits 30 ms at each point, so ten equal points at the
   end are a hold of 300 ms, and a flick needs few, far points.
-- Lock shots and tests need the mock (`runtime.lock` set by `mock.doc`, as `frontend/test-look.sh` does): in a sandbox `kurashid`
-  refuses `session.lock` without its PAM service. The mock proves the drawing, never the unlocking.
-- The virtual keyboard does not reach layer surfaces on nested niri; test keys on the sway sandbox with `wl_keys.py`.
+- Lock shots and tests lay a made-up `runtime.lock` over the daemon's (scene `lock`): in a sandbox `kurashid` refuses
+  `session.lock` without its PAM service. That proves the drawing and the keys, never the unlocking.
+- The virtual keyboard does not reach layer surfaces on nested niri; test keys on the sway sandbox with `dev/keys.py` (`wl_keys.py` and the two keys of request 912).
 - Real touch, two touchscreens, on-screen keyboards beside the shell and the panel's refresh rate **cannot** be tested here.
   Say so in the report instead of claiming them.
 
@@ -232,9 +238,13 @@ Suites, on `frontend/test-lib.sh` (`real_sandbox`, `real_daemon`, `tk_ipc`, `tk_
 - `test-mobile-pair.sh` (stage 4): launching from the Deck puts the window on HEADLESS-1; panels open on HEADLESS-2; removing
   HEADLESS-2 leaves a working single shell.
 
+- `test-mobile-keys.sh`: every surface by keys alone, and at each step that a ring shows what has the focus. With `SHOTS=1` it
+  takes `keys-*`.
+
 ## 9. Screenshots
-`dev/shots.sh` takes them on niri at full size into `frontends/mobile/shots/`; the ones marked * are copied to `docs/media/mobile/`
-for the user. Look: washi unless said; test data only.
+`dev/shots.sh` takes them on niri at full size into `frontends/mobile/shots/`; the ones marked * and a few of the states are in
+`docs/media/mobile/` for the user, as WebP at two thirds, shown by its `index.md`. A deck's `tasks` alone has no windows: the
+pair shows it. Look: washi unless said; test data only.
 
 - Phone: `home`*, `home-dark`*, `home-empty` (no favourites), `home-media`*, `shade`*, `shade-half` (pull at 50 %), `shade-wifi`,
   `shade-forced`, `drawer`*, `drawer-search`*, `drawer-none`, `tasks`*, `tasks-empty`, `headsup`*, `level`, `session`, `session-armed`,
@@ -307,3 +317,20 @@ The brief's "Later" list; loading mods' surfaces; a first-start guide to the ges
 3. Home on the Bottom layer moves with niri's workspaces; look at a swipe home on niri early. If it shows twice in the
    switch, keep it: that is the compositor's own motion.
 4. Memory: Home and Deck on two screens with a material on. Measure at the end of stage 1, not in stage 5.
+
+## 14. What building changed
+- **The daemon is always the real one**, with an overlay for what a sandbox lacks (section 8).
+- **The window of a panel is made at the press**, not at the first moved pixel: made then, the first frame came 53–65 ms after
+  the finger had passed the slop; made at the press it comes after 20–33 ms. Until the finger moves the window is empty and
+  takes no input; a tap that opens nothing takes it down again.
+- **`svc.previews` is subscribed while a window is open**, not only while the tasks show: the daemon takes a picture when the
+  focus changes, so a card opened later would have none.
+- **Tab goes from control to control**, as everywhere in Qt; the arrows are the quick way across. The brief said groups.
+- **The lock's keys are marked, not focused**: on a pair the compositor chooses which locked screen gets the keyboard, and it
+  may be the one without keys. The arrows walk a mark over them from either.
+- **Home on a pair has no search of its own**: the Deck below it has the apps.
+- **Risks of section 13**: one path per file holds (one Store, theme changes reach shared pages); the pull across windows
+  works; Home moves with niri's workspace once; the memory is over the aim (docs/BENCH.md "Mobile shell").
+- **Found on the way**: nested niri reports a density of 3.937 for its output, which is made up, so a role by physical size is
+  tested only as a function; sway gives no pictures of windows; without the daemon the shade does not open, as the daemon owns
+  the panels; the search offers a web search for any words unless `launcher.web_search` is empty.

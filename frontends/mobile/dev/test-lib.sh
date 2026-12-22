@@ -11,6 +11,7 @@ mob_sandbox() {
   cp -r "$W/seed/applications" "$W/seed/demo" "$XDG_DATA_HOME/"
   export XDG_DATA_DIRS=$W/seed/share QS_ICON_THEME=breeze
   cp "$MOB/dev/config.toml" "$XDG_CONFIG_HOME/kurashi/config.toml"
+  rm -f "$R/wl.old" "$R/wl.log"         # (a sandbox of that name may have run before)
 }
 # mob_pair: a second output under the first, and the roles by name (headless outputs have no physical size).
 mob_pair() {

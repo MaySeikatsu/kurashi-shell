@@ -18,25 +18,28 @@ Item {
         id: img
         anchors.fill: parent
         source: a.path !== "" ? "file://" + a.path : ""
-        sourceSize: Qt.size(a.size * 2, a.size * 2)
+        sourceSize: { var k = Math.ceil(a.size * Math.max(1, Screen.devicePixelRatio)); return Qt.size(k, k) }
         asynchronous: true
         visible: status === Image.Ready
         layer.enabled: Theme.iconTint !== "original"
         layer.effect: IconTint { mode: Theme.iconTint }
     }
     Rectangle {
-        visible: !img.visible && found.kind !== "image"
+        visible: found.item !== null && found.item.kind !== "image"
         anchors.fill: parent
         radius: Math.min(Theme.rLg, width / 2)
         color: Theme.container
         border.width: Math.max(1, Theme.outlineW)
         border.color: Theme.outlineW > 0 ? Theme.outlineColor : Theme.outline
     }
-    AppIcon {
+    // (only without a picture of its own: two of each would cost the memory twice)
+    Loader {
         id: found
         anchors.fill: parent
-        visible: !img.visible
-        appId: a.appId
-        entry: a.entry || (a.name !== "" ? ({ name: a.name }) : null)
+        active: a.path === "" || img.status === Image.Error
+        sourceComponent: AppIcon {
+            appId: a.appId
+            entry: a.entry || (a.name !== "" ? ({ name: a.name }) : null)
+        }
     }
 }

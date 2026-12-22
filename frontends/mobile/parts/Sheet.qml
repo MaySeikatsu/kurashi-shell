@@ -27,7 +27,7 @@ Scope {
 
     LazyLoader {
         id: ld
-        active: sh.st !== null && sh.st.up && sh.st.screen !== null
+        active: sh.st !== null && (sh.st.up || sh.st.warming) && sh.st.screen !== null
         PanelWindow {
             id: w
             readonly property alias content: inner.item
@@ -104,7 +104,7 @@ Scope {
                         anchors.fill: parent
                         focus: true
                         // (under a finger the ground comes at once and its content a few frames later)
-                        asynchronous: sh.st.pulling
+                        asynchronous: sh.st.pulling || sh.st.warming
                         sourceComponent: sh.body
                     }
                     Keys.onPressed: event => {
@@ -127,7 +127,7 @@ Scope {
                 }
             }
             Component.onCompleted: { Register.add("sheet:" + sh.st.name, mover); sh.opened() }
-            Component.onDestruction: Register.drop("sheet:" + sh.st.name)
+            Component.onDestruction: Register.drop(mover)
         }
     }
 }

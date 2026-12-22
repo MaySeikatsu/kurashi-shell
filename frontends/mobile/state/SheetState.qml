@@ -18,6 +18,11 @@ QtObject {
     property bool byHand: false         // opened by a pull (it stays on the screen where it was pulled)
     readonly property real value: Math.max(0, Math.min(1, drv.value))
     readonly property bool up: target || pulling || drv.running || drv.value > 0.001
+    // A finger rests where a pull may start: the window is made already (empty, taking no input), so the panel follows
+    // from the first moved pixel. `cool` when the finger is gone; a pull or a tap has taken over by then.
+    property bool warming: false
+    function warm(scr) { if (up) return; screen = scr; warming = true }
+    function cool() { Qt.callLater(function () { s.warming = false }) }
     signal ask(bool open)
 
     onAskingChanged: if (asking >= 0) late.restart(); else late.stop()   // (a timer that fires costs every window a frame)

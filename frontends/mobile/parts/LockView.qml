@@ -20,8 +20,9 @@ FocusScope {
     onKeyedChanged: claim()             // (the surface learns its screen after it was made)
     Keys.onPressed: event => { v.lock.key(event); event.accepted = true }
     Loader { active: Theme.texShell; anchors.fill: parent; sourceComponent: Relief { anchors.fill: parent } }
+    onOutputChanged: Register.add("lock:" + output, v)
     Component.onCompleted: { Register.add("lock:" + output, v); claim(); forceActiveFocus() }
-    Component.onDestruction: { if (lock.pad === keys) lock.pad = null; Register.drop("lock:" + output) }
+    Component.onDestruction: { if (lock.pad === keys) lock.pad = null; Register.drop(v) }
     Item {
         id: area
         x: v.inset.left + 16

@@ -61,3 +61,4 @@ Ideas deliberately left out, each a BACKLOG row.
 | Automations mod (if this then that) | [automations.md](automations.md) | built (W105, K175) · the user's rules next |
 | Light core: heavy features as mods, Lightweight mode | [light-core.md](light-core.md) | mode and pointer mod built (W108, K177) · moves 3–11 next (I673) |
 | Voice mod (dictation, commands, recorder) | [voice.md](voice.md) | built against fake programs (W109, K178) · a real microphone next |
+| Mobile shell (phones, handhelds, two screens) | [mobile.md](mobile.md) · [mobile-build.md](mobile-build.md) | built on `exp/mobile` (W115, W116) · a device next |

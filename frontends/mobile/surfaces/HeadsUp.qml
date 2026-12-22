@@ -45,7 +45,7 @@ Scope {
                 NumberAnimation on y { from: Theme.springOn ? -60 : 8; to: 8; duration: Theme.stdMs; easing.type: Easing.OutCubic }
             }
             Component.onCompleted: Register.add("headsup", card)
-            Component.onDestruction: Register.drop("headsup")
+            Component.onDestruction: Register.drop(card)
         }
     }
 }
