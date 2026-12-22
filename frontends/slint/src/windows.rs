@@ -7,11 +7,13 @@ use std::{
     time::Duration,
 };
 
-use crate::el::{Anchor, App, Bounds, Context, Pixels, Point, Render, SharedString, Surface, Window, point, px, size};
+use crate::el::{
+    Anchor, App, Bounds, Context, Pixels, Point, Render, SharedString, Surface, Window, point, px, size,
+};
 use kurashi_client::{Edge, Look as _};
 
-use crate::{pictures, platform, store};
 pub use crate::platform::{Output, Spec};
+use crate::{pictures, platform, store};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -68,7 +70,6 @@ pub struct Windows {
     held: HashMap<Kind, SharedString>,
     pub kit: bool,
 }
-
 
 pub fn start(kit: bool, cx: &mut App) {
     cx.set_global(Windows { kit, ..Default::default() });

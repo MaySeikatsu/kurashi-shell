@@ -3,7 +3,11 @@
 
 use std::{cell::Cell, collections::HashSet, rc::Rc};
 
-use crate::el::{Anchor, AnyElement, App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyDownEvent, KeyboardInteractivity, Layer, Render, Role as A11y, ScrollHandle, SharedString, Surface, WeakEntity, Window, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, Context, Entity, FocusHandle, Focusable, IntoElement, KeyDownEvent,
+    KeyboardInteractivity, Layer, Render, Role as A11y, ScrollHandle, SharedString, Surface, WeakEntity, Window,
+    div, px,
+};
 use kurashi_client::{Edge, Look as _, Value, json};
 
 use crate::{
@@ -104,6 +108,8 @@ struct Settings {
     file: Entity<Field>,
     /// The mod whose program is asked about before it is switched on.
     asking: SharedString,
+    /// A shortcut is being recorded: the compositor's own come here too.
+    grabs: bool,
 }
 
 impl Focusable for Settings {
@@ -141,6 +147,7 @@ impl Settings {
             name: field(cx),
             file: field(cx),
             asking: "".into(),
+            grabs: false,
         }
     }
 
@@ -373,13 +380,11 @@ impl Settings {
             return el.into_any_element();
         }
         let (bring, scroll) = (self.bring.clone(), self.scroll.clone());
-        el.child(
-            div().absolute().inset_0().stands(move |b, _, _| {
-                if scroll.bounds().size.height > px(0.0) && bring.replace(false) {
-                    scroll.bring(b);
-                }
-            }),
-        )
+        el.child(div().absolute().inset_0().stands(move |b, _, _| {
+            if scroll.bounds().size.height > px(0.0) && bring.replace(false) {
+                scroll.bring(b);
+            }
+        }))
         .into_any_element()
     }
 
@@ -986,6 +991,10 @@ fn said(v: &Value) -> String {
 
 impl Render for Settings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let records = !local::of(cx).recording.is_empty();
+        if std::mem::replace(&mut self.grabs, records) != records {
+            window.grab_shortcuts(records);
+        }
         let look = self.base.begin(window, cx);
         let l = &*look;
         let view = cx.entity_id();

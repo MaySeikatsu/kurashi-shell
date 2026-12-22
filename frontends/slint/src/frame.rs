@@ -1,6 +1,9 @@
 //! The frame round the output (`runtime.layout.frame`) and the output's own round corners: strips that nothing can press.
 
-use crate::el::{Painter, Bounds, Context, Ink, IntoElement, KeyboardInteractivity, Layer, Path, Pixels, Point, Render, SharedString, Size, Window, black, canvas, div, fill, point, px, size};
+use crate::el::{
+    Bounds, Context, Ink, IntoElement, KeyboardInteractivity, Layer, Painter, Path, Pixels, Point, Render,
+    SharedString, Size, Window, black, canvas, div, fill, point, px, size,
+};
 use kurashi_client::{Edge, OutputLayout};
 
 use crate::{
@@ -163,41 +166,40 @@ impl Render for Frame {
             .relative()
             .child(
                 canvas(move |_, window| {
-                        if band > 0.0 {
-                            window.paint_quad(fill(strip, ground));
-                        }
-                        if edge.is_side() {
-                            if line > 0.0 {
-                                let x = if edge == Edge::Left { whole.width - px(line) } else { px(0.0) };
-                                let long = Bounds::new(point(x, px(r)), size(px(line), whole.height - px(2.0 * r)));
-                                window.paint_quad(fill(long, ink));
-                            }
-                            return;
-                        }
-                        for (at, to) in corners {
-                            fillet(at, to, r, ground, window);
-                        }
+                    if band > 0.0 {
+                        window.paint_quad(fill(strip, ground));
+                    }
+                    if edge.is_side() {
                         if line > 0.0 {
-                            let mut path = Path::stroke(px(line));
-                            let [(a, _), (b, _)] = corners;
-                            let (r, k) = (px(r), px(r * (1.0 - 0.552_284_8)));
-                            let d = |v: Pixels| v * down;
-                            path.move_to(a + point(px(0.0), d(r)));
-                            path.cubic_bezier_to(
-                                a + point(r, px(0.0)),
-                                a + point(px(0.0), d(k)),
-                                a + point(k, px(0.0)),
-                            );
-                            path.line_to(b - point(r, px(0.0)));
-                            path.cubic_bezier_to(
-                                b + point(px(0.0), d(r)),
-                                b - point(k, px(0.0)),
-                                b + point(px(0.0), d(k)),
-                            );
-                            window.paint_path(path, ink);
+                            let x = if edge == Edge::Left { whole.width - px(line) } else { px(0.0) };
+                            let long = Bounds::new(point(x, px(r)), size(px(line), whole.height - px(2.0 * r)));
+                            window.paint_quad(fill(long, ink));
                         }
-                    },
-                )
+                        return;
+                    }
+                    for (at, to) in corners {
+                        fillet(at, to, r, ground, window);
+                    }
+                    if line > 0.0 {
+                        let mut path = Path::stroke(px(line));
+                        let [(a, _), (b, _)] = corners;
+                        let (r, k) = (px(r), px(r * (1.0 - 0.552_284_8)));
+                        let d = |v: Pixels| v * down;
+                        path.move_to(a + point(px(0.0), d(r)));
+                        path.cubic_bezier_to(
+                            a + point(r, px(0.0)),
+                            a + point(px(0.0), d(k)),
+                            a + point(k, px(0.0)),
+                        );
+                        path.line_to(b - point(r, px(0.0)));
+                        path.cubic_bezier_to(
+                            b + point(px(0.0), d(r)),
+                            b - point(k, px(0.0)),
+                            b + point(px(0.0), d(k)),
+                        );
+                        window.paint_path(path, ink);
+                    }
+                })
                 .size_full(),
             )
             .children(ring)
@@ -238,10 +240,9 @@ impl Render for Corners {
         self.base.end(window, cx);
         let (y, down) = if self.foot { (whole.height, -1.0) } else { (px(0.0), 1.0) };
         canvas(move |_, window| {
-                fillet(point(px(0.0), y), (1.0, down), r, black(), window);
-                fillet(point(whole.width, y), (-1.0, down), r, black(), window);
-            },
-        )
+            fillet(point(px(0.0), y), (1.0, down), r, black(), window);
+            fillet(point(whole.width, y), (-1.0, down), r, black(), window);
+        })
         .size_full()
     }
 }

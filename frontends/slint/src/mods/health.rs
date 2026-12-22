@@ -1051,17 +1051,16 @@ fn route(a: &Value, zones: &[f64], l: &Look) -> AnyElement {
         })
         .collect();
     canvas(move |b, window| {
-            let side = b.size.width.min(b.size.height);
-            let origin = b.origin + point((b.size.width - side) / 2.0, (b.size.height - side) / 2.0);
-            let at = |p: (f32, f32)| origin + point(side * p.0, side * p.1);
-            for i in 1..points.len() {
-                let mut path = crate::el::Path::stroke(px(3.0));
-                path.move_to(at(points[i - 1]));
-                path.line_to(at(points[i]));
-                window.paint_path(path, inks[i]);
-            }
-        },
-    )
+        let side = b.size.width.min(b.size.height);
+        let origin = b.origin + point((b.size.width - side) / 2.0, (b.size.height - side) / 2.0);
+        let at = |p: (f32, f32)| origin + point(side * p.0, side * p.1);
+        for i in 1..points.len() {
+            let mut path = crate::el::Path::stroke(px(3.0));
+            path.move_to(at(points[i - 1]));
+            path.line_to(at(points[i]));
+            window.paint_path(path, inks[i]);
+        }
+    })
     .size(px(170.0))
     .into_any_element()
 }

@@ -3,7 +3,9 @@
 
 use std::{f32::consts::TAU, time::Duration};
 
-use crate::el::{Anchor, App, IntoElement, KeyboardInteractivity, Layer, Path, SharedString, Task, canvas, point, px};
+use crate::el::{
+    Anchor, App, IntoElement, KeyboardInteractivity, Layer, Path, SharedString, Task, canvas, point, px,
+};
 use kurashi_client::{Look as _, Value};
 
 use super::{BASE, Native, Surface};
@@ -148,10 +150,10 @@ fn moved(doc: &Value, cx: &mut App) -> bool {
     trail.marks.drain(..over);
     let life = Duration::from_millis(kind.life() as u64 + 120);
     let rest = cx.after(life, move |cx| {
-            let trail = cx.default_global::<Trail>();
-            (trail.on, trail.marks) = (None, Vec::new());
-            windows::reconcile(cx);
-});
+        let trail = cx.default_global::<Trail>();
+        (trail.on, trail.marks) = (None, Vec::new());
+        windows::reconcile(cx);
+    });
     cx.default_global::<Trail>().rest = Some(rest);
     if !new {
         windows::redraw(windows::Kind::Mod(NAME), cx);
@@ -171,48 +173,47 @@ fn draw(ui: &mut super::Ui) -> crate::el::AnyElement {
     }
     let (accent, second) = (l.accent, l.secondary);
     canvas(move |_, window| match kind {
-            Kind::Trail => {
-                for (a, b) in marks.iter().zip(marks.iter().skip(1)) {
-                    let k = left(b);
-                    if k > 0.0 && (a.x, a.y) != (b.x, b.y) {
-                        let way = [point(px(a.x), px(a.y)), point(px(b.x), px(b.y))];
-                        stroke(&way, 2.0 + 6.0 * k, accent.opacity(0.85 * k), window);
-                    }
+        Kind::Trail => {
+            for (a, b) in marks.iter().zip(marks.iter().skip(1)) {
+                let k = left(b);
+                if k > 0.0 && (a.x, a.y) != (b.x, b.y) {
+                    let way = [point(px(a.x), px(a.y)), point(px(b.x), px(b.y))];
+                    stroke(&way, 2.0 + 6.0 * k, accent.opacity(0.85 * k), window);
                 }
             }
-            Kind::Sparkles => {
-                for (i, m) in marks.iter().enumerate() {
-                    let k = left(m);
-                    if k <= 0.0 {
-                        continue;
-                    }
-                    let age = (now - m.at) as f32;
-                    let c = point(px(m.x + m.by.0 * age), px(m.y + m.by.1 * age));
-                    let r = px(2.0 * m.size * (0.4 + 0.6 * k));
-                    let none = px(0.0);
-                    // A star with four points.
-                    let mut path = Path::fill();
-                    path.move_to(c + point(none, -r));
-                    for to in [point(r, none), point(none, r), point(-r, none), point(none, -r)] {
-                        path.curve_to(c + to, c);
-                    }
-                    window.paint_path(path, if i % 2 == 1 { accent } else { second }.opacity(k));
-                }
-            }
-            Kind::Ring => {
-                let Some(m) = marks.last() else { return };
+        }
+        Kind::Sparkles => {
+            for (i, m) in marks.iter().enumerate() {
                 let k = left(m);
-                let r = 14.0 + 10.0 * (1.0 - k);
-                let way: Vec<_> = (0..=48)
-                    .map(|i| {
-                        let a = TAU * i as f32 / 48.0;
-                        point(px(m.x + r * a.cos()), px(m.y + r * a.sin()))
-                    })
-                    .collect();
-                stroke(&way, 2.0, accent.opacity(0.9 * k), window);
+                if k <= 0.0 {
+                    continue;
+                }
+                let age = (now - m.at) as f32;
+                let c = point(px(m.x + m.by.0 * age), px(m.y + m.by.1 * age));
+                let r = px(2.0 * m.size * (0.4 + 0.6 * k));
+                let none = px(0.0);
+                // A star with four points.
+                let mut path = Path::fill();
+                path.move_to(c + point(none, -r));
+                for to in [point(r, none), point(none, r), point(-r, none), point(none, -r)] {
+                    path.curve_to(c + to, c);
+                }
+                window.paint_path(path, if i % 2 == 1 { accent } else { second }.opacity(k));
             }
-        },
-    )
+        }
+        Kind::Ring => {
+            let Some(m) = marks.last() else { return };
+            let k = left(m);
+            let r = 14.0 + 10.0 * (1.0 - k);
+            let way: Vec<_> = (0..=48)
+                .map(|i| {
+                    let a = TAU * i as f32 / 48.0;
+                    point(px(m.x + r * a.cos()), px(m.y + r * a.sin()))
+                })
+                .collect();
+            stroke(&way, 2.0, accent.opacity(0.9 * k), window);
+        }
+    })
     .size_full()
     .into_any_element()
 }

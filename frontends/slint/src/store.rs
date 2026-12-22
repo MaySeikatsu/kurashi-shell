@@ -58,9 +58,10 @@ fn null() -> Arc<Value> {
 
 pub fn start(cx: &mut App) {
     let call = platform::caller();
-    let client = Client::start(Options { socket: None, name: "frontend-slint".into(), scope: None }, move |event| {
-        call(Box::new(move || enter(move |cx| arrived(event, cx))));
-    });
+    let client =
+        Client::start(Options { socket: None, name: "frontend-slint".into(), scope: None }, move |event| {
+            call(Box::new(move || enter(move |cx| arrived(event, cx))));
+        });
     let held = HELD.iter().map(|doc| client.watch(doc)).collect();
     let link = cx.new(|_| LinkState::Down);
     cx.set_global(Shell {
@@ -201,11 +202,7 @@ pub fn query(kind: &str, q: &str, then: impl FnOnce(Reply, &mut App) + 'static, 
 pub fn undo(back: bool, then: impl FnOnce(Reply, &mut App) + 'static, cx: &App) {
     let told = cx.reply(then);
     let client = &cx.global::<Shell>().client;
-    if back {
-        client.undo(told)
-    } else {
-        client.redo(told)
-    }
+    if back { client.undo(told) } else { client.redo(told) }
 }
 
 pub fn apply(ops: Value, then: impl FnOnce(Reply, &mut App) + 'static, cx: &App) {

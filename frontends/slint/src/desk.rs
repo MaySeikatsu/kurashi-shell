@@ -2,7 +2,10 @@
 
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
-use crate::el::{Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Render, SharedString, Window, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels,
+    Render, SharedString, Window, div, px,
+};
 use kurashi_client::{Edge, Look as _, Value, json};
 
 use crate::{
@@ -150,17 +153,15 @@ impl Render for Desk {
             decor::surface(kit::col().relative().w(px(CARD)).p(px(l.lg)), "frame", ground, see, radius, l)
                 .children(decor::over("frame", radius, false, l))
                 .child(body)
-                .child(
-                    div().absolute().inset_0().stands(move |b, window, _| {
-                            let mut places = places.borrow_mut();
-                            places.truncate(n);
-                            places.resize(n.max(i + 1), Bounds::default());
-                            if places[i] != b {
-                                places[i] = b;
-                                window.refresh();
-                            }
-}),
-                )
+                .child(div().absolute().inset_0().stands(move |b, window, _| {
+                    let mut places = places.borrow_mut();
+                    places.truncate(n);
+                    places.resize(n.max(i + 1), Bounds::default());
+                    if places[i] != b {
+                        places[i] = b;
+                        window.refresh();
+                    }
+                }))
         });
         div()
             .size_full()

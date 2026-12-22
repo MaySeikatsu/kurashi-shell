@@ -18,9 +18,9 @@ component View@K@ inherits Rectangle {
     property <length> oy;
     horizontal-stretch: root.p.gx;
     vertical-stretch: root.p.gy;
-    min-width: root.p.w >= 0px ? root.p.w : root.p.nw >= 0px ? root.p.nw : root.p.lay == 5 ? 0px : content.min-width;
+    min-width: root.p.w >= 0px ? root.p.w : root.p.nw >= 0px ? root.p.nw : root.p.lay == 5 || root.p.zx ? 0px : content.min-width;
     max-width: root.p.mx;
-    preferred-width: root.p.w >= 0px ? root.p.w : root.p.zx ? 0px : max(root.p.nw, min(root.p.xw, content.preferred-width));
+    preferred-width: root.p.w >= 0px ? root.p.w : root.p.zx ? 0px : max(root.p.nw, min(root.p.xw, root.p.pw > 0px ? root.p.pw : content.preferred-width));
     min-height: root.p.h >= 0px ? root.p.h : root.p.nh >= 0px ? root.p.nh : root.p.lay == 4 ? 0px : content.min-height;
     max-height: root.p.my;
     preferred-height: root.p.h >= 0px ? root.p.h : max(root.p.nh, min(root.p.xh, content.preferred-height));
@@ -44,6 +44,8 @@ component View@K@ inherits Rectangle {
         clip: root.p.clip;
         if root.p.act: Press {
             p: root.p;
+            // (below what is sorted under the content)
+            z: -3;
             changed has-hover => { root.hot = self.has-hover; }
             changed left => { root.down = self.left; }
         }
@@ -59,7 +61,7 @@ component View@K@ inherits Rectangle {
         content := VerticalLayout {
             x: root.p.lay == 5 ? root.ox : root.p.lay != 1 ? 0px : root.p.al == 2 ? (box.width - self.width) / 2 : root.p.al == 3 ? box.width - self.width : 0px;
             y: root.p.lay == 4 ? root.oy : root.p.lay != 2 ? 0px : root.p.al == 2 ? (box.height - self.height) / 2 : root.p.al == 3 ? box.height - self.height : 0px;
-            width: root.p.lay == 5 ? max(box.width, self.preferred-width) : root.p.lay == 1 && root.p.al > 0 ? min(box.width, self.preferred-width) : box.width;
+            width: root.p.lay == 5 ? max(root.p.al > 0 ? 0px : box.width, self.preferred-width) : root.p.lay == 1 && root.p.al > 0 ? min(box.width, self.preferred-width) : box.width;
             height: root.p.lay == 4 ? max(root.p.al > 0 ? 0px : box.height, self.preferred-height) : root.p.lay == 2 && root.p.al > 0 ? min(box.height, self.preferred-height) : box.height;
             padding-top: root.p.pt;
             padding-right: root.p.pr;
@@ -95,8 +97,8 @@ component Free@K@ inherits View@K@ {
     in property <length> room-w;
     in property <length> room-h;
     property <Skin> q: root.n.p;
-    x: root.q.ax == 1 ? root.room-w - self.width - root.q.r : root.q.l;
-    y: root.q.ay == 1 ? root.room-h - self.height - root.q.b : root.q.t;
+    x: root.q.ax == 1 ? root.room-w - self.width - root.q.r : root.room-w * root.q.fl + root.q.l;
+    y: root.q.ay == 1 ? root.room-h - self.height - root.q.b : root.room-h * root.q.ft + root.q.t;
     width: root.q.ax == 2 ? root.room-w - root.q.l - root.q.r : root.q.fw > 0 ? root.room-w * root.q.fw : self.preferred-width;
     height: root.q.ay == 2 ? root.room-h - root.q.t - root.q.b : root.q.fh > 0 ? root.room-h * root.q.fh : self.preferred-height;
 }

@@ -2,16 +2,21 @@
 //! into the models Slint shows.
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::Cell,
     collections::hash_map::DefaultHasher,
     hash::{Hash, Hasher},
     rc::Rc,
     sync::Arc,
 };
 
+pub use crate::{
+    app::*,
+    paint::*,
+    platform::{Anchor, KeyboardInteractivity, Layer, Role as Surface},
+    units::*,
+};
 use crate::{pictures::Source, platform::Press};
 pub use slint::SharedString;
-pub use crate::{app::*, paint::*, platform::{Anchor, KeyboardInteractivity, Layer, Role as Surface}, units::*};
 
 /// What tells one element from its siblings from one build to the next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,19 +56,14 @@ pub enum MouseButton {
 pub struct MouseEvent {
     /// In the window.
     pub position: Point<Pixels>,
-    pub button: MouseButton,
 }
 
 pub type MouseDownEvent = MouseEvent;
-pub type MouseUpEvent = MouseEvent;
-pub type MouseMoveEvent = MouseEvent;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ClickEvent {
     pub at: Point<Pixels>,
     pub count: usize,
-    /// By the keyboard, or by an assistive program.
-    pub key: bool,
 }
 
 impl ClickEvent {
@@ -94,7 +94,6 @@ pub enum Role {
     ListItem = 4,
     Tab = 5,
     TabList = 6,
-    Image = 7,
     Group = 8,
     Dialog = 9,
     Status = 10,
@@ -180,6 +179,8 @@ struct ScrollState {
     room: Cell<Point<Pixels>>,
     want: Cell<Option<f32>>,
     bounds: Cell<Bounds<Pixels>>,
+    /// The places between which the rows that were made are enough.
+    enough: Cell<Option<(f32, f32)>>,
 }
 
 impl ScrollHandle {
@@ -187,9 +188,51 @@ impl ScrollHandle {
         Self::default()
     }
 
-    pub fn moved(&self, at: Point<Pixels>, room: Point<Pixels>) {
+    /// True when it went where rows are missing.
+    pub fn moved(&self, at: Point<Pixels>, room: Point<Pixels>) -> bool {
         self.0.at.set(at);
         self.0.room.set(room);
+        self.0.enough.get().is_some_and(|(from, to)| at.y.0 < from || at.y.0 > to)
+    }
+
+    /// Of rows this high the ones in view or near it, with the lengths before and after them. The rest need not be made: the
+    /// window is, again, when the list goes there.
+    pub fn seen(&self, rows: &[f32]) -> (std::ops::Range<usize>, f32, f32) {
+        const NEAR: f32 = 260.0;
+        let view = match self.bounds().size.height.0 {
+            h if h > 0.0 => h,
+            _ => 620.0,
+        };
+        let all: f32 = rows.iter().sum();
+        let at = self.0.at.get().y.0.clamp(0.0, (all - view).max(0.0));
+        let (mut y, mut first, mut last) = (0.0, None, rows.len());
+        let mut before = 0.0;
+        let mut end = all;
+        for (i, h) in rows.iter().enumerate() {
+            if first.is_none() && y + h >= at - NEAR {
+                (first, before) = (Some(i), y);
+            }
+            if y > at + view + NEAR {
+                (last, end) = (i, y);
+                break;
+            }
+            y += h;
+        }
+        let first = first.unwrap_or(0);
+        let from = if first == 0 { f32::MIN } else { before + NEAR / 4.0 };
+        let to = if last == rows.len() { f32::MAX } else { end - view - NEAR / 4.0 };
+        self.0.enough.set(Some((from, to)));
+        (first..last, before, all - end)
+    }
+
+    /// Brings the part of the list from `top` on, `len` long, into view.
+    pub fn show(&self, top: f32, len: f32) {
+        let (at, view) = (self.0.at.get().y.0, self.bounds().size.height.0);
+        if top < at {
+            self.0.want.set(Some(top));
+        } else if view > 0.0 && top + len > at + view {
+            self.0.want.set(Some(top + len - view));
+        }
     }
 
     /// As far as it is scrolled: 0 at the start, less the further it is.
@@ -277,14 +320,36 @@ impl Answers {
 #[derive(Clone)]
 pub enum LeafKind {
     Text(SharedString),
-    Picture { source: Source, tint: Option<Ink>, fit: ObjectFit },
+    /// Text with parts that look another way, as Slint's markdown.
+    Rich(slint::StyledText),
+    Picture {
+        source: Source,
+        tint: Option<Ink>,
+        fit: ObjectFit,
+    },
     Canvas(Paint),
-    Field { text: SharedString, hint: SharedString, handle: FocusHandle, lines: i32, secret: bool, off: bool },
-    Level { value: f32, height: f32, track: Ink, fill: Ink, knob: Ink, off: bool },
+    Field {
+        text: SharedString,
+        hint: SharedString,
+        handle: FocusHandle,
+        lines: i32,
+        secret: bool,
+        off: bool,
+    },
+    Level {
+        value: f32,
+        height: f32,
+        track: Ink,
+        fill: Ink,
+        knob: Ink,
+        off: bool,
+    },
 }
 
 type Lazy = Rc<dyn Fn(&mut Window, &mut App) -> Div>;
 
+// (nearly every one is the large kind)
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone)]
 pub enum Kid {
     El(Div),
@@ -313,7 +378,7 @@ pub struct Div {
     pub share: Option<f32>,
     pub none: bool,
     pub free: bool,
-    pub inset: [Option<f32>; 4],
+    pub inset: [Option<Length>; 4],
     pub bg: Option<Fill>,
     pub hover: Option<Box<Div>>,
     pub active: Option<Box<Div>>,
@@ -413,6 +478,11 @@ pub fn picture(source: Source) -> Div {
     Div { leaf: Some(LeafKind::Picture { source, tint: None, fit: ObjectFit::Contain }), ..Default::default() }
 }
 
+/// Marked text; it can be selected.
+pub fn rich(text: slint::StyledText) -> Div {
+    Div { leaf: Some(LeafKind::Rich(text)), ..Default::default() }
+}
+
 /// Something drawn by hand. It is drawn again when what it draws, or its size, is another.
 pub fn canvas(paint: impl Fn(Bounds<Pixels>, &mut Painter) + 'static) -> Div {
     Div { leaf: Some(LeafKind::Canvas(Rc::new(paint))), ..Default::default() }
@@ -443,8 +513,7 @@ macro_rules! sides {
 macro_rules! insets {
     ($($name:ident $zero:ident $i:expr;)*) => {$(
         pub fn $name(mut self, v: impl Into<Length>) -> Self {
-            // (a share only where it is a half: what is centred by hand)
-            self.inset[$i] = Some(match v.into() { Length::Px(v) => v, _ => 0.0 });
+            self.inset[$i] = Some(v.into());
             self
         }
         pub fn $zero(self) -> Self {
@@ -474,9 +543,7 @@ impl Div {
         pb pad [2];
         pl pad [3];
         mt margin [0];
-        mr margin [1];
         mb margin [2];
-        ml margin [3];
         my margin [0, 2];
         border border [0, 1, 2, 3];
     }
@@ -495,7 +562,6 @@ impl Div {
         items_center items = 2;
         items_end items = 3;
         items_stretch items = 4;
-        self_center own = 2;
         justify_start justify = 1;
         justify_center justify = 2;
         justify_end justify = 3;
@@ -506,7 +572,6 @@ impl Div {
         cursor_pointer cursor = 1;
         cursor_text cursor = 2;
         cursor_crosshair cursor = 3;
-        cursor_grab cursor = 4;
         whitespace_nowrap whole = true;
     }
 
@@ -571,14 +636,6 @@ impl Div {
     }
     pub fn gap(mut self, v: Pixels) -> Self {
         self.gap = (v.0, v.0);
-        self
-    }
-    pub fn gap_x(mut self, v: Pixels) -> Self {
-        self.gap.0 = v.0;
-        self
-    }
-    pub fn gap_y(mut self, v: Pixels) -> Self {
-        self.gap.1 = v.0;
         self
     }
     pub fn bg(mut self, v: impl Into<Fill>) -> Self {
@@ -795,14 +852,4 @@ pub fn measure(size: Rc<Cell<Size<Pixels>>>) -> Div {
 /// Remembers where its parent stands in the window.
 pub fn placed(at: Rc<Cell<Bounds<Pixels>>>) -> Div {
     div().absolute().inset_0().stands(move |bounds, _, _| at.set(bounds))
-}
-
-/// Something a view keeps by a name of its own from one build to the next.
-#[derive(Default)]
-pub struct Kept<T>(RefCell<std::collections::HashMap<u64, Rc<T>>>);
-
-impl<T: Default> Kept<T> {
-    pub fn of(&self, key: impl Hash) -> Rc<T> {
-        self.0.borrow_mut().entry(hashed(key)).or_default().clone()
-    }
 }

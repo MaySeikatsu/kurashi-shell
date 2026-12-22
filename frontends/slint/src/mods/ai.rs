@@ -97,41 +97,48 @@ enum Mark {
     Code,
 }
 
-/// Text with parts that look another way. Slint sets a paragraph in one style, so one with marks is a row of its words that
-/// wraps.
-fn words(text: &str, marks: &[(std::ops::Range<usize>, Mark)], l: &crate::look::Look) -> crate::el::Div {
-    if marks.is_empty() {
-        return div().w_full().line_clamp(1000).child(text.to_owned());
+/// The same text as markdown: Slint takes no list of runs, so what is not a mark is escaped.
+fn markdown(text: &str, marks: &[(std::ops::Range<usize>, Mark)]) -> String {
+    let mut out = String::new();
+    let mut at = 0;
+    while at < text.len() {
+        let mark = marks.iter().find(|m| m.0.contains(&at));
+        let next = match mark {
+            Some(m) => m.0.end,
+            None => marks.iter().map(|m| m.0.start).filter(|s| *s > at).min().unwrap_or(text.len()),
+        };
+        let part = &text[at..next.min(text.len())];
+        at = next;
+        // (a mark holds only round a word, not round the space beside it)
+        let (word, sign) = (part.trim(), mark.map(|m| m.1));
+        let (before, rest) = part.split_at(part.len() - part.trim_start().len());
+        let after = &rest[word.len()..];
+        let plain = |s: &str| {
+            s.chars().fold(String::new(), |mut out, c| {
+                match c {
+                    '\n' => out += "\\\n",
+                    c if c.is_ascii_punctuation() => out.extend(['\\', c]),
+                    c => out.push(c),
+                }
+                out
+            })
+        };
+        out += &plain(before);
+        out += &match sign.filter(|_| !word.is_empty()) {
+            Some(Mark::Strong) => format!("**{}**", plain(word)),
+            Some(Mark::Slant) => format!("*{}*", plain(word)),
+            Some(Mark::Code) if !word.contains(['`', '\n']) => format!("`{word}`"),
+            _ => plain(word),
+        };
+        out += &plain(after);
     }
-    let mut all = kit::col().w_full();
-    let mut from = 0;
-    for line in text.split('\n') {
-        let mut row = div().flex().flex_wrap().w_full();
-        let mut at = from;
-        for word in line.split_inclusive(' ') {
-            let mut parts = div().flex().flex_none();
-            let end = at + word.len();
-            while at < end {
-                let mark = marks.iter().find(|m| m.0.contains(&at));
-                let next = match mark {
-                    Some(m) => m.0.end.min(end),
-                    None => marks.iter().map(|m| m.0.start).filter(|s| *s > at).min().unwrap_or(end).min(end),
-                };
-                let part = text[at..next].replace(' ', "\u{a0}");
-                parts = parts.child(match mark.map(|m| m.1) {
-                    Some(Mark::Strong) => div().font_weight(l.bold()).child(part),
-                    Some(Mark::Slant) => div().italic().child(part),
-                    Some(Mark::Code) => div().font_family(l.mono()).bg(l.high).child(part),
-                    None => div().child(part),
-                });
-                at = next;
-            }
-            row = row.child(parts);
-        }
-        all = all.child(row);
-        from += line.len() + 1;
-    }
-    all
+    out
+}
+
+fn words(text: &str, marks: &[(std::ops::Range<usize>, Mark)]) -> crate::el::Div {
+    let rich = slint::StyledText::from_markdown(&markdown(text, marks))
+        .unwrap_or_else(|_| slint::StyledText::from_plain_text(text));
+    crate::el::rich(rich).w_full()
 }
 
 fn blocks(list: &[Value], message: i64, chat: &crate::el::Entity<Chat>, ui: &mut Ui) -> crate::el::Div {
@@ -186,7 +193,9 @@ fn blocks(list: &[Value], message: i64, chat: &crate::el::Entity<Chat>, ui: &mut
                     None => c.open.push((message, i)),
                 });
                 el.child(
-                    kit::focusable(kit::col().id(SharedString::from(format!("think-{message}-{i}"))).cursor_pointer())
+                    kit::focusable(
+                        kit::col().id(SharedString::from(format!("think-{message}-{i}"))).cursor_pointer(),
+                    )
                     .role(crate::el::Role::Button)
                     .aria_label(word.clone())
                     .aria_expanded(open)
@@ -205,7 +214,7 @@ fn blocks(list: &[Value], message: i64, chat: &crate::el::Entity<Chat>, ui: &mut
                         .text_size(px(l.body))
                         .line_height(px((l.body * 1.5).round()))
                         .text_color(l.fg)
-                        .child(words(&text, &marks, l)),
+                        .child(words(&text, &marks)),
                 )
             }
         };
@@ -543,7 +552,7 @@ fn conversation(d: &Value, chat: &crate::el::Entity<Chat>, ui: &mut Ui) -> AnyEl
 
 #[cfg(test)]
 mod tests {
-    use super::{Mark, marked};
+    use super::{Mark, markdown, marked};
 
     #[test]
     fn the_marks_leave_the_text() {
@@ -551,5 +560,15 @@ mod tests {
         assert_eq!(text, "Title\n• a bold word of my_own_name * 2");
         let of: Vec<_> = marks.iter().map(|(r, m)| (&text[r.clone()], *m)).collect();
         assert_eq!(of, [("Title", Mark::Strong), ("bold", Mark::Strong), ("word", Mark::Code)]);
+    }
+
+    #[test]
+    fn marks_become_markdown_and_the_rest_stays_text() {
+        let text = "a *b* [c] and d_e";
+        assert_eq!(markdown(text, &[(10..13, Mark::Strong)]), r"a \*b\* \[c\] **and** d\_e");
+        for text in ["1. x\n# y", "<b>&amp;", "a `b` ~c~ | d"] {
+            let rich = slint::StyledText::from_markdown(&markdown(text, &[])).unwrap();
+            assert_eq!(i_slint_core::styled_text::get_raw_text(&rich).trim_end(), text);
+        }
     }
 }

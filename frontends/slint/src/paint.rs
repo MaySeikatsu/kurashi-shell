@@ -4,9 +4,9 @@
 use tiny_skia::{FillRule, LineCap, LineJoin, Mask, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 use crate::{
-    pictures::{self, Source},
     el::ObjectFit,
-    units::{Bounds, Fill, Ink, Pixels, Point, point, px},
+    pictures::{self, Source},
+    units::{Bounds, Fill, Ink, Pixels, Point},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,16 +65,6 @@ impl Path {
         s.push(Step::Line(l, t + a));
         s.push(Step::Cubic(l, t + a - a * K, l + a - a * K, t, l + a, t));
         s.push(Step::Close);
-    }
-
-    /// Part of a circle, from the top clockwise, as shares of the whole.
-    pub fn arc(&mut self, c: Point<Pixels>, r: f32, from: f32, to: f32) {
-        let steps = ((to - from).abs() * 72.0).ceil().max(1.0) as i32;
-        for i in 0..=steps {
-            let a = (from + (to - from) * i as f32 / steps as f32 - 0.25) * std::f32::consts::TAU;
-            let p = point(c.x + px(r * a.cos()), c.y + px(r * a.sin()));
-            if i == 0 { self.move_to(p) } else { self.line_to(p) }
-        }
     }
 }
 
@@ -226,6 +216,7 @@ fn ink(fill: &Fill, shape: &tiny_skia::Path) -> Paint<'static> {
 mod tests {
     use super::*;
     use crate::units::{black, size};
+    use crate::units::{point, px};
 
     #[test]
     fn a_shape_fills_its_pixels_and_only_inside_its_bounds() {

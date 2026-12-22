@@ -1,0 +1,17 @@
+[package]
+name = "kurashi-slint-tree"
+description = "The levels of the view tree as Slint compiles them; apart, so that a change to a view does not compile them again"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+live = ["slint/live-preview"]
+
+[dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["compat-1-2", "std", "renderer-software", "image-default-formats"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"

@@ -344,8 +344,7 @@ pub fn media(ui: &mut Ui) -> AnyElement {
                 store::act("media.set_position", json!({ "us": (v as f64 * length * 1e6) as i64 }), cx)
             });
             let label = ui.tr("island.media.position");
-            let bar =
-                kit::slider("seek", (at / length) as f32, !d.on("can.seek"), label, seek, l);
+            let bar = kit::slider("seek", (at / length) as f32, !d.on("can.seek"), label, seek, l);
             card.child(
                 kit::row()
                     .gap(px(l.sm))

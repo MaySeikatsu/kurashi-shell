@@ -3,7 +3,10 @@
 
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
-use crate::el::{AnyElement, App, Bounds, Entity, FocusHandle, Ink, IntoElement, MouseButton, Path, Pixels, SharedString, canvas, div, fill, point, px, size};
+use crate::el::{
+    AnyElement, App, Bounds, Entity, FocusHandle, Ink, IntoElement, MouseButton, Path, Pixels, SharedString,
+    canvas, div, fill, point, px, size,
+};
 use kurashi_client::{Look as _, Value, json};
 
 use super::{BASE, Do, Glance, Native, button, field, go, note, open, own, put, state};
@@ -83,35 +86,32 @@ fn written(strokes: &[Stroke]) -> Value {
 /// Paints strokes with a round pen. `unit`: pixels to a font unit.
 fn ink(strokes: Vec<Stroke>, pen: f32, unit: f32, ascent: f32, centred: bool, color: Ink) -> impl IntoElement {
     canvas(move |b, window| {
-            let mut shift = px(0.0);
-            if centred {
-                let xs = || strokes.iter().flatten().map(|p| p.0);
-                let (low, high) = (xs().fold(f32::MAX, f32::min), xs().fold(f32::MIN, f32::max));
-                shift = b.size.width / 2.0 - px((low + high) / 2.0 * unit);
+        let mut shift = px(0.0);
+        if centred {
+            let xs = || strokes.iter().flatten().map(|p| p.0);
+            let (low, high) = (xs().fold(f32::MAX, f32::min), xs().fold(f32::MIN, f32::max));
+            shift = b.size.width / 2.0 - px((low + high) / 2.0 * unit);
+        }
+        let at = |p: &(f32, f32)| b.origin + point(shift + px(p.0 * unit), px((ascent - p.1) * unit));
+        let r = px((pen * unit / 2.0).max(0.5));
+        for s in &strokes {
+            let ends = [s.first(), s.last()];
+            for p in ends.into_iter().flatten() {
+                window.paint_quad(fill(Bounds::centered_at(at(p), size(r * 2.0, r * 2.0)), color).corner_radii(r));
             }
-            let at = |p: &(f32, f32)| b.origin + point(shift + px(p.0 * unit), px((ascent - p.1) * unit));
-            let r = px((pen * unit / 2.0).max(0.5));
-            for s in &strokes {
-                let ends = [s.first(), s.last()];
-                for p in ends.into_iter().flatten() {
-                    window.paint_quad(
-                        fill(Bounds::centered_at(at(p), size(r * 2.0, r * 2.0)), color).corner_radii(r),
-                    );
-                }
-                if s.len() < 2 {
-                    continue;
-                }
-                let mut path = Path::stroke(r * 2.0);
-                path.move_to(at(&s[0]));
-                for i in 1..s.len() - 1 {
-                    let (q, n) = (at(&s[i]), at(&s[i + 1]));
-                    path.curve_to(point((q.x + n.x) / 2.0, (q.y + n.y) / 2.0), q);
-                }
-                path.line_to(at(&s[s.len() - 1]));
-                window.paint_path(path, color);
+            if s.len() < 2 {
+                continue;
             }
-        },
-    )
+            let mut path = Path::stroke(r * 2.0);
+            path.move_to(at(&s[0]));
+            for i in 1..s.len() - 1 {
+                let (q, n) = (at(&s[i]), at(&s[i + 1]));
+                path.curve_to(point((q.x + n.x) / 2.0, (q.y + n.y) / 2.0), q);
+            }
+            path.line_to(at(&s[s.len() - 1]));
+            window.paint_path(path, color);
+        }
+    })
     .absolute()
     .inset_0()
 }

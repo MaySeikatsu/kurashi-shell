@@ -1,8 +1,9 @@
 //! Kurashi's shell in Slint: a thin view over the daemon's documents (W120.5). What it draws, what it lacks and why: PARITY.md;
 //! what was found out about Slint on the way: NOTES.md.
 
-slint::include_modules!();
+use kurashi_slint_tree::{Kit, Leaf, Skin, Surface};
 
+mod a11y;
 mod ambient;
 mod app;
 mod apps;

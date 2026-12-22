@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use crate::el::{Anchor, App, Context, IntoElement, KeyboardInteractivity, Layer, Render, Role as A11y, SharedString, Task, Window, div, px};
+use crate::el::{
+    Anchor, App, Context, IntoElement, KeyboardInteractivity, Layer, Render, Role as A11y, SharedString, Task,
+    Window, div, px,
+};
 use kurashi_client::{Edge, Look as _, Role, Value};
 
 use crate::{
@@ -36,9 +39,9 @@ pub fn start(cx: &mut App) {
         }
         let ms = doc.maybe("timeout_ms").unwrap_or(1500.0).max(600.0) as u64;
         let hold = cx.after(Duration::from_millis(ms), move |cx| {
-                cx.global_mut::<Osd>().up = false;
-                windows::redraw(Kind::Osd, cx);
-});
+            cx.global_mut::<Osd>().up = false;
+            windows::redraw(Kind::Osd, cx);
+        });
         let osd = cx.global_mut::<Osd>();
         osd.up = true;
         osd.hold = Some(hold);

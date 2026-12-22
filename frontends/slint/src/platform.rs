@@ -29,10 +29,12 @@ use i_slint_core::{
 use slint::{
     LogicalPosition, LogicalSize, PhysicalSize, PlatformError, SharedString,
     platform::{
-        Clipboard as Board, EventLoopProxy, Key, Platform, PointerEventButton, Renderer, WindowAdapter, WindowEvent,
+        Clipboard as Board, EventLoopProxy, Key, Platform, PointerEventButton, Renderer, WindowAdapter,
+        WindowEvent,
         software_renderer::{PremultipliedRgbaColor, RepaintBufferType, SoftwareRenderer},
     },
 };
+pub use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
 use smithay_client_toolkit::{
     background_effect::{BackgroundEffectHandler, BackgroundEffectState},
     compositor::{CompositorHandler, CompositorState, Region},
@@ -61,7 +63,6 @@ use smithay_client_toolkit::{
     },
     shm::{Shm, ShmHandler},
 };
-pub use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer};
 use wayland_client::{
     Connection, QueueHandle,
     globals::registry_queue_init,
@@ -189,6 +190,7 @@ struct Buffer {
     wl: WlBuffer,
     map: memmap2::MmapMut,
     size: (u32, u32),
+    blank: bool,
     /// The compositor still reads it.
     busy: Arc<AtomicBool>,
     /// What was drawn into another buffer since this one was drawn, in physical pixels.
@@ -216,7 +218,11 @@ pub struct Win {
     asked: Cell<bool>,
     dirty: Cell<bool>,
     buffers: RefCell<Vec<Buffer>>,
+    /// Nothing in it is to be seen: it only takes presses, or waits.
+    blank: Cell<bool>,
     last: Cell<usize>,
+    /// The size of the last frame.
+    stood: Cell<(f32, f32)>,
     region: RefCell<Vec<(i32, i32, i32, i32)>>,
     region_changed: Cell<bool>,
     cursor: Cell<CursorIcon>,
@@ -325,11 +331,6 @@ impl Win {
         self.waiting.get()
     }
 
-    /// Frames drawn since the window opened.
-    pub fn frames(&self) -> u64 {
-        self.frames.get()
-    }
-
     /// Slint's own walk through what can have the keyboard.
     pub fn walk(&self, back: bool) {
         let text = SharedString::from(char::from(if back { Key::Backtab } else { Key::Tab }));
@@ -345,7 +346,7 @@ impl Win {
     /// The window is closed; its surface goes with the last of those who hold it.
     pub fn forget(&self) {
         self.configured.set(false);
-        shared(|s| s.wins.borrow_mut().retain(|w| w.as_ptr() as usize != self as *const _ as usize));
+        shared(|s| s.wins.borrow_mut().retain(|w| !std::ptr::eq(w.as_ptr(), self)));
         // (attached to nothing it is gone from the screen now, not when the last closure lets go of it)
         if !matches!(self.hold.get(), Some(Hold::Lock(_))) {
             self.surface().attach(None, 0, 0);
@@ -453,9 +454,12 @@ impl Win {
             }
             return;
         }
-        let size = self.physical();
         let mut buffers = self.buffers.borrow_mut();
-        buffers.retain(|b| b.size == size);
+        if self.blank.get() && self.viewport.get().is_some() {
+            return self.draw_blank(s, &mut buffers);
+        }
+        let size = self.physical();
+        buffers.retain(|b| b.size == size && !b.blank);
         let at = match buffers.iter().position(|b| !b.busy.load(Ordering::Acquire)) {
             Some(at) => at,
             None => match s.buffer(size) {
@@ -525,10 +529,39 @@ impl Win {
                 }
             }
         }
-        let buffer = &buffers[at];
         for (x, y, w, h) in drawn {
             surface.damage_buffer(x, y, w, h);
         }
+        self.last.set(at);
+        self.send(s, &buffers[at]);
+    }
+
+    /// A few clear pixels stretched over all of it, in the place of a frame as large as the screen.
+    fn draw_blank(&self, s: &Shared, buffers: &mut Vec<Buffer>) {
+        self.dirty.set(false);
+        if let [only] = &buffers[..]
+            && only.blank
+            && self.stood.get() == self.size.get()
+        {
+            if self.region_changed.replace(false) {
+                self.surface().commit();
+            }
+            return;
+        }
+        match s.buffer(BLANK) {
+            Ok(mut buffer) => {
+                buffer.blank = true;
+                self.surface().damage_buffer(0, 0, BLANK.0 as i32, BLANK.1 as i32);
+                buffers.clear();
+                buffers.push(buffer);
+                self.send(s, &buffers[0]);
+            }
+            Err(error) => log::error!("no memory for a clear frame: {error}"),
+        }
+    }
+
+    fn send(&self, s: &Shared, buffer: &Buffer) {
+        let surface = self.surface();
         surface.frame(&s.qh, Asked(self.me.as_ptr() as usize));
         buffer.busy.store(true, Ordering::Release);
         surface.attach(Some(&buffer.wl), 0, 0);
@@ -537,11 +570,41 @@ impl Win {
             viewport.set_destination(w.round().max(1.0) as i32, h.round().max(1.0) as i32);
         }
         surface.commit();
-        self.last.set(at);
+        self.stood.set(self.size.get());
         self.region_changed.set(false);
         self.waiting.set(true);
         self.frames.set(self.frames.get() + 1);
+        s.rest.start(slint::TimerMode::SingleShot, REST, rest);
     }
+
+    pub fn set_blank(&self, blank: bool) {
+        if self.blank.replace(blank) != blank {
+            self.dirty.set(true);
+        }
+    }
+}
+
+const BLANK: (u32, u32) = (24, 24);
+
+/// How long after the last frame of any window the memory of the frames goes back.
+const REST: Duration = Duration::from_secs(2);
+
+/// The compositor has its own copy of what is on the screen, so at rest the frames are given up; the next one is drawn
+/// whole.
+fn rest() {
+    unsafe extern "C" {
+        fn malloc_trim(pad: usize) -> i32;
+    }
+    shared(|s| {
+        for win in s.all() {
+            let mut buffers = win.buffers.borrow_mut();
+            if buffers.iter().all(|b| !b.blank && !b.busy.load(Ordering::Acquire)) {
+                buffers.clear();
+            }
+        }
+    });
+    // SAFETY: glibc's own, callable at any time.
+    unsafe { malloc_trim(0) };
 }
 
 impl Drop for Win {
@@ -586,6 +649,7 @@ pub struct Shared {
     clipboard: OnceCell<smithay_clipboard::Clipboard>,
     quit: Cell<bool>,
     mods: Cell<Mods>,
+    rest: slint::Timer,
 }
 
 thread_local! {
@@ -621,7 +685,7 @@ impl Shared {
         let busy = Arc::new(AtomicBool::new(false));
         let wl = pool.create_buffer(0, w, h, w * 4, wl_shm::Format::Abgr8888, &self.qh, Released(busy.clone()));
         pool.destroy();
-        Ok(Buffer { wl, map, size, busy, stale: Vec::new() })
+        Ok(Buffer { wl, map, size, blank: false, busy, stale: Vec::new() })
     }
 
     fn win(&self, surface: &WlSurface) -> Option<Rc<Win>> {
@@ -636,7 +700,12 @@ impl Shared {
 }
 
 /// Makes the surface and runs `build`, which makes the Slint component that lives on it.
-pub fn open<R>(role: Role, namespace: &str, output: Option<u32>, build: impl FnOnce() -> R) -> Option<(Rc<Win>, R)> {
+pub fn open<R>(
+    role: Role,
+    namespace: &str,
+    output: Option<u32>,
+    build: impl FnOnce() -> R,
+) -> Option<(Rc<Win>, R)> {
     let win = shared(|s| {
         let on = s.outputs.borrow().iter().find(|(_, o)| Some(o.id) == output).map(|(wl, _)| wl.clone());
         let surface = s.compositor.create_surface(&s.qh);
@@ -644,8 +713,13 @@ pub fn open<R>(role: Role, namespace: &str, output: Option<u32>, build: impl FnO
         let hold = match &role {
             Role::Layer(spec) => {
                 let layers = s.layers.as_ref()?;
-                let layer =
-                    layers.create_layer_surface(&s.qh, surface, spec.layer, Some(namespace.to_owned()), on.as_ref());
+                let layer = layers.create_layer_surface(
+                    &s.qh,
+                    surface,
+                    spec.layer,
+                    Some(namespace.to_owned()),
+                    on.as_ref(),
+                );
                 layer.set_anchor(spec.anchor);
                 layer.set_size(spec.width.round().max(0.0) as u32, spec.height.round().max(0.0) as u32);
                 let [t, r, b, l] = spec.margin.map(|m| m.round() as i32);
@@ -683,7 +757,9 @@ pub fn open<R>(role: Role, namespace: &str, output: Option<u32>, build: impl FnO
             asked: Cell::new(true),
             dirty: Cell::new(true),
             buffers: RefCell::default(),
+            blank: Cell::new(false),
             last: Cell::new(0),
+            stood: Cell::default(),
             region: RefCell::default(),
             region_changed: Cell::new(false),
             cursor: Cell::new(CursorIcon::Default),
@@ -762,18 +838,6 @@ pub fn caller() -> impl Fn(Box<dyn FnOnce() + Send>) + Send + Clone + 'static {
 
 pub fn quit() {
     shared(|s| s.quit.set(true));
-}
-
-pub fn read_clipboard() -> Option<String> {
-    shared(|s| s.board().and_then(|c| c.load().ok()))
-}
-
-pub fn write_clipboard(text: &str) {
-    shared(|s| {
-        if let Some(c) = s.board() {
-            c.store(text)
-        }
-    });
 }
 
 impl Shared {
@@ -899,6 +963,7 @@ pub fn run(start: impl FnOnce()) -> Result<(), Box<dyn std::error::Error>> {
         clipboard: OnceCell::new(),
         quit: Cell::new(false),
         mods: Cell::default(),
+        rest: slint::Timer::default(),
         qh: qh.clone(),
     });
     SHARED.with(|s| s.set(shared.clone())).map_err(|_| "the platform runs twice")?;
@@ -976,12 +1041,12 @@ fn deliver(s: &Shared, event: Ev) {
         Ev::Touch(surface, id, at, phase) => {
             if let Some(win) = s.win(&surface) {
                 win.window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
-                        id,
-                        position: LogicalPoint::new(at.0 as f32, at.1 as f32),
-                        phase,
-                        event_time: None,
-                        history: Default::default(),
-}));
+                    id,
+                    position: LogicalPoint::new(at.0 as f32, at.1 as f32),
+                    phase,
+                    event_time: None,
+                    history: Default::default(),
+                }));
             }
         }
         Ev::Active(surface, on) => {
@@ -1016,11 +1081,8 @@ fn deliver(s: &Shared, event: Ev) {
             }
             let repeat = press.repeat;
             let taken = text.is_some_and(|text| {
-                let event = if repeat {
-                    WindowEvent::KeyPressRepeated { text }
-                } else {
-                    WindowEvent::KeyPressed { text }
-                };
+                let event =
+                    if repeat { WindowEvent::KeyPressRepeated { text } } else { WindowEvent::KeyPressed { text } };
                 matches!(
                     win.window.dispatch_event_with_result(event),
                     Ok(slint::platform::WindowEventDispatchResult::Accepted)
@@ -1038,15 +1100,17 @@ fn deliver(s: &Shared, event: Ev) {
         Ev::Compose { surface, commit, preedit, cursor } => {
             let Some(win) = s.win(&surface) else { return };
             if let Some(text) = commit {
-                let mut event = InternalKeyEvent::default();
-                event.event_type = KeyEventType::CommitComposition;
+                let mut event =
+                    InternalKeyEvent { event_type: KeyEventType::CommitComposition, ..Default::default() };
                 event.key_event.text = text.into();
                 win.window.dispatch_event(WindowEvent::internal(InternalEvent::Key(event)));
             }
-            let mut event = InternalKeyEvent::default();
-            event.event_type = KeyEventType::UpdateComposition;
-            event.preedit_selection = (cursor.0 >= 0).then_some(cursor.0..cursor.1.max(cursor.0));
-            event.preedit_text = preedit.into();
+            let event = InternalKeyEvent {
+                event_type: KeyEventType::UpdateComposition,
+                preedit_selection: (cursor.0 >= 0).then_some(cursor.0..cursor.1.max(cursor.0)),
+                preedit_text: preedit.into(),
+                ..Default::default()
+            };
             win.window.dispatch_event(WindowEvent::internal(InternalEvent::Key(event)));
         }
     }
@@ -1151,7 +1215,12 @@ impl Dispatch2<ZwpTextInputV3, Wl> for Typing {
                     && (commit.is_some() || !preedit.is_empty() || wl.had_preedit)
                 {
                     wl.had_preedit = !preedit.is_empty();
-                    wl.shared.queue.borrow_mut().push_back(Ev::Compose { surface, commit, preedit, cursor: (a, b) });
+                    wl.shared.queue.borrow_mut().push_back(Ev::Compose {
+                        surface,
+                        commit,
+                        preedit,
+                        cursor: (a, b),
+                    });
                 }
             }
             _ => {}
@@ -1169,13 +1238,7 @@ impl CompositorHandler for Wl {
             win.rescale(scale as f64);
         }
     }
-    fn transform_changed(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &WlSurface,
-        _: wl_output::Transform,
-    ) {
+    fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: wl_output::Transform) {
     }
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: u32) {}
     fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
@@ -1191,7 +1254,10 @@ impl Wl {
                 let info = self.outputs.info(&wl)?;
                 let (w, h) = info.logical_size.or_else(|| {
                     let mode = info.modes.iter().find(|m| m.current)?;
-                    Some((mode.dimensions.0 / info.scale_factor.max(1), mode.dimensions.1 / info.scale_factor.max(1)))
+                    Some((
+                        mode.dimensions.0 / info.scale_factor.max(1),
+                        mode.dimensions.1 / info.scale_factor.max(1),
+                    ))
                 })?;
                 let name = info.name.unwrap_or_else(|| "*".into()).into();
                 Some((wl, Output { id: info.id, name, width: w as f32, height: h as f32 }))
@@ -1246,14 +1312,7 @@ impl WindowHandler for Wl {
     fn request_close(&mut self, _: &Connection, _: &QueueHandle<Self>, window: &XdgWindow) {
         self.tell(Ev::Closed(window.wl_surface().clone()));
     }
-    fn configure(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        window: &XdgWindow,
-        c: WindowConfigure,
-        _: u32,
-    ) {
+    fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, window: &XdgWindow, c: WindowConfigure, _: u32) {
         if let Some(win) = self.shared.win(window.wl_surface()) {
             let (w, h) = win.size.get();
             let pick = |new: Option<std::num::NonZeroU32>, old: f32| new.map_or(old, |n| n.get() as f32);
@@ -1415,14 +1474,7 @@ impl KeyboardHandler for Wl {
         self.focus = Some(surface.clone());
         self.tell(Ev::Active(surface.clone(), true));
     }
-    fn leave(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &WlKeyboard,
-        surface: &WlSurface,
-        _: u32,
-    ) {
+    fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlKeyboard, surface: &WlSurface, _: u32) {
         self.tell(Ev::Mods(surface.clone(), Mods::default(), false));
         self.tell(Ev::Active(surface.clone(), false));
         self.focus = None;
@@ -1456,13 +1508,7 @@ impl KeyboardHandler for Wl {
 }
 
 impl PointerHandler for Wl {
-    fn pointer_frame(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &WlPointer,
-        events: &[PointerEvent],
-    ) {
+    fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlPointer, events: &[PointerEvent]) {
         let button = |b: u32| match b {
             0x110 => PointerEventButton::Left,
             0x111 => PointerEventButton::Right,

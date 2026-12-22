@@ -2,7 +2,10 @@
 
 use std::{cell::Cell, rc::Rc, time::Instant};
 
-use crate::el::{AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Render, Role as A11y, SharedString, Window, div, px};
+use crate::el::{
+    AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Render,
+    Role as A11y, SharedString, Window, div, px,
+};
 use kurashi_client::{Edge, Look as _, OutputLayout, Role, Value, json};
 
 use crate::{
@@ -230,17 +233,13 @@ impl Render for Dock {
         };
         // (measured where it rests: the shape without the way it has to go)
         let kept = self.shape.clone();
-        root.child(
-            row.child(
-                div().absolute().inset_0().stands(move |b, window, _| {
-                        let rest = Bounds::new(b.origin - shift, b.size);
-                        if (kept.get().origin - rest.origin).magnitude() > 0.5 || kept.get().size != rest.size {
-                            kept.set(rest);
-                            window.refresh();
-                        }
-}),
-            ),
-        )
+        root.child(row.child(div().absolute().inset_0().stands(move |b, window, _| {
+            let rest = Bounds::new(b.origin - shift, b.size);
+            if (kept.get().origin - rest.origin).magnitude() > 0.5 || kept.get().size != rest.size {
+                kept.set(rest);
+                window.refresh();
+            }
+        })))
     }
 }
 

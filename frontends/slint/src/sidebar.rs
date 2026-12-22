@@ -2,7 +2,10 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use crate::el::{AnyElement, App, Bounds, Context, FocusHandle, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Point, Render, SharedString, Size, Window, div, point, px, size};
+use crate::el::{
+    AnyElement, App, Bounds, Context, FocusHandle, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels,
+    Point, Render, SharedString, Size, Window, div, point, px, size,
+};
 use kurashi_client::{Edge, Look as _, OutputLayout, Role, Value, json};
 
 use crate::{
@@ -407,8 +410,9 @@ impl Render for Away {
             self.input = input;
         }
         self.base.end(window, cx);
-        let close =
-            |_: &crate::el::MouseDownEvent, _: &mut Window, cx: &mut App| store::act("sidebar.close", json!({}), cx);
+        let close = |_: &crate::el::MouseDownEvent, _: &mut Window, cx: &mut App| {
+            store::act("sidebar.close", json!({}), cx)
+        };
         div().size_full().on_mouse_down(MouseButton::Left, close).on_mouse_down(MouseButton::Right, close)
     }
 }

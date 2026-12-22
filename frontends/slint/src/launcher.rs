@@ -1,9 +1,10 @@
 //! The launcher: one field and what the daemon finds for it (`query launcher`). Its modes are the daemon's too, by the
 //! first letter; this file knows how a kind of row looks and what Enter does with it.
 
-use std::{cell::Cell, rc::Rc};
-
-use crate::el::{AnyElement, App, Bounds, Context, Entity, Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Render, Role as A11y, ScrollHandle, SharedString, Window, div, point, px, size};
+use crate::el::{
+    AnyElement, App, Bounds, Context, Entity, Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Render,
+    Role as A11y, ScrollHandle, SharedString, Window, div, point, px, size,
+};
 use kurashi_client::{Look as _, Role, Value, json};
 
 use crate::{
@@ -32,7 +33,6 @@ pub struct Launcher {
     base: Base,
     field: Entity<Field>,
     scroll: ScrollHandle,
-    bring: Rc<Cell<bool>>,
     items: Vec<Value>,
     /// The words the list belongs to; None until the first answer.
     of: Option<String>,
@@ -67,7 +67,6 @@ impl Launcher {
             base: Base::default(),
             field,
             scroll: ScrollHandle::new(),
-            bring: Rc::default(),
             items: Vec::new(),
             of: None,
             asked: 0,
@@ -179,20 +178,11 @@ impl Launcher {
         }
         self.at = to as usize;
         self.clearing = false;
-        self.bring.set(true);
+        let rows = heights(&self.items);
+        let row = if self.emoji() { self.at / EMOJI } else { self.at };
+        self.scroll.show(rows[..row].iter().sum(), rows[row]);
         self.look(cx);
         cx.notify();
-    }
-
-    /// In the chosen row: brings it into view once, where a key chose it.
-    fn into_view(&self) -> crate::el::Div {
-        let (bring, scroll) = (self.bring.clone(), self.scroll.clone());
-        div().absolute().inset_0().stands(move |b, window, _| {
-            if bring.replace(false) {
-                scroll.bring(b);
-                window.refresh();
-            }
-        })
     }
 
     fn emoji(&self) -> bool {
@@ -334,6 +324,24 @@ fn lead(item: &Value, ui: &mut Ui) -> AnyElement {
     }
 }
 
+/// How high a row is. (Known before it is made: only what is seen is.)
+fn tall(item: &Value) -> f32 {
+    match item.text("kind") {
+        "keygroup" => 30.0,
+        "key" => 38.0,
+        "clip" => 46.0,
+        _ => 52.0,
+    }
+}
+
+fn heights(items: &[Value]) -> Vec<f32> {
+    if items.iter().all(|i| i.text("kind") == "emoji") {
+        vec![52.0; items.len().div_ceil(EMOJI)]
+    } else {
+        items.iter().map(tall).collect()
+    }
+}
+
 impl Launcher {
     fn row(
         &mut self,
@@ -412,12 +420,13 @@ impl Launcher {
             .aria_label(name.clone())
             .aria_selected(on)
             .w_full()
-            .min_h(px(if kind == "clip" { 46.0 } else { 52.0 }))
+            .h(px(tall(item)))
+            .flex_none()
             .px(px(l.md))
             .py(px(l.xs))
             .gap(px(l.md))
             .rounded(px(l.r_md))
-            .when(on, |el| el.bg(l.selected).child(self.into_view()))
+            .when(on, |el| el.bg(l.selected))
             .when(chosen(item), |el| el.cursor_pointer())
             .child(kit::row().w(px(36.0)).justify_center().flex_none().child(lead))
             .child(
@@ -495,6 +504,9 @@ impl Launcher {
 impl Render for Launcher {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow(cx);
+        // (the shell may start with the launcher open, before it has the words)
+        let hint = store::tr("launcher.placeholder", cx);
+        self.field.update(cx, |field, _| field.placeholder = hint);
         let look = self.base.begin(window, cx);
         let l = &*look;
         let up = open(cx) && windows::launcher_on(cx).as_ref() == Some(&self.output);
@@ -520,9 +532,12 @@ impl Render for Launcher {
         let mut motion = std::mem::take(&mut self.base.m);
         let mut ui = Ui { l, m: &mut motion, window, cx: &mut *cx, output: &output, tick: None };
         let emoji = !items.is_empty() && items.iter().all(|i| i.text("kind") == "emoji");
-        let mut rows: Vec<AnyElement> = Vec::new();
+        let lengths = heights(&items);
+        let (rows_seen, before, after) = self.scroll.seen(&lengths);
+        let space = |h: f32| div().h(px(h)).flex_none().into_any_element();
+        let mut rows: Vec<AnyElement> = vec![space(before)];
         if emoji {
-            for (n, chunk) in items.chunks(EMOJI).enumerate() {
+            for (n, chunk) in items.chunks(EMOJI).enumerate().skip(rows_seen.start).take(rows_seen.len()) {
                 let mut row = kit::row().gap(px(2.0));
                 for (k, item) in chunk.iter().enumerate() {
                     let i = n * EMOJI + k;
@@ -542,7 +557,7 @@ impl Render for Launcher {
                         .justify_center()
                         .rounded(px(l.r_md))
                         .child(kit::text(item.text("glyph").to_owned(), 26.0, l.fg))
-                        .when(on, |el| el.child(self.into_view()))
+                        .when(on, |el| el)
                         .on_click(move |_, _, cx| {
                             let _ = press.update(cx, |me, cx| me.run(i, cx));
                         }),
@@ -551,12 +566,13 @@ impl Render for Launcher {
                 rows.push(row.into_any_element());
             }
         } else {
-            for (i, item) in items.iter().enumerate() {
+            for (i, item) in items.iter().enumerate().skip(rows_seen.start).take(rows_seen.len()) {
                 rows.push(self.row(i, item, self.clearing, &me, &mut ui));
             }
         }
+        rows.push(space(after));
         self.items = items;
-        let some = !rows.is_empty();
+        let some = !self.items.is_empty();
         let preview = self.preview(&mut ui);
         let words = self.field.read(ui.cx).text().to_owned();
         let hint = match words.chars().next() {
@@ -593,19 +609,7 @@ impl Render for Launcher {
         let wide = WIDTH.min(f32::from(whole.width) - 2.0 * gap);
         let height = {
             // Rows say their own heights; a list that is full stops at the card's.
-            let rows: f32 = if emoji {
-                self.items.len().div_ceil(EMOJI) as f32 * 52.0
-            } else {
-                self.items
-                    .iter()
-                    .map(|i| match i.text("kind") {
-                        "keygroup" => 30.0,
-                        "key" => 38.0,
-                        "clip" => 46.0,
-                        _ => 52.0,
-                    })
-                    .sum()
-            };
+            let rows: f32 = lengths.iter().sum();
             let list = if self.items.is_empty() { 110.0 } else { rows };
             let least = if preview.is_some() { 330.0 } else { 0.0 };
             (list.max(least) + 60.0 + 34.0 + 2.0 * l.md).min(tall)

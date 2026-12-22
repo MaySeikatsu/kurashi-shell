@@ -3,7 +3,10 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use crate::el::{Anchor, Bounds, Context, FocusHandle, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Point, Render, SharedString, Size, Window, div, point, px, size};
+use crate::el::{
+    Anchor, Bounds, Context, FocusHandle, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Point,
+    Render, SharedString, Size, Window, div, point, px, size,
+};
 use kurashi_client::{Edge, Look as _, OutputLayout, Role, json};
 
 use crate::{

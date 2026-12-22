@@ -3,7 +3,9 @@
 
 use std::{cell::Cell, rc::Rc, time::Instant};
 
-use crate::el::{AnyElement, App, Bounds, IntoElement, MouseButton, Pixels, Point, Role as A11y, SharedString, div, px};
+use crate::el::{
+    AnyElement, App, Bounds, IntoElement, MouseButton, Pixels, Point, Role as A11y, SharedString, div, px,
+};
 use kurashi_client::{Edge, Look as _, Role, Value, json, layout::Module};
 
 use crate::{
@@ -225,7 +227,10 @@ fn switch(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     })
 }
 
-fn wheel(intent: &'static str, v: f32) -> impl Fn(&crate::el::ScrollEvent, &mut crate::el::Window, &mut App) + 'static {
+fn wheel(
+    intent: &'static str,
+    v: f32,
+) -> impl Fn(&crate::el::ScrollEvent, &mut crate::el::Window, &mut App) + 'static {
     move |e, _, cx| {
         let y = f32::from(e.delta.y);
         if y != 0.0 {
@@ -287,8 +292,10 @@ fn workspaces(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         _ => l.t.on("chrome.groups"),
     };
     let r = l.r_full;
+    let reach = if numbers { 2.0 } else { 5.0 };
     let row = if at.side() { kit::col().items_center() } else { kit::row() };
-    let mut row = row.id("workspaces").gap(px(if numbers { 4.0 } else { 6.0 })).p(px(l.sm));
+    let row = row.id("workspaces").gap(px(if numbers { 4.0 } else { 6.0 }));
+    let mut row = if at.side() { row.py(px(l.sm)) } else { row.px(px(l.sm)) };
     for pill in &pills {
         let (id, focused, occupied) = (pill.int("id"), pill.on("focused"), pill.on("occupied"));
         let long = ui.m.to(("ws", id), if focused { 1.0 } else { 0.0 }, Role::Auto);
@@ -324,8 +331,8 @@ fn workspaces(at: Place, ui: &mut Ui) -> Option<AnyElement> {
                 .role(A11y::Button)
                 .aria_label(pill.int("idx").to_string())
                 .aria_selected(focused)
-                .py(px(if at.side() { 0.0 } else { 5.0 }))
-                .px(px(if at.side() { 5.0 } else { 0.0 }))
+                .py(px(if at.side() { 0.0 } else { reach }))
+                .px(px(if at.side() { reach } else { 0.0 }))
                 .child(mark)
                 .on_click(act("workspace.focus", json!({ "id": id }))),
         );

@@ -1,7 +1,10 @@
 //! What a look draws on a surface beside its colour: the outline, the bevel, a gloss, bands of its own colours, lines over
 //! it. Every one is a token with a number or a colour; the look's name is never read (rule 4).
 
-use crate::el::{AnyElement, Bounds, Div, Fill, Ink, IntoElement, Pixels, canvas, div, fill, linear_color_stop, linear_gradient, point, px, size, white};
+use crate::el::{
+    AnyElement, Bounds, Div, Fill, Ink, IntoElement, Pixels, canvas, div, fill, linear_color_stop, linear_gradient,
+    point, px, size, white,
+};
 
 use crate::look::{Look, ink};
 
@@ -80,13 +83,12 @@ pub fn over(slot: &str, radius: f32, pressed: bool, l: &Look) -> Vec<AnyElement>
             layer()
                 .child(
                     canvas(move |b, window| {
-                            let rows = (f32::from(b.size.height) / period) as i32;
-                            for i in 0..=rows {
-                                let at = point(b.left(), b.top() + px(i as f32 * period));
-                                window.paint_quad(fill(Bounds::new(at, size(b.size.width, px(1.0))), ink));
-                            }
-                        },
-                    )
+                        let rows = (f32::from(b.size.height) / period) as i32;
+                        for i in 0..=rows {
+                            let at = point(b.left(), b.top() + px(i as f32 * period));
+                            window.paint_quad(fill(Bounds::new(at, size(b.size.width, px(1.0))), ink));
+                        }
+                    })
                     .size_full(),
                 )
                 .into_any_element(),
@@ -101,15 +103,14 @@ pub fn over(slot: &str, radius: f32, pressed: bool, l: &Look) -> Vec<AnyElement>
             layer()
                 .child(
                     canvas(move |b, window| {
-                            if pressed {
-                                bevel(b, 0.0, w, dark, light, window);
-                                bevel(b, w, w, dark2, light2, window);
-                            } else {
-                                bevel(b, 0.0, w, light, dark, window);
-                                bevel(b, w, w, light2, dark2, window);
-                            }
-                        },
-                    )
+                        if pressed {
+                            bevel(b, 0.0, w, dark, light, window);
+                            bevel(b, w, w, dark2, light2, window);
+                        } else {
+                            bevel(b, 0.0, w, light, dark, window);
+                            bevel(b, w, w, light2, dark2, window);
+                        }
+                    })
                     .size_full(),
                 )
                 .into_any_element(),

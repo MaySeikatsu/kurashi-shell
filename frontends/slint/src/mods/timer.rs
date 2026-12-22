@@ -212,7 +212,12 @@ fn cycle(d: &Value, t: Option<&Value>, ui: &mut Ui) -> AnyElement {
                 0.0
             }
         });
-        let part = div().share(weight / 60_000.0).h(px(8.0)).rounded(px(4.0_f32.min(l.r_sm))).bg(ink.opacity(0.22)).overflow_hidden();
+        let part = div()
+            .share(weight / 60_000.0)
+            .h(px(8.0))
+            .rounded(px(4.0_f32.min(l.r_sm)))
+            .bg(ink.opacity(0.22))
+            .overflow_hidden();
         row = row.child(part.child(div().h_full().w(crate::el::relative(fill)).bg(ink)));
     }
     row.into_any_element()

@@ -1,12 +1,12 @@
 //! Pictures as pixels of the size they are shown at: icons from the icon font, applications' icons, covers and photos. Slint's
 //! software renderer draws a picture of the right size as it is and scales any other without smoothing, so none reaches it
-//! unscaled. Large files are read on a thread of their own.
+//! unscaled. Files are read on a thread beside the shell's, which ends when nothing is left to read.
 
 use std::{
     cell::RefCell,
     collections::HashMap,
     path::Path,
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
@@ -23,8 +23,6 @@ pub enum Source {
     Bytes(u64, Arc<[u8]>),
     /// A name of the icon font: family, name, filled, weight. Only its shape: the colour comes later.
     Icon(Arc<str>, Arc<str>, bool, u32),
-    /// Ready pixels (not premultiplied), by a number that changes with them.
-    Raw(u64, u32, u32, Arc<[u8]>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -51,8 +49,11 @@ struct Store {
 
 /// What is kept of pictures that are not on screen now.
 const ROOM: usize = 24 << 20;
-/// A file larger than this is not read while a frame waits.
-const SLOW: u64 = 96 << 10;
+/// A picture larger than this is not read while a frame waits.
+const SLOW: usize = 8 << 10;
+
+/// What is to be read, and whether a thread does.
+static QUEUE: Mutex<(Vec<Key>, bool)> = Mutex::new((Vec::new(), false));
 
 thread_local!(static STORE: RefCell<Store> = RefCell::default());
 
@@ -93,10 +94,8 @@ pub fn pixels(source: &Source, w: u32, h: u32, fit: ObjectFit, radius: f32) -> O
         return known;
     }
     let slow = match source {
-        Source::File(path) => {
-            path.extension().is_none_or(|e| e != "svg") && std::fs::metadata(path).is_ok_and(|m| m.len() > SLOW)
-        }
-        Source::Bytes(_, bytes) => bytes.len() as u64 > SLOW,
+        Source::File(_) => true,
+        Source::Bytes(_, bytes) => bytes.len() > SLOW,
         _ => false,
     };
     if !slow {
@@ -108,15 +107,30 @@ pub fn pixels(source: &Source, w: u32, h: u32, fit: ObjectFit, radius: f32) -> O
         let turn = s.turn;
         s.kept.insert(key.clone(), (Kept::Coming, turn));
     });
-    let call = crate::platform::caller();
-    std::thread::spawn(move || {
-        let made = make(&key).map(|p| p.as_bytes().to_vec());
-        call(Box::new(move || {
-            let (w, h) = (key.w, key.h);
-            put(key, made.map(|b| SharedPixelBuffer::clone_from_slice(&b, w, h)));
-            app::refresh_all();
-        }));
-    });
+    let mut queue = QUEUE.lock().unwrap();
+    queue.0.push(key);
+    if !std::mem::replace(&mut queue.1, true) {
+        let call = crate::platform::caller();
+        std::thread::spawn(move || {
+            loop {
+                let key = {
+                    let mut queue = QUEUE.lock().unwrap();
+                    // (the last asked for is what is seen now)
+                    let Some(key) = queue.0.pop() else {
+                        queue.1 = false;
+                        return;
+                    };
+                    key
+                };
+                let made = make(&key).map(|p| p.as_bytes().to_vec());
+                call(Box::new(move || {
+                    let (w, h) = (key.w, key.h);
+                    put(key, made.map(|b| SharedPixelBuffer::clone_from_slice(&b, w, h)));
+                    app::refresh_all();
+                }));
+            }
+        });
+    }
     None
 }
 
@@ -157,7 +171,6 @@ fn make(key: &Key) -> Option<Pixels> {
         }
         Source::File(path) => raster(&std::fs::read(path).ok()?, key)?,
         Source::Bytes(_, bytes) => raster(bytes, key).or_else(|| svg(bytes, key))?,
-        Source::Raw(_, w, h, bytes) => fitted(image::RgbaImage::from_raw(*w, *h, bytes.to_vec())?, key)?,
     };
     if key.radius > 0 {
         let mut mask = tiny_skia::Mask::new(key.w, key.h)?;

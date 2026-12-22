@@ -26,8 +26,12 @@ fn main() {
     let level = std::fs::read_to_string("ui/level.slint.in").unwrap();
     let last = childless(&level);
     let ui = std::env::current_dir().unwrap().join("ui");
-    let mut tree = String::from("import { Skin, Leaf, Kit, LeafView, Press, Scroller, Tab, Stands } from \"kit.slint\";\nexport { Kit }\n\n");
-    let mut levels = String::new();
+    let mut tree = String::from(
+        "import { Skin, Leaf, Kit, LeafView, Press, Scroller, Tab, Stands } from \"kit.slint\";\nexport { Kit }\n\n",
+    );
+    let mut levels = format!(
+        "pub const DEPTH: usize = {DEPTH};\n#[macro_export]\nmacro_rules! levels {{ ($level:ident $last:ident) => {{\n"
+    );
     for k in (0..=DEPTH).rev() {
         let level = if k == DEPTH { &last } else { &level };
         // (the whole tree lies in nothing)
@@ -35,9 +39,9 @@ fn main() {
         tree += &level.replace("@K@", &k.to_string()).replace("@N@", &(k + 1).to_string());
         tree += "\n";
         if k == DEPTH {
-            writeln!(levels, "last!(Node{k});").unwrap();
+            writeln!(levels, "$last!(Node{k});").unwrap();
         } else {
-            writeln!(levels, "level!(Node{k}, Node{});", k + 1).unwrap();
+            writeln!(levels, "$level!(Node{k}, Node{});", k + 1).unwrap();
         }
     }
     tree += "export component Surface inherits Window {
@@ -52,6 +56,6 @@ fn main() {
     std::fs::write(&path, tree).unwrap();
     let config = slint_build::CompilerConfiguration::new().with_include_paths(vec![ui]).with_edition((1, 19));
     slint_build::compile_with_config(path, config).unwrap();
+    levels += "} }\n";
     std::fs::write(out.join("levels.rs"), levels).unwrap();
-    println!("cargo:rustc-env=KURASHI_TREE_DEPTH={DEPTH}");
 }

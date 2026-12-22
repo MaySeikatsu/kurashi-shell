@@ -435,8 +435,7 @@ fn mixer(key: SharedString, value: &Value, ui: &mut Ui) -> AnyElement {
             let [r, g, b, _] = Ink::from_hsl(h, s, light).bytes();
             write(&k, json!(format!("#{r:02x}{g:02x}{b:02x}")), cx);
         });
-        let slider =
-            kit::slider(SharedString::from(format!("{key}-{name}")), part, false, label, set, l);
+        let slider = kit::slider(SharedString::from(format!("{key}-{name}")), part, false, label, set, l);
         el = el.child(kit::row().gap(px(l.sm)).child(icon(name, l.icon, l.dim, false, l)).child(slider));
     }
     el.into_any_element()

@@ -1,6 +1,9 @@
 //! The bar on one edge of one output (`runtime.layout`).
 
-use crate::el::{Anchor, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Point, Render, SharedString, Size, Window, div, point, px, size};
+use crate::el::{
+    Anchor, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Point, Render, SharedString, Size,
+    Window, div, point, px, size,
+};
 use kurashi_client::{
     Edge, Layout, OutputLayout, Role,
     layout::{EdgeLayout, Module},
@@ -85,7 +88,15 @@ pub struct Bar {
 
 impl Bar {
     pub fn new(edge: Edge, output: SharedString, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Bar { base: Base::default(), edge, output, reveal: Reveal::default(), input: None, tight: true, lengths: Default::default() }
+        Bar {
+            base: Base::default(),
+            edge,
+            output,
+            reveal: Reveal::default(),
+            input: None,
+            tight: true,
+            lengths: Default::default(),
+        }
     }
 }
 
@@ -237,7 +248,8 @@ impl Render for Bar {
             local::gone(key, gone, cx);
         }
         // (the line stands by itself in the bar, inside its padding)
-        let line = if side { line.top(px(inside)).bottom(px(inside)) } else { line.left(px(inside)).right(px(inside)) };
+        let line =
+            if side { line.top(px(inside)).bottom(px(inside)) } else { line.left(px(inside)).right(px(inside)) };
         let stale = store::stale(cx);
         let (rule, ink) = (l.t.num("chrome.outline", 0.0), l.c("chrome.outline_color", l.line));
         let root = if own {

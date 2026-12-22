@@ -1,7 +1,9 @@
 //! The user's terminal (docs/ux/terminal.md of the main shell). Its text is drawn by a program of its own, in a window
 //! that stands over the well of whichever place shows it; here are the tabs, the well and what is said without it.
 
-use crate::el::{Anchor, AnyElement, App, IntoElement, KeyboardInteractivity, Layer, MouseButton, SharedString, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, IntoElement, KeyboardInteractivity, Layer, MouseButton, SharedString, div, px,
+};
 use kurashi_client::{Edge, Look as _, Role, Value, json};
 
 use super::{

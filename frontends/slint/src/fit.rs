@@ -8,7 +8,10 @@ use std::{
     rc::Rc,
 };
 
-use crate::el::{Anchor, AnyElement, App, Bounds, Context, Div, Ink, IntoElement, KeyboardInteractivity, Layer, MouseButton, Pixels, Point, Render, Role as A11y, SharedString, Window, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, Bounds, Context, Div, Ink, IntoElement, KeyboardInteractivity, Layer, MouseButton,
+    Pixels, Point, Render, Role as A11y, SharedString, Window, div, px,
+};
 use kurashi_client::{Edge, Look as _, Role, layout::Module};
 
 use crate::{

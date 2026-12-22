@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use crate::el::{Anchor, Context, Entity, Focusable, IntoElement, KeyboardInteractivity, Layer, Render, Window, div, px};
+use crate::el::{
+    Anchor, Context, Entity, Focusable, IntoElement, KeyboardInteractivity, Layer, Render, Window, div, px,
+};
 
 use crate::{blur, field::Field, icons::icon, kit, store::Base, windows::Spec};
 

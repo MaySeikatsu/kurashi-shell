@@ -7,11 +7,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use base64::Engine as _;
 use crate::el::{AnyElement, App, ClickEvent, Ink, IntoElement, ObjectFit, SharedString, Window, div, img, px};
+use base64::Engine as _;
 use kurashi_client::{Look as _, Value, client::Failure, json};
 
-use crate::{icons::icon, look::Look, pictures::Source, motion::Motion, store};
+use crate::{icons::icon, look::Look, motion::Motion, pictures::Source, store};
 
 pub struct Ui<'a> {
     pub l: &'a Look,
@@ -185,7 +185,13 @@ pub fn png(data: &str, side: f32) -> Option<AnyElement> {
         kept.insert(key, bytes.clone());
         Some(bytes)
     })?;
-    Some(crate::el::picture(Source::Bytes(key, bytes)).size(px(side)).flex_none().object_fit(ObjectFit::Contain).into_any_element())
+    Some(
+        crate::el::picture(Source::Bytes(key, bytes))
+            .size(px(side))
+            .flex_none()
+            .object_fit(ObjectFit::Contain)
+            .into_any_element(),
+    )
 }
 
 pub fn now_ms() -> f64 {

@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
-use crate::el::{Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Render, Role as A11y, SharedString, Window, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Render,
+    Role as A11y, SharedString, Window, div, px,
+};
 use kurashi_client::{Edge, Look as _, Role};
 
 use crate::{
@@ -39,12 +42,12 @@ pub fn rest(peek: Peek, over: bool, cx: &mut App) {
     // Once one is up, the next module's comes without the wait.
     let wait = if local::of(cx).peek.is_some() { 60 } else { 450 };
     cx.later(Duration::from_millis(wait), move |cx| {
-            let ui = store::doc("runtime.ui", cx);
-            if local::of(cx).over.as_ref() == Some(&id) && ui.text("panel").is_empty() && !ui.on("popup") {
-                local::change(cx, |l| l.peek = Some(peek));
-                windows::reconcile(cx);
-            }
-});
+        let ui = store::doc("runtime.ui", cx);
+        if local::of(cx).over.as_ref() == Some(&id) && ui.text("panel").is_empty() && !ui.on("popup") {
+            local::change(cx, |l| l.peek = Some(peek));
+            windows::reconcile(cx);
+        }
+    });
 }
 
 pub fn hide(cx: &mut App) {

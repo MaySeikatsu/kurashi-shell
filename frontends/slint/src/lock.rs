@@ -6,7 +6,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::el::{Anchor, App, Context, Entity, Focusable, IntoElement, KeyboardInteractivity, Layer, MouseButton, Render, Role as A11y, SharedString, Window, div, linear_color_stop, linear_gradient, px};
+use crate::el::{
+    Anchor, App, Context, Entity, Focusable, IntoElement, KeyboardInteractivity, Layer, MouseButton, Render,
+    Role as A11y, SharedString, Window, div, linear_color_stop, linear_gradient, px,
+};
 use jiff::civil::Date;
 use kurashi_client::{Look as _, Role, Value};
 

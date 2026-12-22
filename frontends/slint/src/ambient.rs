@@ -3,7 +3,9 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use crate::el::{Painter, Bounds, Ink, IntoElement, Path, Pixels, Point, SharedString, Size, canvas, div, fill, point, px, size};
+use crate::el::{
+    Bounds, Ink, IntoElement, Painter, Path, Pixels, Point, SharedString, Size, canvas, div, fill, point, px, size,
+};
 use kurashi_client::{Edge, Look as _};
 
 use crate::ui::{Ui, now_ms};
@@ -124,26 +126,25 @@ impl Claim {
     /// Along a way in the window's coordinates; `within` holds back what another window draws.
     fn along(self, way: Vec<Point<Pixels>>, within: Option<Bounds<Pixels>>) -> impl IntoElement {
         canvas(move |own, window| {
-                let way: Vec<_> = way.iter().map(|p| *p + own.origin).collect();
-                let within = within.map(|b| Bounds::new(b.origin + own.origin, b.size));
-                window.within(within, |window| {
-                    let ink = |share: f32| self.ink.opacity(share * self.alpha);
-                    stroke(&way, self.width, ink(if self.mark { 0.55 } else { 0.18 }), window);
-                    let all = length(&way);
-                    let drawn = (all * self.share).round();
-                    if self.mark || drawn < 1.0 {
-                        return;
-                    }
-                    let done = part(&way, drawn);
-                    stroke(&done, self.width, ink(1.0), window);
-                    if drawn < all - 1.0 {
-                        let r = px(self.width * 1.25);
-                        let tip = Bounds::centered_at(done[done.len() - 1], size(r * 2.0, r * 2.0));
-                        window.paint_quad(fill(tip, ink(1.0)).corner_radii(r));
-                    }
-                });
-            },
-        )
+            let way: Vec<_> = way.iter().map(|p| *p + own.origin).collect();
+            let within = within.map(|b| Bounds::new(b.origin + own.origin, b.size));
+            window.within(within, |window| {
+                let ink = |share: f32| self.ink.opacity(share * self.alpha);
+                stroke(&way, self.width, ink(if self.mark { 0.55 } else { 0.18 }), window);
+                let all = length(&way);
+                let drawn = (all * self.share).round();
+                if self.mark || drawn < 1.0 {
+                    return;
+                }
+                let done = part(&way, drawn);
+                stroke(&done, self.width, ink(1.0), window);
+                if drawn < all - 1.0 {
+                    let r = px(self.width * 1.25);
+                    let tip = Bounds::centered_at(done[done.len() - 1], size(r * 2.0, r * 2.0));
+                    window.paint_quad(fill(tip, ink(1.0)).corner_radii(r));
+                }
+            });
+        })
         .absolute()
         .inset_0()
     }
@@ -210,7 +211,7 @@ impl Claim {
 
 #[cfg(test)]
 mod tests {
-    use crate::el::{Painter, point, px};
+    use crate::el::{point, px};
 
     use super::{length, part};
 

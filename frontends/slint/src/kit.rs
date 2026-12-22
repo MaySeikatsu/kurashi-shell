@@ -2,13 +2,11 @@
 
 use std::rc::Rc;
 
-use crate::el::{App, Div, ElementId, Ink, IntoElement, LeafKind, Role as A11y, SharedString, Stateful, Window, canvas, div, px};
-
-use crate::{
-    decor,
-    icons::icon,
-    look::Look,
+use crate::el::{
+    App, Div, ElementId, Ink, IntoElement, LeafKind, Role as A11y, SharedString, Stateful, Window, canvas, div, px,
 };
+
+use crate::{decor, icons::icon, look::Look};
 
 pub fn row() -> Div {
     div().flex().flex_row().items_center()
@@ -139,36 +137,35 @@ pub fn bars(values: &[f32], names: &[SharedString], height: f32, color: Ink, lit
 /// A line through its values, with the ground under it filled. A gap in the values is a gap in the line.
 pub fn spark(values: Vec<Option<f32>>, range: (f32, f32), height: f32, color: Ink) -> impl IntoElement {
     canvas(move |b, window| {
-            let step = f32::from(b.size.width) / (values.len().max(2) - 1) as f32;
-            let of = |v: f32| ((v - range.0) / (range.1 - range.0).max(f32::EPSILON)).clamp(0.0, 1.0);
-            let at = |i: usize, v: f32| {
-                let y = b.bottom() - px(1.0) - (b.size.height - px(2.0)) * of(v);
-                crate::el::point(b.left() + px(step * i as f32), y)
-            };
-            let mut runs: Vec<Vec<crate::el::Point<crate::el::Pixels>>> = vec![Vec::new()];
-            for (i, v) in values.iter().enumerate() {
-                match v {
-                    Some(v) => runs.last_mut().unwrap().push(at(i, *v)),
-                    None => runs.push(Vec::new()),
+        let step = f32::from(b.size.width) / (values.len().max(2) - 1) as f32;
+        let of = |v: f32| ((v - range.0) / (range.1 - range.0).max(f32::EPSILON)).clamp(0.0, 1.0);
+        let at = |i: usize, v: f32| {
+            let y = b.bottom() - px(1.0) - (b.size.height - px(2.0)) * of(v);
+            crate::el::point(b.left() + px(step * i as f32), y)
+        };
+        let mut runs: Vec<Vec<crate::el::Point<crate::el::Pixels>>> = vec![Vec::new()];
+        for (i, v) in values.iter().enumerate() {
+            match v {
+                Some(v) => runs.last_mut().unwrap().push(at(i, *v)),
+                None => runs.push(Vec::new()),
+            }
+        }
+        for run in runs.into_iter().filter(|run| run.len() > 1) {
+            let mut fill = crate::el::Path::fill();
+            fill.move_to(crate::el::point(run[0].x, b.bottom()));
+            let mut line = crate::el::Path::stroke(px(1.5));
+            line.move_to(run[0]);
+            for (i, p) in run.iter().enumerate() {
+                fill.line_to(*p);
+                if i > 0 {
+                    line.line_to(*p);
                 }
             }
-            for run in runs.into_iter().filter(|run| run.len() > 1) {
-                let mut fill = crate::el::Path::fill();
-                fill.move_to(crate::el::point(run[0].x, b.bottom()));
-                let mut line = crate::el::Path::stroke(px(1.5));
-                line.move_to(run[0]);
-                for (i, p) in run.iter().enumerate() {
-                    fill.line_to(*p);
-                    if i > 0 {
-                        line.line_to(*p);
-                    }
-                }
-                fill.line_to(crate::el::point(run[run.len() - 1].x, b.bottom()));
-                window.paint_path(fill, color.opacity(0.16));
-                window.paint_path(line, color);
-            }
-        },
-    )
+            fill.line_to(crate::el::point(run[run.len() - 1].x, b.bottom()));
+            window.paint_path(fill, color.opacity(0.16));
+            window.paint_path(line, color);
+        }
+    })
     .w_full()
     .h(px(height))
 }
@@ -285,26 +282,25 @@ pub fn meter(value: f32, width: f32, height: f32, color: Ink, l: &Look) -> Div {
 pub fn ring(value: f32, side: f32, stroke: f32, color: Ink, l: &Look) -> impl IntoElement + use<> {
     let track = l.c("slider.track", l.highest);
     canvas(move |bounds, window| {
-            let r = side / 2.0 - stroke / 2.0;
-            let mut arc = |part: f32, color: Ink| {
-                let at = |t: f32| {
-                    let a = (t - 0.25) * std::f32::consts::TAU;
-                    crate::el::point(bounds.center().x + px(r * a.cos()), bounds.center().y + px(r * a.sin()))
-                };
-                let mut path = crate::el::Path::stroke(px(stroke));
-                path.move_to(at(0.0));
-                let steps = (part * 48.0).ceil().max(1.0);
-                for i in 1..=steps as i32 {
-                    path.line_to(at(part * i as f32 / steps));
-                }
-                window.paint_path(path, color);
+        let r = side / 2.0 - stroke / 2.0;
+        let mut arc = |part: f32, color: Ink| {
+            let at = |t: f32| {
+                let a = (t - 0.25) * std::f32::consts::TAU;
+                crate::el::point(bounds.center().x + px(r * a.cos()), bounds.center().y + px(r * a.sin()))
             };
-            arc(1.0, track);
-            if value > 0.0 {
-                arc(value.clamp(0.0, 1.0), color);
+            let mut path = crate::el::Path::stroke(px(stroke));
+            path.move_to(at(0.0));
+            let steps = (part * 48.0).ceil().max(1.0);
+            for i in 1..=steps as i32 {
+                path.line_to(at(part * i as f32 / steps));
             }
-        },
-    )
+            window.paint_path(path, color);
+        };
+        arc(1.0, track);
+        if value > 0.0 {
+            arc(value.clamp(0.0, 1.0), color);
+        }
+    })
     .size(px(side))
     .flex_none()
 }

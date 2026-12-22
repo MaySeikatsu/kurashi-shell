@@ -16,10 +16,11 @@ use wayland_client::protocol::wl_surface::WlSurface;
 
 use crate::{
     Kit, Surface,
+    a11y::Voice,
     el::{ClickEvent, Div, ElementId, IntoElement, KeyDownEvent, MouseButton, MouseEvent, ScrollEvent},
     look::Look,
     platform::{self, Mods, Press, Role, Win},
-    tree::{Handlers, Mirror},
+    tree::{Flat, Handlers, Mirror},
     units::{Bounds, Pixels, Point, Size, point, px, size},
 };
 
@@ -105,6 +106,7 @@ impl App {
         self.next.get()
     }
 
+    #[allow(clippy::new_ret_no_self, clippy::wrong_self_convention)]
     pub fn new<T: 'static>(&mut self, build: impl FnOnce(&mut Context<T>) -> T) -> Entity<T> {
         let id = self.turn();
         let entity = Entity { alive: Rc::new(Alive { id, gone: self.gone.clone() }), of: PhantomData };
@@ -273,7 +275,8 @@ impl App {
         output: Option<u32>,
         build: impl FnOnce(&mut Window, &mut Context<V>) -> V,
     ) -> Option<Window> {
-        let (win, ui) = platform::open(role, namespace, output, || Surface::new().and_then(|ui| ui.show().map(|()| ui)))?;
+        let (win, ui) =
+            platform::open(role, namespace, output, || Surface::new().and_then(|ui| ui.show().map(|()| ui)))?;
         let ui = match ui {
             Ok(ui) => ui,
             Err(error) => {
@@ -289,6 +292,7 @@ impl App {
         let view = self.new(|cx| build(&mut window, cx));
         let id = view.alive.id;
         let shown = Rc::new(Shown {
+            voice: Voice::new(window.id),
             window: window.clone(),
             ui,
             view: Box::new(move |window, cx| {
@@ -300,6 +304,7 @@ impl App {
             mirror: RefCell::default(),
             handlers: RefCell::default(),
             used: RefCell::new(HashSet::from([id])),
+            stood: RefCell::default(),
             dirty: Cell::new(true),
             next: Cell::new(false),
             built: Cell::new(Instant::now()),
@@ -377,7 +382,8 @@ impl<T: 'static> Entity<T> {
         if let Some(used) = &mut *cx.used.borrow_mut() {
             used.insert(self.alive.id);
         }
-        let mut value = cx.entities.get_mut(&self.alive.id).and_then(Option::take).expect("changed while it changes");
+        let mut value =
+            cx.entities.get_mut(&self.alive.id).and_then(Option::take).expect("changed while it changes");
         let out = f(value.downcast_mut().unwrap(), &mut Context { app: cx, weak: self.downgrade() });
         cx.entities.insert(self.alive.id, Some(value));
         out
@@ -475,13 +481,6 @@ impl<T: 'static> Context<'_, T> {
             weak.update(cx, f);
         })
     }
-
-    pub fn later(&self, wait: Duration, f: impl FnOnce(&mut T, &mut Context<T>) + 'static) {
-        let weak = self.weak.clone();
-        self.app.later(wait, move |cx| {
-            weak.update(cx, f);
-        })
-    }
 }
 
 pub trait Render: 'static + Sized {
@@ -528,14 +527,6 @@ impl<T: Focusable + 'static> Focusable for Entity<T> {
 impl App {
     pub fn focus_handle(&mut self) -> FocusHandle {
         FocusHandle(-(self.turn() as i32) - 1)
-    }
-
-    pub fn write_to_clipboard(&self, text: &str) {
-        platform::write_clipboard(text);
-    }
-
-    pub fn read_from_clipboard(&self) -> Option<String> {
-        platform::read_clipboard()
     }
 
     pub fn quit(&self) {
@@ -658,6 +649,7 @@ impl Window {
 }
 
 struct Shown {
+    voice: Voice,
     window: Window,
     ui: Surface,
     #[allow(clippy::type_complexity)]
@@ -666,6 +658,8 @@ struct Shown {
     handlers: RefCell<Rc<Handlers>>,
     /// What the last build read.
     used: RefCell<HashSet<u64>>,
+    /// Where the elements stand that want to know.
+    stood: RefCell<HashMap<i32, Bounds<Pixels>>>,
     dirty: Cell<bool>,
     /// Something in it moves: it is built again for the next frame.
     next: Cell<bool>,
@@ -701,7 +695,7 @@ pub fn close(id: WindowId) {
 pub fn turn() {
     enter(|_| {});
     // What a view measures of itself is known once it is laid out; it is built again before it is shown.
-    for _ in 0..5 {
+    for _ in 0..12 {
         let mut any = false;
         for shown in all() {
             let win = &shown.window.win;
@@ -759,13 +753,39 @@ pub fn hovered(surface: &WlSurface) {
 }
 
 pub fn active(surface: &WlSurface, is: bool) {
-    if let Some(shown) = on(surface)
-        && is
-    {
+    let Some(shown) = on(surface) else { return };
+    shown.voice.focused(is);
+    if is {
         let state = &shown.window.state;
         // (a field asked for before the window had the keyboard)
         state.focus_rev.set(state.focus_rev.get() + 1);
         shown.ui.global::<Kit>().set_focus_rev(state.focus_rev.get());
+    }
+}
+
+/// What an assistive program asks of an element.
+pub enum Wish {
+    Press,
+    Focus,
+    Text(slint::SharedString),
+    Level(f32),
+}
+
+pub fn wish(window: WindowId, id: i32, wish: Wish) {
+    let Some(shown) = find(window) else { return };
+    let middle = shown.window.viewport_size();
+    let at = point(middle.width / 2.0, middle.height / 2.0);
+    match wish {
+        Wish::Press => shown.bubble(id, move |on, window, cx| {
+            on.click.iter().for_each(|f| f(&ClickEvent { at, count: 1 }, window, cx));
+        }),
+        Wish::Focus => enter(move |cx| shown.window.focus(&FocusHandle(id), cx)),
+        Wish::Text(text) => {
+            shown.bubble(id, move |on, window, cx| on.edited.iter().for_each(|f| f(&text, window, cx)));
+        }
+        Wish::Level(v) => {
+            shown.bubble(id, move |on, window, cx| on.level.iter().for_each(|f| f(v, true, window, cx)));
+        }
     }
 }
 
@@ -845,8 +865,20 @@ impl Shown {
             window.state.again.set(false);
             window.state.kept.borrow_mut().values_mut().for_each(|k| k.1 = false);
             let el = (this.view)(&mut window, cx);
-            let handlers = this.mirror.borrow_mut().show(el, &this.ui, &mut window, cx);
-            this.handlers.replace(Rc::new(handlers));
+            let focus = window.state.focused.get();
+            let tell = |flat: &Flat| {
+                this.window.win.set_blank(!flat.shows());
+                this.voice.show(flat, focus);
+            };
+            let handlers = this.mirror.borrow_mut().show(el, &this.ui, tell, &mut window, cx);
+            let handlers = Rc::new(handlers);
+            this.handlers.replace(handlers.clone());
+            // Slint tells a place once; the closures of this build have not heard it yet.
+            this.stood.borrow_mut().retain(|id, _| handlers.on.contains_key(id));
+            let stood = this.stood.borrow().clone();
+            for (id, bounds) in stood {
+                handlers.on[&id].stands.iter().for_each(|f| f(bounds, &mut window, cx));
+            }
             window.state.kept.borrow_mut().retain(|_, k| k.1);
             this.used.replace(cx.used.take().unwrap_or_default());
             this.next.set(window.state.again.replace(false));
@@ -886,7 +918,7 @@ impl Shown {
         }
         on!(on_press, |this, id, x, y, key| {
             let count = if key { 1 } else { this.window.clicked(id) };
-            let event = ClickEvent { at: point(px(x), px(y)), count, key };
+            let event = ClickEvent { at: point(px(x), px(y)), count };
             this.bubble(id, move |on, window, cx| on.click.iter().for_each(|f| f(&event, window, cx)));
         });
         on!(on_pointer, |this, id, kind, button, x, y| {
@@ -896,7 +928,7 @@ impl Shown {
                 2 => MouseButton::Middle,
                 _ => MouseButton::Other,
             };
-            let event = MouseEvent { position: point(px(x), px(y)), button };
+            let event = MouseEvent { position: point(px(x), px(y)) };
             this.bubble(id, move |on, window, cx| {
                 let list = match kind {
                     0 => &on.down,
@@ -913,7 +945,8 @@ impl Shown {
         on!(on_hover, |this, id, over| {
             this.bubble(id, move |on, window, cx| {
                 on.hover.iter().for_each(|f| f(&over, window, cx));
-                cx.stop = true;
+                // (the innermost one that asks: a key inside a module does not)
+                cx.stop = !on.hover.is_empty();
             });
         });
         on!(on_wheel, |this, id, dx, dy| {
@@ -922,6 +955,7 @@ impl Shown {
         });
         on!(on_stands, |this, id, x, y, w, h| {
             let bounds = Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
+            this.stood.borrow_mut().insert(id, bounds);
             let handlers = this.handlers.borrow().clone();
             let mut window = this.window.clone();
             enter(move |cx| {
@@ -936,8 +970,10 @@ impl Shown {
         on!(on_scrolled, |this, id, x, y, xw, xh| {
             let (at, room): (Point<Pixels>, Point<Pixels>) = (point(px(x), px(y)), point(px(xw), px(xh)));
             let handlers = this.handlers.borrow().clone();
-            if let Some(scroll) = handlers.on.get(&id).and_then(|on| on.scroll.clone()) {
-                scroll.moved(at, room);
+            if let Some(scroll) = handlers.on.get(&id).and_then(|on| on.scroll.clone())
+                && scroll.moved(at, room)
+            {
+                this.window.clone().refresh();
             }
         });
         on!(on_edited, |this, id, text| {

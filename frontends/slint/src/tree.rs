@@ -7,6 +7,7 @@ use std::{
     rc::Rc,
 };
 
+use kurashi_slint_tree::DEPTH;
 use slint::{ModelRc, SharedString, VecModel};
 
 use crate::{
@@ -16,18 +17,6 @@ use crate::{
     paint::Painter,
     pictures,
     units::{Bounds, Length, Pixels, px, size},
-};
-
-/// How many levels build.rs wrote.
-pub const DEPTH: usize = {
-    let s = env!("KURASHI_TREE_DEPTH").as_bytes();
-    let mut n = 0;
-    let mut i = 0;
-    while i < s.len() {
-        n = n * 10 + (s[i] - b'0') as usize;
-        i += 1;
-    }
-    n
 };
 
 /// What an element answers to, found by the number Slint knows it by.
@@ -62,11 +51,28 @@ pub struct Handlers {
 /// A node before it is a model.
 #[derive(Default)]
 pub struct Flat {
-    p: Skin,
-    t: Leaf,
-    kids: Vec<Flat>,
+    pub p: Skin,
+    pub t: Leaf,
+    pub kids: Vec<Flat>,
     /// Out of the flow: under it (`z` below zero) or over it.
-    free: Vec<Flat>,
+    pub free: Vec<Flat>,
+}
+
+impl Flat {
+    /// Whether any of it can be seen, now or under the pointer or the keyboard.
+    pub fn shows(&self) -> bool {
+        let p = &self.p;
+        let paints = |b: &slint::Brush| !b.is_transparent();
+        p.op > 0.0
+            && (self.t.kind != 0
+                || p.tab
+                || paints(&p.bg)
+                || paints(&p.bgh)
+                || paints(&p.bgd)
+                || p.bw > 0.0 && p.bc.alpha() > 0
+                || p.sc.alpha() > 0
+                || self.kids.iter().chain(&self.free).any(Flat::shows))
+    }
 }
 
 struct CanvasState {
@@ -97,25 +103,25 @@ impl Level for Nothing {
 
 macro_rules! level {
     ($node:ident, $kid:ident) => {
-        impl Level for crate::$node {
-            type Kid = crate::$kid;
-            fn make(p: Skin, t: Leaf, [kids, free]: [ModelRc<crate::$kid>; 2]) -> Self {
-                crate::$node { p, t, kids, free }
+        impl Level for kurashi_slint_tree::$node {
+            type Kid = kurashi_slint_tree::$kid;
+            fn make(p: Skin, t: Leaf, [kids, free]: [ModelRc<kurashi_slint_tree::$kid>; 2]) -> Self {
+                kurashi_slint_tree::$node { p, t, kids, free }
             }
         }
     };
 }
 macro_rules! last {
     ($node:ident) => {
-        impl Level for crate::$node {
+        impl Level for kurashi_slint_tree::$node {
             type Kid = Nothing;
             fn make(p: Skin, t: Leaf, _: [ModelRc<Nothing>; 2]) -> Self {
-                crate::$node { p, t }
+                kurashi_slint_tree::$node { p, t }
             }
         }
     };
 }
-include!(concat!(env!("OUT_DIR"), "/levels.rs"));
+kurashi_slint_tree::levels!(level last);
 
 /// The rows of one list as Slint has them.
 struct List<L: Level> {
@@ -222,7 +228,7 @@ impl<L: Level> Row<L> {
 /// What a window shows now.
 #[derive(Default)]
 pub struct Mirror {
-    root: Option<Row<crate::Node0>>,
+    root: Option<Row<kurashi_slint_tree::Node0>>,
     canvases: HashMap<i32, CanvasState>,
     wraps: HashMap<u64, (bool, Rc<Wrap>)>,
 }
@@ -259,7 +265,14 @@ impl Wrap {
 }
 
 impl Mirror {
-    pub fn show(&mut self, el: Div, ui: &Surface, window: &mut Window, cx: &mut App) -> Handlers {
+    pub fn show(
+        &mut self,
+        el: Div,
+        ui: &Surface,
+        tell: impl FnOnce(&Flat),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Handlers {
         for canvas in self.canvases.values_mut() {
             canvas.seen = false;
         }
@@ -276,19 +289,18 @@ impl Mirror {
             weight: Some(400),
             ..Default::default()
         };
-        let mut flat = low.node(el, &Around { text, id: 1, parent: None, lay: Lay::Block, items: 0, depth: 0 }, window, cx);
+        let mut flat =
+            low.node(el, &Around { text, id: 1, parent: None, lay: Lay::Block, items: 0, depth: 0 }, window, cx);
         flat.p.w = -1.0;
         flat.p.h = -1.0;
         (flat.p.xw, flat.p.xh) = (MOST, MOST);
         let handlers = low.handlers;
+        tell(&flat);
         self.canvases.retain(|_, c| c.seen);
         self.wraps.retain(|_, w| w.0);
         let first = self.root.is_none();
-        let row = self.root.get_or_insert_with(|| Row {
-            p: Default::default(),
-            t: Default::default(),
-            lists: None,
-        });
+        let row =
+            self.root.get_or_insert_with(|| Row { p: Default::default(), t: Default::default(), lists: None });
         if row.show(flat) || first {
             ui.set_tree(row.node());
         }
@@ -424,6 +436,10 @@ impl Low<'_> {
         self.place(&el, around, &mut p);
         self.dress(&el, &mut p, &mut free);
         let wrap = el.wrap.then(|| self.wrap(&mut el, id, window, cx));
+        let wrap = wrap.map(|(lines, wide)| {
+            p.pw = wide;
+            lines
+        });
 
         // What it answers to.
         let el_pointer = el.answers.pointer() || el.hover.is_some() || el.active.is_some() || el.cursor != 0;
@@ -431,7 +447,8 @@ impl Low<'_> {
         let tells = !el.answers.stands.is_empty() || el.scrolls.is_some();
         let scrolls = el.scroll != Scroll::None;
         let mut own = (id as i32).max(1);
-        let leaf_answers = !(el.answers.edited.is_empty() && el.answers.entered.is_empty() && el.answers.level.is_empty());
+        let leaf_answers =
+            !(el.answers.edited.is_empty() && el.answers.entered.is_empty() && el.answers.level.is_empty());
         let mut parent = around.parent;
         if el_pointer || tells || scrolls || leaf_answers || !el.answers.keys.is_empty() || el.tab {
             while self.handlers.on.contains_key(&own) {
@@ -446,10 +463,9 @@ impl Low<'_> {
             p.tell = tells;
             p.tab = el.tab && clickable;
             p.cursor = el.cursor;
-            self.handlers.on.insert(
-                own,
-                On { parent, answers: std::mem::take(&mut el.answers), scroll: el.scrolls.clone() },
-            );
+            self.handlers
+                .on
+                .insert(own, On { parent, answers: std::mem::take(&mut el.answers), scroll: el.scrolls.clone() });
             parent = Some(own);
         }
         if let Some(wish) = el.scrolls.as_ref().and_then(ScrollHandle::wish) {
@@ -462,7 +478,8 @@ impl Low<'_> {
         p.name = el.name.clone();
         p.on = el.on;
 
-        let below = Around { text, id, parent, lay: el.lay, items: el.items, depth: around.depth + 1 };
+        let below =
+            Around { text, id, parent, lay: el.lay, items: el.items, depth: around.depth + 1 + el.wrap as usize };
         let mut flat = Flat { p, free, ..Default::default() };
         if let Some(leaf) = el.leaf.take() {
             self.leaf(leaf, &el, &below, own, &mut flat);
@@ -507,7 +524,11 @@ impl Low<'_> {
             let mut filler = None;
             if el.justify == 4 && !flat.kids.is_empty() && !kid.free {
                 let mut p = blank();
-                if row { (p.gx, p.nw) = (1.0, flat.p.gap) } else { (p.gy, p.nh) = (1.0, flat.p.gapy) }
+                if row {
+                    (p.gx, p.nw) = (1.0, flat.p.gap)
+                } else {
+                    (p.gy, p.nh) = (1.0, flat.p.gapy)
+                }
                 filler = Some(Flat { p, ..Default::default() });
             }
             let free = kid.free
@@ -515,6 +536,7 @@ impl Low<'_> {
                 || matches!(kid.h, Length::Share(s) if s != 1.0);
             let mut kid = self.node(kid, &below, window, cx);
             if free {
+                // (`z` is told apart only where there is a flow)
                 kid.p.z = if flat.kids.is_empty() { -1.0 } else { 1.0 };
                 flat.free.push(kid);
             } else {
@@ -549,8 +571,8 @@ impl Low<'_> {
         flat
     }
 
-    /// Has the children tell their lengths, and says how many of them each line takes.
-    fn wrap(&mut self, el: &mut Div, id: u64, window: &mut Window, cx: &mut App) -> Vec<usize> {
+    /// Has the children tell their lengths; says how many of them each line takes, and how long one line of all would be.
+    fn wrap(&mut self, el: &mut Div, id: u64, window: &mut Window, cx: &mut App) -> (Vec<usize>, f32) {
         let mut key = hashed((id, "wrap"));
         while self.wraps.get(&key).is_some_and(|w| w.0) {
             key = key.wrapping_add(1);
@@ -587,7 +609,9 @@ impl Low<'_> {
                 Kid::El(kid)
             })
             .collect();
-        state.lines(el.kids.len(), el.gap.0)
+        let wide =
+            state.lens.borrow().iter().sum::<f32>() + el.gap.0 * el.kids.len().saturating_sub(1) as f32 + pad;
+        (state.lines(el.kids.len(), el.gap.0), wide.ceil())
     }
 
     fn place(&self, el: &Div, around: &Around, p: &mut Skin) {
@@ -600,7 +624,11 @@ impl Low<'_> {
         match el.w {
             Length::Px(v) => p.w = v.max(0.0),
             Length::Share(s) if s == 1.0 && !el.free => {
-                if row { p.gx = 1.0 } else { across = true }
+                if row {
+                    p.gx = 1.0
+                } else {
+                    across = true
+                }
             }
             Length::Share(s) => p.fw = s,
             Length::Auto => {}
@@ -608,7 +636,11 @@ impl Low<'_> {
         match el.h {
             Length::Px(v) => p.h = v.max(0.0),
             Length::Share(s) if s == 1.0 && !el.free => {
-                if row { across = true } else { p.gy = 1.0 }
+                if row {
+                    across = true
+                } else {
+                    p.gy = 1.0
+                }
             }
             Length::Share(s) => p.fh = s,
             Length::Auto => {}
@@ -645,14 +677,20 @@ impl Low<'_> {
         }
         if el.free {
             let [t, r, b, l] = el.inset;
-            let along = |from: Option<f32>, to: Option<f32>, sized: bool| match (from, to) {
+            let along = |from: Option<Length>, to: Option<Length>, sized: bool| match (from, to) {
                 (Some(_), Some(_)) if !sized => 2,
                 (None, Some(_)) => 1,
                 _ => 0,
             };
             p.ax = along(l, r, el.w != Length::Auto);
             p.ay = along(t, b, el.h != Length::Auto);
-            (p.t, p.r, p.b, p.l) = (t.unwrap_or(0.0), r.unwrap_or(0.0), b.unwrap_or(0.0), l.unwrap_or(0.0));
+            let of = |side: Option<Length>| match side {
+                Some(Length::Px(v)) => (v, 0.0),
+                Some(Length::Share(s)) => (0.0, s),
+                _ => (0.0, 0.0),
+            };
+            ((p.t, p.ft), (p.l, p.fl)) = (of(t), of(l));
+            (p.r, p.b) = (of(r).0, of(b).0);
         }
     }
 
@@ -719,6 +757,10 @@ impl Low<'_> {
                     flat.free.push(rule);
                 }
             }
+            LeafKind::Rich(text) => {
+                t.kind = 7;
+                t.rich = text;
+            }
             LeafKind::Picture { source, tint, fit } => {
                 let fixed = match (el.w, el.h) {
                     (Length::Px(w), Length::Px(h)) => Some((w, h)),
@@ -736,7 +778,8 @@ impl Low<'_> {
                     t.fg = tint.slint();
                 }
                 let pixels = |v: f32| (v * self.scale).round() as u32;
-                t.img = pictures::get(&source, pixels(w), pixels(h), fit, el.radius * self.scale).unwrap_or_default();
+                t.img =
+                    pictures::get(&source, pixels(w), pixels(h), fit, el.radius * self.scale).unwrap_or_default();
             }
             LeafKind::Canvas(paint) => self.canvas(paint, around, flat),
             LeafKind::Field { text, hint, handle, lines, secret, off } => {
@@ -746,6 +789,7 @@ impl Low<'_> {
                 t.lines = lines;
                 t.secret = secret;
                 t.off = off;
+                t.track = style.color.unwrap_or_default().opacity(0.6).slint();
                 // Slint tells of an edit by this number, and the window's focus names it too.
                 t.id = handle.0;
                 let on = On { parent: Some(own), ..Default::default() };

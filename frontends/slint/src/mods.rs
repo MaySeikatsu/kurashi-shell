@@ -3,7 +3,10 @@
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
-use crate::el::{div, AnyElement, App, Bounds, Context, Entity, IntoElement, MouseButton, Pixels, Render, Role as A11y, SharedString, Stateful, Subscription, Task, Window, px};
+use crate::el::{
+    AnyElement, App, Bounds, Context, Entity, IntoElement, MouseButton, Pixels, Render, Role as A11y, SharedString,
+    Stateful, Subscription, Task, Window, div, px,
+};
 use kurashi_client::{Look as _, Value, Watch, json};
 
 use crate::{
@@ -314,37 +317,34 @@ fn well(id: &'static str, tell: fn(Told, &mut App), ui: &mut Ui) -> impl IntoEle
         });
         Well { at: None, told: None, fresh: true, later: None }
     });
-    div()
-        .absolute()
-        .inset_0()
-        .stands(move |b: Bounds<Pixels>, window, cx| {
-            let Some((kind, output, origin)) = windows::here(window, cx) else { return };
-            let round = |v: Pixels| f32::from(v).round() as i32;
-            let spot = Spot {
-                kind,
-                output: output.name,
-                screen: (output.width as i32, output.height as i32),
-                x: round(origin.x + b.left()),
-                y: round(origin.y + b.top()),
-                width: round(b.size.width),
-                height: round(b.size.height),
-            };
-            if well.read(cx).at.as_ref() == Some(&spot) || spot.width < 1 || spot.height < 1 {
-                return;
+    div().absolute().inset_0().stands(move |b: Bounds<Pixels>, window, cx| {
+        let Some((kind, output, origin)) = windows::here(window, cx) else { return };
+        let round = |v: Pixels| f32::from(v).round() as i32;
+        let spot = Spot {
+            kind,
+            output: output.name,
+            screen: (output.width as i32, output.height as i32),
+            x: round(origin.x + b.left()),
+            y: round(origin.y + b.top()),
+            width: round(b.size.width),
+            height: round(b.size.height),
+        };
+        if well.read(cx).at.as_ref() == Some(&spot) || spot.width < 1 || spot.height < 1 {
+            return;
+        }
+        well.update(cx, |w, cx| {
+            w.at = Some(spot);
+            if let Some(old) = w.told.take() {
+                tell(Told::Moves(old), cx);
             }
-            well.update(cx, |w, cx| {
-                w.at = Some(spot);
-                if let Some(old) = w.told.take() {
-                    tell(Told::Moves(old), cx);
+            w.later = Some(cx.after(Duration::from_millis(70), move |w, cx| {
+                w.told = w.at.clone();
+                if let Some(at) = w.at.clone() {
+                    tell(Told::Rests(at, std::mem::take(&mut w.fresh)), cx);
                 }
-                w.later = Some(cx.after(Duration::from_millis(70), move |w, cx| {
-                    w.told = w.at.clone();
-                    if let Some(at) = w.at.clone() {
-                        tell(Told::Rests(at, std::mem::take(&mut w.fresh)), cx);
-                    }
-                }));
-            });
-        })
+            }));
+        });
+    })
 }
 
 /// The entry of the `mods` document.

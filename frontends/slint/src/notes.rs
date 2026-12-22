@@ -2,7 +2,10 @@
 
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 
-use crate::el::{Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Render, Role as A11y, SharedString, Window, div, px};
+use crate::el::{
+    Anchor, AnyElement, App, Bounds, Context, IntoElement, KeyboardInteractivity, Layer, Pixels, Render,
+    Role as A11y, SharedString, Window, div, px,
+};
 use kurashi_client::{Look as _, OutputLayout, Role, Value, json};
 
 use crate::{

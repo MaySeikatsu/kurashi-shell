@@ -1,6 +1,8 @@
 //! Projects that are open in a multiplexer, and where they open (docs/ux/sessions.md of the main shell).
 
-use crate::el::{Anchor, AnyElement, FocusHandle, IntoElement, KeyboardInteractivity, Layer, SharedString, div, px};
+use crate::el::{
+    Anchor, AnyElement, FocusHandle, IntoElement, KeyboardInteractivity, Layer, SharedString, div, px,
+};
 use kurashi_client::{Look as _, Value, json};
 
 use super::{BASE, Glance, Native, PLAIN, Surface, ask, entry, go, key, note, open, or, own, put, state};

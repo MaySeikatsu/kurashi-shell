@@ -3,7 +3,9 @@
 
 use std::rc::Rc;
 
-use crate::el::{App, Context, Entity, Focusable, IntoElement, MouseButton, Render, Role as A11y, SharedString, Window, div, px};
+use crate::el::{
+    App, Context, Entity, Focusable, IntoElement, MouseButton, Render, Role as A11y, SharedString, Window, div, px,
+};
 use kurashi_client::{Role, json};
 use kurashi_polkit::{Agent, Event, Request};
 

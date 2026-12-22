@@ -73,7 +73,8 @@ impl Look {
             ))
         };
         // (Slint takes one family; the system's fallbacks bring the scripts and signs it lacks)
-        let family = t.text("font.family", "Inter").split(',').next().unwrap_or("Inter").trim().trim_matches('"').into();
+        let family =
+            t.text("font.family", "Inter").split(',').next().unwrap_or("Inter").trim().trim_matches('"').into();
         Look {
             curves: t.curves(),
             fg: c("color.on_surface", 0xe9e4d8),
@@ -185,10 +186,5 @@ impl Look {
 }
 
 pub fn shadow(dx: f32, dy: f32, blur: f32, spread: f32, color: Ink) -> Shadow {
-    Shadow {
-        color,
-        offset: point(px(dx), px(dy)),
-        blur,
-        spread,
-    }
+    Shadow { color, offset: point(px(dx), px(dy)), blur, spread }
 }

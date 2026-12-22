@@ -19,6 +19,8 @@ export struct Skin {
     cy: int,
     w: length,
     h: length,
+    // the width it asks for, where its children do not say it
+    pw: length,
     nw: length,
     nh: length,
     xw: length,
@@ -40,6 +42,9 @@ export struct Skin {
     // a share of the parent
     fw: float,
     fh: float,
+    // and of the place in it
+    fl: float,
+    ft: float,
     z: float,
     bg: brush,
     bgh: brush,
@@ -68,9 +73,10 @@ export struct Skin {
 }
 
 export struct Leaf {
-    // 0: none, 1: a line, 2: a paragraph, 3: a picture, 4: a canvas, 5: a field, 6: a level
+    // 0: none, 1: a line, 2: a paragraph, 3: a picture, 4: a canvas, 5: a field, 6: a level, 7: marked text
     kind: int,
     text: string,
+    rich: styled-text,
     hint: string,
     size: length,
     lh: length,
@@ -147,6 +153,18 @@ component Para inherits Text {
     overflow: elide;
     max-lines: t.lines;
     line-height-factor: t.lh / max(1px, self.font-metrics.ascent - self.font-metrics.descent);
+    min-width: 0px;
+}
+
+component Rich inherits StyledText {
+    in property <Leaf> t;
+    text: t.rich;
+    default-color: t.fg;
+    default-font-size: t.size;
+    default-font-family: t.family;
+    link-color: Kit.ring;
+    selection-background-color: Kit.selected;
+    selectable: true;
     min-width: 0px;
 }
 
@@ -231,7 +249,8 @@ component Field inherits Rectangle {
         input-type: root.t.secret ? password : text;
         enabled: !root.t.off;
         vertical-alignment: root.one ? center : top;
-        text-cursor-width: 2px;
+        // (without a blink the caret of a field that lost the keyboard would stay)
+        text-cursor-width: self.has-focus ? 2px : 0px;
         selection-background-color: Kit.selected;
         selection-foreground-color: root.t.fg;
         accessible-label: root.t.hint;
@@ -370,6 +389,7 @@ export component LeafView inherits VerticalLayout {
     if root.t.kind == 4: Canvas { t: root.t; }
     if root.t.kind == 5: Field { t: root.t; }
     if root.t.kind == 6: Level { t: root.t; }
+    if root.t.kind == 7: Rich { t: root.t; }
 }
 
 export component Press inherits TouchArea {

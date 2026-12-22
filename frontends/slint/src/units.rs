@@ -193,9 +193,6 @@ impl Bounds<Pixels> {
     pub fn center(&self) -> Point<Pixels> {
         point(self.left() + self.size.width / 2.0, self.top() + self.size.height / 2.0)
     }
-    pub fn contains(&self, p: &Point<Pixels>) -> bool {
-        p.x >= self.left() && p.x < self.right() && p.y >= self.top() && p.y < self.bottom()
-    }
 }
 
 /// A colour, not premultiplied.
@@ -284,7 +281,8 @@ impl Ink {
 
     pub fn skia(self) -> tiny_skia::Color {
         let c = |v: f32| v.clamp(0.0, 1.0);
-        tiny_skia::Color::from_rgba(c(self.r), c(self.g), c(self.b), c(self.a)).unwrap_or(tiny_skia::Color::TRANSPARENT)
+        tiny_skia::Color::from_rgba(c(self.r), c(self.g), c(self.b), c(self.a))
+            .unwrap_or(tiny_skia::Color::TRANSPARENT)
     }
 }
 
@@ -317,21 +315,15 @@ pub fn linear_gradient(angle: f32, from: (Ink, f32), to: (Ink, f32)) -> Fill {
 }
 
 impl Fill {
-    pub fn is_clear(&self) -> bool {
-        match self {
-            Fill::Solid(c) => c.a <= 0.0,
-            Fill::Linear(_, stops) => stops.iter().all(|s| s.0.a <= 0.0),
-        }
-    }
-
     pub fn slint(&self) -> slint::Brush {
         match self {
             Fill::Solid(c) => slint::Brush::SolidColor(c.slint()),
             Fill::Linear(angle, stops) => {
                 slint::Brush::LinearGradient(slint::private_unstable_api::re_exports::LinearGradientBrush::new(
                     *angle,
-                    stops.iter().map(|(color, position)| {
-                        slint::private_unstable_api::re_exports::GradientStop { color: color.slint(), position: *position }
+                    stops.iter().map(|(color, position)| slint::private_unstable_api::re_exports::GradientStop {
+                        color: color.slint(),
+                        position: *position,
                     }),
                 ))
             }

@@ -500,23 +500,22 @@ fn look_over(at: &crate::el::Entity<Panel>, cx: &mut crate::el::App) {
     });
     let this = at.downgrade();
     cx.later(std::time::Duration::from_millis(250), move |cx| {
-            let Some(at) = this.upgrade() else { return };
-            let Some(rule) = at.read_with(cx, |p, _| p.draft.clone().filter(|_| p.turn == turn)) else { return };
-            store::act_then(
-                "automations.preview",
-                json!({ "rule": rule }),
-                move |reply, cx| {
-                    let _ = this.update(cx, |p, cx| {
-                        if p.turn == turn {
-                            p.seen =
-                                reply.ok().and_then(|v| v.get("data").cloned().or(Some(v))).unwrap_or_default();
-                            cx.notify();
-                        }
-                    });
-                },
-                cx,
-            );
-});
+        let Some(at) = this.upgrade() else { return };
+        let Some(rule) = at.read_with(cx, |p, _| p.draft.clone().filter(|_| p.turn == turn)) else { return };
+        store::act_then(
+            "automations.preview",
+            json!({ "rule": rule }),
+            move |reply, cx| {
+                let _ = this.update(cx, |p, cx| {
+                    if p.turn == turn {
+                        p.seen = reply.ok().and_then(|v| v.get("data").cloned().or(Some(v))).unwrap_or_default();
+                        cx.notify();
+                    }
+                });
+            },
+            cx,
+        );
+    });
 }
 
 fn editor(d: &Value, at: &crate::el::Entity<Panel>, ui: &mut Ui) -> AnyElement {
