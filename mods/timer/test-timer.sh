@@ -162,11 +162,11 @@ run_one() { # run_one <decor> <scheme> <locale>
   shot "panel-pointer-$tag" "$PANEL_GEOM"
   # W103: the focus card stands above the timers now (its idle form: the intent, the cycle, two starts); the rows, the
   # presets and the custom field are measured from panel-pointer-{washi,sekai}-light.png: washi's rows are 58 px apart,
-  # the first at y 301; sekai's controls are taller (62 px apart, the first at y 311).
-  local row=301 pitch=58 px=2417 addx=2469 stopx=2522 fieldy=447
-  if [ "$decor" = sekai ]; then row=311; pitch=62; px=2397; addx=2455; stopx=2512; fieldy=470; fi
+  # the first at y 301; sekai's blocks are taller (their outline and shadow; W118: 75 px apart, the first at y 328).
+  local row=301 pitch=58 px=2417 addx=2469 stopx=2522 fieldy=447 presety=349
+  if [ "$decor" = sekai ]; then row=328; pitch=75; px=2387; addx=2445; stopx=2503; fieldy=512; presety=390; fi
   [ "$locale" = ja ] && px=$((px + 26))
-  click_at 2281 349
+  click_at 2281 "$presety"
   check "$(cli_snap mod.timer 'len(T) == 2 and any(t["duration_ms"] == 600000 for t in T)' && echo 1 || echo 0)" "$tag panel: a click on the 10 min preset starts it"
   click_at 2327 "$fieldy"
   type_keys 1 colon 3 0 return
