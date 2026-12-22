@@ -1,0 +1,162 @@
+Window sizes: read live, never under 1; the layer changes live.
+
+Reason: three things our surfaces met. The Stage's height passes through a negative value while its content is made, which
+reached the compositor as a huge unsigned size: a protocol error, the whole shell gone. A handler of the sidebar's
+`width` that reads `height` saw the old one (two QML bindings, each on its own signal). And the desktop's cards move to the
+top layer while they are edited: the surface was made again for it, although layer-shell sets a layer live since version 2.
+
+diff --git a/crates/quickshell/include/window.h b/crates/quickshell/include/window.h
+index 884d533..ec071cf 100644
+--- a/crates/quickshell/include/window.h
++++ b/crates/quickshell/include/window.h
+@@ -62,6 +62,68 @@ enum Enum : quint8 { Normal = 0, Ignore = 1, Auto = 2 };
+ Q_ENUM_NS(Enum);
+ } // namespace ExclusionMode
+ 
++// The sizes of a Quickshell window (ProxyWindowBase.qml's root). Read live from the backing window,
++// as upstream's getters do: a handler of `width` that also reads `height` sees both new sizes of
++// one configure, which two QML bindings, each run on its own signal, cannot give. Writing
++// `width`/`height` sets the implicit size, upstream's meaning of the deprecated setters.
++class QsWindowExtent: public QObject {
++	Q_OBJECT;
++	Q_PROPERTY(QObject* _window READ window WRITE setWindow NOTIFY _windowChanged);
++	Q_PROPERTY(int implicitWidth READ implicitWidth WRITE setImplicitWidth NOTIFY implicitWidthChanged);
++	Q_PROPERTY(int implicitHeight READ implicitHeight WRITE setImplicitHeight NOTIFY implicitHeightChanged);
++	Q_PROPERTY(int width READ width WRITE setImplicitWidth NOTIFY widthChanged);
++	Q_PROPERTY(int height READ height WRITE setImplicitHeight NOTIFY heightChanged);
++	QML_ELEMENT;
++
++public:
++	using QObject::QObject;
++
++	[[nodiscard]] QObject* window() const { return this->mWindow; }
++	void setWindow(QObject* object) {
++		auto* window = qobject_cast<QWindow*>(object);
++		if (window == this->mWindow) return;
++		const int w = this->width(), h = this->height();
++		if (this->mWindow) QObject::disconnect(this->mWindow, nullptr, this, nullptr);
++		this->mWindow = window;
++		if (window) {
++			QObject::connect(window, &QWindow::widthChanged, this, &QsWindowExtent::widthChanged);
++			QObject::connect(window, &QWindow::heightChanged, this, &QsWindowExtent::heightChanged);
++		}
++		emit this->_windowChanged();
++		if (this->width() != w) emit this->widthChanged();
++		if (this->height() != h) emit this->heightChanged();
++	}
++
++	[[nodiscard]] int implicitWidth() const { return this->mImplicitWidth; }
++	void setImplicitWidth(int width) {
++		if (width == this->mImplicitWidth) return;
++		this->mImplicitWidth = width;
++		emit this->implicitWidthChanged();
++		if (!this->mWindow) emit this->widthChanged();
++	}
++	[[nodiscard]] int implicitHeight() const { return this->mImplicitHeight; }
++	void setImplicitHeight(int height) {
++		if (height == this->mImplicitHeight) return;
++		this->mImplicitHeight = height;
++		emit this->implicitHeightChanged();
++		if (!this->mWindow) emit this->heightChanged();
++	}
++	[[nodiscard]] int width() const { return this->mWindow ? this->mWindow->width() : this->mImplicitWidth; }
++	[[nodiscard]] int height() const { return this->mWindow ? this->mWindow->height() : this->mImplicitHeight; }
++
++signals:
++	void _windowChanged();
++	void implicitWidthChanged();
++	void implicitHeightChanged();
++	void widthChanged();
++	void heightChanged();
++
++private:
++	QPointer<QWindow> mWindow;
++	int mImplicitWidth = 100;
++	int mImplicitHeight = 100;
++};
++
+ // PanelWindow's exclusiveZone/exclusionMode pair, aliased by PanelWindow.qml. Needs a real setter:
+ // as in quickshell, every write of exclusiveZone (even of the same value) switches the mode to
+ // Normal, so `exclusionMode: Ignore` next to an `exclusiveZone` binding still reserves the zone.
+diff --git a/crates/quickshell/qml/PanelWindow.qml b/crates/quickshell/qml/PanelWindow.qml
+index 6281452..9f7a907 100644
+--- a/crates/quickshell/qml/PanelWindow.qml
++++ b/crates/quickshell/qml/PanelWindow.qml
+@@ -64,13 +64,13 @@ ProxyWindowBase {
+     // A reused surface keeps its layer and namespace: only a window with the same ones is taken.
+     _reuseTag: "panel:" + _layer + ":" + _namespace
+ 
+-    // Layer, namespace and output are fixed when the surface is created: recreate on change.
++    // Namespace and output are fixed when the surface is created: recreate on change. (The layer
++    // changes live, set_layer since version 2: LayerShellQt sends it with the rest of _config.)
+     function _recreate() {
+         if (!_window || !_window.visible) return
+         _hide()
+         _syncVisible()
+     }
+-    on_LayerChanged: if (_window) _recreate()
+     on_NamespaceChanged: if (_window) _recreate()
+     // One the compositor placed follows its output on its own: no recreate.
+     onScreenChanged: if (_window && QsWindowSupport.screenChosen(root)) _recreate()
+diff --git a/crates/quickshell/qml/ProxyWindowBase.qml b/crates/quickshell/qml/ProxyWindowBase.qml
+index a21351a..38d6145 100644
+--- a/crates/quickshell/qml/ProxyWindowBase.qml
++++ b/crates/quickshell/qml/ProxyWindowBase.qml
+@@ -1,11 +1,11 @@
+ import QtQuick
+ import Quickshell
+ 
+-// Shared base of Quickshell windows: a QtObject that puts its children in its own content item
++// Shared base of Quickshell windows: an object (its sizes and `_window`: QsWindowExtent, C++) that puts its children in its own content item
+ // and exposes Quickshell's window properties. Like upstream, the backing QQuickWindow comes once
+ // the proxy is complete (QsWindowSupport.acquireWindow): a new one, or the same declaration's
+ // window from before a reload, so reloading never unmaps it.
+-QtObject {
++QsWindowExtent {
+     id: root
+     default property alias data: _content.data
+     readonly property Item contentItem: _content
+@@ -17,10 +17,6 @@ QtObject {
+         return _content.mapFromItem(item, ...args)
+     }
+     property bool visible: true
+-    property int implicitWidth: 100
+-    property int implicitHeight: 100
+-    property int width: _window ? _window.width : implicitWidth
+-    property int height: _window ? _window.height : implicitHeight
+     readonly property real devicePixelRatio: _window ? _window.devicePixelRatio : 1
+     // Upstream reads the screen the window is on when none was set (the primary one before the
+     // window exists), never null.
+@@ -40,8 +36,6 @@ QtObject {
+     property bool _mapped: false
+     property var surfaceFormat: ({})
+     property bool updatesEnabled: true
+-    // A plain QQuickWindow (C++), so not typed as QtQuick.Window (QQuickWindowQmlImpl).
+-    property QtObject _window: null
+     readonly property QtObject _backingWindow: _window
+     // What a window must share with the new declaration to be reused across a reload; empty
+     // never reuses (popups).
+@@ -50,9 +44,6 @@ QtObject {
+     // Extra conditions subtypes add before the window may be shown.
+     property bool _ready: true
+ 
+-    onWidthChanged: if (width !== (_window ? _window.width : implicitWidth)) implicitWidth = width
+-    onHeightChanged: if (height !== (_window ? _window.height : implicitHeight)) implicitHeight = height
+-
+     onUpdatesEnabledChanged: if (_window) QsWindowSupport.setUpdatesEnabled(_window, updatesEnabled)
+     function _applyMask() { if (_window) QsWindowSupport.applyMask(_window, root.mask) }
+     onMaskChanged: if (_window) _applyMask()
+@@ -77,9 +68,11 @@ QtObject {
+ 
+     // Bindings and handlers on the window live in the proxy, so they go with it when a reload
+     // hands the window to the next generation. RestoreNone: a frozen window must not resize.
++    // Never under 1: a size a binding passes through on its way (content not made yet) would reach
++    // the compositor as a huge unsigned one, a protocol error that ends the shell.
+     property list<QtObject> _windowBindings: [
+-        Binding { target: root._window; when: !root._compositorWidth; property: "width"; value: root.implicitWidth; restoreMode: Binding.RestoreNone },
+-        Binding { target: root._window; when: !root._compositorHeight; property: "height"; value: root.implicitHeight; restoreMode: Binding.RestoreNone },
++        Binding { target: root._window; when: !root._compositorWidth; property: "width"; value: Math.max(1, root.implicitWidth); restoreMode: Binding.RestoreNone },
++        Binding { target: root._window; when: !root._compositorHeight; property: "height"; value: Math.max(1, root.implicitHeight); restoreMode: Binding.RestoreNone },
+         Binding { target: root._window; property: "color"; value: root.color; restoreMode: Binding.RestoreNone }
+     ]
+     function _applyScreen() {

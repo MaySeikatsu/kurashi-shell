@@ -20,7 +20,8 @@ fi
 [ -x "$KURASHI_HOST_BIN/qs" ] || { echo "qs-rs launch: no qs in $KURASHI_HOST_BIN" >&2; exit 1; }
 export KURASHI_HOST_BIN PATH="$KURASHI_HOST_BIN:$PATH" KURASHI_QS="$KURASHI_HOST_BIN/qs"
 case $what in
-  shell) exec "$root/frontend/launch.sh" "$@" ;;
+  # (KURASHI_IMAGE_FORMATS: qs-rs keeps a plugin farm of its own, one per set of plugin dirs, not one per start)
+  shell) KURASHI_IMAGE_FORMATS=${KURASHI_IMAGE_FORMATS:-all} exec "$root/frontend/launch.sh" "$@" ;;
   settings) exec qs -p "$root/settings" "$@" ;;
   greeter) exec qs -p "$root/greeter" "$@" ;;
   webdock) exec qs-webengine -p "$root/mods/webdock/host/shell.qml" "$@" ;;

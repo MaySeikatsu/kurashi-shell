@@ -1,0 +1,163 @@
+The curated plugin directory takes QT_PLUGIN_PATH's directories too.
+
+Reason: nixpkgs keeps every Qt module in a prefix of its own and names them in QT_PLUGIN_PATH; the curated directory knew
+only qtbase's, so no SVG was decoded from a data URL (components/frames/Paper.qml's grain). The formats kept are its own.
+(The commit also gives Region a signal per property, as Quickshell's: with one `changed` for all, a corner radius bound
+to the region's width woke the width's readers again, a binding loop in surfaces/Stage.qml's blur region.)
+
+diff --git a/crates/qs-rs/src/main.rs b/crates/qs-rs/src/main.rs
+index 8069c4e..44585fb 100644
+--- a/crates/qs-rs/src/main.rs
++++ b/crates/qs-rs/src/main.rs
+@@ -87,32 +87,36 @@ fn heap_dumps() {
+ /// probe it, and KDE's set pulls in video codecs, RAW, HEIF, EXR and more.
+ const IMAGE_FORMATS: &[&str] = &["libqjpeg", "libqgif", "libqwebp", "libqsvg", "libqtiff", "libqavif6", "libqico", "kimg_jxl"];
+ 
+-/// A plugin dir that mirrors Qt's with only `IMAGE_FORMATS` under imageformats, built once per
+-/// Qt plugin dir and reused. `QSRS_ALL_IMAGE_FORMATS=1` keeps Qt's own.
++/// A plugin dir that mirrors Qt's and QT_PLUGIN_PATH's (where a distribution keeps each Qt module
++/// in a prefix of its own, qtsvg's decoder is only there) with only `IMAGE_FORMATS` under
++/// imageformats, built once per set of plugin dirs and reused. `QSRS_ALL_IMAGE_FORMATS=1` keeps Qt's own.
+ fn curated_plugins() -> Option<PathBuf> {
+     if std::env::var_os("QSRS_ALL_IMAGE_FORMATS").is_some() {
+         return None;
+     }
+-    let qt = PathBuf::from(host::ffi::qt_plugins_path());
+-    let key = quickshell::instance::path_id(&format!("{}{IMAGE_FORMATS:?}", qt.display()));
++    // In Qt's own order: the first copy of a plugin wins.
++    let mut dirs: Vec<PathBuf> = std::env::var_os("QT_PLUGIN_PATH").map(|p| std::env::split_paths(&p).filter(|d| d.is_dir()).collect()).unwrap_or_default();
++    dirs.push(PathBuf::from(host::ffi::qt_plugins_path()));
++    let key = quickshell::instance::path_id(&format!("{dirs:?}{IMAGE_FORMATS:?}"));
+     let dir = runtime_dir().join(format!("plugins-{key}"));
+     if dir.is_dir() {
+         return Some(dir);
+     }
+     let tmp = runtime_dir().join(format!("plugins-{key}.{}", std::process::id()));
+     let _ = std::fs::remove_dir_all(&tmp);
+-    std::fs::create_dir_all(tmp.join("imageformats")).ok()?;
+-    for entry in std::fs::read_dir(&qt).ok()?.flatten() {
+-        let name = entry.file_name();
+-        if name == "imageformats" {
+-            for f in std::fs::read_dir(entry.path()).ok()?.flatten() {
+-                let stem = f.path().file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+-                if IMAGE_FORMATS.contains(&stem.as_str()) {
+-                    std::os::unix::fs::symlink(f.path(), tmp.join("imageformats").join(f.file_name())).ok()?;
+-                }
++    for kind in dirs.iter().filter_map(|d| std::fs::read_dir(d).ok()).flat_map(|d| d.flatten()) {
++        let Ok(plugins) = std::fs::read_dir(kind.path()) else { continue };
++        let to = tmp.join(kind.file_name());
++        std::fs::create_dir_all(&to).ok()?;
++        for f in plugins.flatten() {
++            let stem = f.path().file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
++            if kind.file_name() == "imageformats" && !IMAGE_FORMATS.contains(&stem.as_str()) {
++                continue;
++            }
++            match std::os::unix::fs::symlink(f.path(), to.join(f.file_name())) {
++                Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return None,
++                _ => {}
+             }
+-        } else {
+-            std::os::unix::fs::symlink(entry.path(), tmp.join(&name)).ok()?;
+         }
+     }
+     // Another instance may have won the race; either copy is the same.
+diff --git a/crates/quickshell/include/window.h b/crates/quickshell/include/window.h
+index 1009fb0..884d533 100644
+--- a/crates/quickshell/include/window.h
++++ b/crates/quickshell/include/window.h
+@@ -143,24 +143,30 @@ Q_ENUM_NS(Enum);
+ // Same semantics as quickshell's PendingRegion. Emits changed() whenever the result may differ.
+ class PendingRegion: public QObject {
+ 	Q_OBJECT;
+-	Q_PROPERTY(RegionShape::Enum shape MEMBER mShape NOTIFY changed);
+-	Q_PROPERTY(Intersection::Enum intersection MEMBER mIntersection NOTIFY changed);
++	Q_PROPERTY(RegionShape::Enum shape MEMBER mShape NOTIFY shapeChanged);
++	Q_PROPERTY(Intersection::Enum intersection MEMBER mIntersection NOTIFY intersectionChanged);
+ 	Q_PROPERTY(QQuickItem* item READ item WRITE setItem NOTIFY itemChanged);
+-	Q_PROPERTY(qint32 x MEMBER mX NOTIFY changed);
+-	Q_PROPERTY(qint32 y MEMBER mY NOTIFY changed);
+-	Q_PROPERTY(qint32 width MEMBER mWidth NOTIFY changed);
+-	Q_PROPERTY(qint32 height MEMBER mHeight NOTIFY changed);
+-	Q_PROPERTY(qreal radius MEMBER mRadius NOTIFY changed);
+-	Q_PROPERTY(qreal topLeftRadius READ topLeftRadius WRITE setTopLeftRadius NOTIFY changed);
+-	Q_PROPERTY(qreal topRightRadius READ topRightRadius WRITE setTopRightRadius NOTIFY changed);
+-	Q_PROPERTY(qreal bottomLeftRadius READ bottomLeftRadius WRITE setBottomLeftRadius NOTIFY changed);
+-	Q_PROPERTY(qreal bottomRightRadius READ bottomRightRadius WRITE setBottomRightRadius NOTIFY changed);
++	Q_PROPERTY(qint32 x MEMBER mX NOTIFY xChanged);
++	Q_PROPERTY(qint32 y MEMBER mY NOTIFY yChanged);
++	Q_PROPERTY(qint32 width MEMBER mWidth NOTIFY widthChanged);
++	Q_PROPERTY(qint32 height MEMBER mHeight NOTIFY heightChanged);
++	Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged);
++	Q_PROPERTY(qreal topLeftRadius READ topLeftRadius WRITE setTopLeftRadius NOTIFY topLeftRadiusChanged);
++	Q_PROPERTY(qreal topRightRadius READ topRightRadius WRITE setTopRightRadius NOTIFY topRightRadiusChanged);
++	Q_PROPERTY(qreal bottomLeftRadius READ bottomLeftRadius WRITE setBottomLeftRadius NOTIFY bottomLeftRadiusChanged);
++	Q_PROPERTY(qreal bottomRightRadius READ bottomRightRadius WRITE setBottomRightRadius NOTIFY bottomRightRadiusChanged);
+ 	Q_PROPERTY(QQmlListProperty<PendingRegion> regions READ regions);
+ 	Q_CLASSINFO("DefaultProperty", "regions");
+ 	QML_NAMED_ELEMENT(Region);
+ 
+ public:
+-	explicit PendingRegion(QObject* parent = nullptr): QObject(parent) {}
++	explicit PendingRegion(QObject* parent = nullptr): QObject(parent) {
++		// A signal per property, as upstream's: a corner bound to the width must not wake the width's own readers.
++		for (auto sig: {&PendingRegion::shapeChanged, &PendingRegion::intersectionChanged, &PendingRegion::xChanged, &PendingRegion::yChanged,
++		                &PendingRegion::widthChanged, &PendingRegion::heightChanged}) {
++			QObject::connect(this, sig, this, &PendingRegion::changed);
++		}
++	}
+ 
+ 	[[nodiscard]] QQuickItem* item() const { return this->mItem; }
+ 	void setItem(QQuickItem* item) {
+@@ -176,10 +182,21 @@ public:
+ 	qreal topRightRadius() const { return this->mTr >= 0 ? this->mTr : this->mRadius; }
+ 	qreal bottomLeftRadius() const { return this->mBl >= 0 ? this->mBl : this->mRadius; }
+ 	qreal bottomRightRadius() const { return this->mBr >= 0 ? this->mBr : this->mRadius; }
+-	void setTopLeftRadius(qreal r) { this->mTl = r; emit this->changed(); }
+-	void setTopRightRadius(qreal r) { this->mTr = r; emit this->changed(); }
+-	void setBottomLeftRadius(qreal r) { this->mBl = r; emit this->changed(); }
+-	void setBottomRightRadius(qreal r) { this->mBr = r; emit this->changed(); }
++	void setTopLeftRadius(qreal r) { this->setCorner(this->mTl, r, &PendingRegion::topLeftRadiusChanged); }
++	void setTopRightRadius(qreal r) { this->setCorner(this->mTr, r, &PendingRegion::topRightRadiusChanged); }
++	void setBottomLeftRadius(qreal r) { this->setCorner(this->mBl, r, &PendingRegion::bottomLeftRadiusChanged); }
++	void setBottomRightRadius(qreal r) { this->setCorner(this->mBr, r, &PendingRegion::bottomRightRadiusChanged); }
++	[[nodiscard]] qreal radius() const { return this->mRadius; }
++	void setRadius(qreal r) {
++		if (r == this->mRadius) return;
++		this->mRadius = r;
++		emit this->radiusChanged();
++		if (this->mTl < 0) emit this->topLeftRadiusChanged();
++		if (this->mTr < 0) emit this->topRightRadiusChanged();
++		if (this->mBl < 0) emit this->bottomLeftRadiusChanged();
++		if (this->mBr < 0) emit this->bottomRightRadiusChanged();
++		emit this->changed();
++	}
+ 
+ 	QQmlListProperty<PendingRegion> regions() {
+ 		return QQmlListProperty<PendingRegion>(this, nullptr, &PendingRegion::regionsAppend, &PendingRegion::regionsCount, &PendingRegion::regionsAt, &PendingRegion::regionsClear);
+@@ -289,8 +306,26 @@ public:
+ signals:
+ 	void changed();
+ 	void itemChanged();
++	void shapeChanged();
++	void intersectionChanged();
++	void xChanged();
++	void yChanged();
++	void widthChanged();
++	void heightChanged();
++	void radiusChanged();
++	void topLeftRadiusChanged();
++	void topRightRadiusChanged();
++	void bottomLeftRadiusChanged();
++	void bottomRightRadiusChanged();
+ 
+ private:
++	void setCorner(qreal& corner, qreal r, void (PendingRegion::*sig)()) {
++		if (r == corner) return;
++		corner = r;
++		emit (this->*sig)();
++		emit this->changed();
++	}
++
+ 	QRegion mContour;
+ 	// Geometry, scale and rotation of the item and every ancestor affect mapToScene(): a card that pops
+ 	// in from scale 0.9 otherwise keeps a mask 10 % smaller than itself once it is whole.
