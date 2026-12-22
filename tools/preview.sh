@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Look at one of the shell's frontends in a window on your desktop: a niri inside your compositor, with its own daemon.
 #
-#   tools/preview.sh shell|mobile|gpui|pleamar|qs-rs [config.toml] [wallpaper]
+#   tools/preview.sh shell|mobile|gpui|pleamar|qs-rs|iced|slint [config.toml] [wallpaper]
 #
 # Close the window (or Ctrl+C) to end it. In it: Alt+Space the launcher, Alt+S quick settings, Alt+B the right sidebar,
 # Alt+Comma Settings, Alt+T a terminal, Alt+Q closes a window. Your own session, settings and mods are not touched: the
@@ -19,6 +19,8 @@ case $what in
   mobile) ref=$(flake exp/mobile)#kurashi ;;
   gpui) ref=$(flake exp/frontend-gpui frontends/gpui) ;;
   pleamar) ref=$(flake exp/frontend-pleamar frontends/pleamar) ;;
+  iced) ref=$(flake exp/frontend-iced frontends/iced) ;;
+  slint) ref=$(flake exp/frontend-slint frontends/slint) ;;
   qs-rs) ref=$(flake exp/frontend-qs-rs frontends/qs-rs)#host ;;
   *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
@@ -77,7 +79,7 @@ case $what in
   qs-rs)
     PATH=$pkg/bin:$PATH
     run="KURASHI_QS=$pkg/bin/qs KURASHI_IMAGE_FORMATS=all sh $base/share/kurashi/frontend/launch.sh" ;;
-  gpui | pleamar)
+  gpui | pleamar | iced | slint)
     bin=$pkg/bin/kurashi-$what
     printf '#!/bin/sh\ncase "$*" in *" ipc "*) exit 1 ;; */settings*) exec %s settings ;; esac\nexec %s "$@"\n' "$bin" "$qs" > "$R/shim/qs"
     chmod +x "$R/shim/qs"
