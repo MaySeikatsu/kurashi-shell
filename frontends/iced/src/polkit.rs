@@ -1,4 +1,4 @@
-//! The polkit dialog (docs/ux/polkit.md of the main shell). gpui has no agent, so `kurashi-polkit` holds one; this draws what it
+//! The polkit dialog (docs/ux/polkit.md of the main shell). iced has no agent, so `kurashi-polkit` holds one; this draws what it
 //! asks. The daemon learns only that a dialog is up (`ui.polkit`), so the island and the cards keep out of its way.
 
 use std::rc::Rc;

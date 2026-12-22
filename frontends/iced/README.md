@@ -19,10 +19,14 @@ Two crates:
   renderer. It knows nothing of Kurashi. iced's own widgets and its layout are not used; `NOTES.md` says why.
 - `src/` — the shell on top of it. Its views are the GPUI frontend's (`../gpui`), because `el` has the same grammar.
 
+On a machine where memory counts more than smooth motion, `ICED_BACKEND=tiny-skia` draws without the graphics card
+(`NOTES.md` has the numbers of both).
+
 Beside them:
 
 - `PARITY.md`: every surface, card and mod part of the main shell, and how far it is here
 - `NOTES.md`: what iced offers a shell, what had to be made, what it costs
+- `vendor/`: two crates with one change each, and why
 - `tools/sandbox.sh`: this frontend in the shell's invisible niri sandbox
 
 The folder needs three things beside it: `../shared/kurashi-client` (the daemon's client) and `../shared/kurashi-polkit` (a

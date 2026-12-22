@@ -9,6 +9,10 @@ publish = false
 [workspace]
 members = ["el"]
 
+[patch.crates-io]
+iced_wgpu = { path = "vendor/iced_wgpu" }
+softbuffer = { path = "vendor/softbuffer" }
+
 [dependencies]
 base64 = "0.23"
 el = { package = "kurashi-el", path = "el" }

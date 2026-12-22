@@ -20,9 +20,12 @@ iced_runtime = "=0.14.0"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "ico", "tiff"] }
 log = "0.4"
 rustc-hash = "2"
+rustix = { version = "1", features = ["fs"] }
 serde = { version = "1", default-features = false, features = ["std"] }
 taffy = { version = "0.16", default-features = false, features = ["std", "taffy_tree", "flexbox", "block_layout", "content_size"] }
 wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wgpu = { version = "27", default-features = false, features = ["std", "vulkan", "gles", "wgsl"] }
 
 [lints.clippy]

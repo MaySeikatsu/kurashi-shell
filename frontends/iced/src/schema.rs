@@ -682,7 +682,7 @@ pub fn record(e: &el::KeyDownEvent, cx: &mut App) -> bool {
     true
 }
 
-/// gpui's name of a key as xkb, and with it the daemon, writes it.
+/// `el`'s name of a key as xkb, and with it the daemon, writes it.
 fn key_name(key: &str) -> String {
     match key {
         "enter" => "Return",

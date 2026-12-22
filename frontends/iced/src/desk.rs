@@ -3,11 +3,14 @@
 use std::{cell::RefCell, rc::Rc, time::Instant};
 
 use el::{
-    AnyElement, App, Bounds, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render,
-    SharedString, Styled, Window, canvas, div,
+    AnyElement, App, Bounds, Context, IntoElement, MouseButton, ParentElement, Pixels, Render, SharedString,
+    Styled, Window, canvas,
+    catch::{self, Catch},
+    div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
     px,
 };
+use futures::{StreamExt, channel::mpsc};
 use kurashi_client::{Edge, Look as _, Value, json};
 
 use crate::{
@@ -18,37 +21,39 @@ use crate::{
 };
 
 /// The desktop's own right click. The wallpaper is another program's surface, so an empty one of ours lies over it and
-/// under everything else; its buffer is a few pixels, whatever its size (`layer_shell::BLANK`).
-pub struct Catch {
-    output: SharedString,
+/// under everything else.
+pub fn catch(cx: &mut App) -> Option<Catch> {
+    let (tell, mut heard) = mpsc::unbounded();
+    let catch = Catch::new("kurashi-desk-catch", move |press| {
+        let _ = tell.unbounded_send(press);
+    });
+    if catch.is_none() {
+        log::info!("the compositor lacks a protocol for it: the desktop has no menu of its own");
+    }
+    cx.spawn(async move |cx| {
+        while let Some(press) = heard.next().await {
+            cx.update(|cx| pressed(press, cx));
+        }
+    })
+    .detach();
+    catch
 }
 
-impl Catch {
-    pub fn new(output: SharedString) -> Self {
-        Catch { output }
+fn pressed(press: catch::Press, cx: &mut App) {
+    if press.button != MouseButton::Right {
+        return;
     }
-
-    pub fn spec() -> Spec {
-        Spec { layer: Layer::Background, keys: KeyboardInteractivity::None, ..crate::stage::over() }
-    }
-}
-
-impl Render for Catch {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let output = self.output.clone();
-        div().size_full().on_mouse_down(MouseButton::Right, move |e, window, cx| {
-            // The card's corner is at the pointer; below the middle it stands over it.
-            let low = e.position.y > window.viewport_size().height / 2.0;
-            let press = local::Press {
-                output: output.clone(),
-                edge: if low { Edge::Bottom } else { Edge::Top },
-                rect: Bounds::new(e.position, Default::default()),
-                at: Instant::now(),
-            };
-            local::note(press, cx);
-            store::act("tray.menu.open", json!({ "id": format!("desktop:{output}") }), cx);
-        })
-    }
+    // The card's corner is at the pointer; below the middle it stands over it.
+    let low = press.at.y > press.size.height / 2.0;
+    let id = format!("desktop:{}", press.output);
+    let press = local::Press {
+        output: press.output.into(),
+        edge: if low { Edge::Bottom } else { Edge::Top },
+        rect: Bounds::new(press.at, Default::default()),
+        at: Instant::now(),
+    };
+    local::note(press, cx);
+    store::act("tray.menu.open", json!({ "id": id }), cx);
 }
 
 const CARD: f32 = 300.0;

@@ -501,6 +501,11 @@ impl Host {
                     window.modifiers_to(modifiers, on, app);
                     return true;
                 }
+                // (nobody says whether it was on before: a letter's case does)
+                let caps = text.as_deref().and_then(|t| input::caps(t, modifiers.shift));
+                if let Some(on) = caps.filter(|on| *on != window.capslock().on) {
+                    window.modifiers_to(modifiers, on, app);
+                }
                 let Some(key) = input::key_name(key) else { return false };
                 let key_char = text.as_ref().map(|t| t.to_string()).filter(|t| !t.chars().any(char::is_control));
                 let keystroke = Keystroke { modifiers, key, key_char };
@@ -699,7 +704,13 @@ fn layers(ops: &[Painted], whole: Bounds) -> Vec<(Bounds, std::ops::Range<usize>
 fn paint(ops: &[Painted], whole: Rectangle, renderer: &mut Renderer) {
     let all = Bounds::new(Point::default(), size(px(whole.width), px(whole.height)));
     for (clip, range) in layers(ops, all) {
-        let clip = clip.iced();
+        // (to whole pixels, outwards: the software renderer would drop the ones that are cut)
+        let (a, b) = (clip.origin, clip.bottom_right());
+        let clip = Bounds::from_corners(
+            point(px(a.x.0.floor()), px(a.y.0.floor())),
+            point(px(b.x.0.ceil()), px(b.y.0.ceil())),
+        )
+        .iced();
         renderer.start_layer(clip);
         for painted in &ops[range] {
             draw(&painted.op, painted.bounds, clip, whole, renderer);

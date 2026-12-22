@@ -105,7 +105,10 @@ struct Made {
     ratio: f32,
 }
 
-/// The part of the picture that is shown, at no more pixels than its place has.
+const ICON: u32 = 256;
+
+/// The part of the picture that is shown, at no more pixels than its place has. An icon gets all of them: iced's software
+/// renderer puts what it has to enlarge a few pixels off.
 fn make(source: &ImageSource, fit: ObjectFit, (w, h): (u32, u32)) -> image::ImageResult<Made> {
     let mut picture = source.read()?;
     let (pw, ph) = (picture.width().max(1), picture.height().max(1));
@@ -122,7 +125,7 @@ fn make(source: &ImageSource, fit: ObjectFit, (w, h): (u32, u32)) -> image::Imag
     let (pw, ph) = (picture.width(), picture.height());
     let share = (w as f32 / pw as f32).max(h as f32 / ph as f32);
     let whole = share >= 1.0;
-    if !whole {
+    if !whole || share > 1.0 && w.max(h) <= ICON {
         let to = |v: u32| ((v as f32 * share).round() as u32).max(1);
         picture = picture.resize_exact(to(pw), to(ph), FilterType::Triangle);
     }

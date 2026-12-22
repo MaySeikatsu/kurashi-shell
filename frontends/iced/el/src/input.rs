@@ -183,6 +183,13 @@ pub(crate) fn key_name(key: &iced_core::keyboard::Key) -> Option<String> {
     Some(name.into())
 }
 
+/// Whether caps lock is on, from what a key typed; nothing if it was no single letter with two cases.
+pub(crate) fn caps(typed: &str, shift: bool) -> Option<bool> {
+    let mut chars = typed.chars();
+    let c = chars.next().filter(|c| chars.next().is_none() && c.is_uppercase() != c.is_lowercase())?;
+    Some(c.is_uppercase() != shift)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,5 +208,15 @@ mod tests {
             assert_eq!(key_name(&Key::Named(named)).as_deref(), Some(name));
         }
         assert_eq!(key_name(&Key::Character("A".into())).as_deref(), Some("a"));
+    }
+
+    #[test]
+    fn a_letter_tells_the_caps_lock() {
+        assert_eq!(caps("A", false), Some(true));
+        assert_eq!(caps("a", true), Some(true));
+        assert_eq!(caps("ä", false), Some(false));
+        assert_eq!(caps("A", true), Some(false));
+        assert_eq!(caps("1", true), None);
+        assert_eq!(caps("夜", false), None);
     }
 }

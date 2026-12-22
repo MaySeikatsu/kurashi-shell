@@ -42,7 +42,7 @@ pub fn surface(el: Div, slot: &str, plain: Hsla, see: bool, radius: f32, l: &Loo
         .rounded(px(radius))
         .border(px(width))
         .border_color(ink)
-        // (gpui fills a shadow under the whole shape, so it would darken what a see-through one lets through)
+        // (a shadow is filled under the whole shape, so it would darken what a see-through one lets through)
         .when(!see, |el| el.shadow(l.shadow()))
 }
 

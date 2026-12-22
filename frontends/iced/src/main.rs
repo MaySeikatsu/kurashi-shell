@@ -43,8 +43,6 @@ mod windows;
 
 use el::App;
 
-/// `kurashi-iced`: the shell. `kurashi-iced settings`: Settings, a process of its own that ends with its window; the
-/// setting or the page to open on comes as the daemon gives it (`KURASHI_SETTINGS_KEY`, `KURASHI_SETTINGS_PAGE`).
 /// The Vulkan drivers of the GPUs that are there, and no others: the loader keeps every one it finds in memory, and those
 /// that draw in software or for another maker's card bring LLVM with them. An unknown maker leaves the choice to it.
 fn only_our_drivers() {
@@ -69,6 +67,8 @@ fn only_our_drivers() {
     }
 }
 
+/// `kurashi-iced`: the shell. `kurashi-iced settings`: Settings, a process of its own that ends with its window; the
+/// setting or the page to open on comes as the daemon gives it (`KURASHI_SETTINGS_KEY`, `KURASHI_SETTINGS_PAGE`).
 fn main() {
     only_our_drivers();
     env_logger::Builder::from_env(

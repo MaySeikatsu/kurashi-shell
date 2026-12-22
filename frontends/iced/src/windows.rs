@@ -19,8 +19,6 @@ use crate::store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Kind {
-    /// Over the wallpaper, under everything: the desktop's own right click.
-    Catch,
     /// Under every window.
     Desk(Edge),
     Frame(Edge),
@@ -88,13 +86,16 @@ pub struct Windows {
     stage: Option<(crate::stage::Open, SharedString)>,
     /// The output the toasts and the OSD came up on; they stay there while they are up.
     held: HashMap<Kind, SharedString>,
+    /// The desktops that take a right click.
+    catch: Option<el::catch::Catch>,
     pub kit: bool,
 }
 
 impl Global for Windows {}
 
 pub fn start(kit: bool, cx: &mut App) {
-    cx.set_global(Windows { kit, ..Default::default() });
+    let catch = if kit { None } else { crate::desk::catch(cx) };
+    cx.set_global(Windows { kit, catch, ..Default::default() });
     crate::osd::start(cx);
     crate::apps::start(cx);
     crate::polkit::start(cx);
@@ -130,7 +131,6 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         return out;
     }
     let layout = store::layout(cx).of(&output.name);
-    out.push((Kind::Catch, crate::desk::Catch::spec()));
     for edge in Edge::ALL {
         if let Some(spec) = crate::frame::spec(edge, &layout) {
             out.push((Kind::Frame(edge), spec));
@@ -294,6 +294,11 @@ pub fn reconcile(cx: &mut App) {
     let outputs = outputs(cx);
     cx.global_mut::<Windows>().outputs = outputs.clone();
     settle(cx);
+    // (not before the daemon said where things are)
+    let there = !store::doc("runtime.layout", cx).is_null();
+    if let Some(catch) = &cx.global::<Windows>().catch {
+        catch.on(outputs.iter().filter(|_| there).map(|o| o.name.to_string()).collect());
+    }
     let mut keep = Vec::new();
     for output in &outputs {
         for (kind, spec) in wanted(output, cx) {
@@ -384,7 +389,6 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
     let name = output.name.clone();
     match slot.0.clone() {
         Kind::Bar(edge) => open(slot, spec, move |window, cx| crate::bar::Bar::new(edge, name, window, cx), cx),
-        Kind::Catch => open(slot, spec, move |_, _| crate::desk::Catch::new(name), cx),
         Kind::Desk(side) => open(slot, spec, move |window, cx| crate::desk::Desk::new(side, name, window, cx), cx),
         Kind::Frame(edge) => {
             open(slot, spec, move |window, cx| crate::frame::Frame::new(edge, name, window, cx), cx)
@@ -412,7 +416,6 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
 fn namespace(kind: &Kind) -> &'static str {
     match kind {
         Kind::Bar(_) => "kurashi-bar",
-        Kind::Catch => "kurashi-desk-catch",
         Kind::Desk(_) => "kurashi-desktop",
         Kind::Frame(_) => "kurashi-frame",
         Kind::Corners(_) => "kurashi-corners",

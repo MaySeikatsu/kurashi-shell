@@ -5,6 +5,7 @@
 
 mod access;
 mod app;
+pub mod catch;
 mod element;
 mod fonts;
 mod geometry;

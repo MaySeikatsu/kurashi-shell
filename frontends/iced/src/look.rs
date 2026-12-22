@@ -1,4 +1,4 @@
-//! The theme's tokens as gpui values. Nothing here, and nothing that reads it, knows a look's name (rule 4).
+//! The theme's tokens as `el`'s values. Nothing here, and nothing that reads it, knows a look's name (rule 4).
 
 use std::{cell::RefCell, sync::Arc};
 

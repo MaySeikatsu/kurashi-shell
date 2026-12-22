@@ -1,5 +1,5 @@
 //! What the mods bring. The rest of this frontend asks this table and never names a mod; each part is drawn here, over the
-//! mod's own document and actions, as its QML is not something GPUI can load.
+//! mod's own document and actions, as its QML is not something this frontend can load.
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
