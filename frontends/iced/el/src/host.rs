@@ -468,7 +468,7 @@ impl Host {
         }
     }
 
-    fn mouse(&self, event: &mouse::Event, window: &mut Window, app: &mut App) -> bool {
+    fn mouse(&self, event: &mouse::Event, at: mouse::Cursor, window: &mut Window, app: &mut App) -> bool {
         match event {
             mouse::Event::CursorMoved { position } => {
                 window.mouse_to(Some(point(px(position.x), px(position.y))), app);
@@ -483,7 +483,11 @@ impl Host {
                 };
                 window.scrolled(delta, app);
             }
-            mouse::Event::CursorEntered => return false,
+            // (it says no place: a press without a move before it would hit nothing)
+            mouse::Event::CursorEntered => {
+                let at = at.position().map(|p| point(px(p.x), px(p.y)));
+                window.mouse_to(at, app);
+            }
         }
         true
     }
@@ -536,7 +540,7 @@ impl Widget<Message, iced_core::Theme, Renderer> for Host {
         _: &mut Tree,
         event: &Event,
         layout: Layout<'_>,
-        _: mouse::Cursor,
+        cursor: mouse::Cursor,
         _: &Renderer,
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
@@ -551,7 +555,7 @@ impl Widget<Message, iced_core::Theme, Renderer> for Host {
         let mut took = false;
         self.turn(shell, clipboard, |window, app| {
             took = match event {
-                Event::Mouse(event) => self.mouse(event, window, app),
+                Event::Mouse(event) => self.mouse(event, cursor, window, app),
                 Event::Touch(event) => {
                     let to = |p: &iced_core::Point| Some(point(px(p.x), px(p.y)));
                     match event {
