@@ -16,12 +16,13 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use taffy::{AvailableSpace, NodeId, TaffyTree};
 
 use crate::{
+    access::{Access, Gathered, Said},
     app::{AnyWindowHandle, App, AppContext, Context, Display, Entity, EntityId},
     element::{AnyElement, ElementId},
     geometry::*,
     host::Command,
     input::*,
-    style::{Style, TextStyle},
+    style::{BoxShadow, Style, TextStyle},
     text::Shaped,
 };
 
@@ -130,8 +131,6 @@ pub(crate) enum Op {
         fill: Background,
     },
 }
-
-use crate::style::BoxShadow;
 
 pub(crate) struct Painted {
     pub op: Op,
@@ -256,6 +255,7 @@ struct Frame {
     stops: Vec<(isize, u64)>,
     sink: Option<Rc<dyn Sink>>,
     asked_hover: bool,
+    told: Vec<(accesskit::NodeId, Bounds, Option<FocusHandle>)>,
 }
 
 struct Kept {
@@ -297,6 +297,10 @@ pub struct Window {
     tip: Option<(u64, bool)>,
     pub(crate) blur: Vec<[i32; 4]>,
     pub(crate) input: Option<Vec<Bounds>>,
+    /// The tree for a screen reader: the adapter, once a role was named, and a frame's while it is drawn.
+    access: Option<Access>,
+    gathered: Option<Gathered>,
+    named: bool,
 }
 
 impl Window {
@@ -336,6 +340,9 @@ impl Window {
             tip: None,
             blur: Vec::new(),
             input: None,
+            access: None,
+            gathered: None,
+            named: false,
         }
     }
 
@@ -721,6 +728,7 @@ impl Window {
         self.text = vec![TextStyle::default()];
         self.opacity = 1.0;
         self.node = None;
+        self.gathered = self.access.as_ref().filter(|a| a.on()).map(|_| Gathered::new());
         let whole = Bounds::new(Point::default(), self.size);
         self.clip = whole;
         let room = size(AvailableSpace::Definite(self.size.width.0), AvailableSpace::Definite(self.size.height.0));
@@ -736,6 +744,13 @@ impl Window {
         cx.drawing = None;
         // (what views ask for while they are drawn is in this frame)
         self.dirty = false;
+        if self.named && self.access.is_none() {
+            self.access = Some(Access::new(self, cx));
+        }
+        if let (Some(access), Some(mut gathered)) = (&mut self.access, self.gathered.take()) {
+            self.last.told = std::mem::take(&mut gathered.places);
+            access.tell(gathered);
+        }
         let frame = self.frame;
         self.kept.retain(|_, k| k.frame == frame);
         crate::text::turn();
@@ -754,6 +769,55 @@ impl Window {
         let y = if above.0 >= 0.0 { above } else { place.bottom() + px(6.0) };
         el.prepaint_at(point(x.round(), y.round()), self, cx);
         el.paint(self, cx);
+    }
+
+    // --- a screen reader
+
+    /// An element says what it is; [`Window::said`] ends it if this is true.
+    pub(crate) fn say(
+        &mut self,
+        said: &Said,
+        key: Option<u64>,
+        at: Bounds,
+        focus: Option<(&FocusHandle, bool)>,
+        pressed: bool,
+    ) -> bool {
+        self.named = true;
+        match &mut self.gathered {
+            Some(g) if !at.is_empty() => g.open(said, key, at, focus, pressed),
+            _ => return false,
+        }
+        true
+    }
+    pub(crate) fn said(&mut self) {
+        if let Some(g) = &mut self.gathered {
+            g.close();
+        }
+    }
+    pub(crate) fn say_text(&mut self, text: &str, at: Bounds) {
+        if let Some(g) = &mut self.gathered {
+            g.text(text, at);
+        }
+    }
+    pub(crate) fn has_keyboard(&mut self, on: bool) {
+        if let Some(access) = &mut self.access {
+            access.focused(on);
+        }
+    }
+    /// What a screen reader does to an element. A press is one in the middle of what is seen of it.
+    pub(crate) fn asked(&mut self, node: accesskit::NodeId, action: accesskit::Action, cx: &mut App) {
+        let Some((_, at, focus)) = self.last.told.iter().find(|t| t.0 == node).cloned() else { return };
+        match (action, focus) {
+            (accesskit::Action::Click, _) => {
+                let was = self.mouse;
+                self.mouse_to(Some(at.center()), cx);
+                self.mouse_down(MouseButton::Left, cx);
+                self.mouse_up(MouseButton::Left, cx);
+                self.mouse_to(was, cx);
+            }
+            (accesskit::Action::Focus, Some(focus)) => self.focus(&focus, cx),
+            _ => {}
+        }
     }
 
     /// The shape of the pointer where it is.

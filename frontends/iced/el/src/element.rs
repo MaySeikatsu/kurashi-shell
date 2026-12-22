@@ -11,6 +11,7 @@ use rustc_hash::FxHasher;
 use taffy::AvailableSpace;
 
 use crate::{
+    access::Said,
     app::{App, Context, Entity},
     geometry::*,
     input::*,
@@ -116,61 +117,8 @@ pub trait ParentElement: Sized {
 
 // --- a box
 
-/// What an element is to someone who does not see it. iced 0.14 has nothing to hand it to; it is kept for when it does.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Role {
-    Button,
-    CheckBox,
-    Dialog,
-    Grid,
-    Group,
-    Image,
-    Label,
-    List,
-    ListBox,
-    ListBoxOption,
-    ListItem,
-    Log,
-    Menu,
-    MenuItem,
-    ProgressIndicator,
-    RadioButton,
-    Slider,
-    SpinButton,
-    Status,
-    Switch,
-    Tab,
-    TabList,
-    TextInput,
-    Toolbar,
-    Alert,
-    AlertDialog,
-    Search,
-    SearchInput,
-    Heading,
-    Link,
-    Meter,
-    Navigation,
-    ListGrid,
-    RadioGroup,
-    Region,
-    Canvas,
-    ComboBox,
-    Tooltip,
-    Application,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Toggled {
-    True,
-    False,
-}
-
-impl From<bool> for Toggled {
-    fn from(on: bool) -> Self {
-        if on { Toggled::True } else { Toggled::False }
-    }
-}
+/// What an element is to someone who does not see it, and whether it is on.
+pub use accesskit::{Role, Toggled};
 
 type Look = Box<dyn Fn(Style) -> Style>;
 type Act<E> = Rc<dyn Fn(&E, &mut Window, &mut App)>;
@@ -203,6 +151,13 @@ pub struct Interactivity {
     focus: Option<FocusHandle>,
     tab: Option<isize>,
     scroll: Option<ScrollHandle>,
+    said: Option<Box<Said>>,
+}
+
+impl Interactivity {
+    fn said(&mut self) -> &mut Said {
+        self.said.get_or_insert_default()
+    }
 }
 
 #[derive(Default)]
@@ -245,6 +200,15 @@ macro_rules! hear {
     ($($name:ident $list:ident $event:ty;)*) => {$(
         fn $name(mut self, f: impl Fn(&$event, &mut Window, &mut App) + 'static) -> Self {
             self.interactivity().heard.$list.push(Rc::new(f));
+            self
+        }
+    )*};
+}
+
+macro_rules! says {
+    ($($name:ident $field:ident $of:ty;)*) => {$(
+        fn $name(mut self, v: $of) -> Self {
+            self.interactivity().said().$field = Some(v.into());
             self
         }
     )*};
@@ -353,32 +317,16 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self.interactivity().scroll = Some(handle.clone());
         self
     }
-    fn role(self, _: Role) -> Self {
-        self
-    }
-    fn aria_label(self, _: impl Into<SharedString>) -> Self {
-        self
-    }
-    fn aria_placeholder(self, _: impl Into<SharedString>) -> Self {
-        self
-    }
-    fn aria_selected(self, _: bool) -> Self {
-        self
-    }
-    fn aria_expanded(self, _: bool) -> Self {
-        self
-    }
-    fn aria_toggled(self, _: Toggled) -> Self {
-        self
-    }
-    fn aria_numeric_value(self, _: f64) -> Self {
-        self
-    }
-    fn aria_min_numeric_value(self, _: f64) -> Self {
-        self
-    }
-    fn aria_max_numeric_value(self, _: f64) -> Self {
-        self
+    says! {
+        role role Role;
+        aria_label label impl Into<SharedString>;
+        aria_placeholder placeholder impl Into<SharedString>;
+        aria_selected selected bool;
+        aria_expanded expanded bool;
+        aria_toggled toggled Toggled;
+        aria_numeric_value value f64;
+        aria_min_numeric_value least f64;
+        aria_max_numeric_value most f64;
     }
 }
 
@@ -556,6 +504,10 @@ impl Element for Div {
             window.stop(i.tab.unwrap_or(0), focus);
         }
         let mut heard = std::mem::take(&mut i.heard);
+        let told = i.said.take().is_some_and(|said| {
+            let focus = i.focus.as_ref().map(|f| (f, f.is_focused(window)));
+            window.say(&said, i.id.map(|_| i.key), place, focus, !heard.click.is_empty())
+        });
         if let (Some(focus), false) = (&i.focus, heard.click.is_empty()) {
             // Enter and Space press what has the keyboard.
             let (focus, click) = (focus.clone(), heard.click.clone());
@@ -624,6 +576,9 @@ impl Element for Div {
                 inner(window);
             }
         });
+        if told {
+            window.said();
+        }
     }
 }
 
@@ -846,6 +801,7 @@ impl Element for StyledText {
         if self.text.is_empty() || window.visible(&bounds.dilate(px(4.0))).is_empty() {
             return;
         }
+        window.say_text(&self.text, bounds);
         let shaped = crate::text::shape(&self.text, style, &self.marks, Some(bounds.size.width.0));
         let mut at = bounds.origin;
         if !shaped.aligned {

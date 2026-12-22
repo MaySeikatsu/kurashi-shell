@@ -7,6 +7,8 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [dependencies]
+accesskit = "0.24"
+accesskit_unix = "0.22"
 fontconfig = { package = "yeslogic-fontconfig-sys", version = "6", features = ["dlopen"] }
 futures = { version = "0.3", features = ["thread-pool"] }
 iced_core = "=0.14.0"

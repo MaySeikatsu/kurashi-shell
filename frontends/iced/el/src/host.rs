@@ -583,7 +583,14 @@ impl Widget<Message, iced_core::Theme, Renderer> for Host {
                     }
                     true
                 }
-                Event::Window(_) => false,
+                Event::Window(event) => {
+                    match event {
+                        iced_core::window::Event::Focused => window.has_keyboard(true),
+                        iced_core::window::Event::Unfocused => window.has_keyboard(false),
+                        _ => {}
+                    }
+                    false
+                }
             };
         });
         if took {

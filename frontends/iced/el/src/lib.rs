@@ -3,6 +3,7 @@
 //! boxes that are laid out with flexbox and styled by chained calls, and frames that are drawn only when something changed.
 //! One iced widget per window ([`host`]) stands between the two.
 
+mod access;
 mod app;
 mod element;
 mod fonts;
