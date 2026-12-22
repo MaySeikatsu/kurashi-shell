@@ -495,6 +495,8 @@ harness_tree() {
   # The dock card's status row reads the live clock: its text is fixed in the copy, so a minute cannot move a shot.
   sed 's|text: card.clock.hh !== undefined ? card.clock.hh + ":" + card.clock.mm : ""|text: "10:24"|' "$root/mods/webdock/qml/Card.qml" > "$2/frontend/harness/Card.qml"
   grep -q 'text: "10:24"' "$2/frontend/harness/Card.qml" || fail "the dock card's clock line changed: update harness_tree"
+  # (its page styles: the dock card wears the notebook's)
+  [ ! -d "$root/mods/webdock/qml/frames" ] || cp -rL "$root/mods/webdock/qml/frames" "$2/frontend/harness/"
   sed 's|^import "core"$|import qs.core|' "$root/mods/webdock/host/HostButton.qml" > "$2/frontend/harness/HostButton.qml"
   cp "$W/harness-frontend.qml" "$2/frontend/shadow-harness.qml"
   cp "$W/harness-settings.qml" "$2/settings/shadow-harness.qml"
@@ -750,7 +752,9 @@ if want ma; then
   sweep; base=$SWEPT
   set_ theme.material.shadow_follow true; sleep 1.5
   sweep
-  [ "$SWEPT" -le "$base" ] && say "ok   the pointer's lamp: $SWEPT frames with following on, $base without (the lamp's own)" \
+  # (Two sweeps of a display-paced lamp differ by a few frames on a busy machine: 208 to 201 seen. Shadows that repaint
+  # with the pointer would commit from windows the lamp is not over: far more than a tenth.)
+  [ "$SWEPT" -le $(( base + base / 10 )) ] && say "ok   the pointer's lamp: $SWEPT frames with following on, $base without (the lamp's own)" \
     || fail "following on the pointer's lamp added frames ($SWEPT with, $base without)"
   # A light change (the daytime sun moving, here a new angle) repaints once and then the shell is still again.
   set_ theme.light.mode static; sleep 1.5
