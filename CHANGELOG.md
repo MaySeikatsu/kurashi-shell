@@ -37,6 +37,7 @@ release is a git tag `vX.Y.Z` on `main`, made after its PR is merged. Format: [K
   opens a card is lit at once, so the bar no longer redraws beside it (B104).
 - A mod's face on the Island no longer logs a binding loop on a side bar (B169).
 - A card opened just as its bar button appears (right after the shell starts) comes out under the button, not at the far edge (B180).
+- Settings' motion preview folds, rolls and crumples again as the shell does; it only faded.
 
 ## [0.9.0] — 2026-12-22
 
