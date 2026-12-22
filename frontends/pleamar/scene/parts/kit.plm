@@ -100,7 +100,8 @@ part Kit {
         size: wide, c.h
         measure words
         measure under
-        let wide = if(c.hug, max(words.width + c.tx + c.pad, c.w), c.w)
+        //  (`bx`, where a track starts, is in one that hugs its words the room for what stands at its end)
+        let wide = if(c.hug, max(words.width + c.tx + c.pad + if(c.bw > 0, 0, c.bx), c.w), c.w)
         let mid = c.h / 2
         prop val = 0 ~fast
         follow val = c.val

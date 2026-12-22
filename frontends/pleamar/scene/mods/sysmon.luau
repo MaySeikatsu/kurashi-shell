@@ -84,7 +84,8 @@ function C.glance(at)
             for i = math.max(#all - 29, 1), #all do last[#last + 1] = all[i] end
             cells[#cells + 1] = K.pic(G.graph(nil, { { values = last, ink = c, n = 30 } }, L.icon + 2, 0, 100, { w = 30, bare = true }), 30, { w = 30, h = h })
         else cells[#cells + 1] = K.icon(GLYPH[which] or "memory", { iink = c, filled = true, h = h }) end
-        if not at.side then cells[#cells + 1] = K.text(s.text, { ts = L.label, tink = L.bar_fg, h = h, w = 30 }) end
+        -- (as wide as the widest figure, so the bar does not move with the load)
+        if not at.side then cells[#cells + 1] = K.text(s.text, { ts = L.label, tink = L.bar_fg, h = h, w = math.ceil(K.wide("100%", L.label)) + 4 }) end
         words[#words + 1] = tr("sysmon.panel." .. which) .. " " .. s.text
     end
     return { leads = cells, text = "", label = table.concat(words, ", "), press = G.open("sysmon") }

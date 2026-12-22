@@ -166,6 +166,8 @@ local function fit(c)
         if c.hug then
             c.tw = c.most or 9999
             c.al = 0
+            -- (without a track, where one would start is the room for what stands at its end: parts/kit.plm)
+            if not c.bw then c.bx = c.end_room or 0 end
             c.w = c.w or 0
         end
         return
