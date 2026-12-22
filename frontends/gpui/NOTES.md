@@ -25,6 +25,7 @@ crates.io, published 2026-12-09 from [zed-industries/gpui](https://github.com/ze
 | A surface that only takes presses | a buffer as large as the surface | `vendor/gpui_platform_linux`: 24×24 pixels stretched by the viewport (`layer_shell::BLANK`), so the desktop's right click costs no memory |
 | Hover when the pointer leaves the window | the next frame hovers what was under the pointer's last place | `vendor/gpui_platform_linux`: the pointer goes out of the window before it is said to have left |
 | Another program's window inside a card | none, as in every toolkit | `mods::well`: an empty place in the card that tells the mod its rectangle once it rests, so `qs-terminal` and the web dock's host stand there |
+| Type that moves and grows | text is rasterised for each size it is drawn at; a sprite (`paint_svg`) has a matrix of its own | `src/wall.rs`: letters are sprites, cast from their outline at twelve sizes and scaled between them; shaped once, thousands move in a frame (`showcase/README.md`) |
 | Custom shaders | none; quads, paths, shadows, gradients, images, SVG | what the decor packs draw with a shader is marked in PARITY.md |
 
 ## Choices

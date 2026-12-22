@@ -38,6 +38,7 @@ The frontend is **not full** yet: the rows that say *missing* are the list to wo
 | Polkit | done | through `../shared/kurashi-polkit` until the daemon has the agent (CONTRACT-CHANGE 899) |
 | Texture over the whole output | impossible | gpui has no blend mode over other windows and no custom shader |
 | Ambient time (`svc.ambient`, `clock.ambient`) | done | round the frame, along a bar, or as its fill; the clock's preview says it in words |
+| Showcase *Katsuji* (type wall, poster, words for glyphs) | done | behind `KURASHI_SHOWCASE`; the main shell has none of it. The wall's stock is what three queries give (CONTRACT-CHANGE 902): 30 apps, the commands, 240 emoji |
 | Phone form | missing | the bar and its cards work at any width, no phone frame |
 
 ## Looks

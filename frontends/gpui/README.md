@@ -12,8 +12,12 @@ nix build                        # the packaged binary
 ./test.sh                        # the suite: nested niri, every surface opens, closes and rests at 0 frames
 ```
 
+`KURASHI_SHOWCASE=<folder>/showcase` turns the showcase on, *Katsuji*: the shell as set type, with the launcher as a wall of it.
+Unset, nothing of it runs. `KURASHI_GPUI_SHOWCASE=1` does the same in the sandbox and the suite.
+
 - `PARITY.md`: every surface, card and mod part of the main shell, and how far it is here
 - `NOTES.md`: what gpui offers a shell and what had to be made
+- `showcase/README.md`: what the showcase is, how the wall works, its numbers, and why only here
 - `tools/sandbox.sh`: this frontend in the shell's invisible niri sandbox
 
 The folder needs three things beside it: `../shared/kurashi-client` (the daemon's client) and `../shared/kurashi-polkit` (a
