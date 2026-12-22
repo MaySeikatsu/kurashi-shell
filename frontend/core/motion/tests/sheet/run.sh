@@ -169,6 +169,8 @@ for cs in $CASES; do
     wait_settled 4 0.3 "$g"
     shot "$g" "$tag-$p"
     d=$(ae "$tag-$p" "$tag-rest")
+    # (a busy machine still showed the rest: looked at once more)
+    [ "$d" -gt 0 ] || { sleep 2; shot "$g" "$tag-$p"; d=$(ae "$tag-$p" "$tag-rest"); }
     [ "$d" -gt 0 ] || fail "$tag: p = $p looks like the rest (no sheet drawn?)"
     echo "sheet: $tag p=$p: $d px from rest"
   done

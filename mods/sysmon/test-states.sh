@@ -174,7 +174,7 @@ start_writer() {
       } > "$FIX/proc/stat.tmp" && mv "$FIX/proc/stat.tmp" "$FIX/proc/stat"
       printf '4101 (firefox) S 1 4101 1 0 -1 4194560 0 0 0 0 %d 0 0 0 20 0 1 0 101 1000 50\n' "$hog" \
         > "$FIX/proc/4101/stat.tmp" && mv "$FIX/proc/4101/stat.tmp" "$FIX/proc/4101/stat"
-      sleep 1
+      command sleep 1   # (the machine's clock: not at the suites' pace)
     done
   ) &
   WRITER=$!

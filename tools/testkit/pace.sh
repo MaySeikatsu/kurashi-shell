@@ -13,10 +13,12 @@ tl_pace() {
   [ "$l" -le 500 ] || l=500
   echo "$l"
 }
+# tl_sleep <seconds>: a short wait at the machine's pace too (between two key presses, whose answer must be on screen).
+tl_sleep() { command sleep "$(awk -v s="$1" -v p="$(tl_pace)" 'BEGIN { printf "%.2f", s * p / 100 }')"; }
 sleep() {
   case ${1:-} in
     [1-9]|[1-9][0-9]|[1-9].*|[1-9][0-9].*)
-      if [ $# = 1 ] && [ "$(tl_pace)" -gt 100 ]; then command sleep "$(awk -v s="$1" -v p="$(tl_pace)" 'BEGIN { printf "%.2f", s * p / 100 }')"; return; fi ;;
+      if [ $# = 1 ] && [ "$(tl_pace)" -gt 100 ]; then tl_sleep "$1"; return; fi ;;
   esac
   command sleep "$@"
 }

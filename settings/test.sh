@@ -1357,13 +1357,14 @@ rm -f "$R/keys.fifo"   # a run stopped early leaves its fifo in the sandbox dir
 mkfifo "$R/keys.fifo"
 python3 -I tools/bench/wl_keys.py --serve < "$R/keys.fifo" & kbd_pid=$!; pids+=("$kbd_pid")
 exec 3> "$R/keys.fifo"
-kp() { for k in "$@"; do echo "$k" >&3; sleep 0.3; done; }
+. "$ROOT/tools/testkit/pace.sh"
+kp() { for k in "$@"; do echo "$k" >&3; tl_sleep 0.3; done; }
 # Tab until the focused control is the name given (objectName, else accessible name), at most $2 presses (default 80).
 tab_to() {
   local want=$1 max=${2:-80}
   for _ in $(seq "$max"); do
     [ "$(Q focused)" = "$want" ] && return 0
-    echo tab >&3; sleep 0.25
+    echo tab >&3; tl_sleep 0.25
   done
   [ "$(Q focused)" = "$want" ] && return 0   # reached on the last press
   fail "keyboard: Tab never reached $want ($(Q focused))"
