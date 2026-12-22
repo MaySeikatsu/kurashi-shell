@@ -8,11 +8,14 @@ local S = require("ui/screens")
 local A = require("ui/cards")
 local B = require("ui/bars")
 local Q = require("ui/quick")
+local Well = require("ui/well")
 local T = { entered = nil }   -- entered(open): a card that asks for something when it opens
 
 -- What is open: the panel with the parts that make it another card.
 local function open_now()
     local ui, here = D.doc("runtime.ui"), H.of()
+    local ask = A.modal and A.modal()
+    if ask then return ask end
     local panel = ui.panel or ""
     if here.crowd then return { panel = "crowd", face = "", tray = here.crowd.edge .. here.crowd.zone } end
     if panel == "" then
@@ -24,6 +27,8 @@ local function open_now()
 end
 
 function T.close()
+    local ask = A.modal and A.modal()
+    if ask then return A.dismiss(ask.panel) end
     if H.of().dock or H.of().crowd then H.clear("dock", "crowd") end
     D.act("ui.close")
 end
@@ -41,7 +46,7 @@ end
 local function origin(open, output, k)
     local o = S.layout(output)
     local w, h = S.size(k)
-    local press = H.recent()
+    local press = open.panel:sub(1, 4) ~= "ask:" and H.recent() or nil
     local function on_bar(edge, at)
         local r = S.rect(o, edge, k)
         if not r then return nil end
@@ -52,7 +57,7 @@ local function origin(open, output, k)
         if not press.edge then return { x = press.x, y = press.y, w = 10, h = 10, free = true } end
         return on_bar(press.edge, (press.edge == "left" or press.edge == "right") and press.y or press.x)
     end
-    if open.panel == "session" or open.panel == "popup" then return { x = w / 2, y = h / 2, w = 0, h = 0, free = true } end
+    if open.panel == "session" or open.panel == "popup" or open.panel:sub(1, 4) == "ask:" then return { x = w / 2, y = h / 2, w = 0, h = 0, free = true } end
     local bar = open.tray:match("^bar:.*/(%a+)$")
     if bar then
         local r = S.rect(o, bar, k)
@@ -80,6 +85,7 @@ D.view("stage", function()
         if was then
             was = nil
             K.fold(0)
+            Well.gone(0)
             if last.edge_name then B.touch(last.edge_name) end
             after(1, H.closed)
         end
@@ -91,6 +97,7 @@ D.view("stage", function()
         output = S.focused()
         local press = H.recent()
         if press then output = press.output end
+        if (open.output or "") ~= "" then output = open.output end
         was = key
         from = origin(open, output, S.index(output))
         if from.edge then B.touch(from.edge) end
@@ -123,13 +130,19 @@ D.view("stage", function()
     if from.edge and L.grows("popup") then rec.ox, rec.oy, rec.ow, rec.oh = from.x, from.y, from.w, from.h
     else rec.ox, rec.oy, rec.ow, rec.oh = rec.x + width * 0.04, rec.edge == 2 and rec.y - s.h * 0.45 or rec.y, width * 0.92, s.h * 0.9 end
     text.stage_on = output
+    if s.hole then
+        local tall = math.min(s.h - s.gap + 2 * PAD, rec.most)
+        local top = rec.edge == 0 and rec.y or rec.edge == 1 and rec.y - tall or math.clamp(rec.y - tall / 2, 8, math.max(h - tall - 8, 8))
+        rec.host = true
+        Well.stands(0, s.hole.tell, { output = output, x = math.round(rec.x + PAD), y = math.round(top + PAD + s.hole.y), width = width - 2 * PAD, height = s.hole.h, screen = w })
+    else Well.gone(0) end
     last = s:show(rec)
     K.put(0, last)
 end)
 
 on("shut", function(p)
     local n = type(p) == "table" and p.sheet or p
-    if n == 0 then T.close() elseif n == 5 then D.act("ui.close") end
+    if n == 0 then T.close() elseif n == 11 then D.act("terminal.blur") elseif n == 5 then D.act("ui.close") end
 end)
 function T.escape() if not A.back() then T.close() end end
 

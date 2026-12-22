@@ -108,7 +108,7 @@ local function read()
     L.blur = tokens.blur == true and L.alpha < 1
     if not L.blur then L.alpha = 1 end
     L.glass = L.blur and 1 or 0
-    fact["hue.fg"], fact["hue.line"], fact["hue.ring"], fact["hue.track"], fact["hue.shadow"] = L.fg, L.rule, L.ring, L.track, L.shadow
+    fact["hue.fg"], fact["hue.line"], fact["hue.ring"], fact["hue.track"], fact["hue.shadow"], fact["hue.mic"] = L.fg, L.rule, L.ring, L.track, L.shadow, L.error
     fact["look.edge"] = L.num("chrome.outline", 1) > 0 and 1 or 0
     fact["look.soft"] = L.num("chrome.soft", 0)
     fact["look.soft_dy"] = L.num("chrome.soft_dy", 0)

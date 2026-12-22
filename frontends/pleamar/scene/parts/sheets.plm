@@ -3,7 +3,7 @@
 part Sheets {
     //  Cards, menus, quick settings: one at a time, over everything, with the keyboard.
     surface stage { size: full, full; anchor: top_left; level: overlay; reserve: -1; screens: stage_on
-                    keyboard: exclusive while card.0.up; open: card.0.there
+                    keyboard: exclusive while card.0.up and card.0.host == false; open: card.0.there
         zone box beside { from: 0, 0; size: stage.width, stage.height; active: card.0.up }
         on press beside { emit shut(0) }
         on press right beside { emit shut(0) }
@@ -65,5 +65,22 @@ part Sheets {
     }
     surface show_osd { size: 380, 240; anchor: top_left; margin: osd_y, 0, 0, osd_x; level: overlay; reserve: -1; screens: osd_on; keyboard: none; open: osd.0.there
         Panel(osd.0, 10, 240, ask_osd)
+    }
+
+    //  A program's window that the shell gives a place: the terminal's drop-down. The window itself stands over it.
+    surface drop_away { size: full, full; anchor: top_left; level: top; reserve: -1; screens: drop_on; keyboard: none; open: drop.0.up and drop.0.host
+        zone box off { from: 0, 0; size: drop_away.width, drop_away.height }
+        on press off { emit shut(11) }
+        on press right off { emit shut(11) }
+    }
+    surface drop_down { size: full, full; anchor: top_left; level: top; reserve: -1; screens: drop_on; keyboard: none; open: drop.0.there
+        Panel(drop.0, 11, drop_down.height, ask_drop)
+    }
+
+    //  The microphone is on: said on every screen.
+    surface mic { size: 44, 26; anchor: top_right; margin: 4, 16, 0, 0; level: overlay; reserve: 0; screens: all; keyboard: none; open: mic_live > 0
+        Ground(40, 22, 11, hue.mic, 1, 0)
+        text mic_glyph { at: 20, 11; anchor: center; size: 14; family: "Kurashi Icons Filled"; color: #ffffff }
+        zone box says { from: 0, 0; size: 40, 22; label: "{mic_label}" }
     }
 }

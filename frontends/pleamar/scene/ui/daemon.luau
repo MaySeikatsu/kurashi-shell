@@ -167,7 +167,7 @@ function D.tr(key, values)
     if not key or key == "" then return "" end
     local s = (D.doc("i18n").strings or NONE)[key] or key
     if values then
-        s = s:gsub("{(%w+)}", function(k) return values[k] ~= nil and tostring(values[k]) or nil end)
+        s = s:gsub("{([%w_]+)}", function(k) return values[k] ~= nil and tostring(values[k]) or nil end)
     end
     return s
 end

@@ -7,6 +7,7 @@ local S = require("ui/screens")
 local A = require("ui/cards")
 local Q = require("ui/quick")
 local N = require("ui/notes")
+local Well = require("ui/well")
 local tr = D.tr
 local W = {}
 
@@ -109,7 +110,10 @@ local function draw(edge, n)
             end
         end
     end
-    if not first then return false end
+    if not first then
+        Well.gone(n)
+        return false
+    end
     local name = S.name(first)
     local lay = S.layout(name).sidebars[edge]
     local w, h = S.size(first)
@@ -132,6 +136,10 @@ local function draw(edge, n)
         rec.ox, rec.oy = edge == "left" and -rec.w - 8 or STRIP + 8, rec.y
         local s = K.sheet(n, wide - 2 * L.lg)
         body(s, edge, name, stay_first)
+        -- (one that scrolls has no place for a window: it would stay where the page was)
+        if s.hole and s.h <= rec.tall - 2 * L.lg then
+            Well.stands(n, s.hole.tell, { output = name, side = edge, x = math.round((edge == "left" and inset or w - inset - wide) + L.lg), y = math.round(rec.y + (joins.start and past or 0) + L.lg + s.hole.y), width = wide - 2 * L.lg, height = s.hole.h, screen = w })
+        else Well.gone(n) end
         for _, row in s.rows do row.x = (row.x or 0) + (edge == "left" and past or 0) end
         for _, g in s.grounds do g.x = nil end
         rec.head = joins.start and past or 0

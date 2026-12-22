@@ -11,6 +11,7 @@ part Kit {
     fact hue.ring = 13189195
     fact hue.track = 3684408
     fact hue.shadow = 0
+    fact hue.mic = 13189195
     let c_fg = rgb(floor(hue.fg / 65536) / 255, floor(mod(hue.fg / 256, 256)) / 255, mod(hue.fg, 256) / 255)
     let c_line = rgb(floor(hue.line / 65536) / 255, floor(mod(hue.line / 256, 256)) / 255, mod(hue.line, 256) / 255)
     let c_ring = rgb(floor(hue.ring / 65536) / 255, floor(mod(hue.ring / 256, 256)) / 255, mod(hue.ring, 256) / 255)
@@ -35,6 +36,7 @@ part Kit {
     event slide(sheet, id, cell, v, done) ->
     event turn(sheet, id, cell, by) ->
     event over(sheet, id, cell, on, x) ->
+    event pen(sheet, x, y, phase) ->
     //  Where the keyboard stands: a sheet, a row's id, a cell.
     fact at.sheet = -1
     fact at.id = -1
@@ -121,5 +123,10 @@ part Kit {
         row { at: r.x, r.top + r.h / 2; anchor: left center; gap: r.gap; align: center
             for c in r.cells { Cell(c, sheet, r.id) }
         }
+        //  Paper: what is drawn on the picture with the pointer.
+        zone box paper { from: r.x, r.top; size: r.iw, r.ih; active: r.pen }
+        on press paper while r.pen { emit pen(sheet, local.x - r.x, local.y - r.top, 0) }
+        on drag paper while r.pen { emit pen(sheet, local.x - r.x, local.y - r.top, 1) }
+        on release paper while r.pen { emit pen(sheet, 0, 0, 2) }
     }
 }

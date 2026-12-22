@@ -234,6 +234,7 @@ function A.back()
     if h.edit then H.clear("edit") return true end
     if h.unfolded ~= "" then H.set({ unfolded = "" }) return true end
     if h.page ~= "" and h.by == "" then H.set({ page = "" }) return true end
+    if A.mod_back and A.mod_back() then return true end
     return false
 end
 

@@ -28,6 +28,7 @@ local function native(id)
         local ok, got = pcall(require, "mods/" .. id)
         if not ok then log("mod", id, got) end
         loaded[id] = ok and got or false
+        if ok and got.always then D.view("mod " .. id, function() got.always(G.enabled(id)) end) end
     end
     return loaded[id] or nil
 end
@@ -36,6 +37,7 @@ function G.entry(id)
     for _, m in D.doc("mods").mods or {} do if m.id == id then return m end end
     return nil
 end
+D.view("mods", function() for id in HAS do if G.enabled(id) then native(id) end end end)
 local function enabled(id)
     local e = G.entry(id)
     return e ~= nil and e.state == "enabled"
@@ -75,7 +77,7 @@ function G.putting(id, what) return function() G.put(id, what) end end
 -- A field whose text goes away once it is sent.
 function G.field(id, key, hint, on, o)
     o = o or {}
-    o.key, o.hint, o.value = id .. "." .. key, tr(hint), G.state(id)[key] or ""
+    o.key, o.hint, o.value = id .. "." .. key, tr(hint, o.hint_of), G.state(id)[key] or ""
     o.done = function(t)
         t = t:match("^%s*(.-)%s*$")
         if t == "" then return end
@@ -176,6 +178,29 @@ function G.parts(s, parts, tall)
     end
     s:picture(K.svg(table.concat(out), math.ceil(w), tall), w, tall)
 end
+local function xml(s) return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub('"', "&quot;")) end
+-- Pictures in a grid, each with its name under it: { path, name, lit, go, label, ink, colors }.
+function G.shots(s, list, per, tall)
+    local gap = 8
+    local w = (s.w - (per - 1) * gap) / per
+    for i = 1, #list, per do
+        local out, keys, names = {}, {}, {}
+        for j = 0, per - 1 do
+            local p = list[i + j]
+            if p then
+                local x = j * (w + gap)
+                out[#out + 1] = ('<clipPath id="c%d"><rect x="%.1f" y="1" width="%.1f" height="%.1f" rx="8"/></clipPath><rect x="%.1f" y="1" width="%.1f" height="%.1f" rx="8" fill="%s"/>'):format(j, x + 1, w - 2, tall - 2, x + 1, w - 2, tall - 2, hex(L.high))
+                if K.file(p.path) ~= "" then out[#out + 1] = ('<image href="%s" x="%.1f" y="1" width="%.1f" height="%.1f" preserveAspectRatio="xMidYMid slice" clip-path="url(#c%d)"/>'):format(xml(K.file(p.path)), x + 1, w - 2, tall - 2, j) end
+                for n, c in p.colors or {} do if n <= 4 then out[#out + 1] = ('<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#000" stroke-opacity="0.3"/>'):format(x + w - 8 - (n - 1) * 10, tall - 9, xml(c)) end end
+                if p.lit then out[#out + 1] = ('<rect x="%.1f" y="1.5" width="%.1f" height="%.1f" rx="8" fill="none" stroke="%s" stroke-width="3"/>'):format(x + 1.5, w - 3, tall - 3, hex(L.accent)) end
+            end
+            keys[j + 1] = K.cell({ t = "", w = w, h = tall, rad = 8, go = p and p.go, label = p and (p.label or p.name) })
+            names[j + 1] = K.text(p and p.name or "", { ts = L.caption, tink = p and p.ink or L.dim, w = w, h = 16 })
+        end
+        s:picture(K.svg(table.concat(out), math.ceil(s.w), tall), s.w, tall, { cells = keys, gap = gap })
+        s:line(names, { gap = gap })
+    end
+end
 -- One of the four colours of data, by rank from 1.
 function G.data(rank) return L["d" .. ((rank - 1) % 4 + 1)] end
 
@@ -184,6 +209,24 @@ function G.got(v, key)
     if type(v) ~= "table" then return nil end
     return type(v.data) == "table" and v.data[key] or v[key]
 end
+-- What a mod asks in the middle of the screen, whatever is open.
+A.modal = function()
+    for id in HAS do
+        local m = enabled(id) and native(id)
+        local on = m and m.asking and m.asking()
+        if on then return { panel = "ask:" .. id, face = "", tray = "", output = on.output } end
+    end
+    return nil
+end
+A.menus.ask = function(open)
+    local id = open.panel:sub(5)
+    local m = native(id)
+    return m.ask_width or 420, function(s)
+        m.ask_card(s)
+        Q.error(s, "mod:" .. id)
+    end
+end
+A.dismiss = function(panel) native(panel:sub(5)).dismiss() end
 -- The mod whose card is open, for its keys.
 local function shown()
     local ui = D.peek("runtime.ui")
@@ -191,7 +234,14 @@ local function shown()
     if p == "island" then return (ui.face or "") end
     return p:match("^mod:([^:]+)")
 end
+A.mod_back = function()
+    local id = shown()
+    local m = id and loaded[id]
+    return m and m.back and m.back() or false
+end
 K.first_key = function(name)
+    local ask = A.modal()
+    if ask then return native(ask.panel:sub(5)).ask_key(name) end
     local id = shown()
     local m = id and loaded[id]
     return m and m.key and m.key(name) or false
@@ -281,12 +331,16 @@ setmetatable(I.mods, { __index = function(_, id)
         if m and m.face then m.face(f) end
     end
 end })
+local function width(m)
+    local w = m and m.width
+    return type(w) == "function" and w() or w or 420
+end
 A.mod_name = G.name
 A.mod_face = function(id)
     local m = native(id)
     local draw = m and (m.expanded or m.panel)
     if not draw then return nil end
-    return m.width or 420, function(s)
+    return width(m), function(s)
         draw(s)
         Q.error(s, "mod:" .. id)
     end
@@ -294,7 +348,7 @@ end
 A.mod_panel = function(part)
     local id = split(part)
     local m = native(id)
-    return m and m.width or 420, function(s)
+    return width(m), function(s)
         if enabled(id) and m and m.panel then
             m.panel(s, part)
             return Q.error(s, "mod:" .. id)

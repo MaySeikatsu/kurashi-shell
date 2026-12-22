@@ -5,7 +5,7 @@ local H = require("ui/here")
 local K = {}
 
 -- The sheets by number: the model that holds each, and the field that can be typed into on it.
-K.NAMES = { [0] = "card", "lefts", "rights", "flats", "notes", "finder", "deskl", "deskr", "tip", "dock", "osd", [20] = "pages", [21] = "page" }
+K.NAMES = { [0] = "card", "lefts", "rights", "flats", "notes", "finder", "deskl", "deskr", "tip", "dock", "osd", "drop", [20] = "pages", [21] = "page" }
 
 local ICONS, FILLED = "Kurashi Icons", "Kurashi Icons Filled"
 
@@ -114,34 +114,44 @@ function K.file(url)
     end
     return (url:sub(1, 1) == "/" or url:sub(1, 5) == "data:") and url or ""
 end
--- A drawing of ours as a picture. The same drawing keeps its name; a new one takes the name of the one not asked for
--- longest, so what is kept in memory stays bounded.
-local POOL, drawn, names, turn = 96, {}, {}, 0
--- A row's picture is made as big as its place in the scene (state.plm, `draw` and `img`) and pulled to its size there; a
--- cell's (`cell`) keeps its shape.
+-- A drawing of ours as a picture. A row's is made as big as its place in the scene (state.plm, `draw` and `img`) and
+-- pulled to its size there; a cell's (`cell`) keeps its shape.
 local STRIP = 140
+local kept, turn = {}, 0
+local function drawn(key, s)
+    local at = kept[key]
+    if not at or at.body ~= s then
+        turn += 1
+        at = { body = s, name = ("data:%s?%d"):format(key, turn), seen = turn }
+        kept[key] = at
+        sys.call("image.data", key, s)
+    end
+    return at.name
+end
+-- (a cell has no place of its own to be named after: the drawing itself is the name, and the oldest gives it up)
+local POOL, slots, by_body = 48, {}, {}
+local function pooled(s)
+    turn += 1
+    local slot = by_body[s]
+    if not slot then
+        if #slots < POOL then
+            slot = { key = "cell" .. #slots + 1 }
+            slots[#slots + 1] = slot
+        else
+            for _, x in slots do if not slot or x.seen < slot.seen then slot = x end end
+            by_body[slot.body] = nil
+        end
+        slot.body = s
+        by_body[s] = slot
+    end
+    slot.seen = turn
+    return drawn(slot.key, s)
+end
 function K.svg(body, w, h, cell)
     local s = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %.1f %.1f" preserveAspectRatio="%s">%s</svg>'):format(
         cell and w or 960, cell and h or h <= STRIP and 120 or 480, w, h, cell and "xMidYMid" or "none", body
     )
-    turn += 1
-    local at = drawn[s]
-    if not at then
-        local old = nil
-        if #names < POOL then
-            at = { key = "own" .. #names + 1 }
-            names[#names + 1] = at
-        else
-            for _, n in names do if not old or n.seen < old.seen then old = n end end
-            drawn[old.body] = nil
-            at = old
-        end
-        at.body, at.name = s, ("data:%s?%d"):format(at.key, turn)
-        sys.call("image.data", at.key, s)
-        drawn[s] = at
-    end
-    at.seen = turn
-    return at.name
+    return cell and pooled(s) or s
 end
 
 -- What its width leaves for the words, once that is known.
@@ -315,7 +325,7 @@ local Sheet = {}
 Sheet.__index = Sheet
 
 -- `n`: its number. `w`: the width of a row.
-K.hands = {}
+K.hands, K.pens = {}, {}
 function K.sheet(n, w, o)
     o = o or {}
     return setmetatable({ n = n, w = w, gap = o.gap or L.xs, rows = {}, hands = {}, grounds = {}, h = 0, next = 0 }, Sheet)
@@ -391,14 +401,24 @@ end
 function Sheet:picture(img, w, h, o)
     o = o or {}
     local row = { h = h, x = o.x or 0, iw = w, ih = h, top = o.top or 0, cells = {} }
-    if img:sub(1, 8) == "data:own" then
-        if h <= STRIP then row.draw = img else row.img = img end
+    if img:sub(1, 4) == "<svg" then
+        local name = drawn(("row%d_%d"):format(self.n, self.next + 1), img)
+        if h <= STRIP then row.draw = name else row.img = name end
+        -- (`pen`: what is drawn on it with the pointer; `flat`: the rows after it stand beside it)
+        if o.pen then row.pen, self.pen = true, o.pen end
+        if o.flat then row.h = 0 end
+        -- (what can be pressed on it: cells over the picture, as wide together as it is)
+        if o.cells then
+            row.cells, row.gap = o.cells, o.gap
+            for _, c in o.cells do fit(c) end
+        end
     else
         row.img, row.iw = img, math.min(w, 2 * h)
         row.ih = row.iw / 2
         row.x += (w - row.iw) / 2
     end
     put(self, row)
+    self.hands[row.id] = hands_of(row.cells)
     return self
 end
 function Sheet:title(t, icon, ...)
@@ -426,6 +446,12 @@ function Sheet:ground(fn, tone, pad)
     self.grounds[#self.grounds + 1] = { y = from, h = self.h - from - self.gap, tone = tone or L.note_bg }
     return self
 end
+-- A place for a program's window (ui/well.luau). What stands above it must be as tall as is reckoned, so `fixed` is set
+-- before the sheet's first row.
+function Sheet:well(tall, tell, tone, alpha, word)
+    self.hole = tell and { y = self.h, h = tall, tell = tell }
+    return self:line({ base({ w = self.w, h = tall, rad = L.r_md, fill = tone or L.low, fa = alpha or 1, t = word or "", tink = L.dim, al = 0.5 }) })
+end
 function Sheet:empty(icon, t)
     self:gapped(L.sm)
     self:line({ K.space(), K.icon(icon, { is = 32, iink = L.dim, h = 40 }), K.space() })
@@ -442,7 +468,7 @@ end
 -- Writes it out: `o` is what the surface around it needs (parts/state.plm's sheets).
 local asked = {}
 function Sheet:show(o)
-    K.hands[self.n] = self.hands
+    K.hands[self.n], K.pens[self.n] = self.hands, self.pen
     o = o or {}
     o.rows, o.grounds, o.gap = self.rows, self.grounds, self.gap
     local ask = self.ask
@@ -481,6 +507,15 @@ function K.fold(n)
     K.leave(n)
     K.put(n, rec)
     return true
+end
+-- Sends what is written on a sheet, as Enter in its field does.
+function K.submit(n)
+    local o = K.asks and K.asks[n]
+    if o and o.done then
+        local words = K.typed(n)
+        if not o.always then H.set({ writing = "" }) end
+        o.done(words)
+    end
 end
 function K.typed(n) return text[(K.asks[n] or {}).secret and "ask_secret" or "ask_" .. K.NAMES[n]] or "" end
 
@@ -584,6 +619,10 @@ end)
 on("turn", function(p)
     local h = hand(p)
     if h and h.wheel and p.by ~= 0 then h.wheel(p.by) end
+end)
+on("pen", function(p)
+    local f = K.pens[p.sheet]
+    if f then f(p.x, p.y, p.phase) end
 end)
 on("over", function(p)
     local h = hand(p)
