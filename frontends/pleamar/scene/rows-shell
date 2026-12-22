@@ -2,6 +2,7 @@ card.*.rows 26
 card.*.rows.*.cells 8
 deskl.*.rows 12
 deskr.*.rows 12
+dock.*.rows.*.cells 12
 finder.*.rows 20
 finder.*.rows.*.cells 11
 flats.*.rows 23

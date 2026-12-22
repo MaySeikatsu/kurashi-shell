@@ -23,7 +23,7 @@ part Panels {
         clip box { from: 0 - 4000, if(s.till > 0, s.from, 0 - 4000); size: 9000, if(s.till > 0, s.till - s.from, 9000) }
         group {
             move: s.ox + (s.x - s.ox) * p, s.oy + (ty - s.oy) * p
-            opacity: if(s.fade, clamp(p * 1.5, 0, 1), 1); show: s.there and p > 0.002
+            opacity: if(s.fade, clamp(p * 1.6 - 0.04, 0, 1), 1); show: s.there and p > 0.002
             group { show: s.bare == false; Ground(w, h, s.radius, s.tone, s.alpha, s.glass) }
             zone box felt { from: 0, 0; size: w, h; active: s.bare == false and n != 10 }
             on scroll felt { roll: clamp(roll - wheel * 72, 0, past); emit rolled(n, clamp(roll - wheel * 72, 0, past)) }

@@ -33,6 +33,7 @@ and a document that no view reads is let go, so the daemon stops the service beh
 | A value for each row | facts and texts of a record; sizes, families and colours may be expressions | a colour is one whole number: the scene knows no colour's name |
 | A picture made while it runs | `sys.call("image.data", …)` with an SVG | `K.svg`: charts, strokes, symbolic icons in the theme's ink |
 | Clipped rows | what is scrolled out of a `clip` is not painted, but the pointer still presses it | two zones over and under each sheet take those presses (`parts/panel.plm`) |
+| The last frame of what fades | none: a shape whose `show:` turns false while it is still faintly there leaves that trace on the screen | a sheet's opacity reaches 0 while it is still shown (`parts/panel.plm`); the suite compares pixels |
 | Its command socket | `pleamar --say` sets any fact of a running scene, the lock's too | `no-socket.patch`: closed, but in the suite (`KURASHI_PLEAMAR_SAY=1`) |
 | Icons by name | one theme, no `index.theme`, no profile folders of nix | `bridge/src/icons.rs` looks them up as the main shell does; a symbolic one comes as its drawing |
 | Another program's window inside a card | none, as in every toolkit | `ui/well.luau`: an empty place in the card that tells the mod its rectangle once it rests |
