@@ -48,7 +48,7 @@ Item {
     }
     function show(v) {
         p.view = v
-        Qt.callLater(function () { (tabRep.itemAt(v === "log" ? 1 : 0) || p).forceActiveFocus() })
+        Qt.callLater(function () { tabRow.focusAt(v === "log" ? 1 : 0) })
     }
     // `automations.open {rule | new}` (Settings' Add and Edit, session 38): the editor on that rule, or on a new one. An
     // ask older than a few seconds is one an earlier opening took, so a later opening does not take it again.
@@ -76,30 +76,17 @@ Item {
 
     PanelColumn {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         ready: p.d.available === true
         loadingWords: p.tr("mod-automations-ui.loading")
 
         // ---- What the engine does, in words; Pause and New rule.
-        Row {
+        PanelHead {
             visible: p.d.available === true && p.view !== "editor"
-            width: parent.width
-            spacing: Theme.gap
-            Column {
-                width: parent.width - pauseBtn.width - Theme.gap
-                spacing: 2
-                Label { text: p.tr("mod-automations.name"); font.pixelSize: Theme.fsLabel }
-                Label {
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                    dim: !p.d.paused
-                    color: p.d.paused ? Theme.warning : Theme.dim
-                    font.pixelSize: Theme.fsCaption
-                    text: p.status
-                }
-            }
+            title: p.tr("mod-automations.name")
+            sub: p.status
+            subInk: p.d.paused ? Theme.warning : Theme.dim
             Button {
-                id: pauseBtn
                 icon: p.d.paused ? "play_arrow" : "pause"
                 label: p.tr(p.d.paused ? "mod-automations-ui.head.resume_all" : "mod-automations-ui.head.pause_all")
                 onClicked: p.act("automations.pause", { on: !p.d.paused })
@@ -112,7 +99,7 @@ Item {
             delegate: Block {
                 required property var modelData
                 width: body.width
-                implicitHeight: qcol.implicitHeight + 2 * Theme.pad
+                implicitHeight: qcol.implicitHeight + 2 * Theme.pad + chromeH
                 Column {
                     id: qcol
                     x: Theme.pad
@@ -140,25 +127,16 @@ Item {
             }
         }
 
-        // ---- Rules · Log (pills), hidden while the editor is open.
-        Row {
+        // ---- Rules · Log, hidden while the editor is open.
+        Tabs {
+            id: tabRow
             visible: p.view !== "editor" && p.d.available === true
-            spacing: Theme.xs
-            Repeater {
-                id: tabRep
-                model: ["rules", "log"]
-                delegate: Button {
-                    required property string modelData
-                    required property int index
-                    label: p.tr("mod-automations-ui.tab." + modelData)
-                    primary: p.view === modelData
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: label + (primary ? ": " + p.tr("mod-automations-ui.tab.open") : "")
-                    onClicked: p.show(modelData)
-                    Keys.onRightPressed: p.show(index === 0 ? "log" : "rules")
-                    Keys.onLeftPressed: p.show(index === 0 ? "log" : "rules")
-                }
-            }
+            width: parent.width
+            form: "line"
+            model: ["rules", "log"]
+            current: p.view
+            label: id => p.tr("mod-automations-ui.tab." + id)
+            onPicked: id => p.view = id
         }
 
         Loader {

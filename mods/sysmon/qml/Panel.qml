@@ -101,10 +101,9 @@ Item {
         return F.stat(s, which)
     }
 
-    // The body keeps clear of the card's scroll bar at its end edge (the Stage card scrolls a tall panel, I504).
     PanelColumn {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         ready: p.s !== undefined
         loadingWords: p.tr("sysmon.panel.loading")
         spacing: Theme.pad
@@ -115,7 +114,8 @@ Item {
             height: Math.max(hero.implicitHeight, tools.implicitHeight)
             Hero {
                 id: hero
-                width: parent.width - tools.width - Theme.gap
+                width: parent.width
+                reserve: tools.width + Theme.gap
                 verdict: p.verdict
                 // (in trouble the culprit has its own box under the title: the title names the kind and the time)
                 title: p.verdict === "trouble" ? F.fill(p.tr("sysmon.verdict.trouble_line"), {

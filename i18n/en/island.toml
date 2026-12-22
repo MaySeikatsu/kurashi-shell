@@ -90,6 +90,7 @@
 "island.notifications.dnd" = "Do not disturb"
 "island.notifications.dnd.off" = "Off"
 "island.notifications.dnd.on" = "On until you turn it off"
+"island.notifications.dnd.held" = "Held by {by}"
 "island.notifications.dnd.until" = "On until {t}"
 "island.notifications.dnd.hour" = "For 1 hour"
 "island.notifications.locked" = "Locked: notification content is hidden."

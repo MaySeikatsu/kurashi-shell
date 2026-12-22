@@ -123,7 +123,7 @@ Item {
                 return cell.row.name
             }
         }
-        Text {
+        Label {
             anchors.centerIn: thumb
             visible: cell.row === null || cell.row.error !== undefined
             color: cell.row && cell.row.error ? Theme.error : Theme.dim

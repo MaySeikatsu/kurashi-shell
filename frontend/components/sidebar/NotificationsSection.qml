@@ -5,6 +5,7 @@ import ".."
 import "../expanded"
 import "../island"
 import "../decor" as Decor
+import "../dnd.js" as Dnd
 
 // The right sidebar's `notifications` (docs/ux/sidebar.md; ii `sidebarRight/CenterWidgetGroup.qml`): the title with Clear
 // all, do not disturb (the daemon's state; off: a one-hour choice), then every notification, newest first, as the shared
@@ -25,7 +26,6 @@ Item {
     readonly property var items: (n.items || []).slice().sort(function (a, b) { return (b.time ?? 0) - (a.time ?? 0) })
     readonly property bool locked: (Store.docs["runtime.lock"] || ({})).locked === true
     readonly property bool dnd: n.dnd === true
-    readonly property var dndUntil: n.dnd_until
     property string errText: ""
     Refusal { id: refusal }
     function act(action, args) {
@@ -109,10 +109,7 @@ Item {
                         color: Theme.dim
                         font.pixelSize: Theme.fsCaption
                         font.family: Theme.fam(text, Theme.families)
-                        text: !ns.dnd ? I18n.tr("island.notifications.dnd.off")
-                            : (ns.dndUntil !== undefined && ns.dndUntil !== null)
-                                ? I18n.tr("island.notifications.dnd.until").replace("{t}", Qt.formatTime(new Date(ns.dndUntil), "hh:mm"))
-                            : I18n.tr("island.notifications.dnd.on")
+                        text: Dnd.line(ns.n, I18n.tr, function (ms) { return Qt.formatTime(new Date(ms), "hh:mm") })
                     }
                 }
                 KeyButton {

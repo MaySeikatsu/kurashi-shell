@@ -191,7 +191,7 @@ PanelWindow {
                             text: ch.asking ? I18n.tr("sessions.step.title").replace("{name}", "<b>" + String(ch.c.name).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</b>") : ""
                             color: Theme.fg
                             font.pixelSize: Theme.fsTitle
-                            font.family: Theme.tok("font.family", "sans-serif")
+                            font.family: Theme.fam(text, Theme.families)
                             Accessible.role: Accessible.Heading
                             Accessible.name: ch.asking ? I18n.tr("sessions.step.title").replace("{name}", ch.c.name) : ""
                         }
@@ -204,7 +204,7 @@ PanelWindow {
                             font.pixelSize: Theme.fsLabel
                             font.family: Theme.tok("font.family_mono", "monospace")
                         }
-                        Text {
+                        Label {
                             width: parent.width
                             visible: ch.shared
                             wrapMode: Text.WordWrap
@@ -282,9 +282,9 @@ PanelWindow {
                                 text: row.modelData.label
                                 color: face.ink(row.selected ? Theme.fgOnSelected : Theme.fg)
                                 font.pixelSize: Theme.fs
-                                font.family: Theme.tok("font.family", "sans-serif")
+                                font.family: Theme.fam(text, Theme.families)
                             }
-                            Text {
+                            Label {
                                 width: parent.width
                                 visible: !row.check && text !== ""
                                 elide: Text.ElideRight
@@ -319,7 +319,7 @@ PanelWindow {
                 Item {
                     width: parent.width
                     height: 28
-                    Text {
+                    Label {
                         x: Theme.xs
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - cancelB.width - Theme.gap

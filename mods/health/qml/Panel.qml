@@ -62,10 +62,9 @@ Item {
         return (p.d.metrics || {})[id] || null
     }
 
-    // The body keeps clear of the card's scroll bar at its end edge (the Stage card scrolls a tall tab, I504).
     Column {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         spacing: Theme.pad
 
         // ---- Where the figures come from, and how fresh.
@@ -76,6 +75,13 @@ Item {
                 id: srcCol
                 width: parent.width - tools.width - Theme.gap
                 spacing: 2
+                Label {
+                    text: p.tr("mod-health.ui.name")
+                    font.pixelSize: Theme.fsTitle
+                    font.weight: Theme.wBold
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                }
                 Row {
                     width: parent.width
                     spacing: Theme.gap
@@ -85,7 +91,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: demoText.implicitWidth + 2 * Theme.gap
                         height: demoText.implicitHeight + 4
-                        radius: height / 2
+                        radius: Math.min(Theme.rFull, height / 2)
                         color: "transparent"
                         border.width: 1
                         border.color: Theme.dim
@@ -100,7 +106,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - (demoChip.visible ? demoChip.width + Theme.gap : 0)
                         wrapMode: Text.Wrap
-                        text: !p.ok ? p.tr("mod-health.ui.state.off")
+                        text: !p.ok ? p.tr(p.d.available === undefined ? "mod-health.ui.state.loading" : "mod-health.ui.state.off")
                             : p.src.state === "error" ? H.fill(p.tr("mod-health.ui.state.error"), { reason: p.tr(p.src.reason || "mod-health.ui.state.unknown") })
                             : p.src.state === "loading" ? p.tr("mod-health.ui.state.loading")
                             : H.fill(p.tr("mod-health.ui.synced"), { age: H.ago(p.src.synced_ms, p.now, p.tr) })
@@ -210,7 +216,7 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: !p.ok ? p.tr("mod-health.ui.state.off")
+                text: !p.ok ? p.tr(p.d.available === undefined ? "mod-health.ui.state.loading" : "mod-health.ui.state.off")
                     : p.hidden ? p.tr(p.privacy.reason === "sharing" ? "mod-health.ui.hidden.sharing" : "mod-health.ui.hidden")
                     : p.src.state === "loading" ? p.tr("mod-health.ui.state.loading")
                     : p.needsKey ? p.tr("mod-health.ui.garmin.first")

@@ -37,6 +37,9 @@ Item {
         id: card
         width: dc.width
         visible: dc.wanted
+        title: I18n.tr("sysmon.panel.title")
+        opens: true
+        onOpened: Store.act("mod.panel.open", { id: "sysmon", panel: "sysmon" }, function () {})
 
         Column {
             width: parent.width
@@ -104,13 +107,6 @@ Item {
                     ? F.fill(I18n.tr("sysmon.desk.culprit"), { name: F.culpritName(dc.s.trouble.culprit) })
                     : ""
             }
-        }
-
-        // Under nothing clickable: the whole card opens the panel.
-        MouseArea {
-            anchors.fill: parent
-            onClicked: Store.act("mod.panel.open", { id: "sysmon", panel: "sysmon" }, function () {})
-            cursorShape: Qt.PointingHandCursor
         }
     }
 }

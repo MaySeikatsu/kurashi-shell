@@ -66,7 +66,7 @@ Column {
         }
         Button { id: keyBtn; label: s.tr("mod-anki.ui.key.save"); onClicked: s.act("anki.key", { key: key.text }) }
     }
-    Text {
+    Label {
         visible: s.errorKey !== ""
         width: s.width
         wrapMode: Text.Wrap

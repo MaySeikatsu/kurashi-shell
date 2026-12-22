@@ -82,7 +82,7 @@ Column {
                         font.pixelSize: Theme.fsLabel
                         font.family: Theme.fam(text, Theme.families)
                     }
-                    Text {
+                    Label {
                         id: model
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.gap

@@ -62,6 +62,8 @@ Item {
     // The content sits inside the outline, the ring and both bevel pairs.
     readonly property real inset: Theme.outlineW + ringW + 2 * Theme.bevelW
     readonly property real faceH: height - Theme.shadowDy
+    // What the chrome adds to its content's height (W118): a block sized by its content is `content + 2 * pad + chromeH`.
+    readonly property real chromeH: 2 * inset + Theme.shadowDy
     readonly property alias face: face
     default property alias content: fillRect.data
     // The press a chrome has: a sink (hard shadow), a shrink (press scale), a bevel's swap, else a flash of the fill (also

@@ -2,6 +2,7 @@ import QtQuick
 import "../../core"
 import ".."
 import "../island"
+import "../dnd.js" as Dnd
 
 // The expanded view of the notifications face (K24; island brief 5): the list grouped by app (the group of the newest
 // note first; ongoing notes first inside a group), each note with its actions and its dismiss, Clear all, and do not
@@ -19,12 +20,7 @@ Column {
     readonly property var items: n.items || []
     readonly property bool locked: (Store.docs["runtime.lock"] || ({})).locked === true
     readonly property bool dnd: n.dnd === true
-    // ms since the epoch; present only while timed do-not-disturb is on.
-    readonly property var dndUntil: n.dnd_until
-    readonly property string dndText: !dnd ? I18n.tr("island.notifications.dnd.off")
-        : (dndUntil !== undefined && dndUntil !== null)
-          ? I18n.tr("island.notifications.dnd.until").replace("{t}", Qt.formatTime(new Date(dndUntil), "hh:mm"))
-          : I18n.tr("island.notifications.dnd.on")
+    readonly property string dndText: Dnd.line(n, I18n.tr, function (ms) { return Qt.formatTime(new Date(ms), "hh:mm") })
     // The list's head, at most `maxCards` notes, grouped. Groups keep the order of their newest note; inside a group the
     // ongoing (resident) notes come first. The rest stays one click away in the notification center.
     readonly property int maxCards: 8

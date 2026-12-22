@@ -1,6 +1,6 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 import "Calendar.js" as C
 
 // Bar widget of the calendar mod (docs/ux/calendar.md "Views"): an event icon and "Standup · 12 min" while the next
@@ -8,13 +8,8 @@ import "Calendar.js" as C
 // side bar the icon and the minutes stack. A click (Return, Enter, Space) opens the island's card (the clock with the
 // day's agenda). Ma: no ticking while there is nothing to show; one timer is armed for the moment an event comes within
 // the hour, and while shown the minutes update every 30 s.
-Item {
-    // Handed in by ModLoader (K26 loader contract).
-    required property var store
-    required property var theme
-    required property var i18n
+ModWidget {
     id: w
-    property bool vertical: false
 
     // The widget exists while the bar shows it; it watches for its lifetime (a hidden widget must still see an event come).
     Watch { doc: "mod.calendar" }
@@ -27,7 +22,7 @@ Item {
     readonly property bool has: ev !== null
     readonly property bool running: has && C.isRunning(ev, nowS)
     readonly property string when: !has ? "" : running ? I18n.tr("mod-calendar.now")
-        : C.fill(I18n.tr("mod-calendar.min_short"), { n: Math.max(0, Math.ceil((ev.start - nowS) / 60)) })
+        : C.fill(I18n.tr(w.vertical ? "mod-calendar.min_tiny" : "mod-calendar.min_short"), { n: Math.max(0, Math.ceil((ev.start - nowS) / 60)) })
 
     // Wake when the shown text can change: every 30 s while shown, else when the next event comes within the hour.
     function arm() {
@@ -49,22 +44,19 @@ Item {
 
     visible: has
     implicitWidth: !has ? 0 : w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
-    implicitHeight: !has ? 0 : w.vertical ? col.implicitHeight : Theme.controlH
+    implicitHeight: !has ? 0 : w.vertical ? row.implicitHeight + Theme.gap : Theme.controlH
     activeFocusOnTab: has
-    Accessible.role: Accessible.Button
     Accessible.name: !has ? "" : C.fill(I18n.tr(running ? "mod-calendar.a11y.widget_now" : "mod-calendar.a11y.widget"),
         { title: ev.title || I18n.tr("mod-calendar.untitled"), n: Math.max(0, Math.ceil((ev.start - nowS) / 60)) })
     // CONTRACT-CHANGE row 203: the clock card opens on its agenda even while another face (media) is current. Row 412: an
     // island whose list leaves the clock out refuses the clock face (`invalid`, K68), and the card then opens the island's
     // own face instead (I203; test-calendar.sh, row 454).
+    onActivated: w.open()
     function open() {
         Store.act("island.expand", { face: "clock" }, function (done, err) {
             if (err && err.kind === "invalid") Store.act("island.expand", {})
         })
     }
-    Keys.onReturnPressed: w.open()
-    Keys.onEnterPressed: w.open()
-    Keys.onSpacePressed: w.open()
 
     // W110 (docs/ux/time-and-weather.md "The module recolours"; the user, session 37: "for specific calendar events … the
     // bar's module recolours"): the widget's ground takes the event's calendar colour as it comes — within the soon window
@@ -94,69 +86,27 @@ Item {
             color: Qt.alpha(w.evColor, w.running ? 0.25 : 0.2)
         }
     }
-    Row {
+    GlanceRow {
         id: row
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
+        vertical: w.vertical
+        // The calendar's colour: a bar before the mark, a line under it on a side bar.
         Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 3
-            height: Theme.fs + 2
+            width: w.vertical ? Theme.fs + 2 : 3
+            height: w.vertical ? 3 : Theme.fs + 2
             radius: 1.5
             color: w.has ? (w.ev.color || Theme.accent) : "transparent"
         }
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: "event"
-            glyph: "▦"
-            color: w.running ? Theme.accent : Theme.fg
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
+        Icon { name: "event"; glyph: "▦"; color: w.running ? Theme.accent : Theme.fg }
+        GlanceText {
+            visible: !w.vertical
             width: Math.min(implicitWidth, 160)
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            color: Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
             text: w.has ? (w.ev.title || I18n.tr("mod-calendar.untitled")) : ""
         }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            color: w.running ? Theme.accent : Theme.dim
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-            font.features: ({"tnum": 1})
-            text: "· " + w.when
+        GlanceText {
+            color: w.running ? Theme.accent : w.vertical ? Theme.fg : Theme.dim
+            text: w.vertical ? w.when : "· " + w.when
         }
-    }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        Icon {
-            width: Theme.barH
-            name: "event"
-            glyph: "▦"
-            color: w.running ? Theme.accent : Theme.fg
-        }
-        Text {
-            width: Theme.barH
-            horizontalAlignment: Text.AlignHCenter
-            color: w.running ? Theme.accent : Theme.fg
-            font.pixelSize: Theme.fsCaption
-            font.family: Theme.fam(text, Theme.families)
-            font.features: ({"tnum": 1})
-            text: w.when
-        }
-    }
-
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
-    MouseArea {
-        anchors.fill: parent
-        enabled: w.has
-        cursorShape: Qt.PointingHandCursor
-        onClicked: w.open()
     }
 }

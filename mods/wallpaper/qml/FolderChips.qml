@@ -35,7 +35,7 @@ ChipRow {
             objectName: "wall-folder-" + index
             height: 28
             width: frow.implicitWidth + Theme.pad
-            radius: height / 2
+            radius: Math.min(Theme.rFull, height / 2)
             color: here ? Qt.alpha(Theme.accent, 0.22) : Theme.containerHigh
             border.width: here ? 1 : 0
             border.color: Theme.accent

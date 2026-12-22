@@ -12,6 +12,7 @@ Flow {
     spacing: 0
 
     Repeater {
+        id: rep
         model: st.segments
         delegate: Item {
             id: seg
@@ -27,7 +28,7 @@ Flow {
             Accessible.role: Accessible.Link
             Accessible.name: seg.modelData.text
 
-            // The separator follows its segment, so a wrapped line never starts with one.
+            // The separator follows its segment, so a wrapped line never starts with one, nor ends with one.
             Row {
                 id: row
                 anchors.centerIn: parent
@@ -39,6 +40,9 @@ Flow {
                 }
                 Label {
                     visible: seg.index < st.segments.length - 1
+                    // (none at a line's end: it keeps its room, so the wrap does not depend on it)
+                    readonly property Item next: seg.index + 1 < rep.count ? rep.itemAt(seg.index + 1) : null
+                    opacity: next !== null && next.y === seg.y ? 1 : 0
                     anchors.verticalCenter: parent.verticalCenter
                     dim: true
                     text: "·"

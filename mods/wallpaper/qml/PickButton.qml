@@ -17,11 +17,12 @@ Rectangle {
     function press() { if (pick.enabled) pick.activated() }
 
     implicitWidth: content.implicitWidth + 2 * Theme.pad
-    implicitHeight: 28
+    implicitHeight: Math.round(Theme.controlH * 0.85)
     radius: Theme.rFull
-    color: pick.selected ? Qt.alpha(Theme.accent, 0.22) : Theme.containerHigh
-    border.width: pick.selected || (hover.hovered && pick.enabled) ? 1 : 0
-    border.color: pick.selected ? Theme.accent : Theme.fg
+    // (the kit's Pill: the same choice, with a picture)
+    color: pick.selected ? Qt.alpha(Theme.accent, 0.18) : hover.hovered && pick.enabled ? Qt.alpha(Theme.fg, 0.06) : "transparent"
+    border.width: 1
+    border.color: pick.selected ? Theme.accent : Qt.alpha(Theme.outline, 0.9)
     opacity: pick.enabled ? 1 : 0.5
 
     activeFocusOnTab: pick.enabled
@@ -53,8 +54,9 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.fg
+            color: pick.selected ? Theme.fg : Theme.dim
             font.pixelSize: Theme.fsLabel
+            font.weight: pick.selected ? Theme.wMedium : Theme.wRegular
             font.family: Theme.fam(text, Theme.families)
             text: pick.label
         }

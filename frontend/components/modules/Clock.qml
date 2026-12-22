@@ -45,7 +45,7 @@ ModuleBase {
         horizontalAlignment: m.vertical ? Text.AlignHCenter : (m.twoLines ? Text.AlignRight : Text.AlignLeft)
         color: Theme.fg
         font.pixelSize: m.twoLines ? Theme.fsLabel : Theme.fs
-        font.weight: m.vertical || m.twoLines ? Font.Normal : Theme.wBold
+        font.weight: m.twoLines && !m.vertical ? Font.Normal : Theme.wBold
         font.family: Theme.fam(text, Theme.families)
         lineHeight: m.twoLines ? 1.15 : 1
         text: (m.clock.hh ?? "--") + (m.vertical ? "\n" : ":") + (m.clock.mm ?? "--")

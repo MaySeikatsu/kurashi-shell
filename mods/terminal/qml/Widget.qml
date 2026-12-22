@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.core
 import qs.components
+import qs.kit
 
 // The terminal's bar module (`widget:terminal`; docs/ux/terminal.md "The bar module"). Three forms (`bar_mode`):
 //   icon    a shell symbol, lit while the drop-down is out;
@@ -13,14 +14,12 @@ import qs.components
 //           own laid over the module while it is used (mapped on the click, gone on Enter or Esc: 0 frames otherwise).
 // A hover or a click opens the terminal's card here (`panel:terminal`, through ModWidget: the shell's hover machinery);
 // a middle click toggles the drop-down. Visible = subscribed (Ma).
-Item {
+ModWidget {
     id: w
-    required property var store
-    required property var theme
-    required property var i18n
-    property bool vertical: false
+    takesMiddle: true
+    onMiddleClicked: w.toggle()
+    onActivated: Store.act("mod.panel.open", { id: "terminal", panel: "terminal" })
     // The bar's fit (docs/ux/bar-fit.md): the field is elastic down to `minWidth`; compact is the symbol alone.
-    property bool compact: false
     property real room: 100000
     readonly property real fullWidth: mode === "input" ? Theme.barH + 220 : (mode === "status" && statusText !== "" ? Theme.barH + Math.min(200, Math.ceil(tm.advanceWidth) + 2) + Theme.gap : Theme.barH)
     readonly property real compactWidth: Theme.barH
@@ -46,14 +45,13 @@ Item {
 
     implicitWidth: Math.max(compactWidth, Math.min(room, fullWidth))
     implicitHeight: Theme.barH
-    activeFocusOnTab: true
     Accessible.role: mode === "input" ? Accessible.EditableText : Accessible.Button
     Accessible.name: (broken ? I18n.tr("terminal.widget.broken") : I18n.tr("terminal.widget"))
         + (out ? ", " + I18n.tr("terminal.widget.out") : "")
         + (statusText !== "" ? ", " + statusText : "")
 
     function toggle() { Store.act("terminal.toggle", outName !== "" ? { output: outName } : {}) }
-    // Enter on the tab stop: the field in input mode, else the card (as every module's key opens its card).
+    // Enter on the tab stop: the field in input mode, else the card (Space, and a click on the symbol, always open the card).
     Keys.onReturnPressed: mode === "input" ? field.open() : Store.act("mod.panel.open", { id: "terminal", panel: "terminal" })
     Keys.onEnterPressed: mode === "input" ? field.open() : Store.act("mod.panel.open", { id: "terminal", panel: "terminal" })
 
@@ -68,7 +66,7 @@ Item {
     }
     // (measured apart from the label, B139: an elided Text sized to its slot reports no natural width)
     TextMetrics { id: tm; font: statusLabel.font; text: statusLabel.text }
-    Text {
+    GlanceText {
         id: statusLabel
         visible: w.mode === "status" && w.statusText !== ""
         x: Theme.barH
@@ -77,7 +75,6 @@ Item {
         elide: Text.ElideRight
         text: w.statusText
         color: w.activeTab && w.activeTab.program ? Theme.fg : Theme.dim
-        font.pixelSize: Theme.fs
         font.family: Theme.tok("font.family_mono", "monospace")
     }
 
@@ -230,20 +227,14 @@ Item {
         }
     }
 
-    FocusRing { anchors.fill: parent; shown: w.activeFocus; corner: Theme.rSm }
     // The field's click: its own (the card opens on a hover, or a click on the symbol).
     MouseArea {
+        z: 11
         visible: w.mode === "input"
         x: face.x
         width: face.width
         height: parent.height
         cursorShape: Qt.IBeamCursor
         onClicked: field.open()
-    }
-    MouseArea {
-        width: w.mode === "input" ? Theme.barH : parent.width
-        height: parent.height
-        acceptedButtons: Qt.MiddleButton
-        onClicked: w.toggle()
     }
 }

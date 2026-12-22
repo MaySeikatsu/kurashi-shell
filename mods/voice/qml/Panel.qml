@@ -2,10 +2,10 @@ import QtQuick
 import qs.core
 import qs.kit
 
-// The voice panel (docs/ux/voice.md "Surfaces"): Talk · Recordings · Setup as pills over the open tab. Opened from
+// The voice panel (docs/ux/voice.md "Surfaces"): Talk · Recordings · Setup as tabs over the open one. Opened from
 // the glance, the tile's arrow, the face, `> voice`, a bind or the module menu (`voice.open {tab}` picks the tab). Only
 // the open tab is made (Ma); the recordings' document is followed only while that tab is open. The keys go to the open
-// tab's first control (`focusTarget`, K171); Left/Right on the pills switch tabs.
+// tab's first control (`focusTarget`, K171); Left/Right on the tabs switch them.
 Item {
     // Handed in by ModLoader (K26 loader contract; the core singletons are imported too).
     required property var store
@@ -21,7 +21,7 @@ Item {
     implicitWidth: cardWidth - 2 * (Theme.pad + 4)
     width: parent ? parent.width : implicitWidth
     implicitHeight: body.implicitHeight
-    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : (tabRep.itemAt(0) || null)
+    readonly property Item focusTarget: page.item && page.item.keys ? page.item.keys : tabRow.open
 
     readonly property var d: Store.docs["mod.voice"] || ({})
     readonly property var rd: Store.docs["mod.voice.recordings"] || ({})
@@ -31,7 +31,7 @@ Item {
     function act(name, args, cb) { Store.act(name, args || {}, cb || function () {}) }
     function show(t) {
         p.tab = t
-        Qt.callLater(function () { if (page.item && page.item.keys) page.item.keys.forceActiveFocus() })
+        Qt.callLater(function () { if (p.focusTarget) p.focusTarget.forceActiveFocus() })
     }
     // `voice.open {tab}`: the document's counter moves, the tab follows.
     readonly property int askedN: d.tab ? d.tab.n : 0
@@ -41,28 +41,20 @@ Item {
 
     PanelColumn {
         id: body
-        width: p.width - Theme.pad - Theme.xs
+        width: p.width
         ready: p.d.available === true
         loadingWords: p.tr("mod-voice.ui.loading")
 
-        Row {
+        PanelHead {
             visible: p.d.available === true
-            spacing: Theme.xs
-            Repeater {
-                id: tabRep
+            title: p.tr("mod-voice.tile.label")
+            Tabs {
+                id: tabRow
+                form: "line"
                 model: p.tabs
-                delegate: Button {
-                    required property string modelData
-                    required property int index
-                    icon: modelData === "talk" ? "mic" : modelData === "recordings" ? "graphic_eq" : "tune"
-                    label: p.tr("mod-voice.ui.tab." + modelData)
-                    primary: p.tab === modelData
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: label + (primary ? ": " + p.tr("mod-voice.ui.tab.open") : "")
-                    onClicked: p.show(modelData)
-                    Keys.onRightPressed: p.show(p.tabs[(index + 1) % p.tabs.length])
-                    Keys.onLeftPressed: p.show(p.tabs[(index + p.tabs.length - 1) % p.tabs.length])
-                }
+                current: p.tab
+                label: id => p.tr("mod-voice.ui.tab." + id)
+                onPicked: id => p.tab = id
             }
         }
 

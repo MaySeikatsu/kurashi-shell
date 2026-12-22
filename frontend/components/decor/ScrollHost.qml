@@ -14,13 +14,15 @@ Item {
     property int orientation: Qt.Vertical
     // One arrow's step (px): a row.
     property real stepPx: 40
+    // The strip the bar may take, px (a card's padding beside its view); 0: the look's own width.
+    property real room: 0
     ScrollStyle { id: ss }
     readonly property bool vert: orientation === Qt.Vertical
     readonly property real view: !flick ? 0 : (vert ? flick.height : flick.width)
     readonly property real content: !flick ? 0 : (vert ? flick.contentHeight : flick.contentWidth)
     readonly property bool overflows: content > view + 1
     readonly property bool shown: ss.has && flick !== null && overflows
-    readonly property real thickness: shown ? ss.width(10) : 0
+    readonly property real thickness: !shown ? 0 : room > 0 ? Math.min(ss.width(10), Math.max(4, Math.floor(room))) : ss.width(10)
     width: vert ? thickness : (flick ? flick.width : 0)
     height: vert ? (flick ? flick.height : 0) : thickness
     visible: shown

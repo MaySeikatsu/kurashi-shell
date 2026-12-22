@@ -2194,7 +2194,9 @@ PanelWindow {
             z: 1
             flick: viewFlick
             visible: shown && viewFlick.visible && viewFlick.interactive
-            x: viewFlick.x + viewFlick.width - width
+            // (in the card's padding, beside the view, so it never lies on the view's own keys)
+            x: viewFlick.x + viewFlick.width + 2
+            room: stage.cardPad - Theme.outlineW - Theme.ringW - 2 * Theme.bevelW - 2
             y: viewFlick.y
             stepPx: 40
         }

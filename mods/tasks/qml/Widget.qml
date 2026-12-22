@@ -1,12 +1,13 @@
 import QtQuick
 import qs.core
-import qs.components
+import qs.kit
 
 // Bar widget of the tasks mod (docs/ux/tasks.md, Design): a checklist icon, and the open count next to it (under it on a
 // side bar) when `mods.tasks.bar_count` is on. A click (Return, Enter, Space) opens the panel. A file that cannot be read
 // shows "!" in place of the count, and the accessible name says why. Visible = subscribed (Ma).
 ModWidget {
     id: w
+    glance: row
 
     property bool live: visible
     Watch { doc: "mod.tasks"; active: w.live }
@@ -27,58 +28,23 @@ ModWidget {
     // B48 (docs/ux/bar-fit.md, the widget's fit): compact — a crowded bar — the checklist alone; the count stays the
     // accessible name. The widths from metrics (a hidden text is not laid out).
     readonly property bool countOn: w.showCount && w.countText !== ""
-    TextMetrics { id: countM; text: w.countText; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: ({"tnum": 1}) }
+    TextMetrics { id: countM; text: w.countText; font: count.font }
     readonly property real compactWidth: checkIcon.implicitWidth + Theme.gap * 2
     readonly property real fullWidth: compactWidth + (countOn ? Theme.xs + Math.ceil(countM.advanceWidth) : 0)
-    implicitWidth: w.vertical ? Theme.barH : row.implicitWidth + Theme.gap * 2
-    implicitHeight: w.vertical ? col.implicitHeight : Theme.controlH
     onActivated: w.openPanel()
     Accessible.name: !loaded ? I18n.tr("mod-tasks.loading")
         : failed ? I18n.tr(d.reason || "mod-tasks.error.read")
         : fill(I18n.tr("mod-tasks.a11y.widget"), { n: open })
 
-    Row {
+    GlanceRow {
         id: row
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
-        Icon {
-            id: checkIcon
-            anchors.verticalCenter: parent.verticalCenter
-            name: "checklist"
-            glyph: "☑"
-            color: w.failed ? Theme.error : Theme.fg
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
+        vertical: w.vertical
+        Icon { id: checkIcon; name: "checklist"; glyph: "☑"; color: w.failed ? Theme.error : Theme.fg }
+        GlanceText {
+            id: count
             visible: w.countOn && !w.compact
-            color: w.failed ? Theme.error : Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-            font.features: ({"tnum": 1})
             text: w.countText
+            color: w.failed ? Theme.error : Theme.fg
         }
     }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        Icon {
-            width: Theme.barH
-            name: "checklist"
-            glyph: "☑"
-            color: w.failed ? Theme.error : Theme.fg
-        }
-        Text {
-            visible: w.showCount && w.countText !== ""
-            width: Theme.barH
-            horizontalAlignment: Text.AlignHCenter
-            color: w.failed ? Theme.error : Theme.fg
-            font.pixelSize: Theme.fs
-            font.family: Theme.fam(text, Theme.families)
-            font.features: ({"tnum": 1})
-            text: w.countText
-        }
-    }
-
 }

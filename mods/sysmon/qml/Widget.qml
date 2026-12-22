@@ -19,6 +19,9 @@ import "format.js" as F
 // and the left click (`activated`).
 ModWidget {
     id: w
+    takesMiddle: true
+    // The next view of the stats.
+    onMiddleClicked: w.view = (w.view + 1) % (w.stats.length + 1)
 
     Watch { doc: "mod.sysmon"; active: w.visible }
 
@@ -145,7 +148,7 @@ ModWidget {
                     stroke: F.ink(Theme, cell.st.level)
                     area: true
                 }
-                Label {
+                GlanceText {
                     visible: !w.compact
                     anchors.verticalCenter: parent.verticalCenter
                     // Every figure keeps the width of its widest value, so a changing number never moves its neighbours.
@@ -153,19 +156,17 @@ ModWidget {
                     horizontalAlignment: Text.AlignLeft
                     text: w.figureOf(cell.modelData)
                     color: cell.st.level === "critical" ? Theme.error : cell.st.level === "activity" ? Theme.warning : Theme.fg
-                    font.weight: cell.st.level === "normal" ? Theme.wRegular : Theme.wBold
-                    font.features: { "tnum": 1 }
                 }
             }
         }
     }
-    TextMetrics { id: pctM; text: "100%"; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: { "tnum": 1 } }
-    TextMetrics { id: loadM; text: "10.00"; font.pixelSize: Theme.fs; font.family: Theme.fam(text, Theme.families); font.features: { "tnum": 1 } }
+    TextMetrics { id: pctM; text: "100%"; font: vfig.font }
+    TextMetrics { id: loadM; text: "10.00"; font: vfig.font }
 
     // ---- vertical: per stat its icon, its short figure and a meter of its share, in the bar's 36 px (no ring: a
     // column cell is too short for one to read, and the meter says the same at that size)
     readonly property int cellH: Theme.iconSize - 2 + vfig.implicitHeight + 3 + 2 * 2
-    Label { id: vfig; visible: false; font.pixelSize: Theme.fsCaption; text: "0%" }
+    GlanceText { id: vfig; visible: false; text: "0%" }
     Column {
         id: col
         visible: w.vertical
@@ -188,13 +189,10 @@ ModWidget {
                     filled: true
                     color: vcell.st.level === "normal" ? Theme.fg : F.ink(Theme, vcell.st.level)
                 }
-                Label {
+                GlanceText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: w.figureOf(vcell.modelData)
-                    font.pixelSize: Theme.fsCaption
-                    font.weight: vcell.st.level === "normal" ? Theme.wRegular : Theme.wBold
-                    font.features: { "tnum": 1 }
                     color: vcell.st.level === "critical" ? Theme.error : Theme.fg
                 }
                 Rectangle {
@@ -212,12 +210,5 @@ ModWidget {
                 }
             }
         }
-    }
-
-    // Middle: the next view of the stats (the left click is the kit's `activated`; the right is the shell's module menu).
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.MiddleButton
-        onClicked: w.view = (w.view + 1) % (w.stats.length + 1)
     }
 }

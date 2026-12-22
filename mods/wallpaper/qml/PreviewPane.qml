@@ -96,7 +96,7 @@ Column {
                             color: pair.nowHex
                             border.width: 1; border.color: Theme.outline
                         }
-                        Text {
+                        Label {
                             anchors.verticalCenter: parent.verticalCenter
                             color: Theme.dim
                             font.pixelSize: Theme.fsCaption

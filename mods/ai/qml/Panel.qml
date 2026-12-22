@@ -113,14 +113,13 @@ Item {
                 required property int index
                 readonly property var b: bl.blocks[index] || ({})
                 width: bl.width
-                height: b.kind === "code" ? code.height : (b.kind === "think" ? think.height : md.height)
+                height: b.kind === "code" ? code.height : (b.kind === "think" ? think.height : md.implicitHeight)
 
                 // ---- Markdown text ----
                 Text {
                     id: md
                     visible: blk.b.kind === "text"
                     width: parent.width
-                    height: visible ? implicitHeight : 0
                     wrapMode: Text.Wrap
                     textFormat: Text.MarkdownText
                     color: Theme.fg
@@ -299,7 +298,7 @@ Item {
                     font.family: Theme.fam(text, Theme.families)
                     text: A.chipText(p.tr, p.prov)
                 }
-                Text {
+                Label {
                     id: chevron
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.gap

@@ -32,7 +32,7 @@ Column {
     // ---- The recorder.
     Block {
         width: r.width
-        implicitHeight: head.implicitHeight + 2 * Theme.pad
+        implicitHeight: head.implicitHeight + 2 * Theme.pad + chromeH
         Row {
             id: head
             x: Theme.pad

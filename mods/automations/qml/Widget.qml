@@ -10,6 +10,7 @@ import "Auto.js" as A
 // bar): the mark over the count. It watches only while it shows (Ma).
 ModWidget {
     id: w
+    glance: row
     Watch { doc: "mod.automations"; active: w.visible }
     readonly property var d: Store.docs["mod.automations"] || ({})
     readonly property bool ok: d.available === true
@@ -19,7 +20,7 @@ ModWidget {
     readonly property string mark: w.asking > 0 ? "help" : w.paused ? "pause_circle" : "bolt"
     readonly property color ink: w.asking > 0 ? Theme.warning : (w.paused || w.on === 0) ? Theme.dim : Theme.fg
     readonly property string countText: String(w.asking > 0 ? w.asking : w.on)
-    readonly property bool showCount: !w.compact && w.ok && (w.asking > 0 || (!w.paused && w.on > 0))
+    readonly property bool showCount: (!w.compact || w.vertical) && w.ok && (w.asking > 0 || (!w.paused && w.on > 0))
     function tr(k) { return I18n.tr(k) }
     readonly property bool open: (Store.docs["runtime.ui"] || {}).panel === "mod:automations:automations"
     function primary() {
@@ -27,8 +28,6 @@ ModWidget {
         else Store.act("automations.open", {}, function () {})
     }
 
-    implicitHeight: w.vertical ? col.implicitHeight + Theme.gap : Theme.controlH
-    implicitWidth: w.vertical ? Theme.barH : Theme.gap * 2 + row.implicitWidth
     onActivated: w.primary()
     Accessible.name: {
         if (!w.ok) return w.tr("mod-automations-ui.glance.name")
@@ -38,46 +37,10 @@ ModWidget {
         return w.tr("mod-automations-ui.glance.name") + ", " + s
     }
 
-    Row {
+    GlanceRow {
         id: row
-        visible: !w.vertical
-        anchors.centerIn: parent
-        spacing: Theme.xs
-        Icon {
-            anchors.verticalCenter: parent.verticalCenter
-            name: w.mark
-            glyph: "⚡"
-            color: w.ink
-        }
-        Text {
-            visible: w.showCount
-            anchors.verticalCenter: parent.verticalCenter
-            text: w.countText
-            color: w.ink
-            font.pixelSize: Theme.fs
-            font.features: ({ "tnum": 1 })
-            font.family: Theme.fam(text, Theme.families)
-        }
+        vertical: w.vertical
+        Icon { name: w.mark; glyph: "⚡"; color: w.ink }
+        GlanceText { visible: w.showCount; text: w.countText; color: w.ink }
     }
-    Column {
-        id: col
-        visible: w.vertical
-        anchors.centerIn: parent
-        spacing: 2
-        Icon {
-            anchors.horizontalCenter: parent.horizontalCenter
-            name: w.mark
-            glyph: "⚡"
-            color: w.ink
-        }
-        Text {
-            visible: w.ok && (w.asking > 0 || (!w.paused && w.on > 0))
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: w.countText
-            color: w.ink
-            font.pixelSize: Theme.fsCaption
-            font.features: ({ "tnum": 1 })
-        }
-    }
-
 }

@@ -20,7 +20,7 @@ Item {
     required property var i18n
     id: p
     // K171: the intent field takes the keys when a bind or an action opens the panel (type the intent, Return starts).
-    readonly property Item focusTarget: intent
+    readonly property Item focusTarget: intent.input
 
     Watch { doc: "mod.timer" }
     // W103: "Focus until <the next event>" (optional `uses = doc:mod.calendar?`: without the calendar the chip is not offered).
@@ -87,38 +87,16 @@ Item {
         return T.isFocus(t) || t.state === "ended" && t.phase === "focus" ? p.theme.accent : p.theme.tertiary
     }
 
-    component Caption: Text {
-        color: p.theme.dim
-        font.pixelSize: p.theme.fsCaption
-        font.family: p.theme.fam(text, p.theme.families)
-    }
-
     Column {
         id: body
         width: p.width
         spacing: p.theme.gap
 
-        Item {
-            width: parent.width
-            height: Math.max(title.implicitHeight, held.height)
-            Text {
-                id: title
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: p.tr("mod-timer.panel.title")
-                color: p.theme.fg
-                font.pixelSize: p.theme.fsTitle
-                font.weight: p.theme.wMedium
-                font.family: p.theme.fam(text, p.theme.families)
-                Accessible.role: Accessible.Heading
-                Accessible.name: text
-            }
+        PanelHead {
+            title: p.tr("mod-timer.panel.title")
             // W103: the focus holds Do not disturb (the Focus tile names it too).
             Chip {
-                id: held
                 visible: p.d.quiet === true
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
                 text: p.tr("mod-timer.panel.quiet")
                 fg: p.theme.accent
                 Accessible.role: Accessible.StaticText
@@ -141,12 +119,12 @@ Item {
         Block {
             id: focusCard
             width: body.width
-            height: focusBody.implicitHeight + 2 * p.theme.pad
+            height: focusBody.implicitHeight + 2 * p.theme.pad + chromeH
             Column {
                 id: focusBody
                 x: p.theme.pad
                 y: p.theme.pad
-                width: focusCard.width - 2 * p.theme.pad
+                width: parent.width - 2 * p.theme.pad
                 spacing: p.theme.gap
 
                 // Idle: the intent, the cycle to come, the starts.
@@ -155,41 +133,12 @@ Item {
                     width: parent.width
                     spacing: p.theme.gap
                     Caption { text: p.tr("mod-timer.panel.pomodoro") }
-                    Rectangle {
+                    TextField {
+                        id: intent
                         width: parent.width
-                        height: p.theme.controlH
-                        radius: p.theme.keycap ? p.theme.rFull : p.theme.rSm
-                        color: p.theme.surface
-                        border.width: intent.activeFocus ? Math.max(1, p.theme.outlineW) : 1
-                        border.color: intent.activeFocus ? p.theme.focusRing : p.theme.outline
-                        TextInput {
-                            id: intent
-                            anchors.fill: parent
-                            anchors.leftMargin: p.theme.pad
-                            anchors.rightMargin: p.theme.pad
-                            verticalAlignment: TextInput.AlignVCenter
-                            clip: true
-                            color: p.theme.fg
-                            selectionColor: p.theme.selected
-                            selectedTextColor: p.theme.fgOnSelected
-                            font.pixelSize: p.theme.fs
-                            font.family: p.theme.fam(text, p.theme.families)
-                            maximumLength: 60
-                            Keys.onReturnPressed: p.startPomodoro()
-                            Keys.onEnterPressed: p.startPomodoro()
-                            Accessible.role: Accessible.EditableText
-                            Accessible.name: p.tr("mod-timer.panel.intent")
-                        }
-                        Text {
-                            visible: intent.text === ""
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.leftMargin: p.theme.pad
-                            text: p.tr("mod-timer.panel.intent")
-                            color: p.theme.dim
-                            font.pixelSize: p.theme.fs
-                            font.family: p.theme.fam(text, p.theme.families)
-                        }
+                        placeholder: p.tr("mod-timer.panel.intent")
+                        input.maximumLength: 60
+                        onAccepted: p.startPomodoro()
                     }
                     Cycle {
                         width: parent.width
@@ -357,7 +306,7 @@ Item {
                 readonly property var t: modelData
                 readonly property bool ended: t.state === "ended"
                 width: body.width
-                height: rowBody.implicitHeight + 2 * p.theme.gap
+                height: rowBody.implicitHeight + 2 * p.theme.gap + chromeH
                 activeFocusOnTab: true
                 Accessible.role: Accessible.ListItem
                 Accessible.name: T.fill(p.tr("mod-timer.panel.a11y.timer"), {
@@ -381,7 +330,7 @@ Item {
                     id: rowBody
                     x: ringOf.x + ringOf.width + p.theme.gap
                     y: p.theme.gap
-                    width: row.width - x - p.theme.gap
+                    width: parent.width - x - p.theme.gap
                     spacing: p.theme.gap
                     Column {
                         width: rowBody.width - buttons.width - rowBody.spacing
@@ -430,10 +379,8 @@ Item {
                 }
             }
         }
-        Caption {
+        Note {
             visible: p.countdowns.length === 0 && p.available
-            width: parent.width
-            wrapMode: Text.WordWrap
             text: p.tr("mod-timer.panel.empty")
         }
         Flow {
@@ -451,43 +398,14 @@ Item {
         Row {
             width: parent.width
             spacing: p.theme.gap
-            Rectangle {
+            TextField {
                 id: field
-                property alias text: input.text
                 width: parent.width - startButton.width - p.theme.gap
-                height: p.theme.controlH
-                radius: p.theme.keycap ? p.theme.rFull : p.theme.rSm
-                color: p.theme.surface
-                border.width: input.activeFocus ? Math.max(1, p.theme.outlineW) : 1
-                border.color: input.activeFocus ? p.theme.focusRing : p.theme.outline
-                TextInput {
-                    id: input
-                    anchors.fill: parent
-                    anchors.leftMargin: p.theme.pad
-                    anchors.rightMargin: p.theme.pad
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    color: p.theme.fg
-                    selectionColor: p.theme.selected
-                    selectedTextColor: p.theme.fgOnSelected
-                    font.pixelSize: p.theme.fs
-                    font.family: p.theme.fam(text, p.theme.families)
-                    maximumLength: 8
-                    Keys.onReturnPressed: p.custom()
-                    Keys.onEnterPressed: p.custom()
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: p.tr("mod-timer.panel.custom")
-                }
-                Text {
-                    visible: input.text === "" && !input.activeFocus
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
-                    anchors.leftMargin: p.theme.pad
-                    text: p.tr("mod-timer.panel.custom.placeholder")
-                    color: p.theme.dim
-                    font.pixelSize: p.theme.fs
-                    font.family: p.theme.fam(text, p.theme.families)
-                }
+                placeholder: p.tr("mod-timer.panel.custom.placeholder")
+                a11y: p.tr("mod-timer.panel.custom")
+                bad: p.fieldError !== ""
+                input.maximumLength: 8
+                onAccepted: p.custom()
             }
             Button {
                 id: startButton

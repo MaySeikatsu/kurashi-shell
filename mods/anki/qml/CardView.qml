@@ -87,8 +87,12 @@ Column {
                     Item {
                         id: piece
                         required property var modelData
+                        required property int index
+                        // A reading wider than its base reaches half a letter over each neighbour that has none, as
+                        // Japanese typesetting does, instead of pushing the words apart (I665).
+                        readonly property bool free: !(rp.parts[index - 1] || {}).r && !(rp.parts[index + 1] || {}).r
                         readonly property real size: A.px(cv.base, modelData.run.s, modelData.run.sm)
-                        width: Math.max(baseText.implicitWidth, rt.implicitWidth)
+                        width: Math.max(baseText.implicitWidth, rt.implicitWidth - (free ? rt.font.pixelSize : 0))
                         height: rp.rubyH + Math.round(rp.maxPx * 1.3)
                         Text {
                             id: rt
@@ -138,7 +142,7 @@ Column {
                 height: Math.min(fitH, maxH)
                 sourceSize.width: Math.round(cv.width * 2)
             }
-            Text {
+            Label {
                 id: broken
                 visible: img.status === Image.Error
                 width: cv.width
