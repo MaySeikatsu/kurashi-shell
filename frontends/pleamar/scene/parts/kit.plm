@@ -1,0 +1,121 @@
+// What every surface is drawn with: the theme's tokens as facts, and one cell. A cell is a ground with an icon or a
+// picture, two lines of text, a word at its end and a track (a slider, a switch, a meter) or a ring. Which of them are
+// there, and where, the logic says (ui/kit.luau); no view has a component of its own.
+
+part Kit {
+    // ── the theme ────────────────────────────────────────────────
+    //  A colour is one number, 0xRRGGBB, wherever the logic says one: a cell is drawn in any of them without the scene
+    //  knowing which there are.
+    fact hue.fg = 15329496
+    fact hue.line = 4473923
+    fact hue.ring = 13189195
+    fact hue.track = 3684408
+    fact hue.shadow = 0
+    let c_fg = rgb(floor(hue.fg / 65536) / 255, floor(mod(hue.fg / 256, 256)) / 255, mod(hue.fg, 256) / 255)
+    let c_line = rgb(floor(hue.line / 65536) / 255, floor(mod(hue.line / 256, 256)) / 255, mod(hue.line, 256) / 255)
+    let c_ring = rgb(floor(hue.ring / 65536) / 255, floor(mod(hue.ring / 256, 256)) / 255, mod(hue.ring, 256) / 255)
+    let c_track = rgb(floor(hue.track / 65536) / 255, floor(mod(hue.track / 256, 256)) / 255, mod(hue.track, 256) / 255)
+    let c_shadow = rgb(floor(hue.shadow / 65536) / 255, floor(mod(hue.shadow / 256, 256)) / 255, mod(hue.shadow, 256) / 255)
+
+    text face = "Inter"
+    fact look.edge = 1
+    fact look.soft = 0
+    fact look.soft_dy = 0
+    fact look.soft_a = 0
+    fact look.dx = 0
+    fact look.dy = 0
+
+    font file "../fonts/KurashiIcons.ttf"
+    font file "../fonts/KurashiIconsFilled.ttf"
+    text icons = "Kurashi Icons"
+    text icons_filled = "Kurashi Icons Filled"
+
+    // ── what a press, a drag and the wheel say ───────────────────
+    event tap(sheet, id, cell, button, x, y) ->
+    event slide(sheet, id, cell, v, done) ->
+    event turn(sheet, id, cell, by) ->
+    event over(sheet, id, cell, on, x) ->
+    //  Where the keyboard stands: a sheet, a row's id, a cell.
+    fact at.sheet = -1
+    fact at.id = -1
+    fact at.cell = -1
+
+    // ── the ground of a card, a bar, a toast ─────────────────────
+    component Ground(w: number, h: number, corner: number, tone: number, alpha: number = 1, glass: number = 0) {
+        size: w, h
+        body {
+            color: rgb(floor(tone / 65536) / 255, floor(mod(tone / 256, 256)) / 255, mod(tone, 256) / 255)
+            opacity: alpha
+            glass: glass; lens: false; highlight: 0%; rim: 0%
+            shadow: look.dx, look.dy + look.soft_dy, look.soft, look.soft_a, c_shadow
+            box { from: 0, 0; size: w, h; corner: corner }
+        }
+        box { from: 0.5, 0.5; size: w - 1, h - 1; corner: corner; stroke: 1; color: c_line; opacity: look.edge * alpha }
+    }
+
+    component Cell(c: record, sheet: number, id: number) {
+        size: wide, c.h
+        measure words
+        measure under
+        let wide = if(c.hug, max(words.width + c.tx + c.pad, c.w), c.w)
+        let mid = c.h / 2
+        prop val = 0 ~fast
+        follow val = c.val
+        prop reach = 0 ~fast
+        follow reach = c.bw
+        prop fa = 0 ~effects
+        follow fa = c.fa
+
+        box { from: 0, 0; size: wide, c.h; corner: c.rad
+              color: rgb(floor(c.fill / 65536) / 255, floor(mod(c.fill / 256, 256)) / 255, mod(c.fill, 256) / 255); opacity: fa * if(c.off, 0.5, 1) }
+        box { from: 0, 0; size: wide, c.h; corner: c.rad; color: rgb(floor(c.tink / 65536) / 255, floor(mod(c.tink / 256, 256)) / 255, mod(c.tink, 256) / 255)
+              opacity: c.tap * (hit.hover * 0.08 + hit.pressed * 0.08); show: c.tap }
+        box { from: 0.5, 0.5; size: wide - 1, c.h - 1; corner: c.rad; stroke: 1
+              color: rgb(floor(c.line / 65536) / 255, floor(mod(c.line / 256, 256)) / 255, mod(c.line, 256) / 255); show: c.line > 0 }
+        box { from: 1, 1; size: wide - 2, c.h - 2; corner: c.rad; stroke: 2; color: c_ring
+              show: at.sheet == sheet and at.id == id and at.cell == c.index }
+
+        //  A track with what fills it and its thumb; a ring.
+        box { from: c.bx, mid - c.bh / 2; size: if(c.bf < 0, reach, c.bw), c.bh; corner: c.bh / 2
+              color: rgb(floor(c.bt / 65536) / 255, floor(mod(c.bt / 256, 256)) / 255, mod(c.bt, 256) / 255); show: c.bw > 0; opacity: if(c.off, 0.5, 1) }
+        box { from: c.bx, mid - c.bh / 2; size: max(c.bw * clamp(val, 0, 1), if(val > 0.001, c.bh, 0)), c.bh; corner: c.bh / 2
+              color: rgb(floor(c.bf / 65536) / 255, floor(mod(c.bf / 256, 256)) / 255, mod(c.bf, 256) / 255); show: c.bw > 0 and c.bf >= 0; opacity: if(c.off, 0.5, 1) }
+        ellipse { at: c.bx + c.br + (c.bw - 2 * c.br) * clamp(val, -0.05, 1.05), mid; radius: c.br * if(c.sw, 0.72, 1)
+                  color: rgb(floor(c.bk / 65536) / 255, floor(mod(c.bk / 256, 256)) / 255, mod(c.bk, 256) / 255); show: c.br > 0 }
+        arc { at: wide / 2, mid; radius: c.rr; span: 360deg; width: c.rw; color: c_track; show: c.rr > 0 }
+        arc { at: wide / 2, mid; radius: c.rr; span: clamp(val, 0.001, 1) * 360deg; rotate: clamp(val, 0.001, 1) * 180deg; width: c.rw
+              color: rgb(floor(c.bf / 65536) / 255, floor(mod(c.bf / 256, 256)) / 255, mod(c.bf, 256) / 255); show: c.rr > 0 }
+
+        image c.pic { at: c.ix, c.iy - c.is / 2; size: c.is, c.is; fit: contain; show: c.picture; opacity: if(c.off, 0.5, 1) }
+        text c.ic { at: c.ix, c.iy; anchor: left center; size: c.is; family: c.fam; color: rgb(floor(c.iink / 65536) / 255, floor(mod(c.iink / 256, 256)) / 255, mod(c.iink, 256) / 255)
+                    show: c.icon; opacity: if(c.off, 0.45, 1) }
+        text c.t { at: c.tx + (c.tw - words.width) * c.al, c.ty; anchor: left center; measure: words; tight: true; size: c.ts; weight: c.wt; lines: 1; width: c.tw
+                   family: face; color: rgb(floor(c.tink / 65536) / 255, floor(mod(c.tink / 256, 256)) / 255, mod(c.tink, 256) / 255); opacity: if(c.off, 0.5, 1) }
+        text c.s { at: c.tx + (c.tw - under.width) * c.al, c.sy; anchor: left center; measure: under; tight: true; size: c.ss; lines: 1; width: c.tw
+                   family: face; color: rgb(floor(c.sink / 65536) / 255, floor(mod(c.sink / 256, 256)) / 255, mod(c.sink, 256) / 255); show: c.sub; opacity: if(c.off, 0.6, 1) }
+        text c.v { at: wide - c.pad, mid; anchor: right center; size: c.vs; lines: 1; family: c.vfam
+                   color: rgb(floor(c.vink / 65536) / 255, floor(mod(c.vink / 256, 256)) / 255, mod(c.vink, 256) / 255); show: c.tail; opacity: if(c.off, 0.6, 1) }
+
+        zone box hit { from: 0, 0; size: wide, c.h; corner: c.rad; active: c.tap or c.drag or c.hear; cursor: if(c.tap or c.drag, pointer, default)
+                       label: "{c.label}"; checked: c.on }
+        on press hit while c.tap { emit tap(sheet, id, c.index, 0, pointer.x, pointer.y) }
+        on press right hit while c.hear { emit tap(sheet, id, c.index, 1, pointer.x, pointer.y) }
+        on press middle hit while c.hear { emit tap(sheet, id, c.index, 2, pointer.x, pointer.y) }
+        on scroll hit while c.hear { emit turn(sheet, id, c.index, wheel) }
+        on enter hit while c.hear { emit over(sheet, id, c.index, 1, pointer.x) }
+        on leave hit while c.hear { emit over(sheet, id, c.index, 0, 0) }
+        on press hit while c.drag { val: clamp((local.x - c.bx) / max(c.bw, 1), 0, 1); emit slide(sheet, id, c.index, clamp((local.x - c.bx) / max(c.bw, 1), 0, 1), 0) }
+        on drag hit while c.drag { val: clamp((local.x - c.bx) / max(c.bw, 1), 0, 1); emit slide(sheet, id, c.index, clamp((local.x - c.bx) / max(c.bw, 1), 0, 1), 0) }
+        on release hit while c.drag { emit slide(sheet, id, c.index, val, 1) }
+    }
+
+    //  One row of a sheet: its cells beside each other, or a paragraph.
+    component Line(r: record, sheet: number, wide: number) {
+        size: wide, if(r.para, if(r.tall > 0, r.tall, para.height + r.top), r.h + r.top)
+        measure para
+        text r.p { at: r.x, r.top; size: r.ps; lines: r.pl; width: wide - r.x; family: r.fam; color: rgb(floor(r.pink / 65536) / 255, floor(mod(r.pink / 256, 256)) / 255, mod(r.pink, 256) / 255); measure: para; show: r.para }
+        row { at: r.x, r.top + r.h / 2; anchor: left center; gap: r.gap; align: center
+            for c in r.cells { Cell(c, sheet, r.id) }
+        }
+    }
+}

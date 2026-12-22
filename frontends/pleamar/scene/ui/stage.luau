@@ -1,0 +1,133 @@
+-- The stage: one card over an output, opened by the daemon's `runtime.ui.panel`. It grows out of the module that was
+-- pressed and folds back into it.
+local D = require("ui/daemon")
+local H = require("ui/here")
+local L = require("ui/look")
+local K = require("ui/kit")
+local S = require("ui/screens")
+local A = require("ui/cards")
+local B = require("ui/bars")
+local Q = require("ui/quick")
+local T = { entered = nil }   -- entered(open): a card that asks for something when it opens
+
+-- What is open: the panel with the parts that make it another card.
+local function open_now()
+    local ui, here = D.doc("runtime.ui"), H.of()
+    local panel = ui.panel or ""
+    if here.crowd then return { panel = "crowd", face = "", tray = here.crowd.edge .. here.crowd.zone } end
+    if panel == "" then
+        if here.dock then return { panel = "dock", face = "", tray = here.dock.key } end
+        if ui.popup then return { panel = "popup", face = "", tray = "" } end
+        return nil
+    end
+    return { panel = panel, face = ui.face or "", tray = ui.tray or "" }
+end
+
+function T.close()
+    if H.of().dock or H.of().crowd then H.clear("dock", "crowd") end
+    D.act("ui.close")
+end
+
+local function belongs(open, id)
+    if open.panel == "island" or open.panel == "notifications" then return id == "island" end
+    if open.panel == "quick" then return id == "quick" end
+    if open.panel == "tray" then return open.tray == "module:" .. id or id == "tray" and not open.tray:find(":", 1, true) end
+    local m = open.panel:match("^mod:([^:]+)")
+    return m ~= nil and id:sub(1, #m + 4) == "mod:" .. m
+end
+
+-- Where the card comes from, and which edge it hangs from: the pressed module, else the module it belongs to; a card of
+-- neither stands free.
+local function origin(open, output, k)
+    local o = S.layout(output)
+    local w, h = S.size(k)
+    local press = H.recent()
+    local function on_bar(edge, at)
+        local r = S.rect(o, edge, k)
+        if not r then return nil end
+        if edge == "left" or edge == "right" then return { edge = edge, x = r.x, y = at - 20, w = r.w, h = 40 } end
+        return { edge = edge, x = at - 20, y = r.y, w = 40, h = r.h }
+    end
+    if press and press.output == output then
+        if not press.edge then return { x = press.x, y = press.y, w = 10, h = 10 } end
+        return on_bar(press.edge, (press.edge == "left" or press.edge == "right") and press.y or press.x)
+    end
+    if open.panel == "session" or open.panel == "popup" then return { x = w / 2, y = h / 2, w = 0, h = 0 } end
+    local bar = open.tray:match("^bar:.*/(%a+)$")
+    if bar then
+        local r = S.rect(o, bar, k)
+        if r then return on_bar(bar, (bar == "left" or bar == "right") and r.y + r.h / 2 or r.x + r.w / 2) end
+    end
+    for edge, places in B.places[output] or {} do
+        for id, p in places do
+            if belongs(open, id) then
+                local r = S.rect(o, edge, k)
+                if r then return on_bar(edge, ((edge == "left" or edge == "right") and r.y or r.x) + p.at + p.long / 2) end
+            end
+        end
+    end
+    return { x = w / 2, y = h / 2, w = 0, h = 0 }
+end
+
+local was, from, output, last = nil, nil, "", {}
+-- A bar whose card is open stays out.
+B.held = function(name, edge) return was ~= nil and from ~= nil and from.edge == edge and output == name end
+
+local PAD = 16
+D.view("stage", function()
+    local open = open_now()
+    if not open then
+        if was then
+            was = nil
+            last.up = false
+            model.card = { last }
+            if last.edge_name then B.touch(last.edge_name) end
+            after(1, H.closed)
+            if K.at_sheet == 0 then K.leave() end
+        end
+        return
+    end
+    local key = open.panel .. "|" .. open.face .. "|" .. open.tray
+    local new = key ~= was
+    if new then
+        output = S.focused()
+        local press = H.recent()
+        if press then output = press.output end
+        was = key
+        from = origin(open, output, S.index(output))
+        if from.edge then B.touch(from.edge) end
+        if T.entered then T.entered(open) end
+        Q.output = output
+    end
+    local k = S.index(output)
+    local w, h = S.size(k)
+    local gap = D.doc("runtime.layout").gap or 8
+    local width, write = A.card(open)
+    width = math.min(width, w - 2 * gap)
+    local s = K.sheet(0, width - 2 * PAD)
+    write(s)
+    local rec = {
+        there = true, up = true, w = width, pad = PAD, radius = L.num("popup.radius", L.r_lg), tone = L.popup_bg, alpha = L.alpha, glass = L.glass,
+        most = h - 2 * gap - 60, edge_name = from.edge,
+    }
+    local hold = function(v, len, all) return math.max(math.min(v, all - len - gap), gap) end
+    local cx, cy = from.x + from.w / 2, from.y + from.h / 2
+    if from.edge == "top" then rec.x, rec.y, rec.edge = hold(cx - width / 2, width, w), from.y + from.h + gap, 0
+    elseif from.edge == "bottom" then rec.x, rec.y, rec.edge = hold(cx - width / 2, width, w), from.y - gap, 1
+    elseif from.edge == "left" then rec.x, rec.y, rec.edge = from.x + from.w + gap, cy, 2
+    elseif from.edge == "right" then rec.x, rec.y, rec.edge = from.x - gap - width, cy, 3
+    elseif H.press and from.w == 10 then rec.x, rec.y, rec.edge = hold(from.x, width, w), from.y, 2
+    else rec.x, rec.y, rec.edge = (w - width) / 2, h / 2, 2 end
+    -- "none" and "fade" stand where they are; the others grow out of where they were pressed.
+    rec.fade = true
+    if from.edge and L.grows("popup") then rec.ox, rec.oy, rec.ow, rec.oh = from.x, from.y, from.w, from.h
+    else rec.ox, rec.oy, rec.ow, rec.oh = rec.x + width * 0.04, rec.edge == 2 and rec.y - s.h * 0.45 or rec.y, width * 0.92, s.h * 0.9 end
+    text.stage_on = output
+    last = s:show(rec)
+    model.card = { last }
+end)
+
+on("shut", function(p) if (p.sheet or p) == 0 then T.close() end end)
+function T.escape() if not A.back() then T.close() end end
+
+return T

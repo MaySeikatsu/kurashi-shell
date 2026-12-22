@@ -1,0 +1,33 @@
+Every layer is called "pleamar", so a compositor's rule cannot tell a bar from a launcher, nor a suite count one.
+PLEAMAR_NAMESPACE gives the name, with the surface's own after it.
+
+diff --git a/src/platform/wayland.rs b/src/platform/wayland.rs
+index d7355b8..0b3054c 100644
+--- a/src/platform/wayland.rs
++++ b/src/platform/wayland.rs
+@@ -977,6 +977,16 @@ impl WaylandWindow {
+     }
+ }
+ 
++/// A layer's namespace, by which a compositor's rules know it: `pleamar`, or what
++/// `PLEAMAR_NAMESPACE` says, with the surface's own name after it (Kurashi).
++fn namespace(surface: &str) -> String {
++    match std::env::var("PLEAMAR_NAMESPACE") {
++        Ok(n) if !n.is_empty() && surface.is_empty() => n,
++        Ok(n) if !n.is_empty() => format!("{n}-{surface}"),
++        _ => "pleamar".to_owned(),
++    }
++}
++
+ fn keyboard_interactivity(t: Keyboard) -> KeyboardInteractivity {
+     match t {
+         Keyboard::Never => KeyboardInteractivity::None,
+@@ -1730,7 +1740,7 @@ impl State {
+                 self.placed.push(Placed { id, which, role, output: output.clone(), viewport, _fractional_scale: fractional_scale, scale: 1.0, size: (0, 0), pending: Some((surface, name.clone(), mhz)), backdrop });
+                 continue;
+             }
+-            let layer = self.layers.create_layer_surface(qh, wl, level, Some("pleamar"), Some(output));
++            let layer = self.layers.create_layer_surface(qh, wl, level, Some(namespace(&p.name)), Some(output));
+             let reserves = p.exclusive_zone > 0 || p.reserve_while.is_some();
+             let mut stretch = Stretch { width: p.width == 0, height: p.height == 0, monitor: if reserves { info.logical_size } else { None }, edges: Anchor::empty(), screen: info.logical_size, extra_height: height - p.height };
+             let (edges, size) = placement(said.anchor.unwrap_or(p.anchor), stretch, (p.width, height));

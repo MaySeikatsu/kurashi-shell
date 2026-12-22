@@ -1,0 +1,14 @@
+// Kurashi's shell. The daemon owns every state; shell.luau turns its documents into the facts, texts and lists below, and
+// says back what was pressed. No rule here decides anything but how a thing moves.
+language 0.15
+
+import "lib:kurashi/conf"
+
+scene Shell {
+    permissions { run: "kurashi-pleamar" }
+
+    include "parts/kit.plm"
+    include "parts/state.plm"
+    include "parts/bars.plm"
+    include "parts/sheets.plm"
+}

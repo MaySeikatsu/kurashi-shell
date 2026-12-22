@@ -1,0 +1,94 @@
+// The bars, one surface per edge and a copy of it on each monitor. Every surface of the shell covers its output's edge and
+// ignores what others reserve, so all of them count from the screen's corner as the daemon's layout does; the room itself
+// is kept by four surfaces of a pixel (`hold_*`).
+
+part Bars {
+    component Flat(b: record, edge: number) {
+        size: 10, 10
+        prop out = 0 ~opening
+        follow out = b.out
+        let high = 128
+        let thick = b.thick
+        let wide = screen.width
+        let long = wide - b.from - b.till
+        let near = if(edge == 0, b.inset, high - b.inset - thick)
+        let y = near + (1 - out) * (thick + b.inset + 4) * if(edge == 0, -1, 1)
+        zone box strip { from: 0, if(edge == 0, 0, high - 2); size: wide, 2; active: b.hides }
+        on enter strip { emit over(-1 - edge, screen.index, 0, 1, 0) }
+        group {
+            show: b.there and out > 0.001; move: b.from, y; opacity: b.dim
+            zone box whole { from: 0, 0 - b.inset; size: long, thick + 2 * b.inset; active: b.own == false }
+            on press right whole { emit tap(-1 - edge, screen.index, 0, 1, pointer.x, pointer.y) }
+            on enter whole { emit over(-1 - edge, screen.index, 0, 1, 0) }
+            on leave whole { emit over(-1 - edge, screen.index, 0, 0, 0) }
+            group { show: b.own == false; Ground(long, thick, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: b.pad - 6, 0; show: b.own and first.count > 0; Ground(first.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: long / 2 - middle.width / 2 - 6, 0; show: b.own and middle.count > 0; Ground(middle.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: long - b.pad - last.width - 6, 0; show: b.own and last.count > 0; Ground(last.width + 12, thick, b.radius, b.tone, b.alpha, b.glass) }
+            row first { at: b.pad, thick / 2; anchor: left center; gap: b.gap; align: center
+                for c in b.start { Cell(c, 100 + edge * 10, screen.index) } }
+            row middle { at: long / 2, thick / 2; anchor: center center; gap: b.gap; align: center
+                for c in b.center { Cell(c, 101 + edge * 10, screen.index) } }
+            row last { at: long - b.pad, thick / 2; anchor: right center; gap: b.gap; align: center
+                for c in b.end { Cell(c, 102 + edge * 10, screen.index) } }
+        }
+    }
+    component Tall(b: record, edge: number) {
+        size: 10, 10
+        prop out = 0 ~opening
+        follow out = b.out
+        let wide = 128
+        let thick = b.thick
+        let high = hold_left.height
+        let long = high - b.from - b.till
+        let near = if(edge == 2, b.inset, wide - b.inset - thick)
+        let x = near + (1 - out) * (thick + b.inset + 4) * if(edge == 2, -1, 1)
+        zone box strip { from: if(edge == 2, 0, wide - 2), 0; size: 2, high; active: b.hides }
+        on enter strip { emit over(-1 - edge, screen.index, 0, 1, 0) }
+        group {
+            show: b.there and out > 0.001; move: x, b.from; opacity: b.dim
+            zone box whole { from: 0 - b.inset, 0; size: thick + 2 * b.inset, long; active: b.own == false }
+            on press right whole { emit tap(-1 - edge, screen.index, 0, 1, pointer.x, pointer.y) }
+            on enter whole { emit over(-1 - edge, screen.index, 0, 1, 0) }
+            on leave whole { emit over(-1 - edge, screen.index, 0, 0, 0) }
+            group { show: b.own == false; Ground(thick, long, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: 0, b.pad - 6; show: b.own and first.count > 0; Ground(thick, first.height + 12, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: 0, long / 2 - middle.height / 2 - 6; show: b.own and middle.count > 0; Ground(thick, middle.height + 12, b.radius, b.tone, b.alpha, b.glass) }
+            group { move: 0, long - b.pad - last.height - 6; show: b.own and last.count > 0; Ground(thick, last.height + 12, b.radius, b.tone, b.alpha, b.glass) }
+            column first { at: thick / 2, b.pad; anchor: center top; gap: b.gap; align: center
+                for c in b.start { Cell(c, 100 + edge * 10, screen.index) } }
+            column middle { at: thick / 2, long / 2; anchor: center center; gap: b.gap; align: center
+                for c in b.center { Cell(c, 101 + edge * 10, screen.index) } }
+            column last { at: thick / 2, long - b.pad; anchor: center bottom; gap: b.gap; align: center
+                for c in b.end { Cell(c, 102 + edge * 10, screen.index) } }
+        }
+    }
+
+    //  The scene's own surface: its copies say which monitor is which.
+    surface { size: full, 128; anchor: top; level: top; screens: each; keyboard: none; reserve: -1 }
+    Flat(tops.$screen, 0)
+
+    surface foot { size: full, 128; anchor: bottom; level: top; screens: each; keyboard: none; reserve: -1; open: foots[screen.index].there
+        Flat(foots.$screen, 1)
+    }
+    surface port { size: 128, full; anchor: left; level: top; screens: each; keyboard: none; reserve: -1; open: ports[screen.index].there
+        Tall(ports.$screen, 2)
+    }
+    surface star { size: 128, full; anchor: right; level: top; screens: each; keyboard: none; reserve: -1; open: stars[screen.index].there
+        Tall(stars.$screen, 3)
+    }
+
+    event monitor(k, w, h) ->
+    event measure_again
+    //  The room each edge keeps, whoever stands there: the sum is the logic's.
+    surface hold_top { size: full, 1; anchor: top; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].top; open: room[screen.index].top > 0 }
+    surface hold_bottom { size: full, 1; anchor: bottom; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].bottom; open: room[screen.index].bottom > 0 }
+    surface hold_left { size: 1, full; anchor: left; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].left
+        //  (always there: `screen.height` is the first surface's, and this one is as high as the monitor)
+        on change hold_left.height { emit monitor(screen.index, screen.width, hold_left.height) }
+        on measure_again { emit monitor(screen.index, screen.width, hold_left.height) }
+        on change screen.width { emit monitor(screen.index, screen.width, hold_left.height) }
+    }
+
+    surface hold_right { size: 1, full; anchor: right; level: bottom; screens: each; keyboard: none; reserve: by room[screen.index].right; open: room[screen.index].right > 0 }
+}

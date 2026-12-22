@@ -1,0 +1,61 @@
+`reserve:` takes a written number, and Kurashi's layout says how much room a bar, a pinned sidebar or the frame keeps: another
+number on each output, and while it runs. `reserve: by room` keeps what the expression is worth.
+
+diff --git a/src/language/compiler.rs b/src/language/compiler.rs
+index b00e931..d3b37e2 100644
+--- a/src/language/compiler.rs
++++ b/src/language/compiler.rs
+@@ -6790,9 +6790,11 @@ impl<'a> Compiler<'a> {
+             }
+         }
+         if let Some(c) = p.get_mut("reserve") {
+-            s.exclusive_zone = c.num()? as i32;
++            // `reserve: by room`: as much as that is worth, worked out while it runs.
++            let by = c.word("by");
++            s.exclusive_zone = if by { crate::scene::RESERVE_BY } else { c.num()? as i32 };
+             // `reserve: 72 while taking_room`: only while that holds.
+-            if c.word("while") {
++            if by || c.word("while") {
+                 self.pending_reserves.push((which, &c.tokens[c.i..], c.pos()));
+                 c.i = c.tokens.len();
+             } else {
+diff --git a/src/render.rs b/src/render.rs
+index 97b4659..8d32d90 100644
+--- a/src/render.rs
++++ b/src/render.rs
+@@ -6577,7 +6577,7 @@ pub fn run(
+         };
+         // And the room it keeps, while something holds (`reserve: n while …`).
+         if reserves_set.len() != scene.surfaces.len() {
+-            reserves_set = scene.surfaces.iter().map(|s| if s.reserve_while.is_some() { -1 } else { s.exclusive_zone }).collect();
++            reserves_set = scene.surfaces.iter().map(|s| if s.reserve_while.is_some() { i32::MIN } else { s.exclusive_zone }).collect();
+         }
+         for (k, sup) in scene.surfaces.iter().enumerate() {
+             let Some(when) = &sup.reserve_while else { continue };
+@@ -6585,7 +6585,11 @@ pub fn run(
+             // monitor, and the other's copy left an empty strip there.
+             let c = Ctx { props: &props, facts: &facts, seen: None };
+             let open_here = sup.open.as_ref().is_none_or(|e| e.is_true(c));
+-            let wants = if when.is_true(c) && open_here { sup.exclusive_zone } else { 0 };
++            let wants = match sup.exclusive_zone {
++                _ if !open_here => 0,
++                crate::scene::RESERVE_BY => when.eval(c).round() as i32,
++                n => if when.is_true(c) { n } else { 0 },
++            };
+             if reserves_set[k] != wants {
+                 reserves_set[k] = wants;
+                 crate::platform::rezone(k, wants);
+diff --git a/src/scene.rs b/src/scene.rs
+index ee45fd4..e30d807 100644
+--- a/src/scene.rs
++++ b/src/scene.rs
+@@ -213,6 +213,9 @@ pub struct Surface {
+     pub agent_hidden: bool,
+ }
+ 
++/// An `exclusive_zone` that is no number: `reserve_while` says how much (`reserve: by room`).
++pub const RESERVE_BY: i32 = i32::MIN;
++
+ /// Whether the surface wants the keyboard. `OnDemand` is the normal thing in a panel with
+ /// something to type into; `Always` keeps it all to itself, like a launcher.
+ #[derive(Clone, Copy, Debug, PartialEq, Default)]

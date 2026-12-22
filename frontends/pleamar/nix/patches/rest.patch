@@ -1,0 +1,141 @@
+The files of a scene are looked at four and eight times a second for as long as it runs: twelve wakes a second on a
+desktop at rest (Kurashi's rule 5). After ten quiet seconds the two watchers wait for inotify instead.
+
+diff --git a/src/platform/mod.rs b/src/platform/mod.rs
+index 1b7c167..6d7ad3c 100644
+--- a/src/platform/mod.rs
++++ b/src/platform/mod.rs
+@@ -1935,6 +1935,7 @@ pub fn json_encode(v: &SysValue) -> String {
+     files::to_json(v).to_string()
+ }
+ mod clock;
++pub(crate) mod rest;
+ #[cfg(target_os = "linux")]
+ mod appearance;
+ #[cfg(target_os = "linux")]
+diff --git a/src/platform/rest.rs b/src/platform/rest.rs
+new file mode 100644
+index 0000000..5dc374d
+--- /dev/null
++++ b/src/platform/rest.rs
+@@ -0,0 +1,89 @@
++//! A watcher that lets the machine rest (Kurashi).
++//!
++//! The scene's files are looked at several times a second, for as long as the program lives. While
++//! somebody writes them that is right; on a desktop at rest it is a dozen wakes a second for nothing.
++//! After ten quiet seconds this waits for the kernel to say that something in their folders changed
++//! (inotify), and then looks as often as before for ten more.
++
++use std::path::PathBuf;
++use std::time::{Duration, Instant};
++
++const AWAKE: Duration = Duration::from_secs(10);
++
++pub struct Rest {
++    since: Instant,
++    #[cfg(target_os = "linux")]
++    folders: Option<std::os::fd::OwnedFd>,
++}
++
++impl Default for Rest {
++    fn default() -> Self {
++        Rest {
++            since: Instant::now(),
++            #[cfg(target_os = "linux")]
++            folders: None,
++        }
++    }
++}
++
++impl Rest {
++    /// One turn of the watcher: `period`, or until a folder of `files` changes. With `busy`, never the second.
++    pub fn turn(&mut self, period: Duration, files: &[PathBuf], busy: bool) {
++        #[cfg(target_os = "linux")]
++        if !busy && self.since.elapsed() > AWAKE {
++            match self.folders.take() {
++                // Watched from here on; the caller looks once more, for what changed just before.
++                None => {
++                    self.folders = watch(files);
++                    if self.folders.is_some() {
++                        return;
++                    }
++                }
++                Some(fd) => {
++                    wait(&fd);
++                    self.since = Instant::now();
++                    return;
++                }
++            }
++        }
++        #[cfg(not(target_os = "linux"))]
++        let _ = (files, busy, AWAKE, self.since);
++        std::thread::sleep(period);
++    }
++}
++
++#[cfg(target_os = "linux")]
++fn watch(files: &[PathBuf]) -> Option<std::os::fd::OwnedFd> {
++    use std::os::fd::{AsRawFd, FromRawFd};
++    use std::os::unix::ffi::OsStrExt;
++    // SAFETY: a new descriptor, owned here from the start.
++    let fd = unsafe {
++        let fd = libc::inotify_init1(libc::IN_CLOEXEC);
++        if fd < 0 {
++            return None;
++        }
++        std::os::fd::OwnedFd::from_raw_fd(fd)
++    };
++    let mut folders: Vec<_> = files.iter().filter_map(|f| f.parent()).map(|d| if d.as_os_str().is_empty() { std::path::Path::new(".") } else { d }).collect();
++    folders.sort();
++    folders.dedup();
++    let what = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_ATTRIB | libc::IN_DELETE;
++    let mut any = false;
++    for d in folders {
++        let Ok(path) = std::ffi::CString::new(d.as_os_str().as_bytes()) else { continue };
++        // SAFETY: a valid descriptor and a path that ends in 0.
++        any |= unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), what) } >= 0;
++    }
++    any.then_some(fd)
++}
++
++/// Until something is said: one read, which blocks. What it says does not matter.
++#[cfg(target_os = "linux")]
++fn wait(fd: &std::os::fd::OwnedFd) {
++    use std::os::fd::AsRawFd;
++    let mut said = [0u8; 4096];
++    // SAFETY: the buffer is as long as it is said to be. Cut short by a signal, it is one look too many.
++    if unsafe { libc::read(fd.as_raw_fd(), said.as_mut_ptr().cast(), said.len()) } < 0 {
++        std::thread::sleep(Duration::from_millis(250));
++    }
++}
+diff --git a/src/scenes/from_file.rs b/src/scenes/from_file.rs
+index b7afc63..d14be9e 100644
+--- a/src/scenes/from_file.rs
++++ b/src/scenes/from_file.rs
+@@ -480,8 +480,11 @@ pub fn watch(path: String, to_render: Sender<ToRender>, to_logic: Sender<Event>)
+                 .unwrap_or_default();
+             let mut watched = with_modules(&plugins);
+             let mut last: Vec<_> = watched.iter().map(|r| date(r)).collect();
++            let mut rest = crate::platform::rest::Rest::default();
+             loop {
+-                std::thread::sleep(Duration::from_millis(250));
++                let files: Vec<std::path::PathBuf> = watched.iter().map(Into::into).collect();
++                let busy = !turn.lock().unwrap().waiting.is_empty();
++                rest.turn(Duration::from_millis(250), &files, busy);
+                 // A reload of the scene may have brought a plugin, and a logic may have required
+                 // a module for the first time: watched from here on, as they are now (they have
+                 // just been read: arriving is not changing). A plugin brought hot was never
+@@ -545,11 +548,12 @@ pub fn watch(path: String, to_render: Sender<ToRender>, to_logic: Sender<Event>)
+             let date = |v: &[std::path::PathBuf]| v.iter().map(|r| std::fs::metadata(r).and_then(|m| m.modified()).ok()).collect::<Vec<_>>();
+             let mut last = date(&watched);
+             let mut stale_in_a_row = 0;
++            let mut rest = crate::platform::rest::Rest::default();
+             scene_turn.lock().unwrap().seen = watched.iter().cloned().zip(last.iter().copied()).collect();
+             loop {
+                 // Eight times a second: looking at a hundred files' dates costs well under a
+                 // millisecond, and a theme swapped is seen sooner.
+-                std::thread::sleep(Duration::from_millis(120));
++                rest.turn(Duration::from_millis(120), &watched, false);
+                 let mut now = date(&watched);
+                 if now == last || now.iter().all(Option::is_none) {
+                     continue;

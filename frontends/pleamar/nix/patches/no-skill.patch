@@ -1,0 +1,43 @@
+pleamar writes "skills" for AI agents into ~/.claude, ~/.codex and OpenCode's folder: asked for with
+--install-skill, and refreshed on every start where one was found. A desktop shell has no business there, so this
+build does neither, whatever the environment says.
+
+diff --git a/src/skill.rs b/src/skill.rs
+index 283e0cd..09a8513 100644
+--- a/src/skill.rs
++++ b/src/skill.rs
+@@ -74,7 +74,14 @@ fn places() -> Vec<(&'static str, std::path::PathBuf)> {
+ 
+ /// Writes the skill for every agent installed. `loud`: says what it did, and
+ /// writes it even where it is up to date. Never over a skill pleamar did not write.
+-pub fn install(loud: bool) -> i32 {
++pub fn install(_loud: bool) -> i32 {
++    // (Kurashi: this pleamar writes nothing for any agent, asked or not.)
++    eprintln!("skill · switched off in this build");
++    1
++}
++
++#[allow(dead_code)]
++fn install_upstream(loud: bool) -> i32 {
+     let skill = SKILL.replace("{VERSION}", &stamp());
+     let places = places();
+     if places.is_empty() && loud {
+@@ -121,13 +128,16 @@ pub fn install(loud: bool) -> i32 {
+ 
+ /// On every start, off the way: a skill of another version is written again.
+ /// Only where pleamar already put one —installing is asked for once—.
+-pub fn refresh_quietly() {
++pub fn refresh_quietly() {}
++
++#[allow(dead_code)]
++fn refresh_upstream() {
+     std::thread::spawn(|| {
+         for (_, dir) in places() {
+             let file = dir.join("SKILL.md");
+             if let Ok(text) = std::fs::read_to_string(&file) {
+                 if text.contains("<!-- pleamar skill ") && !text.contains(&mark()) {
+-                    install(false);
++                    install_upstream(false);
+                     return;
+                 }
+             }

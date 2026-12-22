@@ -1,0 +1,30 @@
+[package]
+name = "kurashi-pleamar"
+description = "Kurashi's pleamar frontend: starts the scene, and carries the daemon's documents to its logic."
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# A workspace of its own (W120): the folder can move to its own repository.
+[workspace]
+
+[dependencies]
+kurashi-client = { path = "../../shared/kurashi-client" }
+serde_json = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
