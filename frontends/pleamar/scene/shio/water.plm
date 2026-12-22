@@ -42,6 +42,8 @@ part Water {
     follow fallen = fall.to
     let fall_y = fallen - fall.base
     let fall_wet = smooth(1, 40, abs(fall_y)) + smooth(20, 240, abs(vel(fallen)))
+    //  (drawn back in, their shape still stands over the edge)
+    let fall_out = if(notes.0.up or abs(fallen - fall.to) > 1, 1, 0)
 
     //  What hangs from the bar's lower edge at `sea`: the neck, as wide as is left of it, and the drop.
     component Pour(s: record, n: number, p: number, x: number, y: number, w: number, h: number, round: number) {
@@ -81,7 +83,7 @@ part Water {
         let c_tone = rgb(floor(fall.tone / 65536) / 255, floor(mod(fall.tone / 256, 256)) / 255, mod(fall.tone, 256) / 255)
         let wet = min(fall_wet, 1)
         group {
-            show: notes.0.there and (notes.0.up or fall_wet > 0.001)
+            show: notes.0.there and fall_out == 1
             clip box { from: -4000, fall.sea; size: 9000, 4000 }
             body {
                 gradient: 0, fall.sea to 0, fall.sea + 60, mix(c_tone, c_deep, wet * 0.6), c_tone
@@ -119,7 +121,7 @@ part Water {
             box { from: 0, 0; size: long, thick; corner: b.radius }
             box { from: card.0.ox + card.0.ow / 2 - b.from - 42 * mouth, thick - 6; size: 84 * mouth * (edge == 0 and pour_on == screen.index), 80; blend: 30 * mouth }
             box { from: finder.0.ox + finder.0.ow / 2 - b.from - 42 * seek_mouth, thick - 6; size: 84 * seek_mouth * (edge == 0 and seek_on == screen.index), 80; blend: 30 * seek_mouth }
-            box { from: notes.0.x - b.from, thick - 6; size: notes.0.w * (edge == 0 and fall.on == screen.index and fall_wet > 0.02 and notes.0.there), 80; blend: 34 * min(fall_wet, 1) }
+            box { from: notes.0.x - b.from, thick - 6; size: notes.0.w * (edge == 0 and fall.on == screen.index and fall_wet > 0.02 and fall_out == 1 and notes.0.there), 80; blend: 34 * min(fall_wet, 1) }
         }
         //  The foam on the waterline.
         line { from: at + lean, 0; to: at - lean, thick; width: 1.5; color: c_foam; opacity: 0.75; show: tide.there }

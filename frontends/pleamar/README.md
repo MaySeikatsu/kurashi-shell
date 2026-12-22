@@ -10,13 +10,15 @@ nix build .#pleamar              # pleamar alone: the pinned commit, our patches
 nix develop -c cargo nextest run --manifest-path bridge/Cargo.toml
 kurashi-pleamar                  # the shell, against the daemon at $KURASHI_SOCKET
 kurashi-pleamar settings [page]  # Settings, a process of its own
-kurashi-pleamar check            # compiles both scenes, without a screen
+kurashi-pleamar check            # compiles the scenes, without a screen
+KURASHI_SHOWCASE=$PWD/showcase kurashi-pleamar   # Shio, the showcase
 ./test.sh                        # the suite: nested niri, every surface opens, closes and rests at 0 frames
 ```
 
 - `PARITY.md`: every surface, card and mod part of the main shell, and how far it is here
 - `NOTES.md`: what pleamar offers a shell, what the bridge costs, and why it is patched
 - `BENCH.md`: numbers against the main frontend
+- `showcase/`: Shio, what only this toolkit gives: a bar of water, and cards that are drops of it
 - `tools/sandbox.sh`: this frontend in the shell's invisible niri sandbox
 
 **pleamar is outside code** (`docs/tasks/W120-frontends.md`, "The outside code, reviewed"). It is built from one pinned

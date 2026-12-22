@@ -13,6 +13,8 @@ K.put = function(n, rec)
         local pour = rec.edge_name == "top" and L.grows("panel")
         rec.fade = not pour
         fact.pour_on = pour and S.index(text.stage_on) or -1
+        -- (without motion it fades in where it stands: shio/panel.plm)
+        if not L.grows("panel") then rec.ox, rec.oy, rec.ow = rec.x, rec.y, rec.w end
     elseif n == 5 and rec.up then
         local k = S.index(text.finder_on)
         local bar = L.grows("launcher") and S.edge(S.layout(text.finder_on), "top")

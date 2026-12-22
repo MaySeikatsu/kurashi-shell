@@ -9,20 +9,23 @@ part Panels {
         prop p = 0 ~opening
         follow p = s.up
         prop tall = 80 ~opening
-        follow tall = if(s.tall > 0, s.tall, min(list.height + 2 * s.pad + s.head, s.most))
+        let full = if(s.tall > 0, s.tall, min(list.height + 2 * s.pad + s.head, s.most))
+        follow tall = full
         prop roll = 0 ~fast
         let inner = s.w - 2 * s.pad
         let room = tall - 2 * s.pad - s.head
         let past = if(n == 4 and fall.on >= 0, 0, max(list.height - room, 0))
-        let ty = if(s.edge == 1, s.y - tall, if(s.edge == 0, s.y, clamp(s.y - tall / 2, 8, max(high - tall - 8, 8))))
+        let stands = n == 0 and s.ow == s.w and s.ox == s.x
+        let sized = if(stands, full, tall)
+        let ty = if(s.edge == 1, s.y - sized, if(s.edge == 0, s.y, clamp(s.y - sized / 2, 8, max(high - sized - 8, 8))))
         let falls = s.fade == false and (n == 0 or n == 5)
         let rains = n == 4 and fall.on >= 0
         //  (a drop is as wide as it will be before its words are there)
         let wide = if(falls, smooth(0, 0.8, p) + max(p - 1, 0) / 2, p)
         let x = s.ox + (s.x - s.ox) * wide
-        let y = if(rains, s.y + fall_y, s.oy + (ty - s.oy) * if(falls, smooth(0.2, 0.75, p), p) + if(falls, 26 * smooth(0.3, 0.72, p) * (1 - smooth(0.76, 1, p)), 0))
+        let y = if(rains, s.y + fall_y, if(stands, ty, s.oy + (ty - s.oy) * if(falls, smooth(0.2, 0.75, p), p) + if(falls, 26 * smooth(0.3, 0.72, p) * (1 - smooth(0.76, 1, p)), 0)))
         let w = s.ow + (s.w - s.ow) * wide
-        let h = if(rains, 4000, if(falls, max(s.oy + s.oh + (ty + tall - s.oy - s.oh) * p - y, 0), s.oh + (tall - s.oh) * p))
+        let h = if(rains, 4000, if(stands, full, if(falls, max(s.oy + s.oh + (ty + tall - s.oy - s.oh) * p - y, 0), s.oh + (tall - s.oh) * p)))
         let round = if(falls, max(s.radius, min(w, h) / 2 * (1 - smooth(0.55, 1, p))), s.radius)
         let out = if(s.bare, 28, 0)
         //  What is in a drop keeps its place in the middle of it, and is seen as far as the drop has come.
