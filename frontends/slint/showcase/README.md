@@ -17,7 +17,7 @@ frame the compositor gets, there is a place for a pass of our own. `src/paper.rs
   degrees (`src/pictures.rs`). The dots belong to the picture, so they do not crawl when it moves.
 - **Only what changed is refreshed.** The sheet remembers what it shows. When a pixel gets another ink, the rectangle round
   the changed ones is refreshed, with one inversion of 70 ms; at most one in 450 ms over all windows, and none with reduced
-  motion (`a11y.reduce_motion`).
+  motion (`a11y.reduce_motion`). A change smaller than 64×64 pixels, such as a key under the pointer, is printed without one.
 - **The colophon** at the foot of the desktop says, when the pointer comes to it, what the last change cost: pixels printed,
   milliseconds, the memory of the process, and its graphics driver. The process measures all four: `/proc/self/smaps_rollup`
   for the memory, `/proc/self/maps` for the driver. The line's own frames are not counted.
@@ -47,13 +47,20 @@ Release build, nested niri, 1920×1080 at 60 Hz. The numbers are of one quiet mo
 | A card's first frame after the action, median | 4.2 ms | 2.2 ms (it comes in a cut) |
 | Frame time of the island opening, median / 99th | 16.6 / 33.0 ms (one frame of 32 late) | nothing moves |
 
+They were taken before the pass was rewritten for speed; the machine had no quiet moment after that.
+
+**A whole page is over the budget of one frame.** When the lock comes, all 2 073 600 pixels are drawn and printed at once: 108 to
+164 ms by the colophon, on a machine at load 31 (176 to 237 ms at load 30 before the rewrite). The pass by itself takes 26 to
+32 ms of that, the renderer the rest. It is one frame and nothing moves in it. A card is a small part of a page: 79 210 pixels
+in 22 ms at load 22.
+
 ## Only here
 
 Whether the others could do it, from the notes of each frontend:
 
 | Toolkit | Electronic paper |
 | --- | --- |
-| **Slint** | yes: software renderer into our memory, own platform, 400 lines |
+| **Slint** | yes: software renderer into our memory, own platform, about 500 lines |
 | GPUI | the look with work: an offscreen target and one more pass in the renderer it already carries a copy of. Not the claim: a Vulkan driver is loaded, a frame is always drawn whole, and what changed is not known without a comparison on the card |
 | iced | the closest: its software renderer hands over finished pixels too, and the patched `softbuffer` it needs for alpha is the place for the pass. With work of the same size as here, plus the sheet that remembers; with its GPU renderer (which its own showcase needs) as GPUI |
 | qs-rs, and Quickshell | the dots easily: a `ShaderEffect` over each window's content. Not the refresh: Qt Quick draws a whole frame on the graphics card. Its software backend draws parts, but knows no shader effects and gives no place for a pass |
