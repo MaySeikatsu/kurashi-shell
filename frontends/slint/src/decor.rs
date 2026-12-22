@@ -63,6 +63,17 @@ fn bevel(bounds: Bounds<Pixels>, inset: f32, w: f32, light: Ink, dark: Ink, wind
 pub fn over(slot: &str, radius: f32, pressed: bool, l: &Look) -> Vec<AnyElement> {
     let mut out = Vec::new();
     let layer = || div().absolute().top_0().left_0().size_full().rounded(px(radius)).overflow_hidden();
+    if slot == "frame" && l.t.text("decor.frame", "") == "column" {
+        // The head of a column: a thick rule, and a hairline under it.
+        for (at, h) in [(0.0, 3.0), (5.0, 1.0)] {
+            let rule = div().absolute().top(px(at)).left_0().w_full().h(px(h)).bg(l.c("decor.border.color", l.fg));
+            out.push(rule.into_any_element());
+        }
+    }
+    if slot == "button" && l.t.text("decor.frame", "") == "column" {
+        // What can be pressed stands in a box of its own, as a small advertisement does.
+        out.push(layer().border(px(1.0)).border_color(l.c("decor.border.color", l.fg)).into_any_element());
+    }
     let gloss = l.t.num(&format!("decor.{slot}.gloss"), 0.0);
     if gloss > 0.0 {
         out.push(

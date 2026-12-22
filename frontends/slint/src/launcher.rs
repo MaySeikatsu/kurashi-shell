@@ -1,6 +1,8 @@
 //! The launcher: one field and what the daemon finds for it (`query launcher`). Its modes are the daemon's too, by the
 //! first letter; this file knows how a kind of row looks and what Enter does with it.
 
+use std::time::{Duration, Instant};
+
 use crate::el::{
     AnyElement, App, Bounds, Context, Entity, Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Render,
     Role as A11y, ScrollHandle, SharedString, Window, div, point, px, size,
@@ -19,6 +21,8 @@ use crate::{
 
 const WIDTH: f32 = 640.0;
 const EMOJI: usize = 11;
+/// How long it waits for its first answer before it comes up without one.
+const GRACE: Duration = Duration::from_millis(120);
 
 pub fn spec() -> Spec {
     crate::stage::over()
@@ -46,6 +50,7 @@ pub struct Launcher {
     /// The whole of a clipboard entry.
     peek: Option<(String, Result<Value, SharedString>)>,
     input: Vec<Bounds<Pixels>>,
+    born: Instant,
 }
 
 impl Launcher {
@@ -76,6 +81,7 @@ impl Launcher {
             given: "\0".into(),
             peek: None,
             input: Vec::new(),
+            born: Instant::now(),
         };
         launcher.follow(cx);
         launcher
@@ -519,8 +525,13 @@ impl Render for Launcher {
             window.set_input_region(Some(&input));
             self.input = input;
         }
-        // It comes up with its first answer, not empty before it.
-        let to = if up && (self.of.is_some() || self.error.is_some()) { 1.0 } else { 0.0 };
+        // It comes up with its first answer, not empty before it; but a slow one does not keep the field from being there.
+        let answered = self.of.is_some() || self.error.is_some();
+        let left = GRACE.saturating_sub(self.born.elapsed());
+        if !answered && !left.is_zero() {
+            self.base.tick(left.as_millis() as u64 + 1, cx.entity_id(), cx);
+        }
+        let to = if up && (answered || left.is_zero()) { 1.0 } else { 0.0 };
         let p = self.base.m.enter("launcher", 0.0, to, Role::Auto);
         let seen = self.base.m.enter("launcher-fade", 0.0, to, Role::Effects).clamp(0.0, 1.0);
         if !up && p <= 0.01 && self.base.m.still("launcher") {

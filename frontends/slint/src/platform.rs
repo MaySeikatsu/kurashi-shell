@@ -11,7 +11,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use calloop::{EventLoop, LoopHandle};
@@ -24,7 +24,7 @@ use i_slint_core::{
     lengths::{LogicalPoint, LogicalRect, LogicalSize as LogicalLength},
     platform::InternalEvent,
     renderer::RendererSealed,
-    window::{InputMethodRequest, WindowAdapterInternal},
+    window::{InputMethodRequest, WindowAdapterInternal, WindowInner},
 };
 use slint::{
     LogicalPosition, LogicalSize, PhysicalSize, PlatformError, SharedString,
@@ -104,6 +104,8 @@ use wayland_protocols::{
     },
 };
 
+use crate::paper::{self, Change, Inks, Rect, Sheet};
+use crate::showcase;
 use crate::{
     app,
     units::{Bounds, Pixels},
@@ -197,6 +199,15 @@ struct Buffer {
     stale: Vec<(i32, i32, i32, i32)>,
 }
 
+impl Buffer {
+    fn pixels(&mut self) -> &mut [PremultipliedRgbaColor] {
+        let len = self.size.0 as usize * self.size.1 as usize;
+        // SAFETY: the mapping is page aligned and as long as the frame; the type is four bytes in the order of ABGR8888,
+        // which is what the buffer was made as.
+        unsafe { std::slice::from_raw_parts_mut(self.map.as_mut_ptr().cast::<PremultipliedRgbaColor>(), len) }
+    }
+}
+
 impl Drop for Buffer {
     fn drop(&mut self) {
         self.wl.destroy();
@@ -223,6 +234,12 @@ pub struct Win {
     last: Cell<usize>,
     /// The size of the last frame.
     stood: Cell<(f32, f32)>,
+    name: String,
+    title: RefCell<String>,
+    /// On electronic paper: what is printed, since when a part of it stands inverted, and when it last changed.
+    sheet: RefCell<Option<Sheet>>,
+    turned: Cell<Option<Instant>>,
+    changed: Cell<Option<Instant>>,
     region: RefCell<Vec<(i32, i32, i32, i32)>>,
     region_changed: Cell<bool>,
     cursor: Cell<CursorIcon>,
@@ -431,6 +448,14 @@ impl Win {
         self.region.replace(rects);
     }
 
+    pub fn set_title(&self, title: &str) {
+        if let Some(Hold::Toplevel(window)) = self.hold.get()
+            && self.title.replace(title.to_owned()) != title
+        {
+            window.set_title(title);
+        }
+    }
+
     /// While on, the compositor's own shortcuts come here as keys.
     pub fn grab_shortcuts(&self, on: bool) {
         shared(|s| {
@@ -457,6 +482,10 @@ impl Win {
         let mut buffers = self.buffers.borrow_mut();
         if self.blank.get() && self.viewport.get().is_some() {
             return self.draw_blank(s, &mut buffers);
+        }
+        let paper = s.paper.borrow().clone();
+        if let Some((inks, still)) = paper {
+            return self.print(s, &mut buffers, &inks, still);
         }
         let size = self.physical();
         buffers.retain(|b| b.size == size && !b.blank);
@@ -494,25 +523,8 @@ impl Win {
                 }
             }
         }
-        let pixels = {
-            let map = &mut buffers[at].map[..];
-            // SAFETY: the mapping is page aligned and as long as the frame; the type is four bytes in the order of
-            // ABGR8888, which is what the buffer was made as.
-            unsafe {
-                std::slice::from_raw_parts_mut(
-                    map.as_mut_ptr().cast::<PremultipliedRgbaColor>(),
-                    size.0 as usize * size.1 as usize,
-                )
-            }
-        };
-        let drawn: Vec<(i32, i32, i32, i32)> = self
-            .renderer
-            .render(pixels, size.0 as usize)
-            .iter()
-            .map(|(o, z)| (o.x.max(0), o.y.max(0), z.width as i32, z.height as i32))
-            .map(|(x, y, w, h)| (x, y, w.min(size.0 as i32 - x), h.min(size.1 as i32 - y)))
-            .filter(|r| r.2 > 0 && r.3 > 0)
-            .collect();
+        let pixels = buffers[at].pixels();
+        let drawn = self.render(pixels, size);
         self.dirty.set(false);
         let surface = self.surface();
         if drawn.is_empty() && self.frames.get() > 0 {
@@ -536,6 +548,97 @@ impl Win {
         self.send(s, &buffers[at]);
     }
 
+    /// Has Slint draw what is new; gives where that was.
+    fn render(&self, pixels: &mut [PremultipliedRgbaColor], size: (u32, u32)) -> Vec<Rect> {
+        let drawn = self.renderer.render(pixels, size.0 as usize);
+        drawn
+            .iter()
+            .map(|(o, z)| (o.x.max(0), o.y.max(0), z.width as i32, z.height as i32))
+            .map(|(x, y, w, h)| (x, y, w.min(size.0 as i32 - x), h.min(size.1 as i32 - y)))
+            .filter(|r| r.2 > 0 && r.3 > 0)
+            .collect()
+    }
+
+    /// The same on electronic paper (`src/paper.rs`): Slint draws on a page of ours, and the frame gets its print.
+    fn print(&self, s: &Shared, buffers: &mut Vec<Buffer>, inks: &Rc<Inks>, still: bool) {
+        let started = Instant::now();
+        let size = self.physical();
+        let all = (0, 0, size.0 as i32, size.1 as i32);
+        buffers.retain(|b| b.size == size && !b.blank);
+        let mut sheet = self.sheet.borrow_mut();
+        if !sheet.as_ref().is_some_and(|of| of.is_of(size, inks)) {
+            *sheet = Some(Sheet::new(size, inks.clone()));
+            self.turned.set(None);
+            buffers.clear();
+        }
+        let sheet = sheet.as_mut().expect("just made");
+        let (page, whole) = sheet.page();
+        if whole {
+            self.renderer
+                .mark_dirty_region(LogicalRect::new(Default::default(), LogicalLength::new(1e5, 1e5)).into());
+        }
+        let drawn = self.render(page, size);
+        self.dirty.set(false);
+        let (changed, pixels) = sheet.print(&drawn);
+        let mut damage = changed.clone();
+        if self.turned.get().is_some_and(|at| at.elapsed() >= paper::FLASH) {
+            self.turned.set(None);
+            damage.append(&mut sheet.inverted);
+        }
+        if !changed.is_empty() {
+            // One inversion for a change after a pause, and one for all windows; what goes on changing is only printed.
+            let calm = self.changed.replace(Some(started)).is_none_or(|at| at.elapsed() > paper::CALM);
+            let calm = calm && s.turned.get().is_none_or(|at| at.elapsed() > paper::CALM);
+            if calm && !still {
+                sheet.inverted = changed;
+                self.turned.set(Some(started));
+                s.turned.set(Some(started));
+                let me = self.me.clone();
+                slint::Timer::single_shot(paper::FLASH + Duration::from_millis(1), move || {
+                    if let Some(me) = me.upgrade() {
+                        me.dirty.set(true);
+                    }
+                });
+            }
+        }
+        if damage.is_empty() {
+            if self.region_changed.replace(false) && self.frames.get() > 0 {
+                self.surface().commit();
+            }
+            return;
+        }
+        let at = match buffers.iter().position(|b| !b.busy.load(Ordering::Acquire)) {
+            Some(at) => at,
+            None => match s.buffer(size) {
+                Ok(mut buffer) => {
+                    buffer.stale.push(all);
+                    buffers.push(buffer);
+                    buffers.len() - 1
+                }
+                Err(error) => return log::error!("no memory for a frame of {size:?}: {error}"),
+            },
+        };
+        for buffer in buffers.iter_mut() {
+            buffer.stale.extend(&damage);
+            if buffer.stale.len() > 32 || buffer.stale.contains(&all) {
+                buffer.stale = vec![all];
+            }
+        }
+        let stale = std::mem::take(&mut buffers[at].stale);
+        let frame = buffers[at].pixels();
+        stale.into_iter().for_each(|part| sheet.show(part, frame));
+        for (x, y, w, h) in damage {
+            self.surface().damage_buffer(x, y, w, h);
+        }
+        self.send(s, &buffers[at]);
+        // (what tells of a change is no change itself)
+        if pixels > 0 && !matches!(self.name.as_str(), showcase::COLOPHON | "kurashi-peek") {
+            let ms = started.elapsed().as_secs_f32() * 1000.0;
+            let of = size.0 as u64 * size.1 as u64;
+            s.cost.replace(Some((self.name.clone(), of, Change { pixels, ms })));
+        }
+    }
+
     /// A few clear pixels stretched over all of it, in the place of a frame as large as the screen.
     fn draw_blank(&self, s: &Shared, buffers: &mut Vec<Buffer>) {
         self.dirty.set(false);
@@ -551,6 +654,7 @@ impl Win {
         match s.buffer(BLANK) {
             Ok(mut buffer) => {
                 buffer.blank = true;
+                self.sheet.take();
                 self.surface().damage_buffer(0, 0, BLANK.0 as i32, BLANK.1 as i32);
                 buffers.clear();
                 buffers.push(buffer);
@@ -577,11 +681,38 @@ impl Win {
         s.rest.start(slint::TimerMode::SingleShot, REST, rest);
     }
 
+    /// Makes the elements of the last build, so that they tell their places. A drawn frame does this too, but a blank
+    /// window draws none.
+    pub fn settle(&self) {
+        WindowInner::from_pub(&self.window).ensure_tree_instantiated();
+    }
+
     pub fn set_blank(&self, blank: bool) {
         if self.blank.replace(blank) != blank {
             self.dirty.set(true);
         }
     }
+}
+
+/// Whose change it was, how many pixels that window has, and what it took.
+type Cost = (String, u64, Change);
+
+pub fn last_change() -> Option<Cost> {
+    shared(|s| s.cost.borrow().clone())
+}
+
+/// Prints every window on electronic paper from now on. True when the inks are others than before.
+pub fn paper(inks: Inks, still: bool) -> bool {
+    shared(|s| {
+        let mut paper = s.paper.borrow_mut();
+        let same = paper.as_ref().filter(|(of, _)| **of == inks).map(|(of, _)| of.clone());
+        let new = same.is_none();
+        *paper = Some((same.unwrap_or_else(|| Rc::new(inks)), still));
+        if new {
+            s.all().iter().for_each(|win| win.dirty.set(true));
+        }
+        new
+    })
 }
 
 const BLANK: (u32, u32) = (24, 24);
@@ -600,6 +731,9 @@ fn rest() {
             let mut buffers = win.buffers.borrow_mut();
             if buffers.iter().all(|b| !b.blank && !b.busy.load(Ordering::Acquire)) {
                 buffers.clear();
+                if let Some(sheet) = &mut *win.sheet.borrow_mut() {
+                    sheet.rest();
+                }
             }
         }
     });
@@ -650,6 +784,11 @@ pub struct Shared {
     quit: Cell<bool>,
     mods: Cell<Mods>,
     rest: slint::Timer,
+    /// The inks of the electronic paper, while the showcase is on, and whether nothing may flash.
+    paper: RefCell<Option<(Rc<Inks>, bool)>>,
+    cost: RefCell<Option<Cost>>,
+    /// When a part of any window was last inverted.
+    turned: Cell<Option<Instant>>,
 }
 
 thread_local! {
@@ -760,6 +899,11 @@ pub fn open<R>(
             blank: Cell::new(false),
             last: Cell::new(0),
             stood: Cell::default(),
+            name: namespace.to_owned(),
+            title: RefCell::default(),
+            sheet: RefCell::default(),
+            turned: Cell::default(),
+            changed: Cell::default(),
             region: RefCell::default(),
             region_changed: Cell::new(false),
             cursor: Cell::new(CursorIcon::Default),
@@ -964,6 +1108,9 @@ pub fn run(start: impl FnOnce()) -> Result<(), Box<dyn std::error::Error>> {
         quit: Cell::new(false),
         mods: Cell::default(),
         rest: slint::Timer::default(),
+        paper: RefCell::default(),
+        cost: RefCell::default(),
+        turned: Cell::default(),
         qh: qh.clone(),
     });
     SHARED.with(|s| s.set(shared.clone())).map_err(|_| "the platform runs twice")?;
@@ -1423,11 +1570,6 @@ fn named(k: Keysym) -> Option<(&'static str, Option<Key>)> {
         Keysym::Menu => ("menu", Some(Key::Menu)),
         Keysym::Print => ("print", None),
         Keysym::Pause => ("pause", None),
-        Keysym::Shift_L | Keysym::Shift_R => ("shift", None),
-        Keysym::Control_L | Keysym::Control_R => ("control", None),
-        Keysym::Alt_L | Keysym::Alt_R | Keysym::Meta_L | Keysym::Meta_R => ("alt", None),
-        Keysym::Super_L | Keysym::Super_R | Keysym::Hyper_L | Keysym::Hyper_R => ("platform", None),
-        Keysym::ISO_Level3_Shift | Keysym::Caps_Lock | Keysym::Num_Lock => ("lock", None),
         _ => return None,
     })
 }
@@ -1446,6 +1588,10 @@ fn slint_text(event: &KeyEvent, mods: Mods) -> Option<SharedString> {
 impl Wl {
     fn pressed(&mut self, event: KeyEvent, repeat: bool) {
         let Some(surface) = self.focus.clone() else { return };
+        // (a modifier alone is no key: a shortcut that is being recorded would end with it)
+        if event.keysym.is_modifier_key() {
+            return;
+        }
         let mods = self.shared.mods.get();
         let key = match named(event.keysym) {
             Some((name, _)) => name.to_owned(),

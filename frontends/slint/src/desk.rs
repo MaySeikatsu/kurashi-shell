@@ -126,6 +126,7 @@ impl Render for Desk {
         let l = &*look;
         let output = self.output.clone();
         let view = cx.entity_id();
+        let head = mods::head_height(&output, cx);
         let list = list(self.side, &output, cx);
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("card.bg", l.surface);
@@ -171,7 +172,7 @@ impl Render for Desk {
             .flex_col()
             .items_center()
             .gap(px(l.lg))
-            .pt(px(28.0))
+            .pt(px(28.0 + head))
             .children(cards)
     }
 }

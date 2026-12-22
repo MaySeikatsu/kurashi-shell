@@ -1045,6 +1045,8 @@ impl Render for Settings {
         let on = self.advanced;
         let p = self.base.m.on("advanced", on);
         let title = store::tr("settings.ui.title", cx);
+        // (the window may open before the words are there)
+        window.set_title(&title);
         let outputs: Vec<String> = store::doc("svc.workspaces", cx)
             .at("outputs")
             .and_then(Value::as_object)

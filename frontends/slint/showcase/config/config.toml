@@ -1,0 +1,27 @@
+# The Shinbun showcase: bash tools/preview.sh slint showcase
+[theme]
+look = "shinbun"
+
+[theme.colors]
+palette = "shinbun"
+scheme = "light"
+
+[idle]
+enabled = false
+
+[bar]
+height = 32
+
+[edges.top]
+start = ["workspaces", "windows"]
+center = ["island"]
+end = ["mod:weather:weather", "volume", "clock", "quick"]
+
+[desktop]
+enabled = true
+left = ["calendar", "mod:tasks:tasks"]
+right = ["mod:calendar:agenda", "mod:screentime:screentime"]
+
+[mods]
+loaded = ["shinbun", "timer", "tasks", "calendar", "sysmon", "weather", "screentime"]
+enabled = ["shinbun", "timer", "tasks", "calendar", "sysmon", "weather", "screentime"]

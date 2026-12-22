@@ -5,6 +5,7 @@
 #   test.sh [mock|mods]      one round, else both. Run in the shell's `nix develop`; the binaries are built before:
 #   KURASHI_SLINT_BIN (this frontend, default $CARGO_TARGET_DIR/debug/kurashi-slint), KURASHI_BIN_DIR (the daemon's).
 #   SLINT_SHOTS=<dir>         keeps a picture of every surface there
+#   KURASHI_SLINT_SHOWCASE=1  the same with the showcase on
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 export KURASHI_NIRI_SB_NAME=${KURASHI_NIRI_SB_NAME:-slint-test-$$}
@@ -18,6 +19,10 @@ sb() { "$HERE/tools/sandbox.sh" "$@" 2>&1; }
 trap 'sb stop >/dev/null; rm -rf "$CFG" "$R" "$OUT"' EXIT
 ok() { good=$((good + 1)); echo "ok   $1"; }
 fail() { bad=$((bad + 1)); echo "FAIL $1"; }
+theme() {
+  echo '[theme]'
+  [ -z "${KURASHI_SLINT_SHOWCASE:-}" ] || printf 'look = "shinbun"\n[theme.colors]\npalette = "shinbun"\nscheme = "light"\n'
+}
 act() { sb act act "$@" >/dev/null; }
 doc() { act mock.doc "{\"doc\":\"$1\",\"patch\":$2}"; }
 
@@ -39,6 +44,13 @@ rest() {
   done
   return 1
 }
+# Whether the last window of a name has shown more than the few clear pixels of a blank one.
+drawn() {
+  awk -v ns="\"$1\"" '
+    index($0, "get_layer_surface") && index($0, ns) { match($0, /wl_surface#[0-9]+/); id = substr($0, RSTART, RLENGTH); most = 0; next }
+    id != "" && index($0, "-> " id ".damage_buffer(") { split($0, p, /[(,)]/); a = p[4] * p[5]; if (a > most) most = a }
+    END { exit !(most > 600) }' "$R/qs.log"
+}
 alive() { [ -z "$(grep -a "panicked at" "$R/qs.log" "$R/settings.log" 2>/dev/null)" ]; }
 
 # surface <name> <namespace> <open command> -- <close command>
@@ -51,6 +63,7 @@ surface() {
   "${open[@]}"
   if ! until_ 5 has "$ns"; then fail "$name: no $ns"; "${close[@]}"; return; fi
   if rest; then ok "$name comes and rests"; else fail "$name: it keeps drawing"; fi
+  if drawn "$ns"; then ok "$name is drawn"; else fail "$name: its window stays blank"; fi
   [ -z "${SLINT_SHOTS:-}" ] || { mkdir -p "$SLINT_SHOTS"; sb shot "$name" "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/$name.png" "$SLINT_SHOTS/"; }
   "${close[@]}"
   if until_ 5 hasnt "$ns" && rest; then ok "$name goes"; else fail "$name: $ns stays, or the bar draws on"; fi
@@ -59,10 +72,12 @@ surface() {
 panel() { surface "$1" kurashi-stage act "$2" "${3:-{\}}" -- act ui.close; }
 
 mock() {
-  printf '[theme]\n' > "$CFG/mock.toml"
+  theme > "$CFG/mock.toml"
   KURASHI_SLINT_MOCK=1 KURASHI_MOCK_ARGS='--outputs winit --fixed-time 09:41' sb start "$CFG/mock.toml" >/dev/null
   sb move 600 700 >/dev/null
   if until_ 20 has kurashi-bar && rest; then ok "the bar comes and rests"; else fail "no bar at rest"; return; fi
+  # A card opened by a press on the bar: the pointer never enters the card's window.
+  sb move 1860 16 >/dev/null
   if has kurashi-desk-catch; then ok "the desktop takes its right click"; else fail "no kurashi-desk-catch"; fi
   panel quick quick.toggle
   panel island island.expand
@@ -91,12 +106,13 @@ mods() {
   # (sysmon and lyrics tick while they are seen: at rest nothing may)
   {
     echo '[mods]'
-    echo "enabled = [$(printf '"%s",' $MODS calendar pointer)]" | sed 's/,]/]/'
+    echo "enabled = [$(printf '"%s",' $MODS calendar pointer ${KURASHI_SLINT_SHOWCASE:+shinbun})]" | sed 's/,]/]/'
     echo '[idle]'; echo 'enabled = false'
     echo '[dock]'; echo 'enabled = true'; echo 'visibility = "always"'
     echo '[desktop]'; echo 'enabled = true'
     echo 'left = ["calendar", "mod:timer:timer", "mod:tasks:tasks"]'
     echo 'right = ["clock", "mod:calendar:agenda", "mod:screentime:screentime"]'
+    theme
   } > "$CFG/mods.toml"
   KURASHI_SLINT_RELAY=1 sb start "$CFG/mods.toml" >/dev/null
   sb move 600 700 >/dev/null
@@ -120,7 +136,9 @@ relayed() { echo "$2" > "$R/relay/.new"; mv "$R/relay/.new" "$R/relay/$1.json"; 
 pointer() {
   local i
   for i in $(seq 40); do relayed svc.pointer "{\"available\":true,\"output\":\"winit\",\"x\":$((400 + i * 9)),\"y\":600}"; sleep 0.08; done &
-  if until_ 3 has kurashi-pointer; then ok "the pointer's trail comes"; else fail "no kurashi-pointer"; fi
+  if [ -n "${KURASHI_SLINT_SHOWCASE:-}" ]; then  # (a look without motion has no trail)
+    if until_ 3 has kurashi-pointer; then fail "a trail in a look without motion"; else ok "no trail in a look without motion"; fi
+  elif until_ 3 has kurashi-pointer; then ok "the pointer's trail comes"; else fail "no kurashi-pointer"; fi
   wait $!
   if until_ 5 hasnt kurashi-pointer && rest; then ok "the pointer's trail goes"; else fail "kurashi-pointer stays"; fi
 }

@@ -16,6 +16,8 @@ nix build                        # the packaged binary
 - `NOTES.md`: what Slint offers a shell and what had to be made
 - `tree/`: the `.slint` files and the levels of the view tree they become; a crate of its own, so that a change to a view
   does not compile them again
+- `showcase/`: Shinbun, the shell as a newspaper on electronic paper, on with `KURASHI_SHOWCASE=<that folder>`; its README says
+  what only this toolkit gives it
 - `tools/sandbox.sh`: this frontend in the shell's invisible niri sandbox
 
 The folder needs three things beside it: `../shared/kurashi-client` (the daemon's client) and `../shared/kurashi-polkit` (a

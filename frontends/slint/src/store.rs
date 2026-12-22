@@ -136,7 +136,18 @@ pub fn look(cx: &mut App) -> Rc<Look> {
     {
         return look.clone();
     }
-    let look = Rc::new(Look::new(theme));
+    let mut look = Look::new(theme);
+    if crate::showcase::on() {
+        // (words stand on it: a ground of dots would eat into them)
+        look.selected = look.highest;
+        let still = crate::ui::setting_on("a11y.reduce_motion", "", cx) == Value::Bool(true);
+        if still {
+            // (the gentle fades of reduced motion would be flickering dots on paper: a cut is calmer)
+            look.curves = kurashi_client::Curves::default();
+        }
+        crate::showcase::dress(&look, still);
+    }
+    let look = Rc::new(look);
     cx.global_mut::<Shell>().look = Some(look.clone());
     look
 }

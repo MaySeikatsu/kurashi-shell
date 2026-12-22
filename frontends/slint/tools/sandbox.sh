@@ -8,6 +8,8 @@
 # KURASHI_SLINT_MOCK=1: kurashi-mock instead of kurashid (KURASHI_MOCK_ARGS: its arguments).
 # KURASHI_SLINT_RELAY=1: tools/relay.py between the two; $XDG_RUNTIME_DIR/relay/<document>.json replaces a document.
 # KURASHI_SLINT_ENV: `NAME=value …` for the frontend alone.
+# KURASHI_SLINT_LANG: the daemon's language (ja_JP.UTF-8).
+# KURASHI_SLINT_SHOWCASE=1: the showcase's look, palette and mod in the sandbox, and its switch for the frontend.
 # KURASHI_SLINT_DEBUG=1: libwayland's log of what the frontend sends, in $XDG_RUNTIME_DIR/qs.log (Settings: settings.log).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,6 +27,7 @@ if [ "${1:-}" = start ]; then
     echo '#!/bin/sh'
     echo "export LD_LIBRARY_PATH='$libs'"
     [ -z "${KURASHI_SLINT_ENV:-}" ] || echo "export $KURASHI_SLINT_ENV"
+    [ -z "${KURASHI_SLINT_SHOWCASE:-}" ] || echo "export KURASHI_SHOWCASE='$HERE/showcase'"
     [ -z "${KURASHI_SLINT_DEBUG:-}" ] || echo 'export WAYLAND_DEBUG=client'
     # (the daemon starts Settings as `qs -p …/settings`, and asks a running one with `qs … ipc call settings …`)
     echo "case "\$*" in *' ipc '*) exit 1 ;; */settings*) exec '$bin' settings >"\$XDG_RUNTIME_DIR/settings.log" 2>&1 ;; esac"
@@ -32,6 +35,11 @@ if [ "${1:-}" = start ]; then
   } > "$shim/qs/qs"
   {
     echo '#!/bin/sh'
+    [ -z "${KURASHI_SLINT_LANG:-}" ] || echo "export LC_ALL='$KURASHI_SLINT_LANG'"
+    if [ -n "${KURASHI_SLINT_SHOWCASE:-}" ]; then
+      echo "cp -r '$HERE/showcase/config/looks' '$HERE/showcase/config/palettes' \"\$XDG_CONFIG_HOME/kurashi/\""
+      echo "mkdir -p \"\$XDG_DATA_HOME/kurashi\"; cp -r '$HERE/showcase/mods' \"\$XDG_DATA_HOME/kurashi/\""
+    fi
     if [ -n "${KURASHI_SLINT_RELAY:-}" ]; then
       echo 'here=$KURASHI_SOCKET dir=$XDG_RUNTIME_DIR/relay'
       echo 'mkdir -p "$dir"'

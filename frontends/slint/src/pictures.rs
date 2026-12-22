@@ -12,7 +12,12 @@ use std::{
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use tiny_skia::Pixmap;
 
-use crate::{app, el::ObjectFit, icons};
+use crate::{
+    app,
+    el::ObjectFit,
+    icons,
+    paper::{self, Inks},
+};
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 
@@ -56,6 +61,19 @@ const SLOW: usize = 8 << 10;
 static QUEUE: Mutex<(Vec<Key>, bool)> = Mutex::new((Vec::new(), false));
 
 thread_local!(static STORE: RefCell<Store> = RefCell::default());
+
+/// The inks photographs are printed in, while the showcase is on.
+static INKS: Mutex<Option<Inks>> = Mutex::new(None);
+/// A picture smaller than this is a sign, and stays one.
+const PHOTO: u32 = 64;
+
+pub fn printed(inks: Inks) {
+    let mut known = INKS.lock().unwrap();
+    if known.as_ref() != Some(&inks) {
+        *known = Some(inks);
+        STORE.with_borrow_mut(|s| tidy_in(s, 0));
+    }
+}
 
 pub fn image(map: Pixmap) -> slint::Image {
     let (w, h) = (map.width(), map.height());
@@ -193,6 +211,12 @@ fn make(key: &Key) -> Option<Pixels> {
     }
     let mut out = Pixels::new(map.width(), map.height());
     out.make_mut_bytes().copy_from_slice(map.data());
+    if !matches!(key.source, Source::Icon(..))
+        && key.w.min(key.h) >= PHOTO
+        && let Some(inks) = &*INKS.lock().unwrap()
+    {
+        paper::photograph(out.make_mut_slice(), key.w as usize, inks);
+    }
     Some(out)
 }
 

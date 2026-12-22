@@ -239,6 +239,8 @@ pub struct Mirror {
 struct Wrap {
     room: Cell<f32>,
     lens: RefCell<Vec<f32>>,
+    /// Those longer than a line: they alone are cut.
+    long: RefCell<Vec<bool>>,
 }
 
 impl Wrap {
@@ -289,8 +291,12 @@ impl Mirror {
             weight: Some(400),
             ..Default::default()
         };
-        let mut flat =
-            low.node(el, &Around { text, id: 1, parent: None, lay: Lay::Block, items: 0, depth: 0 }, window, cx);
+        let mut flat = low.node(
+            el,
+            &Around { text, id: 1, parent: None, lay: Lay::Block, items: 0, depth: 0, firm: false },
+            window,
+            cx,
+        );
         flat.p.w = -1.0;
         flat.p.h = -1.0;
         (flat.p.xw, flat.p.xh) = (MOST, MOST);
@@ -345,6 +351,7 @@ struct Around {
     lay: Lay,
     items: i32,
     depth: usize,
+    firm: bool,
 }
 
 struct Low<'a> {
@@ -478,8 +485,15 @@ impl Low<'_> {
         p.name = el.name.clone();
         p.on = el.on;
 
-        let below =
-            Around { text, id, parent, lay: el.lay, items: el.items, depth: around.depth + 1 + el.wrap as usize };
+        let below = Around {
+            text,
+            id,
+            parent,
+            lay: el.lay,
+            items: el.items,
+            depth: around.depth + 1 + el.wrap as usize,
+            firm: around.firm || el.firm,
+        };
         let mut flat = Flat { p, free, ..Default::default() };
         if let Some(leaf) = el.leaf.take() {
             self.leaf(leaf, &el, &below, own, &mut flat);
@@ -581,10 +595,13 @@ impl Low<'_> {
         slot.0 = true;
         let state = slot.1.clone();
         state.lens.borrow_mut().resize(el.kids.len(), 0.0);
+        state.long.borrow_mut().resize(el.kids.len(), false);
         let pad = el.pad[1] + el.pad[3];
         let of = state.clone();
         el.answers.stands.push(Rc::new(move |b, window, _| {
-            if (of.room.replace(b.size.width.0 - pad) - of.room.get()).abs() > 0.5 {
+            let room = b.size.width.0 - pad;
+            if (of.room.replace(room) - room).abs() > 0.5 {
+                of.long.borrow_mut().fill(false);
                 window.refresh();
             }
         }));
@@ -597,12 +614,16 @@ impl Low<'_> {
                     Kid::View(view) => view(window, cx),
                 };
                 kid.none = true;
+                kid.firm = !state.long.borrow()[i];
                 let of = state.clone();
                 kid.id.get_or_insert(("wrapped", i).into());
                 kid.answers.stands.push(Rc::new(move |b, window, _| {
                     let mut lens = of.lens.borrow_mut();
                     if lens.get(i).is_some_and(|v| (v - b.size.width.0).abs() > 0.5) {
                         lens[i] = b.size.width.0;
+                        if of.room.get() > 1.0 && lens[i] > of.room.get() + 0.5 {
+                            of.long.borrow_mut()[i] = true;
+                        }
                         window.refresh();
                     }
                 }));
@@ -741,7 +762,10 @@ impl Low<'_> {
                 t.kind = if lines == 1 { 1 } else { 2 };
                 t.lines = lines.min(10_000) as i32;
                 t.text = if lines == 1 && s.contains('\n') { SharedString::from(s.replace('\n', " ")) } else { s };
-                t.whole = el.whole || el.none;
+                t.whole = el.whole || el.none || around.firm;
+                if let Some(family) = crate::look::family_for(&t.text) {
+                    t.family = family;
+                }
                 if style.strike == Some(true) {
                     let mut rule = Flat { p: blank(), ..Default::default() };
                     rule.p.bg = slint::Brush::SolidColor(t.fg);

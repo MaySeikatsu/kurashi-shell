@@ -578,6 +578,10 @@ impl Window {
         self.win.set_blur(rects);
     }
 
+    pub fn set_title(&self, title: &str) {
+        self.win.set_title(title);
+    }
+
     pub fn grab_shortcuts(&self, on: bool) {
         self.win.grab_shortcuts(on);
     }
@@ -635,6 +639,7 @@ impl Window {
         kit.set_selected(l.selected.slint());
         kit.set_quick(l.quick() as i64);
         ui.set_family(l.family.clone());
+        l.speak();
     }
 
     fn clicked(&self, id: i32) -> usize {
@@ -708,6 +713,7 @@ pub fn turn() {
             }
             if shown.dirty.replace(false) {
                 shown.build();
+                win.settle();
                 any = true;
             }
         }

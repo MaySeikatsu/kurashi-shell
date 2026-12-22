@@ -24,6 +24,7 @@ pub fn text(s: impl Into<SharedString>, size: f32, color: Ink) -> Div {
         .text_color(color)
         .min_w_0()
         .truncate()
+        .when_some(crate::showcase::face(size), |el, face| el.font_family(face))
         .child(s.into())
 }
 
@@ -44,7 +45,9 @@ pub fn focusable(el: Stateful<Div>) -> Stateful<Div> {
 }
 
 /// The ground every pressable thing shares: its rest, hovered and pressed fills.
-pub fn press(id: impl Into<ElementId>, rest: Ink, hover: Ink, down: Ink, _: &Look) -> Stateful<Div> {
+pub fn press(id: impl Into<ElementId>, rest: Ink, hover: Ink, down: Ink, l: &Look) -> Stateful<Div> {
+    // (four greys have no shade between the paper and the next one)
+    let hover = if crate::showcase::on() && hover == l.surface { l.highest } else { hover };
     focusable(row().id(id).bg(rest).cursor_pointer().hover(move |s| s.bg(hover)).active(move |s| s.bg(down)))
 }
 
@@ -206,6 +209,7 @@ pub fn toggle(
     let track = off.blend(l.c("toggle.track.on", l.accent).opacity(p.clamp(0.0, 1.0)));
     let thumb = if on { l.c("toggle.thumb", l.on_accent) } else { l.dim };
     let side = h - 6.0;
+    let (round, inner) = (l.r_full.min(h / 2.0), l.r_full.min(side / 2.0));
     let el = div()
         .id(id)
         .role(A11y::Switch)
@@ -215,18 +219,18 @@ pub fn toggle(
         .flex_none()
         .w(px(w))
         .h(px(h))
-        .rounded(px((h / 2.0).min(l.r_full)))
+        .rounded(px(round))
         .bg(track)
-        .children(decor::over("button", h / 2.0, true, l))
+        .children(decor::over("button", round, true, l))
         .child(
             div()
                 .absolute()
                 .top(px(3.0))
                 .left(px(3.0 + (w - side - 6.0) * p))
                 .size(px(side))
-                .rounded(px((side / 2.0).min(l.r_full)))
+                .rounded(px(inner))
                 .bg(thumb)
-                .children(decor::over("button", side / 2.0, false, l)),
+                .children(decor::over("button", inner, false, l)),
         );
     if inert { el.opacity(0.45) } else { focusable(el.cursor_pointer()) }
 }

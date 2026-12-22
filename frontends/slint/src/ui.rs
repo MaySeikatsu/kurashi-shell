@@ -7,7 +7,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use crate::el::{AnyElement, App, ClickEvent, Ink, IntoElement, ObjectFit, SharedString, Window, div, img, px};
+use crate::el::{AnyElement, App, ClickEvent, Ink, IntoElement, LeafKind, ObjectFit, SharedString, Window, div, img, px};
 use base64::Engine as _;
 use kurashi_client::{Look as _, Value, client::Failure, json};
 
@@ -141,7 +141,13 @@ pub fn app_icon(name: &str, label: &str, side: f32, l: &Look) -> AnyElement {
     let lower = name.to_lowercase();
     let last = name.rsplit('.').next().unwrap_or(name).to_lowercase();
     if let Some(path) = icon_path(name).or_else(|| icon_path(&lower)).or_else(|| icon_path(&last)) {
-        return img(path).size(px(side)).flex_none().object_fit(ObjectFit::Contain).into_any_element();
+        // (a symbolic icon is a shape without a colour of its own)
+        let symbolic = path.file_stem().is_some_and(|s| s.to_string_lossy().ends_with("-symbolic"));
+        let mut icon = img(path).size(px(side)).flex_none().object_fit(ObjectFit::Contain);
+        if symbolic && let Some(LeafKind::Picture { tint, .. }) = &mut icon.leaf {
+            *tint = Some(l.fg);
+        }
+        return icon.into_any_element();
     }
     let letter = if label.is_empty() { &last } else { label }.chars().next();
     let tile = div()

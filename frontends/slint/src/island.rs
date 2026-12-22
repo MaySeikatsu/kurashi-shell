@@ -110,15 +110,8 @@ pub fn face(name: &str, ui: &mut Ui) -> Face {
 
 pub fn face_name(name: &str, ui: &mut Ui) -> SharedString {
     let key = format!("island.face.{name}");
-    let mod_key = format!("mod-{name}.name");
-    let strings = store::strings(ui.cx);
-    if strings.has(&key) {
-        ui.tr(&key)
-    } else if strings.has(&mod_key) {
-        ui.tr(&mod_key)
-    } else {
-        name.to_owned().into()
-    }
+    // (a mod's face has the mod's name)
+    if store::strings(ui.cx).has(&key) { ui.tr(&key) } else { crate::mods::name(name, ui) }
 }
 
 fn dispatch(slot: &'static str, cx: &mut crate::el::App) {

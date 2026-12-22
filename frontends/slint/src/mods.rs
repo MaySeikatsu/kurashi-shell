@@ -1,5 +1,5 @@
 //! What the mods bring. The rest of this frontend asks this table and never names a mod; each part is drawn here, over the
-//! mod's own document and actions, as its QML is not something GPUI can load.
+//! mod's own document and actions, as its QML is not something Slint can load.
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
@@ -30,6 +30,7 @@ mod lyrics;
 mod pointer;
 mod screentime;
 mod sessions;
+mod shinbun;
 mod sysmon;
 mod tasks;
 mod terminal;
@@ -38,6 +39,8 @@ mod voice;
 mod wallpaper;
 mod weather;
 mod webdock;
+
+pub use shinbun::head_height;
 
 pub type Do = Rc<dyn Fn(&mut App)>;
 /// A step of the wheel, true for up.
@@ -149,7 +152,7 @@ const BASE: Native = Native {
     slot: |_, _, _| None,
 };
 
-static NATIVE: [Native; 18] = [
+static NATIVE: [Native; 19] = [
     ai::MOD,
     anki::MOD,
     automations::MOD,
@@ -160,6 +163,7 @@ static NATIVE: [Native; 18] = [
     pointer::MOD,
     screentime::MOD,
     sessions::MOD,
+    shinbun::MOD,
     sysmon::MOD,
     tasks::MOD,
     terminal::MOD,
@@ -354,7 +358,7 @@ pub fn entry(id: &str, ui: &mut Ui) -> Value {
 }
 
 pub fn name(id: &str, ui: &mut Ui) -> SharedString {
-    let key = format!("mod-{id}.name");
+    let key = format!("mods.{id}.name");
     if store::strings(ui.cx).has(&key) {
         return ui.tr(&key);
     }

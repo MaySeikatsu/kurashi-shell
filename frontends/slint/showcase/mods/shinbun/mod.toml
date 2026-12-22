@@ -1,0 +1,20 @@
+# The two places of the Slint showcase that are no look: the page's head on the desktop and its colophon. The Slint
+# frontend draws them itself while KURASHI_SHOWCASE is set; there is no code here.
+id = "shinbun"
+name = "mods.shinbun.name"
+description = "mods.shinbun.description"
+version = "0.1.0"
+tier = "native"
+kurashi = ">=0.0.1"
+provides = ["i18n", "surface:shinbun", "surface:colophon"]
+uses = ["doc:svc.clock"]
+capabilities = []
+cost = "low"
+icon = "newspaper"
+
+[[setting]]
+key = "head"
+type = "bool"
+default = true
+label = "mods.shinbun.head"
+help = "mods.shinbun.head.help"

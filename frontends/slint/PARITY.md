@@ -57,7 +57,7 @@ The frontend is **not full** yet: the rows that say *missing* are the list to wo
 | --- | --- | --- |
 | Pages, sections, folds, advanced, search, undo and redo | done | rows from the schema document |
 | Every control kind, provenance, why a control is inert | done | |
-| Per output | partly | scope and writing are there, not checked with two outputs |
+| Per output | done | a scope for each output in the window's head |
 | Shortcuts: recording, taken keys | done | the compositor's own shortcuts are held back while one is recorded |
 | Profiles | done | what a switch would change, before it |
 | Mods | partly | switch, reach, settings, permissions; no editor for a new mod |

@@ -1,0 +1,45 @@
+# Shinbun 新聞, a front page: a serif, hairline rules, square corners, no colour, and nothing that moves: a sheet is
+# printed, and printed again where it changed. The frame draws the page's rules (a thick one over a thin one at the head).
+name = "shinbun"
+label = "Shinbun"
+category = "custom"
+
+[recipe]
+"theme.chrome" = "line"
+"theme.motion.profile" = "none"
+"theme.material.kind" = "solid"
+"theme.material.elevation" = "none"
+"theme.shape.corners" = "none"
+"theme.typography.family" = ["Noto Serif", "Liberation Serif", "DejaVu Serif", "serif"]
+"theme.typography.family_jp" = ["Noto Serif CJK JP", "IPAMincho", "serif"]
+
+[slots]
+frame = "column"
+menu = "ruled"
+tooltip = "slip"
+
+[decor]
+"title.family" = ["Noto Serif Display", "Noto Serif", "serif"]
+"title.on" = "on_surface"
+"border.width" = 1
+"border.color" = "on_surface"
+"menu.highlight" = "bar"
+"menu.separator" = "line"
+"menu.radius" = 0
+"menu.fill" = "on_surface"
+"menu.on" = "surface"
+"tooltip.fill" = "on_surface"
+"tooltip.on" = "surface"
+"tooltip.radius" = 0
+"scroll.width" = 6
+"scroll.thumb" = "flat"
+"focus.style" = "double"
+"focus.color" = "on_surface"
+"focus.width" = 1
+"bar.group" = "none"
+"separator.style" = "line"
+"field.form" = "underline"
+"icon.fill" = 0
+"icon.weight" = 400
+"quick.frame" = "flyout"
+"tile.radius" = 0

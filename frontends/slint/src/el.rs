@@ -377,6 +377,8 @@ pub struct Div {
     /// How much of the room it takes beside others that grow.
     pub share: Option<f32>,
     pub none: bool,
+    /// Nothing in it is cut to make it narrower.
+    pub firm: bool,
     pub free: bool,
     pub inset: [Option<Length>; 4],
     pub bg: Option<Fill>,

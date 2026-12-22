@@ -11,6 +11,22 @@ use crate::{
     units::{Ink, black, point, px},
 };
 
+thread_local!(static JAPANESE: RefCell<SharedString> = RefCell::default());
+
+/// The look's family for Japanese, for a text that is mostly that: Slint takes one family for a text, and the system's
+/// fallback for the signs it lacks knows nothing of the look (a serif would get a gothic beside it).
+pub fn family_for(text: &str) -> Option<SharedString> {
+    let (mut japanese, mut latin) = (0, 0);
+    for c in text.chars() {
+        match c {
+            '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' => japanese += 1,
+            c if c.is_ascii_alphabetic() => latin += 1,
+            _ => {}
+        }
+    }
+    (japanese > 0 && japanese >= latin).then(|| JAPANESE.with_borrow(Clone::clone)).filter(|f| !f.is_empty())
+}
+
 pub fn ink(c: Rgba) -> Ink {
     c.into()
 }
@@ -118,6 +134,12 @@ impl Look {
         }
     }
 
+    /// Makes this look's families the ones texts are drawn in.
+    pub fn speak(&self) {
+        let of = self.t.text("font.family_jp", "").split(',').next().unwrap_or("").trim().trim_matches('"').into();
+        JAPANESE.set(of);
+    }
+
     pub fn c(&self, token: &str, fallback: Ink) -> Ink {
         self.t.maybe_color(token).map_or(fallback, ink)
     }
@@ -187,4 +209,19 @@ impl Look {
 
 pub fn shadow(dx: f32, dy: f32, blur: f32, spread: f32, color: Ink) -> Shadow {
     Shadow { color, offset: point(px(dx), px(dy)), blur, spread }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn japanese_gets_its_own_family() {
+        JAPANESE.set("Mincho".into());
+        assert_eq!(family_for("暮らし新聞").as_deref(), Some("Mincho"));
+        assert_eq!(family_for("Item 0 · 夜"), None);
+        assert_eq!(family_for("16:10"), None);
+        JAPANESE.set(SharedString::default());
+        assert_eq!(family_for("暮らし"), None);
+    }
 }
