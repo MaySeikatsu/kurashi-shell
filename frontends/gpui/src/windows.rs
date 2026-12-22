@@ -1,0 +1,266 @@
+//! Which windows exist: one of a kind per output, from `runtime.layout`, `runtime.ui` and the outputs gpui names. Each
+//! change compares what should be there with what is; a surface with a closing motion goes itself, at its end (`gone`).
+
+use std::collections::HashMap;
+
+use gpui::{
+    AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Render, SharedString,
+    Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
+    point, px, size,
+};
+use kurashi_client::{Edge, Look as _};
+use uuid::Uuid;
+
+use crate::store;
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Bar(Edge),
+    Kit,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Output {
+    pub id: DisplayId,
+    pub name: SharedString,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Where a layer window stands. A changed spec is a new window: gpui sets most of these only at the start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spec {
+    pub layer: Layer,
+    pub anchor: Anchor,
+    pub width: f32,
+    pub height: f32,
+    /// top, right, bottom, left
+    pub margin: [f32; 4],
+    pub zone: f32,
+    pub keys: KeyboardInteractivity,
+}
+
+type Slot = (Kind, SharedString);
+
+struct Open {
+    spec: Spec,
+    /// None while gpui is still opening it.
+    window: Option<AnyWindowHandle>,
+    turn: u64,
+}
+
+#[derive(Default)]
+pub struct Windows {
+    open: HashMap<Slot, Open>,
+    outputs: Vec<Output>,
+    turn: u64,
+    pub kit: bool,
+}
+
+impl Global for Windows {}
+
+pub fn start(kit: bool, cx: &mut App) {
+    cx.set_global(Windows {
+        kit,
+        ..Default::default()
+    });
+    for doc in ["runtime.layout", "runtime.ui"] {
+        let entity = store::entity(doc, cx);
+        cx.observe(&entity, |_, cx| reconcile(cx)).detach();
+    }
+    cx.observe_displays(|_, cx| reconcile(cx)).detach();
+    reconcile(cx);
+}
+
+/// gpui names an output only by a uuid made of its name, so the names the daemon knows are tried against it.
+fn outputs(cx: &mut App) -> Vec<Output> {
+    let layout = store::doc("runtime.layout", cx);
+    let names: Vec<String> = layout
+        .at("outputs")
+        .and_then(|o| o.as_object())
+        .map(|o| o.keys().filter(|k| *k != "*").cloned().collect())
+        .unwrap_or_default();
+    cx.displays()
+        .into_iter()
+        .map(|display| {
+            let uuid = display.uuid().ok();
+            let name = names
+                .iter()
+                .find(|name| uuid == Some(Uuid::new_v5(&Uuid::NAMESPACE_DNS, name.as_bytes())))
+                .cloned()
+                .unwrap_or_else(|| "*".into());
+            let bounds = display.bounds();
+            Output {
+                id: display.id(),
+                name: name.into(),
+                width: bounds.size.width.into(),
+                height: bounds.size.height.into(),
+            }
+        })
+        .collect()
+}
+
+pub fn output(name: &str, cx: &App) -> Option<Output> {
+    cx.global::<Windows>()
+        .outputs
+        .iter()
+        .find(|o| o.name == name)
+        .cloned()
+}
+
+fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
+    let mut out = Vec::new();
+    if cx.global::<Windows>().kit {
+        out.push((Kind::Kit, crate::gallery::spec()));
+        return out;
+    }
+    let doc = store::doc("runtime.layout", cx);
+    if doc.is_null() {
+        return out;
+    }
+    let layout = store::layout(cx).of(&output.name);
+    for edge in Edge::ALL {
+        if let Some(spec) = crate::bar::spec(edge, &layout, store::layout(cx).gap) {
+            out.push((Kind::Bar(edge), spec));
+        }
+    }
+    out
+}
+
+pub fn reconcile(cx: &mut App) {
+    let outputs = outputs(cx);
+    cx.global_mut::<Windows>().outputs = outputs.clone();
+    let mut keep = Vec::new();
+    for output in &outputs {
+        for (kind, spec) in wanted(output, cx) {
+            let slot = (kind, output.name.clone());
+            keep.push(slot.clone());
+            if cx
+                .global::<Windows>()
+                .open
+                .get(&slot)
+                .is_none_or(|open| open.spec != spec)
+            {
+                show(slot, spec, output, cx);
+            }
+        }
+    }
+    let old: Vec<Slot> = cx
+        .global::<Windows>()
+        .open
+        .keys()
+        .filter(|slot| !keep.contains(slot))
+        .cloned()
+        .collect();
+    for slot in old {
+        close(&slot, cx);
+    }
+}
+
+fn close(slot: &Slot, cx: &mut App) {
+    let open = cx.global_mut::<Windows>().open.remove(slot);
+    if let Some(window) = open.and_then(|open| open.window) {
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        });
+    }
+}
+
+fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
+    let old = {
+        let windows = cx.global_mut::<Windows>();
+        windows.turn += 1;
+        let turn = windows.turn;
+        windows.open.insert(
+            slot.clone(),
+            Open {
+                spec: spec.clone(),
+                window: None,
+                turn,
+            },
+        )
+    };
+    let out = output.clone();
+    let name = output.name.clone();
+    match slot.0.clone() {
+        Kind::Bar(edge) => open(
+            slot,
+            spec,
+            out,
+            move |window, cx| crate::bar::Bar::new(edge, name, window, cx),
+            cx,
+        ),
+        Kind::Kit => open(slot, spec, out, crate::gallery::Gallery::new, cx),
+    }
+    // (the old one goes after the new one is asked for, so an edge is never empty for longer than it takes to map)
+    if let Some(window) = old.and_then(|open| open.window) {
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |_, window, _| window.remove_window());
+        });
+    }
+}
+
+fn namespace(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Bar(_) => "kurashi-bar",
+        Kind::Kit => "kurashi-kit",
+    }
+}
+
+fn open<V: Render>(
+    slot: Slot,
+    spec: Spec,
+    output: Output,
+    build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static,
+    cx: &mut App,
+) {
+    let turn = cx.global::<Windows>().turn;
+    let [top, right, bottom, left] = spec.margin.map(px);
+    let options = WindowOptions {
+        titlebar: None,
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+            point(px(0.0), px(0.0)),
+            size(px(spec.width), px(spec.height)),
+        ))),
+        focus: spec.keys != KeyboardInteractivity::None,
+        // A layer surface is never the active window, and gpui draws an inactive one at 30 frames a second.
+        inactive_frame_interval: None,
+        low_power_frame_interval: None,
+        thermal_frame_interval: None,
+        display_id: Some(output.id),
+        window_background: WindowBackgroundAppearance::Transparent,
+        app_id: Some("kurashi-shell".into()),
+        kind: WindowKind::LayerShell(LayerShellOptions {
+            namespace: namespace(&slot.0).into(),
+            layer: spec.layer,
+            anchor: spec.anchor,
+            exclusive_zone: Some(px(spec.zone)),
+            exclusive_edge: None,
+            margin: Some((top, right, bottom, left)),
+            keyboard_interactivity: spec.keys,
+        }),
+        ..Default::default()
+    };
+    let opened = cx.open_window(options, move |window, cx| cx.new(|cx| build(window, cx)));
+    cx.spawn(async move |cx| {
+        let handle = match opened.await {
+            Ok(handle) => handle,
+            Err(error) => {
+                log::error!("{:?} on {}: {error:#}", slot.0, slot.1);
+                cx.update(|cx| cx.global_mut::<Windows>().open.remove(&slot));
+                return;
+            }
+        };
+        cx.update(|cx| {
+            // Another window took the slot, or none is wanted any more, while this one opened.
+            match cx.global_mut::<Windows>().open.get_mut(&slot) {
+                Some(open) if open.turn == turn => open.window = Some(handle.into()),
+                _ => {
+                    let _ = handle.update(cx, |_, window, _| window.remove_window());
+                }
+            }
+        });
+    })
+    .detach();
+}

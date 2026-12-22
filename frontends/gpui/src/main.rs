@@ -1,0 +1,32 @@
+//! Kurashi's shell in GPUI: a thin view over the daemon's documents (W120.1). What it draws, what it lacks and why:
+//! PARITY.md; what was found out about gpui on the way: NOTES.md.
+
+mod bar;
+mod blur;
+mod field;
+mod gallery;
+mod icons;
+mod keys;
+mod kit;
+mod look;
+mod motion;
+mod store;
+mod windows;
+
+use gpui::{App, QuitMode};
+
+fn main() {
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("warn,kurashi_gpui=info"),
+    )
+    .init();
+    let kit = std::env::args().any(|arg| arg == "--kit");
+    gpui_platform::application()
+        .with_assets(icons::Icons)
+        // (a shell without a window, between two outputs, is still the shell)
+        .with_quit_mode(QuitMode::Explicit)
+        .run(move |cx: &mut App| {
+            store::start(cx);
+            windows::start(kit, cx);
+        });
+}
