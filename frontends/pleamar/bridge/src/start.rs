@@ -40,6 +40,21 @@ fn first_conf(dir: &std::path::Path, patience: Duration) -> std::io::Result<()> 
     conf::write(dir, theme).map(|_| ())
 }
 
+/// pleamar asks `fc-match` how letters are hinted before it lays out the first one. In a new home there is no font cache, and
+/// every font of the system is read for that answer: five to eleven seconds of shapes without words (B177). So a first start
+/// takes fontconfig's own default, and the cache is made once the shell stands, for the starts after it.
+fn first_hinting(cmd: &mut Command, cache: &std::path::Path) {
+    if var("PLEAMAR_FONT_HINTING").is_some() || cache.join("fontconfig").exists() {
+        return;
+    }
+    cmd.env("PLEAMAR_FONT_HINTING", "slight");
+    // (through a shell that ends at once: this process becomes pleamar, which would not reap it)
+    let _ = Command::new("sh")
+        .args(["-c", "(sleep 20; exec nice -n 19 fc-match sans-serif) >/dev/null 2>&1 </dev/null &"])
+        .env("XDG_CACHE_HOME", cache)
+        .status();
+}
+
 fn prepare(scene: &str, showcase: bool, patience: Duration) -> Result<(Command, PathBuf), String> {
     let say = |what: &str| format!("{what} is not set");
     let scenes = var("KURASHI_PLEAMAR_SCENES").ok_or(say("KURASHI_PLEAMAR_SCENES"))?;
@@ -102,6 +117,10 @@ pub fn run(scene: &str, page: Option<&str>) -> Result<(), String> {
     let (mut cmd, file) = prepare(scene, scene == "shell" && var("KURASHI_SHOWCASE").is_some(), FIRST_THEME)?;
     if let Some(page) = page {
         cmd.env("KURASHI_SETTINGS_PAGE", page);
+    }
+    let cache = cmd.get_envs().find(|(k, _)| *k == "XDG_CACHE_HOME").and_then(|(_, v)| v).map(PathBuf::from);
+    if let Some(cache) = cache {
+        first_hinting(&mut cmd, &cache);
     }
     let why = cmd.args(["--no-hud", "--stall", "0", "--scene"]).arg(file).exec();
     Err(format!("pleamar: {why}"))
