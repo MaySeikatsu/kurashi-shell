@@ -98,7 +98,8 @@ KDL
   env DBUS_SYSTEM_BUS_ADDRESS="unix:path=$R/no-system-bus" PULSE_SERVER="unix:$R/no-pulse/native" \
     PULSE_RUNTIME_PATH="$R/no-pulse" setsid "$BIN/kurashid" >> "$R/kurashid.log" 2>&1 < /dev/null &
   sleep 2
-  setsid qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 < /dev/null &
+  # (KURASHI_NIRI_SB_WLDEBUG=1: the frontend alone prints its protocol, for tools/bench/motion_film.py times)
+  env ${KURASHI_NIRI_SB_WLDEBUG:+WAYLAND_DEBUG=client} setsid qs -p "$ROOT/frontend" >> "$R/qs.log" 2>&1 < /dev/null &
   if [ -n "${3:-}" ]; then
     SB=$(nix build nixpkgs#swaybg --no-link --print-out-paths 2>/dev/null | head -1)
     setsid "$SB/bin/swaybg" -i "$3" -m fill > /dev/null 2>&1 < /dev/null &
