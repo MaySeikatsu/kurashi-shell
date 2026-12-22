@@ -57,6 +57,23 @@ frames); `PARITY.md`; shots in `docs/media/gpui/` with `index.md`.
 - Free disk stays above 40 GB: check before a build. Remove your sandboxes and your target dir when done.
 - Commit after each finished part, so a stopped session loses nothing. Do not push, do not merge.
 
+## W120.2 — qs-rs (Opus)
+Worktree `~/.cache/kurashi-wt/qsrs` (from `main`), build dir `~/.cache/kurashi-agents-target/qs-rs`.
+qs-rs is another host for QML, so the frontend is our own `frontend/` on it, "including its optimisations": what is to be made is the
+fit, not a second UI. Read "The outside code, reviewed" below: it binds.
+1. `frontends/qs-rs/`: a nix expression that builds qs-rs from the pinned commit (its sources fetched by nix, never copied here), our patches
+   as files with the reason in each; a launcher script beside `frontend/launch.sh`'s; Settings, lock, greeter and the mods' hosts too.
+2. The list of every Quickshell type, property and signal that `frontend/`, `settings/`, `greeter/` and `mods/` use, made by a script, against
+   what qs-rs has: `PARITY.md`. What is missing: first a patch to qs-rs (kept small and in its own style, so it could be offered
+   upstream; do not open an issue or a PR), else a shim in `frontends/qs-rs/shims/`. The QML in `frontend/` is not changed for it; a fix that is right for both
+   hosts is a BACKLOG proposal in the report.
+3. Its optimisations: which are the host's (they come for free) and which ask something of the QML; which of them our Quickshell frontend
+   should take over too, with the measurement that says so.
+4. The frontend suites run on it by an environment variable; the merge set's results beside Quickshell's. Numbers with `tools/bench` (memory after start,
+   after use, two outputs, first frame, idle frames, wakeups, the soak's growth), the two hosts one after another on a quiet moment.
+**Owned.** `frontends/qs-rs/`; one variable in `frontend/test-lib.sh` and the sandbox scripts to choose the host.
+**Acceptance.** The whole shell opens on nested niri with qs-rs, shots in `docs/media/qs-rs/`; `PARITY.md`; the suites' table; the numbers in `frontends/qs-rs/BENCH.md`.
+
 ## The outside code, reviewed 2026-12-22 (source read, nothing run)
 - **qs-rs** v0.1.21 (473a412, LGPL-3.0-only, one author, 12 stars, two months old): the network appears only in `scripts/bundle.sh` (not used by
   us); build scripts call qmake, qsb, wayland-scanner and git only; processes are what QML asks for, polkit's helper and itself for PAM; every
