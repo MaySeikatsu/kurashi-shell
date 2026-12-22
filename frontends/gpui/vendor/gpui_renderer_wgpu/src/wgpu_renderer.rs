@@ -122,6 +122,7 @@ pub struct WgpuSurfaceConfig {
     pub preferred_present_mode: Option<wgpu::PresentMode>,
 }
 
+#[derive(Clone)]
 struct WgpuPipelines {
     quads: wgpu::RenderPipeline,
     opaque_quads: wgpu::RenderPipeline,
@@ -170,6 +171,15 @@ struct InstanceBindings {
     polychrome_sprites: InstanceBinding,
 }
 
+/// kurashi: one set of pipelines for all windows of a device that draw to the same kind of surface. Each window made its
+/// own (two shaders compiled, nine pipelines), which is most of what opening one cost.
+#[derive(Default)]
+pub(crate) struct SharedPipelines {
+    layouts: Option<WgpuBindGroupLayouts>,
+    made: Vec<(wgpu::TextureFormat, wgpu::CompositeAlphaMode, WgpuPipelines)>,
+}
+
+#[derive(Clone)]
 struct WgpuBindGroupLayouts {
     globals: wgpu::BindGroupLayout,
     instances: wgpu::BindGroupLayout,
@@ -212,6 +222,7 @@ struct CachedTextureBindGroup {
 }
 
 struct WgpuRendererCore {
+    shared: Arc<parking_lot::Mutex<SharedPipelines>>,
     resources: WgpuResources,
     atlas: Arc<WgpuAtlas>,
     gamma_offset: u64,
@@ -318,6 +329,41 @@ impl WgpuRenderer {
         // Use the existing context's instance if available, otherwise create a new one.
         // The surface must be created with the same instance that will be used for
         // adapter selection, otherwise wgpu will panic.
+        // kurashi: the first window asks one backend alone; all of them only when that one has no real GPU.
+        if gpu_context.borrow().is_none() {
+            let instance = WgpuContext::instance_of(WgpuContext::first_backend(), Some(Box::new(window.clone())));
+            let target = wgpu::SurfaceTargetUnsafe::RawHandle {
+                raw_display_handle: None,
+                raw_window_handle: window_handle.as_raw(),
+            };
+            // Safety: as below.
+            let made = unsafe { instance.create_surface_unsafe(target) }
+                .map_err(|e| anyhow::anyhow!("no surface: {e}"))
+                .and_then(|surface| {
+                    let context =
+                        WgpuContext::new_rejecting_software(instance, &surface, &config, compositor_gpu)?;
+                    Ok((context, surface))
+                });
+            match made {
+                Ok((context, surface)) => {
+                    let atlas = Arc::new(WgpuAtlas::from_context(&context));
+                    *gpu_context.borrow_mut() = Some(context);
+                    let context = gpu_context.borrow();
+                    let context = context.as_ref().expect("set above");
+                    return Self::new_internal(
+                        Some(Rc::clone(&gpu_context)),
+                        context,
+                        surface,
+                        config,
+                        true,
+                        compositor_gpu,
+                        atlas,
+                    );
+                }
+                Err(error) => log::info!("asking all graphics backends: {error:#}"),
+            }
+        }
+
         let instance = gpu_context
             .borrow()
             .as_ref()
@@ -722,6 +768,32 @@ impl WgpuRendererCore {
             },
             capacity,
         )
+    }
+
+    /// kurashi: the device's pipelines for this kind of surface, made once.
+    fn pipelines(
+        shared: &parking_lot::Mutex<SharedPipelines>,
+        device: &wgpu::Device,
+        layouts: &WgpuBindGroupLayouts,
+        surface_format: wgpu::TextureFormat,
+        alpha_mode: wgpu::CompositeAlphaMode,
+        dual_source_blending: bool,
+        uses_texture_instance_data: bool,
+    ) -> WgpuPipelines {
+        let mut shared = shared.lock();
+        if let Some(made) = shared.made.iter().find(|made| made.0 == surface_format && made.1 == alpha_mode) {
+            return made.2.clone();
+        }
+        let made = Self::create_pipelines(
+            device,
+            layouts,
+            surface_format,
+            alpha_mode,
+            dual_source_blending,
+            uses_texture_instance_data,
+        );
+        shared.made.push((surface_format, alpha_mode, made.clone()));
+        made
     }
 
     fn create_pipelines(
@@ -1188,9 +1260,14 @@ impl WgpuRendererCore {
         let rendering_params = RenderingParameters::new();
         let uses_texture_instance_data = context.uses_texture_instance_data();
         let dual_source_blending = context.supports_dual_source_blending();
-        let bind_group_layouts =
-            Self::create_bind_group_layouts(&device, uses_texture_instance_data);
-        let pipelines = Self::create_pipelines(
+        let shared = Arc::clone(&context.pipelines);
+        let bind_group_layouts = shared
+            .lock()
+            .layouts
+            .get_or_insert_with(|| Self::create_bind_group_layouts(&device, uses_texture_instance_data))
+            .clone();
+        let pipelines = Self::pipelines(
+            &shared,
             &device,
             &bind_group_layouts,
             target_format,
@@ -1239,7 +1316,8 @@ impl WgpuRendererCore {
                 .max_buffer_size
                 .min(device.limits().max_storage_buffer_binding_size)
                 .min(MAX_INSTANCE_BUFFER_SIZE);
-            let initial_capacity = (2 * 1024 * 1024).min(max_buffer_size);
+            // kurashi: was 2 MiB for each window; it grows when a frame needs more.
+            let initial_capacity = (256 * 1024).min(max_buffer_size);
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("instance_buffer"),
                 size: initial_capacity,
@@ -1278,6 +1356,7 @@ impl WgpuRendererCore {
         let max_texture_size = device.limits().max_texture_dimension_2d;
 
         Self {
+            shared,
             resources: WgpuResources {
                 device,
                 queue,
@@ -1319,7 +1398,8 @@ impl WgpuRendererCore {
         surface_format: wgpu::TextureFormat,
         alpha_mode: wgpu::CompositeAlphaMode,
     ) {
-        self.resources.pipelines = Self::create_pipelines(
+        self.resources.pipelines = Self::pipelines(
+            &self.shared,
             &self.resources.device,
             &self.resources.bind_group_layouts,
             surface_format,

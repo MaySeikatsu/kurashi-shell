@@ -118,6 +118,8 @@ pub struct WaylandWindowState {
     kde_blur: Option<org_kde_kwin_blur::OrgKdeKwinBlur>,
     background_effects: Option<ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1>,
     viewport: Option<wp_viewport::WpViewport>,
+    /// kurashi: one of `layer_shell::BLANK`.
+    blank: bool,
     outputs: FxHashMap<ObjectId, Output>,
     display: Option<(ObjectId, Output)>,
     globals: Globals,
@@ -586,6 +588,8 @@ impl WaylandWindowState {
                 .size
                 .map(|dimension| px(f32::from(dimension).max(1.0)));
         }
+        let blank = viewport.is_some()
+            && matches!(&options.kind, WindowKind::LayerShell(o) if super::layer_shell::BLANK.contains(&&*o.namespace));
         let renderer = {
             let raw_window = RawWindow {
                 window: surface.id().as_ptr().cast::<c_void>(),
@@ -633,6 +637,7 @@ impl WaylandWindowState {
             app_id: options.app_id,
             kde_blur: None,
             background_effects: None,
+            blank,
             viewport,
             globals,
             outputs: FxHashMap::default(),
@@ -1567,9 +1572,12 @@ impl WaylandWindowStatePtr {
             if let Some(scale) = scale {
                 state.scale = scale;
             }
-            let device_bounds = state.bounds.to_device_pixels(state.scale);
+            // (24: whole at every buffer scale)
+            let blank = Size { width: DevicePixels(24), height: DevicePixels(24) };
+            let whole = state.bounds.to_device_pixels(state.scale).size;
+            let drawable = if state.blank { blank } else { whole };
             if let Some(renderer) = &mut state.renderer {
-                renderer.update_drawable_size(device_bounds.size);
+                renderer.update_drawable_size(drawable);
             }
             (state.bounds.size, state.scale)
         };

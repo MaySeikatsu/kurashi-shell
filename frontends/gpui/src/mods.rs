@@ -15,7 +15,7 @@ use crate::{
     icons::icon,
     island::Face,
     kit, local,
-    modules::Place,
+    modules::{Form, Place},
     store::{self, Base},
     ui::{self, Ui},
     windows::{self, Kind, Output, Spec},
@@ -28,6 +28,7 @@ mod calendar;
 mod handwriting;
 mod health;
 mod lyrics;
+mod pointer;
 mod screentime;
 mod sessions;
 mod sysmon;
@@ -95,12 +96,30 @@ struct Surface {
     doc: &'static str,
     spec: fn(&Value, &Output, &mut App) -> Option<Spec>,
     draw: fn(&mut Ui) -> AnyElement,
+    /// Presses go to what is under it.
+    through: bool,
+    /// Whether its document is to be watched.
+    wants: fn(&mut App) -> bool,
+    /// Hears each change of the document; false where the windows stay as they are.
+    told: fn(&Value, &mut App) -> bool,
 }
+
+const PLAIN: Surface = Surface {
+    name: "",
+    doc: "",
+    spec: |_, _, _| None,
+    draw: |_| gpui::Empty.into_any_element(),
+    through: false,
+    wants: |_| true,
+    told: |_, _| true,
+};
 
 struct Native {
     id: &'static str,
     /// A program of the mod's own stands over its card.
     host: bool,
+    /// Its widget on a bar is a line of any length: the first to give way.
+    elastic: bool,
     surfaces: &'static [Surface],
     /// How wide the panel's card is.
     width: f32,
@@ -118,6 +137,7 @@ struct Native {
 const BASE: Native = Native {
     id: "",
     host: false,
+    elastic: false,
     surfaces: &[],
     width: 420.0,
     glance: |_| None,
@@ -130,7 +150,7 @@ const BASE: Native = Native {
     slot: |_, _, _| None,
 };
 
-static NATIVE: [Native; 17] = [
+static NATIVE: [Native; 18] = [
     ai::MOD,
     anki::MOD,
     automations::MOD,
@@ -138,6 +158,7 @@ static NATIVE: [Native; 17] = [
     handwriting::MOD,
     health::MOD,
     lyrics::MOD,
+    pointer::MOD,
     screentime::MOD,
     sessions::MOD,
     sysmon::MOD,
@@ -170,8 +191,10 @@ impl Global for Held {}
 
 pub fn start(cx: &mut App) {
     cx.set_global(Held::default());
-    let mods = store::entity("mods", cx);
-    cx.observe(&mods, |_, cx| hold(cx)).detach();
+    for doc in ["mods", "config", "theme"] {
+        let entity = store::entity(doc, cx);
+        cx.observe(&entity, |_, cx| hold(cx)).detach();
+    }
     hold(cx);
 }
 
@@ -179,7 +202,7 @@ fn hold(cx: &mut App) {
     let mut want: Vec<&'static str> = Vec::new();
     for m in NATIVE.iter().filter(|m| !m.surfaces.is_empty()) {
         if enabled(m.id, cx) {
-            want.extend(m.surfaces.iter().map(|s| s.doc));
+            want.extend(m.surfaces.iter().filter(|s| (s.wants)(cx)).map(|s| s.doc));
         }
     }
     want.dedup();
@@ -191,7 +214,13 @@ fn hold(cx: &mut App) {
             continue;
         }
         let entity = store::entity(doc, cx);
-        let on = cx.observe(&entity, |_, cx| windows::reconcile(cx));
+        let on = cx.observe(&entity, move |_, cx| {
+            let now = store::doc(doc, cx);
+            let of = NATIVE.iter().flat_map(|m| m.surfaces).filter(|s| s.doc == doc);
+            if of.filter(|s| (s.told)(&now, cx)).count() > 0 {
+                windows::reconcile(cx);
+            }
+        });
         let watch = store::watch(doc, cx);
         cx.global_mut::<Held>().0.push((doc, watch, on));
         changed = true;
@@ -209,6 +238,9 @@ pub fn surfaces(output: &Output, cx: &mut App) -> Vec<(&'static str, Spec)> {
             continue;
         }
         for s in m.surfaces {
+            if !(s.wants)(cx) {
+                continue;
+            }
             let doc = store::doc(s.doc, cx);
             if let Some(spec) = (s.spec)(&doc, output, cx) {
                 out.push((s.name, spec));
@@ -226,7 +258,10 @@ pub struct View {
 }
 
 impl View {
-    pub fn new(name: &'static str, output: SharedString) -> Self {
+    pub fn new(name: &'static str, output: SharedString, window: &mut Window) -> Self {
+        if NATIVE.iter().flat_map(|m| m.surfaces).any(|s| s.name == name && s.through) {
+            window.set_input_region(Some(&[]));
+        }
         View { name, output, base: Base::default() }
     }
 }
@@ -407,6 +442,11 @@ pub fn tiles(ui: &mut Ui) -> Vec<Tile> {
     filled("quick.tiles", ui).into_iter().filter_map(|m| (m.tile)(ui)).collect()
 }
 
+/// Whether a widget on a bar is a line of any length.
+pub fn elastic(part: &str) -> bool {
+    native(split(part).0).is_some_and(|m| m.elastic)
+}
+
 /// The lines a module's peek shows, `<mod>:<widget>`.
 pub fn peek(part: &str, ui: &mut Ui) -> Vec<SharedString> {
     native(split(part).0).map(|m| (m.peek)(ui)).unwrap_or_default()
@@ -429,7 +469,8 @@ pub fn module(part: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
         None => Some(icon(&g.icon, l.icon, g.ink, g.filled, l).into_any_element()),
     };
     // (a side bar has no room for a sentence)
-    let text = (!g.text.is_empty() && (!side || g.text.chars().count() <= 6)).then(|| {
+    let bare = at.form == Form::Tight && lead.is_some();
+    let text = (!g.text.is_empty() && !bare && (!side || g.text.chars().count() <= 6)).then(|| {
         kit::text(g.text.clone(), if side { l.caption } else { l.body }, l.c("bar.fg", l.fg)).max_w(px(260.0))
     });
     let press = g.press;

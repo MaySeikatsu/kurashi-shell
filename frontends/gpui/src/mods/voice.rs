@@ -11,8 +11,8 @@ use gpui::{
 use kurashi_client::{Look as _, Role, Value, json};
 
 use super::{
-    BASE, Do, Glance, Native, Surface, Tile, ask, button, field, go, head, key, note, open, or, own, put, settings,
-    state, sure, tabs, tick,
+    BASE, Do, Glance, Native, PLAIN, Surface, Tile, ask, button, field, go, head, key, note, open, or, own, put,
+    settings, state, sure, tabs, tick,
 };
 use crate::{
     icons::icon,
@@ -47,6 +47,7 @@ pub const MOD: Native = Native {
             })
         },
         draw: mark,
+        ..PLAIN
     }],
     ..BASE
 };

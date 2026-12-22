@@ -63,6 +63,7 @@ mock() {
   KURASHI_GPUI_MOCK=1 KURASHI_MOCK_ARGS='--outputs winit --fixed-time 09:41' sb start "$CFG/mock.toml" >/dev/null
   sb move 600 700 >/dev/null
   if until_ 20 has kurashi-bar && rest; then ok "the bar comes and rests"; else fail "no bar at rest"; return; fi
+  if has kurashi-desk-catch; then ok "the desktop takes its right click"; else fail "no kurashi-desk-catch"; fi
   panel quick quick.toggle
   panel island island.expand
   panel session session.menu
@@ -90,7 +91,7 @@ mods() {
   # (sysmon and lyrics tick while they are seen: at rest nothing may)
   {
     echo '[mods]'
-    echo "enabled = [$(printf '"%s",' $MODS calendar)]" | sed 's/,]/]/'
+    echo "enabled = [$(printf '"%s",' $MODS calendar pointer)]" | sed 's/,]/]/'
     echo '[idle]'; echo 'enabled = false'
     echo '[dock]'; echo 'enabled = true'; echo 'visibility = "always"'
     echo '[desktop]'; echo 'enabled = true'
@@ -104,12 +105,24 @@ mods() {
   else fail "no bar, dock and desk at rest"; return; fi
   local id
   for id in $MODS; do panel "$id" mod.panel.open "{\"id\":\"$id\",\"panel\":\"$id\"}"; done
+  pointer
+  relayed svc.ambient '{"available":true,"current":{"by":"timer:t","mod":"timer","role":"accent","label":"Tea","value":0.4},"others":[]}'
+  if rest; then ok "an ambient claim rests"; else fail "an ambient claim keeps drawing"; fi
   # (it shows itself for 3 s: long enough to be seen at rest)
   surface osd kurashi-osd osd -- true
   if act settings.open && until_ 15 settings; then
     if rest; then ok "Settings comes and rests"; else fail "Settings keeps drawing"; fi
     [ -z "${GPUI_SHOTS:-}" ] || { sb shot settings "0,0 1920x1080" 1 >/dev/null; cp "$OUT/shots/settings.png" "$GPUI_SHOTS/"; }
   else fail "no Settings"; fi
+}
+relayed() { echo "$2" > "$R/relay/.new"; mv "$R/relay/.new" "$R/relay/$1.json"; }
+# The decoration's window is there while the pointer moves, and goes by itself.
+pointer() {
+  local i
+  for i in $(seq 40); do relayed svc.pointer "{\"available\":true,\"output\":\"winit\",\"x\":$((400 + i * 9)),\"y\":600}"; sleep 0.08; done &
+  if until_ 3 has kurashi-pointer; then ok "the pointer's trail comes"; else fail "no kurashi-pointer"; fi
+  wait $!
+  if until_ 5 hasnt kurashi-pointer && rest; then ok "the pointer's trail goes"; else fail "kurashi-pointer stays"; fi
 }
 osd() { echo '{"seq":7,"kind":"volume","value":0.4,"icon":"volume_up","timeout_ms":3000}' > "$R/relay/runtime.osd.json"; }
 settings() { sb niri --json windows | grep -q kurashi; }

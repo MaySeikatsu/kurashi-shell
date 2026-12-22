@@ -61,6 +61,11 @@ optional = true
 default-features = false
 package = "zed-font-kit"
 
+[dependencies.fontconfig_sys]
+version = "6.0"
+features = ["dlopen"]
+package = "yeslogic-fontconfig-sys"
+
 [dependencies.gpui]
 version = "=0.3.0"
 default-features = false

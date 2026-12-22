@@ -9,7 +9,7 @@ use gpui::{
 };
 use kurashi_client::{Look as _, Value, json};
 
-use super::{BASE, Glance, Native, Surface, ask, entry, go, key, note, open, or, own, put, state};
+use super::{BASE, Glance, Native, PLAIN, Surface, ask, entry, go, key, note, open, or, own, put, state};
 use crate::{
     kit, local,
     ui::Ui,
@@ -41,6 +41,7 @@ pub const MOD: Native = Native {
             })
         },
         draw: chooser,
+        ..PLAIN
     }],
     ..BASE
 };

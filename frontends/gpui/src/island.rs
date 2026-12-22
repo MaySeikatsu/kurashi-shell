@@ -12,7 +12,7 @@ use crate::{
     controls::{battery_icon, percent},
     icons::icon,
     kit,
-    modules::Place,
+    modules::{Form, Place},
     store,
     ui::{self, Ui, measure},
 };
@@ -156,7 +156,8 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         inside = inside.child(kit::meter(v, 72.0, 4.0, l.accent, l));
     }
     if !side {
-        inside = inside.child(kit::text(f.text.clone(), l.body, fg).max_w(px(320.0)).font_weight(l.medium()));
+        let most = if at.form == Form::Tight { 80.0 } else { 320.0 };
+        inside = inside.child(kit::text(f.text.clone(), l.body, fg).max_w(px(most)).font_weight(l.medium()));
         // (what a face shows may be older than now: it says so)
         if let Some(at) = doc.get("stale_at").and_then(|s| s.get(&name)).and_then(Value::as_f64) {
             let note = ui.trf("island.stale", &[("t", &ui::hhmm(at))]);
@@ -174,13 +175,16 @@ pub fn island(at: Place, ui: &mut Ui) -> Option<AnyElement> {
         inside = inside.child(kit::text(format!("+{more}"), l.caption, l.dim).font_weight(l.bold()));
     }
 
-    // The pill's width follows its content on the look's spring.
+    // The pill's width follows its content on the look's spring; one that is only measured has its own at once.
+    let tight = at.form == Form::Tight;
     let size: gpui::Entity<Rc<Cell<Size<Pixels>>>> =
-        ui.window.use_keyed_state("island-size", ui.cx, |_, _| Rc::default());
+        ui.window
+            .use_keyed_state(if tight { "island-size-tight" } else { "island-size" }, ui.cx, |_, _| Rc::default());
     let size = size.read(ui.cx).clone();
     let natural = f32::from(if side { size.get().height } else { size.get().width });
     let pad = l.md;
-    let shown = (natural > 0.0).then(|| ui.m.to("island-w", natural + 2.0 * pad, Role::Auto));
+    let shown = (natural > 0.0 && at.form != Form::Loose)
+        .then(|| ui.m.to(("island-w", tight), natural + 2.0 * pad, Role::Auto));
     let ground = l.c("island.bg", l.container);
     let a11y = SharedString::from(format!("{}: {}", face_name(&name, ui), f.text));
     let el = kit::press("island", if open { l.selected } else { ground }, l.high, l.highest, l)

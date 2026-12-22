@@ -251,7 +251,7 @@ pub struct Base {
     pub m: Motion,
     region: Region,
     blurred: bool,
-    timer: Option<(Rc<Cell<bool>>, Task<()>)>,
+    timer: Option<(Rc<Cell<bool>>, std::time::Instant, Task<()>)>,
     ticked: bool,
 }
 
@@ -285,17 +285,20 @@ impl Base {
     /// Draws the view again in `ms`: asked for by a frame that shows running time, so nothing ticks once it is gone.
     pub fn tick(&mut self, ms: u64, view: EntityId, cx: &App) {
         self.ticked = true;
-        if self.timer.as_ref().is_some_and(|(done, _)| !done.get()) {
+        let wait = std::time::Duration::from_millis(ms);
+        let due = std::time::Instant::now() + wait;
+        // (one that waits longer than this would come too late)
+        if self.timer.as_ref().is_some_and(|(done, at, _)| !done.get() && *at <= due) {
             return;
         }
         let done = Rc::new(Cell::new(false));
         let told = done.clone();
         let task = cx.spawn(async move |cx| {
-            cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
+            cx.background_executor().timer(wait).await;
             told.set(true);
             cx.update(|cx| cx.notify(view));
         });
-        self.timer = Some((done, task));
+        self.timer = Some((done, due, task));
     }
 
     /// Blur behind these shapes of the window; it is applied with the frame that is being drawn.

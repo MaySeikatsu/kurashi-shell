@@ -2,6 +2,9 @@ pub use gpui::layer_shell::*;
 
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
+/// kurashi: surfaces that only take presses. They draw nothing, so their buffer is a few pixels, stretched by the viewport.
+pub const BLANK: [&str; 3] = ["kurashi-desk-catch", "kurashi-clickaway", "kurashi-terminal-away"];
+
 pub(crate) fn wayland_layer(layer: Layer) -> zwlr_layer_shell_v1::Layer {
     match layer {
         Layer::Background => zwlr_layer_shell_v1::Layer::Background,

@@ -19,6 +19,16 @@ use crate::{
     ui::{self, Ui, act, app_icon, placed},
 };
 
+/// How much room a module may take.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Full,
+    /// All of it too, only to be measured beside the short one: nothing of it is on its way.
+    Loose,
+    /// Its glyph without its words.
+    Tight,
+}
+
 /// The bar a module stands on.
 #[derive(Clone, Copy)]
 pub struct Place {
@@ -26,11 +36,27 @@ pub struct Place {
     pub thick: f32,
     /// Where the bar's window starts on its output.
     pub origin: Point<Pixels>,
+    pub form: Form,
+}
+
+/// Whether a module has a short form.
+pub fn shortens(id: &str) -> bool {
+    !(matches!(id, "workspaces" | "clock" | "keyboard" | "quick" | "tray" | "session" | "launcher")
+        || id.starts_with("sidebar_"))
+}
+
+/// Those whose length is whatever there is to say give way before the others lose their words.
+pub fn elastic(id: &str) -> bool {
+    matches!(id, "island" | "windows") || id.strip_prefix("mod:").is_some_and(crate::mods::elastic)
 }
 
 impl Place {
     fn side(&self) -> bool {
         self.edge.is_side()
+    }
+
+    fn tight(&self) -> bool {
+        self.form == Form::Tight
     }
 }
 
@@ -137,7 +163,8 @@ fn switch(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let mode = ui.setting(&format!("quick.click.{}", c.id));
     let default = if c.id == "volume" { "switch" } else { "card" };
     let toggles = mode.as_str().unwrap_or(default) == "switch" && c.toggles;
-    let with_value = ui.setting(&format!("quick.value.{}", c.id)) != Value::Bool(false) && !at.side();
+    let with_value =
+        ui.setting(&format!("quick.value.{}", c.id)) != Value::Bool(false) && !at.side() && !at.tight();
     let value: SharedString = match c.id {
         "volume" if !c.inert() => {
             let doc = ui.doc("svc.audio");
@@ -214,8 +241,8 @@ fn wheel(intent: &'static str, v: f32) -> impl Fn(&gpui::ScrollEvent, &mut gpui:
 fn level(id: &str, at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let sound = id == "volume_level";
     let c = control(if sound { "volume" } else { "brightness" }, ui)?;
-    if at.side() {
-        // (a slider lies; in a column the glyph takes the wheel)
+    if at.side() || at.tight() {
+        // (a slider lies; in a column, or where there is no room, the glyph takes the wheel)
         return switch(if sound { "volume" } else { "brightness" }, at, ui);
     }
     let (v, intent) = if sound {
@@ -329,7 +356,8 @@ fn windows(at: Place, ui: &mut Ui) -> Option<AnyElement> {
     let tasks = tasks.get(ui.output).or_else(|| tasks.get("*"))?.as_array().filter(|t| !t.is_empty())?;
     let side = (at.thick - 10.0).min(26.0);
     let mut row = if at.side() { kit::col().items_center() } else { kit::row() }.gap(px(2.0));
-    for task in tasks.iter().take(12) {
+    let most = if at.tight() { 3 } else { 12 };
+    for task in tasks.iter().take(most) {
         let (id, app, focused) = (task.int("id"), task.text("app_id"), task.on("focused"));
         let lit = ui.m.on(("task", id), focused);
         let mark = if task.on("urgent") { l.error } else { l.accent };
@@ -361,6 +389,9 @@ fn windows(at: Place, ui: &mut Ui) -> Option<AnyElement> {
                     store::act("window.close", json!({ "id": id }), cx)
                 }),
         );
+    }
+    if tasks.len() > most {
+        row = row.child(kit::text(format!("+{}", tasks.len() - most), l.caption, l.dim).font_weight(l.bold()));
     }
     Some(row.into_any_element())
 }
@@ -437,7 +468,7 @@ fn recorder(at: Place, ui: &mut Ui) -> Option<AnyElement> {
             .gap(px(l.xs))
             .rounded(px(l.r_sm))
             .child(div().size(px(8.0)).rounded(px(4.0)).bg(l.error))
-            .when(!at.side(), |el| {
+            .when(!at.side() && !at.tight(), |el| {
                 el.child(
                     kit::text(ui::span((ui::now_ms() - since) / 1000.0), l.caption, l.fg).font_weight(l.bold()),
                 )

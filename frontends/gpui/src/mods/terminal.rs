@@ -10,7 +10,9 @@ use gpui::{
 };
 use kurashi_client::{Edge, Look as _, Role, Value, json};
 
-use super::{BASE, Glance, Native, Spot, Surface, Told, ask, button, go, key, open, or, own, put, state, well};
+use super::{
+    BASE, Glance, Native, PLAIN, Spot, Surface, Told, ask, button, go, key, open, or, own, put, state, well,
+};
 use crate::{
     bar, decor,
     icons::icon,
@@ -52,6 +54,7 @@ pub const MOD: Native = Native {
                 let blur = |cx: &mut App| store::act("terminal.blur", json!({}), cx);
                 div().size_full().on_any_mouse_down(move |_, _, cx| blur(cx)).into_any_element()
             },
+            ..PLAIN
         },
         Surface {
             name: "kurashi-terminal-dropdown",
@@ -70,6 +73,7 @@ pub const MOD: Native = Native {
                     .child(inner)
                     .into_any_element()
             },
+            ..PLAIN
         },
     ],
     ..BASE

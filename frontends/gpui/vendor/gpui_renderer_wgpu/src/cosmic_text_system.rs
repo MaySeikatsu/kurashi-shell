@@ -10,7 +10,9 @@ use gpui::{
     ShapedRun, SharedString, Size, TextRenderingMode, point, size,
 };
 
-use gpui_util::collections::FxHashMap;
+use gpui_util::collections::{FxHashMap, FxHashSet};
+
+use crate::system_fonts::{SystemFonts, emoji};
 use itertools::Itertools;
 use parking_lot::RwLock;
 use smallvec::SmallVec;
@@ -59,6 +61,12 @@ struct CosmicTextSystemState {
     font_ids_by_family_cache: FxHashMap<FontKey, SmallVec<[FontId; 4]>>,
     system_font_fallback: String,
     missing_glyph_sink: Option<Arc<dyn MissingGlyphSink>>,
+    /// kurashi: where families come from when they are asked for; none in a test, or without fontconfig.
+    system: Option<SystemFonts>,
+    families: FxHashSet<String>,
+    asked: FxHashSet<char>,
+    /// The family for emoji, once one was drawn.
+    emoji: Option<Option<String>>,
 }
 
 struct LoadedFont {
@@ -131,10 +139,32 @@ impl CosmicTextSystem {
     }
 
     pub fn new(system_font_fallback: &str) -> Self {
-        let mut font_system = FontSystem::new();
-        load_data_dirs(font_system.db_mut());
+        let system = SystemFonts::open();
+        let font_system = match &system {
+            Some(system) => {
+                let locale = ["LC_ALL", "LC_CTYPE", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty()));
+                let locale = locale.unwrap_or_default();
+                let mut db = cosmic_text::fontdb::Database::new();
+                let sans = system.named("sans-serif");
+                system.faces(&sans).into_iter().for_each(|face| {
+                    db.push_face_info(face);
+                });
+                db.set_sans_serif_family(sans);
+                FontSystem::new_with_locale_and_db(locale.split(['_', '.']).next().unwrap_or("en").to_owned(), db)
+            }
+            None => {
+                let mut font_system = FontSystem::new();
+                load_data_dirs(font_system.db_mut());
+                font_system
+            }
+        };
+        let families = system.iter().map(|s| s.named("sans-serif")).collect();
 
         Self(RwLock::new(CosmicTextSystemState {
+            system,
+            families,
+            asked: FxHashSet::default(),
+            emoji: None,
             font_system,
             scratch: ShapeBuffer::default(),
             swash_scale_context: ScaleContext::new(),
@@ -154,6 +184,10 @@ impl CosmicTextSystem {
         );
 
         Self(RwLock::new(CosmicTextSystemState {
+            system: None,
+            families: FxHashSet::default(),
+            asked: FxHashSet::default(),
+            emoji: None,
             font_system,
             scratch: ShapeBuffer::default(),
             swash_scale_context: ScaleContext::new(),
@@ -185,6 +219,7 @@ impl PlatformTextSystem for CosmicTextSystem {
             .faces()
             .filter_map(|face| face.families.first().map(|family| family.0.clone()))
             .collect_vec();
+        result.extend(self.0.read().system.iter().flat_map(SystemFonts::families));
         result.sort_unstable();
         result.dedup();
         result
@@ -291,6 +326,45 @@ impl PlatformTextSystem for CosmicTextSystem {
 impl CosmicTextSystemState {
     fn loaded_font(&self, font_id: FontId) -> &LoadedFont {
         &self.loaded_fonts[font_id.0]
+    }
+
+    /// kurashi: puts a family's faces into the database when they are not there yet; its name as it is there.
+    fn bring(&mut self, family: &str) -> String {
+        let Some(system) = &self.system else {
+            return family.to_owned();
+        };
+        if self.families.contains(family) {
+            return family.to_owned();
+        }
+        let family = system.named(family);
+        if self.families.insert(family.clone()) {
+            for face in system.faces(&family) {
+                self.font_system.db_mut().push_face_info(face);
+            }
+        }
+        family
+    }
+
+    fn emoji_family(&mut self) -> Option<String> {
+        if self.emoji.is_none() {
+            let family = self.system.as_ref().and_then(|system| system.family_for('😀'));
+            self.emoji = Some(family.map(|family| self.bring(&family)));
+        }
+        self.emoji.clone().flatten()
+    }
+
+    /// kurashi: brings the families for characters that have no glyph; false when there is nothing new.
+    fn bring_for(&mut self, missing: &[char]) -> bool {
+        let known = self.families.len();
+        for &ch in missing {
+            if ch.is_control() || !self.asked.insert(ch) {
+                continue;
+            }
+            if let Some(family) = self.system.as_ref().and_then(|system| system.family_for(ch)) {
+                self.bring(&family);
+            }
+        }
+        self.families.len() > known
     }
 
     /// kurashi: the entry of a variable font's face for a weight; any other face as it is.
@@ -415,12 +489,14 @@ impl CosmicTextSystemState {
         };
 
         let name = gpui::font_name_with_fallbacks(name, &self.system_font_fallback);
+        let name = name.to_owned();
+        let name: &str = &self.bring(&name);
 
         let families = self
             .font_system
             .db()
             .faces()
-            .filter(|face| face.families.iter().any(|family| *name == family.0))
+            .filter(|face| face.families.iter().any(|family| name == family.0))
             .map(|face| (face.id, face.post_script_name.clone()))
             .collect::<SmallVec<[_; 4]>>();
 
@@ -726,6 +802,9 @@ impl CosmicTextSystemState {
         font_size: Pixels,
         font_runs: &[FontRun],
     ) -> LineLayout {
+        // kurashi: emoji are drawn by the emoji font, also where a text font that a symbol brought in has an outline of them.
+        let pictures = |text: &str| text.chars().any(|ch| emoji(ch) || ch == '\u{fe0f}');
+        let emoji_family = (!text.is_ascii() && pictures(text)).then(|| self.emoji_family()).flatten();
         let mut attrs_list = AttrsList::new(&Attrs::new());
         let mut offs = 0;
         for run in font_runs {
@@ -772,6 +851,12 @@ impl CosmicTextSystemState {
                 };
                 attrs_list.add_span(span.start..span.end, attrs);
             }
+            if let (Some(family), Some(run_text)) = (&emoji_family, text.get(offs..run_end)) {
+                let attrs = properties.attributes(run.font_id, family).weight(Weight::NORMAL);
+                for (at, cluster) in run_text.grapheme_indices(true).filter(|(_, cluster)| pictures(cluster)) {
+                    attrs_list.add_span(offs + at..offs + at + cluster.len(), &attrs);
+                }
+            }
             offs = run_end;
         }
 
@@ -805,6 +890,15 @@ impl CosmicTextSystemState {
                 len: text.len(),
             };
         };
+
+        // kurashi: a character none of the loaded families has brings the one fontconfig draws it with.
+        if self.system.is_some() {
+            let missing: Vec<char> =
+                layout.glyphs.iter().filter(|g| g.glyph_id == 0).flat_map(|g| text[g.start..g.end].chars()).collect();
+            if self.bring_for(&missing) {
+                return self.layout_line_no_separators(text, font_size, font_runs);
+            }
+        }
 
         let missing_glyphs = self.missing_glyph_sink.as_ref().map(|_| {
             self.missing_glyphs(

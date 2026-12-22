@@ -16,5 +16,6 @@ nix build                        # the packaged binary
 - `NOTES.md`: what gpui offers a shell and what had to be made
 - `tools/sandbox.sh`: this frontend in the shell's invisible niri sandbox
 
-The folder needs two things beside it: `../shared/kurashi-client` (the daemon's client, no toolkit in it), and for the
-suite the daemon's binaries (`KURASHI_BIN_DIR`).
+The folder needs three things beside it: `../shared/kurashi-client` (the daemon's client) and `../shared/kurashi-polkit` (a
+polkit agent), neither with a toolkit in it, and for the suite the daemon's binaries (`KURASHI_BIN_DIR`) and the shell's
+`tools/bench`.

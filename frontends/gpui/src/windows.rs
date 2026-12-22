@@ -1,7 +1,11 @@
 //! Which windows exist: one of a kind per output, from `runtime.layout`, `runtime.ui` and the outputs gpui names. Each
 //! change compares what should be there with what is; a surface with a closing motion goes itself, at its end (`gone`).
 
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
 
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, DisplayId, Global, Pixels, Point, Render, SharedString,
@@ -17,6 +21,8 @@ use crate::store;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Kind {
+    /// Over the wallpaper, under everything: the desktop's own right click.
+    Catch,
     /// Under every window.
     Desk(Edge),
     Frame(Edge),
@@ -110,6 +116,7 @@ pub fn start(kit: bool, cx: &mut App) {
     crate::mods::start(cx);
     cx.observe_displays(|_, cx| reconcile(cx)).detach();
     reconcile(cx);
+    tidy(cx);
 }
 
 /// gpui names an output only by a uuid made of its name, so the names the daemon knows are tried against it.
@@ -158,6 +165,7 @@ fn wanted(output: &Output, cx: &mut App) -> Vec<(Kind, Spec)> {
         return out;
     }
     let layout = store::layout(cx).of(&output.name);
+    out.push((Kind::Catch, crate::desk::Catch::spec()));
     for edge in Edge::ALL {
         if let Some(spec) = crate::frame::spec(edge, &layout) {
             out.push((Kind::Frame(edge), spec));
@@ -374,7 +382,26 @@ pub fn gone(kind: Kind, output: SharedString, cx: &mut App) {
     });
 }
 
+/// Gives what the start or a closed surface left free back to the system, once nothing has opened or closed for a while.
+pub fn tidy(cx: &mut App) {
+    static TURN: AtomicU64 = AtomicU64::new(0);
+    let turn = TURN.fetch_add(1, Ordering::Relaxed) + 1;
+    let after = cx.background_executor().clone();
+    cx.background_spawn(async move {
+        after.timer(Duration::from_secs(4)).await;
+        if TURN.load(Ordering::Relaxed) == turn {
+            unsafe extern "C" {
+                fn malloc_trim(pad: usize) -> i32;
+            }
+            // SAFETY: glibc's own; it only returns free pages and may run beside other threads.
+            unsafe { malloc_trim(0) };
+        }
+    })
+    .detach();
+}
+
 fn close(slot: &Slot, cx: &mut App) {
+    tidy(cx);
     let open = cx.global_mut::<Windows>().open.remove(slot);
     if let Some(window) = open.and_then(|open| open.window) {
         cx.defer(move |cx| {
@@ -396,6 +423,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Bar(edge) => {
             open(slot, spec, out, move |window, cx| crate::bar::Bar::new(edge, name, window, cx), cx)
         }
+        Kind::Catch => open(slot, spec, out, move |_, _| crate::desk::Catch::new(name), cx),
         Kind::Desk(side) => {
             open(slot, spec, out, move |window, cx| crate::desk::Desk::new(side, name, window, cx), cx)
         }
@@ -418,7 +446,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
         Kind::Osd => open(slot, spec, out, move |window, cx| crate::osd::View::new(name, window, cx), cx),
         Kind::Peek => open(slot, spec, out, move |_, _| crate::peek::View::new(name), cx),
         Kind::Crowd => open(slot, spec, out, move |window, cx| crate::fit::View::new(name, window, cx), cx),
-        Kind::Mod(id) => open(slot, spec, out, move |_, _| crate::mods::View::new(id, name), cx),
+        Kind::Mod(id) => open(slot, spec, out, move |window, _| crate::mods::View::new(id, name, window), cx),
         Kind::Polkit => open(slot, spec, out, move |window, cx| crate::polkit::View::new(name, window, cx), cx),
         Kind::Lock => open(slot, spec, out, move |window, cx| crate::lock::Lock::new(name, window, cx), cx),
         Kind::Kit => open(slot, spec, out, crate::gallery::Gallery::new, cx),
@@ -434,6 +462,7 @@ fn show(slot: Slot, spec: Spec, output: &Output, cx: &mut App) {
 fn namespace(kind: &Kind) -> &'static str {
     match kind {
         Kind::Bar(_) => "kurashi-bar",
+        Kind::Catch => "kurashi-desk-catch",
         Kind::Desk(_) => "kurashi-desktop",
         Kind::Frame(_) => "kurashi-frame",
         Kind::Corners(_) => "kurashi-corners",

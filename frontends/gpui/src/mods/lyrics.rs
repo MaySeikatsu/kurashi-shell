@@ -14,7 +14,7 @@ use crate::{
     ui::{Ui, now_ms, setting_on},
 };
 
-pub const MOD: Native = Native { id: "lyrics", glance, desk: |_, ui| desk(ui), slot, ..BASE };
+pub const MOD: Native = Native { id: "lyrics", elastic: true, glance, desk: |_, ui| desk(ui), slot, ..BASE };
 
 fn position(media: &Value, now: f64, offset: f64) -> Option<f64> {
     let (at, seen) = (media.maybe("position_us")?, media.maybe("position_at_ms")?);

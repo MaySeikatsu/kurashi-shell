@@ -1,28 +1,35 @@
 //! The frame round the output (`runtime.layout.frame`) and the output's own round corners: strips that nothing can press.
 
 use gpui::{
-    Bounds, Context, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Point, Render, SharedString, Styled,
-    Window, black, canvas, div, fill,
+    Bounds, Context, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Point, Render, SharedString, Size,
+    Styled, Window, black, canvas, div, fill,
     layer_shell::{KeyboardInteractivity, Layer},
     point, px, size,
 };
 use kurashi_client::{Edge, OutputLayout};
 
 use crate::{
-    bar,
+    ambient, bar,
     store::{self, Base},
     ui::Ui,
-    windows::Spec,
+    windows::{self, Spec},
 };
 
 /// A bar that stands flush in the frame is the band of its edge, and draws it.
-fn docked(out: &OutputLayout, edge: Edge) -> bool {
+pub fn docked(out: &OutputLayout, edge: Edge) -> bool {
     out.bar(edge).is_some_and(|b| b.draw != "floating" && b.visibility != "hidden")
 }
 
 /// How far the hole in the frame stands off an edge.
 fn side(out: &OutputLayout, edge: Edge) -> f32 {
     out.frame.band.of(edge) + if docked(out, edge) { out.bar(edge).map_or(0.0, |b| b.inset + b.size) } else { 0.0 }
+}
+
+/// What the frame leaves free, and the round of its corners.
+pub fn hole(out: &OutputLayout, whole: Size<Pixels>) -> (Bounds<Pixels>, f32) {
+    let side = |edge| px(side(out, edge));
+    let foot = point(whole.width - side(Edge::Right), whole.height - side(Edge::Bottom));
+    (Bounds::from_corners(point(side(Edge::Left), side(Edge::Top)), foot), out.frame.radius)
 }
 
 pub fn spec(edge: Edge, out: &OutputLayout) -> Option<Spec> {
@@ -107,8 +114,11 @@ impl Render for Frame {
         let edge = self.edge;
         let whole = window.viewport_size();
         let output = self.output.clone();
+        let view = cx.entity_id();
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("bar.bg", l.surface);
+        let claim = ambient::claim(&mut ui).filter(|c| !c.fill);
+        let tick = ui.tick;
         let line = if l.t.on("frame.outline") { l.t.num("chrome.outline", 0.0).max(1.0) } else { 0.0 };
         let ink = l.c("frame.outline_color", l.c("chrome.outline_color", l.outline));
         let (r, band) = (out.frame.radius, out.frame.band.of(edge));
@@ -134,50 +144,74 @@ impl Render for Frame {
             }
             self.base.blur(&shapes, window);
         }
+        if let Some(ms) = tick {
+            self.base.tick(ms, view, cx);
+        }
         self.base.end(window, cx);
-        div().size_full().child(
-            canvas(
-                |_, _, _| (),
-                move |_, _, window, _| {
-                    if band > 0.0 {
-                        window.paint_quad(fill(strip, ground));
-                    }
-                    if edge.is_side() {
+        let ring = claim.zip(windows::output(&self.output, cx)).map(|(claim, screen)| {
+            let screen = size(px(screen.width), px(screen.height));
+            let (hole, radius) = hole(&out, screen);
+            let origin = match edge {
+                Edge::Top => Point::default(),
+                Edge::Bottom => point(px(0.0), screen.height - whole.height),
+                Edge::Left => point(px(0.0), hole.top()),
+                Edge::Right => point(screen.width - whole.width, hole.top()),
+            };
+            // A bar in the band draws its own stretch, and so do the strips at the sides.
+            let within = (!edge.is_side()).then(|| {
+                let bar = px(if docked(&out, edge) { deep } else { 0.0 });
+                let (a, b) = if foot { (px(0.0), whole.height - bar) } else { (bar, whole.height) };
+                Bounds::from_corners(point(px(left), a), point(whole.width - px(right), b))
+            });
+            claim.ring(hole, radius, origin, screen, within)
+        });
+        div()
+            .size_full()
+            .relative()
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, _, window, _| {
+                        if band > 0.0 {
+                            window.paint_quad(fill(strip, ground));
+                        }
+                        if edge.is_side() {
+                            if line > 0.0 {
+                                let x = if edge == Edge::Left { whole.width - px(line) } else { px(0.0) };
+                                let long = Bounds::new(point(x, px(r)), size(px(line), whole.height - px(2.0 * r)));
+                                window.paint_quad(fill(long, ink));
+                            }
+                            return;
+                        }
+                        for (at, to) in corners {
+                            fillet(at, to, r, ground, window);
+                        }
                         if line > 0.0 {
-                            let x = if edge == Edge::Left { whole.width - px(line) } else { px(0.0) };
-                            let long = Bounds::new(point(x, px(r)), size(px(line), whole.height - px(2.0 * r)));
-                            window.paint_quad(fill(long, ink));
+                            let mut path = PathBuilder::stroke(px(line));
+                            let [(a, _), (b, _)] = corners;
+                            let (r, k) = (px(r), px(r * (1.0 - 0.552_284_8)));
+                            let d = |v: Pixels| v * down;
+                            path.move_to(a + point(px(0.0), d(r)));
+                            path.cubic_bezier_to(
+                                a + point(r, px(0.0)),
+                                a + point(px(0.0), d(k)),
+                                a + point(k, px(0.0)),
+                            );
+                            path.line_to(b - point(r, px(0.0)));
+                            path.cubic_bezier_to(
+                                b + point(px(0.0), d(r)),
+                                b - point(k, px(0.0)),
+                                b + point(px(0.0), d(k)),
+                            );
+                            if let Ok(path) = path.build() {
+                                window.paint_path(path, ink);
+                            }
                         }
-                        return;
-                    }
-                    for (at, to) in corners {
-                        fillet(at, to, r, ground, window);
-                    }
-                    if line > 0.0 {
-                        let mut path = PathBuilder::stroke(px(line));
-                        let [(a, _), (b, _)] = corners;
-                        let (r, k) = (px(r), px(r * (1.0 - 0.552_284_8)));
-                        let d = |v: Pixels| v * down;
-                        path.move_to(a + point(px(0.0), d(r)));
-                        path.cubic_bezier_to(
-                            a + point(r, px(0.0)),
-                            a + point(px(0.0), d(k)),
-                            a + point(k, px(0.0)),
-                        );
-                        path.line_to(b - point(r, px(0.0)));
-                        path.cubic_bezier_to(
-                            b + point(px(0.0), d(r)),
-                            b - point(k, px(0.0)),
-                            b + point(px(0.0), d(k)),
-                        );
-                        if let Ok(path) = path.build() {
-                            window.paint_path(path, ink);
-                        }
-                    }
-                },
+                    },
+                )
+                .size_full(),
             )
-            .size_full(),
-        )
+            .children(ring)
     }
 }
 

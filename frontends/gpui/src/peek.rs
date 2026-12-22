@@ -110,7 +110,9 @@ fn lines(id: &str, ui: &mut Ui) -> Vec<SharedString> {
     }
     if id == "clock" {
         let d = ui.doc("svc.clock");
-        return vec![d.text("weekday").to_owned().into(), d.text("date").to_owned().into()];
+        let mut lines = vec![d.text("weekday").to_owned().into(), d.text("date").to_owned().into()];
+        lines.extend(crate::ambient::words(ui));
+        return lines;
     }
     if let Some(c) = control(id, ui) {
         let line = c.line(ui.cx);
@@ -132,7 +134,7 @@ impl Render for View {
         let view = cx.entity_id();
         let output = self.output.clone();
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
-        let (ground, _) = ui.ground("popup.bg", l.surface);
+        let ground = l.c("popup.bg", l.surface);
         let card: Option<AnyElement> = peek.as_ref().map(|peek| {
             let mut lines = lines(&peek.id, &mut ui).into_iter().filter(|line| !line.is_empty());
             let head = lines.next().unwrap_or_default();

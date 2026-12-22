@@ -2,7 +2,10 @@
 //! leave it room, then gives way by the least amount; what has no room leaves the bar from the crowded side's inner end,
 //! the ends' anchors last, into a key with the count that opens a card with them.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Context, Element, ElementId, GlobalElementId, Hsla,
@@ -19,7 +22,7 @@ use crate::{
     decor,
     icons::icon,
     kit, local,
-    modules::{self, Place},
+    modules::{self, Form, Place},
     store::{self, Base},
     ui::Ui,
     windows::{self, Output, Spec},
@@ -38,43 +41,81 @@ fn rank(id: &str) -> u8 {
     }
 }
 
-/// Which modules of the start and the end zone stand on the bar, and where the middle starts. `zones` are the lengths of
-/// start, middle and end, each with its rank.
-fn allot(zones: &[Vec<(f32, u8)>; 3], all: f32, gap: f32) -> ([Vec<bool>; 3], f32) {
-    let mut on = [0, 1, 2].map(|z| vec![true; zones[z].len()]);
-    let len = |z: usize, on: &[Vec<bool>; 3]| {
+/// How a module stands on the bar.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Stand {
+    Full,
+    Short,
+    Gone,
+}
+
+/// What a module takes of the bar's length.
+#[derive(Clone, Copy)]
+struct Need {
+    full: f32,
+    short: Option<f32>,
+    rank: u8,
+    elastic: bool,
+}
+
+/// How the modules stand, and where the middle starts. `zones` are what start, middle and end need. The short forms come
+/// first, those of any length before the others; then modules leave.
+fn allot(zones: &[Vec<Need>; 3], all: f32, gap: f32) -> ([Vec<Stand>; 3], f32) {
+    type On = [Vec<Stand>; 3];
+    let mut on: On = [0, 1, 2].map(|z| vec![Stand::Full; zones[z].len()]);
+    let len = |z: usize, on: &On| {
         let (mut sum, mut n) = (0.0, 0);
-        for ((w, _), _) in zones[z].iter().zip(&on[z]).filter(|((w, _), on)| **on && *w > 0.0) {
-            sum += w;
-            n += 1;
+        for (need, stand) in zones[z].iter().zip(&on[z]) {
+            let w = match stand {
+                Stand::Full => need.full,
+                Stand::Short => need.short.unwrap_or(need.full),
+                Stand::Gone => 0.0,
+            };
+            if w > 0.0 {
+                sum += w;
+                n += 1;
+            }
         }
-        if on[z].contains(&false) {
+        if on[z].contains(&Stand::Gone) {
             sum += KEY;
             n += 1;
         }
         sum + gap * (n as f32 - 1.0).max(0.0)
     };
     // (a zone's distance to the next)
-    let apart = |on: &[Vec<bool>; 3]| {
-        gap * 3.0 * ([0, 1, 2].iter().filter(|z| len(**z, on) > 0.0).count() as f32 - 1.0).max(0.0)
-    };
-    'rank: for top in 0..2 {
-        while (0..3).map(|z| len(z, &on)).sum::<f32>() + apart(&on) > all {
-            // From the inner end: the start's last, the end's first.
-            let inner = |z: usize, on: &[Vec<bool>; 3]| {
-                let mut at =
-                    (0..zones[z].len()).filter(|i| on[z][*i] && zones[z][*i].1 <= top && zones[z][*i].0 > 0.0);
-                if z == 0 { at.next_back() } else { at.next() }
-            };
-            let (s, e) = (inner(0, &on), inner(2, &on));
-            match (s, e) {
-                (Some(s), Some(_)) if len(0, &on) >= len(2, &on) => on[0][s] = false,
-                (_, Some(e)) => on[2][e] = false,
-                (Some(s), None) => on[0][s] = false,
-                (None, None) => continue 'rank,
-            }
+    let apart =
+        |on: &On| gap * 3.0 * ([0, 1, 2].iter().filter(|z| len(**z, on) > 0.0).count() as f32 - 1.0).max(0.0);
+    let over = |on: &On| (0..3).map(|z| len(z, on)).sum::<f32>() + apart(on) > all;
+    // The next to give way: at the crowded side's inner end, which is the start's last and the end's first.
+    let next = |on: &On, can: &dyn Fn(usize, usize) -> bool| {
+        let s = (0..zones[0].len()).rfind(|i| can(0, *i));
+        let e = (0..zones[2].len()).find(|i| can(2, *i));
+        match (s, e) {
+            (Some(s), Some(_)) if len(0, on) >= len(2, on) => Some((0, s)),
+            (_, Some(e)) => Some((2, e)),
+            (Some(s), None) => Some((0, s)),
+            (None, None) => None,
         }
-        break;
+    };
+    for elastic in [true, false] {
+        while over(&on) {
+            let can = |z: usize, i: usize| {
+                let need = zones[z][i];
+                on[z][i] == Stand::Full && need.elastic == elastic && need.short.is_some_and(|s| s < need.full)
+            };
+            let Some((z, i)) = next(&on, &can).or((0..zones[1].len()).find(|i| can(1, *i)).map(|i| (1, i))) else {
+                break;
+            };
+            on[z][i] = Stand::Short;
+        }
+    }
+    for top in 0..2 {
+        while over(&on) {
+            let can =
+                |z: usize, i: usize| on[z][i] != Stand::Gone && zones[z][i].rank <= top && zones[z][i].full > 0.0;
+            let Some((z, i)) = next(&on, &can) else { break };
+            on[z][i] = Stand::Gone;
+        }
     }
     let (s, c, e) = (len(0, &on), len(1, &on), len(2, &on));
     let (low, high) =
@@ -93,16 +134,27 @@ pub struct Block {
 
 type More = Box<dyn Fn(usize, usize) -> AnyElement>;
 
+/// A module as it is given to the bar.
+pub struct Item {
+    pub id: SharedString,
+    pub full: AnyElement,
+    /// Its short form, given only to a bar that is crowded.
+    pub short: Option<AnyElement>,
+    pub elastic: bool,
+}
+
 /// The three zones of a bar, along its length.
 pub struct Fit {
     pub side: bool,
     pub gap: f32,
-    pub zones: [Vec<(SharedString, AnyElement)>; 3],
+    pub zones: [Vec<Item>; 3],
     pub block: Option<Block>,
     /// The key for a zone and how many of its modules gave way.
     pub more: More,
     /// Told which modules did, by zone.
     pub gone: Rc<RefCell<[Vec<usize>; 3]>>,
+    /// Told whether they do not all fit in full: the next frame then brings the short forms.
+    pub crowded: Rc<Cell<bool>>,
 }
 
 #[derive(Default)]
@@ -148,26 +200,45 @@ impl Element for Fit {
         let side = self.side;
         let along = |s: gpui::Size<Pixels>| f32::from(if side { s.height } else { s.width });
         let room = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
-        let mut sizes: [Vec<gpui::Size<Pixels>>; 3] = Default::default();
+        // Full and short.
+        type Sizes = (gpui::Size<Pixels>, Option<gpui::Size<Pixels>>);
+        let mut sizes: [Vec<Sizes>; 3] = Default::default();
         for (z, zone) in self.zones.iter_mut().enumerate() {
-            sizes[z] = zone.iter_mut().map(|(_, el)| el.layout_as_root(room, window, cx)).collect();
+            let mut measure = |item: &mut Item| {
+                let full = item.full.layout_as_root(room, window, cx);
+                (full, item.short.as_mut().map(|el| el.layout_as_root(room, window, cx)))
+            };
+            sizes[z] = zone.iter_mut().map(&mut measure).collect();
         }
-        let ranks: [Vec<(f32, u8)>; 3] = [0, 1, 2]
-            .map(|z| self.zones[z].iter().zip(&sizes[z]).map(|((id, _), s)| (along(*s), rank(id))).collect());
+        let needs: [Vec<Need>; 3] = [0, 1, 2].map(|z| {
+            let need = |(item, (full, short)): (&Item, &Sizes)| Need {
+                full: along(*full),
+                short: short.map(along),
+                rank: rank(&item.id),
+                elastic: item.elastic,
+            };
+            self.zones[z].iter().zip(&sizes[z]).map(need).collect()
+        });
         let pad = self.block.map_or(0.0, |b| b.pad);
         let all = along(bounds.size) - 6.0 * pad;
-        let (on, middle) = allot(&ranks, all, self.gap);
-        *self.gone.borrow_mut() = [0, 1, 2].map(|z| (0..on[z].len()).filter(|i| !on[z][*i]).collect());
+        let (on, middle) = allot(&needs, all, self.gap);
+        *self.gone.borrow_mut() =
+            [0, 1, 2].map(|z| (0..on[z].len()).filter(|i| on[z][*i] == Stand::Gone).collect());
+        self.crowded.set(on.iter().flatten().any(|s| *s != Stand::Full));
         let mut out = Placed::default();
         for (z, zone) in std::mem::take(&mut self.zones).into_iter().enumerate() {
             let mut line: Vec<(AnyElement, gpui::Size<Pixels>)> = zone
                 .into_iter()
                 .zip(&sizes[z])
                 .zip(&on[z])
-                .filter(|((_, s), on)| **on && along(**s) > 0.0)
-                .map(|(((_, el), s), _)| (el, *s))
+                .filter_map(|((item, (full, short)), stand)| match stand {
+                    Stand::Full => Some((item.full, *full)),
+                    Stand::Short => item.short.zip(*short),
+                    Stand::Gone => None,
+                })
+                .filter(|(_, s)| along(*s) > 0.0)
                 .collect();
-            let gone = on[z].iter().filter(|on| !**on).count();
+            let gone = on[z].iter().filter(|s| **s == Stand::Gone).count();
             if gone > 0 {
                 let mut key = (self.more)(z, gone);
                 let s = key.layout_as_root(room, window, cx);
@@ -242,7 +313,7 @@ pub struct Over {
 
 /// The key: three dots and the count.
 pub fn key(over: Over, n: usize, name: SharedString, at: Place, l: &crate::look::Look) -> AnyElement {
-    let rect = Rc::new(std::cell::Cell::new(Bounds::default()));
+    let rect = Rc::new(Cell::new(Bounds::default()));
     let here = rect.clone();
     let id = SharedString::from(format!("more-{}", over.zone));
     kit::press(id, l.high.opacity(0.0), l.high, l.highest, l)
@@ -288,7 +359,8 @@ pub fn spec(output: &Output, cx: &mut App) -> Option<Spec> {
     let over = local::of(cx).crowd.clone().filter(|o| o.output == output.name)?;
     // A card that a module opens takes the screen: this one goes. So does it when the bar has room again.
     let ui = store::doc("runtime.ui", cx);
-    if !ui.text("panel").is_empty() || ui.on("popup") || !ui.text("tray").is_empty() || crowd(&over, cx).is_empty() {
+    if !ui.text("panel").is_empty() || ui.on("popup") || !ui.text("tray").is_empty() || crowd(&over, cx).is_empty()
+    {
         cx.defer(|cx| show(None, cx));
         return None;
     }
@@ -338,9 +410,8 @@ impl Render for View {
         let p = self.base.m.enter("crowd", 0.0, 1.0, Role::Effects).clamp(0.0, 1.0);
         let view = cx.entity_id();
         let output = self.output.clone();
-        let at = Place { edge: over.edge, thick: over.thick, origin: Point::default() };
+        let at = Place { edge: over.edge, thick: over.thick, origin: Point::default(), form: Form::Full };
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
-        let (ground, _) = ui.ground("popup.bg", l.surface);
         let name = ui.tr("frontend.bar.overflow.card");
         let modules: Vec<AnyElement> = entries.iter().filter_map(|m| modules::module(m, at, &mut ui)).collect();
         if let Some(ms) = ui.tick {
@@ -350,16 +421,23 @@ impl Render for View {
         let whole = window.viewport_size();
         let radius = l.t.num("popup.radius", l.r_lg);
         let side = over.edge.is_side();
-        let card = decor::surface(if side { kit::col() } else { kit::row() }, "frame", ground, false, radius, l)
-            .id("crowd")
-            .role(A11y::Group)
-            .aria_label(name)
-            .items_center()
-            .gap(px(l.xs))
-            .p(px(l.sm))
-            .opacity(p)
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .children(modules);
+        let card = decor::surface(
+            if side { kit::col() } else { kit::row() },
+            "frame",
+            l.c("popup.bg", l.surface),
+            false,
+            radius,
+            l,
+        )
+        .id("crowd")
+        .role(A11y::Group)
+        .aria_label(name)
+        .items_center()
+        .gap(px(l.xs))
+        .p(px(l.sm))
+        .opacity(p)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .children(modules);
         // Under the key it came from, whole on the output: the row it stands in ends where the output does.
         let middle = over.rect.center();
         let (right, low) = (middle.x > whole.width / 2.0, middle.y > whole.height / 2.0);
@@ -397,13 +475,17 @@ impl Render for View {
 
 #[cfg(test)]
 mod tests {
-    use super::{KEY, allot};
+    use super::{KEY, Need, Stand::*, allot};
+
+    fn need(full: f32, rank: u8) -> Need {
+        Need { full, short: None, rank, elastic: false }
+    }
 
     #[test]
     fn the_middle_stays_until_a_side_reaches_it() {
-        let zones = [vec![(100.0, 0)], vec![(100.0, 2)], vec![(300.0, 0)]];
+        let zones = [vec![need(100.0, 0)], vec![need(100.0, 2)], vec![need(300.0, 0)]];
         let (on, at) = allot(&zones, 1000.0, 2.0);
-        assert!(on.iter().flatten().all(|on| *on));
+        assert!(on.iter().flatten().all(|on| *on == Full));
         assert_eq!(at, 450.0);
         // 800 long: the end's 300 and the middle's 100 leave less than half.
         assert_eq!(allot(&zones, 700.0, 2.0).1, 700.0 - 300.0 - 6.0 - 100.0);
@@ -411,13 +493,32 @@ mod tests {
 
     #[test]
     fn the_crowded_sides_inner_end_goes_first_and_anchors_last() {
-        let zones = [vec![(50.0, 1)], vec![(100.0, 2)], vec![(80.0, 0), (80.0, 0), (80.0, 0), (60.0, 1)]];
+        let zones = [
+            vec![need(50.0, 1)],
+            vec![need(100.0, 2)],
+            vec![need(80.0, 0), need(80.0, 0), need(80.0, 0), need(60.0, 1)],
+        ];
         let all = 50.0 + 100.0 + KEY + 80.0 + 60.0 + 4.0 + 12.0;
         let (on, _) = allot(&zones, all, 2.0);
-        assert_eq!(on[2], [false, false, true, true]);
-        assert_eq!(on[0], [true]);
+        assert_eq!(on[2], [Gone, Gone, Full, Full]);
+        assert_eq!(on[0], [Full]);
         // Nothing left but the island and the keys.
         let (on, _) = allot(&zones, 200.0, 2.0);
-        assert_eq!((on[1][0], on[2][3], on[0][0]), (true, false, false));
+        assert_eq!((on[1][0], on[2][3], on[0][0]), (Full, Gone, Gone));
+    }
+
+    #[test]
+    fn words_give_way_before_a_module_does_and_the_elastic_ones_first() {
+        let short = |full, elastic| Need { full, short: Some(30.0), rank: 0, elastic };
+        let island = Need { full: 300.0, short: Some(100.0), rank: 2, elastic: true };
+        let zones =
+            [vec![need(100.0, 1)], vec![island], vec![short(90.0, false), short(200.0, true), short(90.0, false)]];
+        // (three modules' gaps, and the zones')
+        let all = |modules: f32| modules + 4.0 + 12.0;
+        assert_eq!(allot(&zones, all(780.0), 2.0).0, [vec![Full], vec![Full], vec![Full, Full, Full]]);
+        assert_eq!(allot(&zones, all(620.0), 2.0).0, [vec![Full], vec![Full], vec![Full, Short, Full]]);
+        assert_eq!(allot(&zones, all(420.0), 2.0).0, [vec![Full], vec![Short], vec![Full, Short, Full]]);
+        assert_eq!(allot(&zones, all(350.0), 2.0).0, [vec![Full], vec![Short], vec![Short, Short, Full]]);
+        assert_eq!(allot(&zones, all(290.0), 2.0).0, [vec![Full], vec![Short], vec![Short, Short, Short]]);
     }
 }

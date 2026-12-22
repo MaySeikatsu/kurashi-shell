@@ -42,6 +42,7 @@
         pkgs.vulkan-loader
         pkgs.libGL
         pkgs.libxkbcommon
+        pkgs.fontconfig
       ];
       linked = pkgs: [
         pkgs.fontconfig

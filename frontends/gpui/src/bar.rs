@@ -1,10 +1,13 @@
 //! The bar on one edge of one output (`runtime.layout`).
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui::{
-    AnyElement, Bounds, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size, Styled,
-    Window, canvas, div,
+    Bounds, Context, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size, Styled, Window, canvas,
+    div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
     point,
     prelude::FluentBuilder,
@@ -16,8 +19,8 @@ use kurashi_client::{
 };
 
 use crate::{
-    decor, fit, kit, local,
-    modules::{self, Place},
+    ambient, decor, fit, frame, kit, local,
+    modules::{self, Form, Place},
     reveal::Reveal,
     sidebar::{slid, strip},
     store::{self, Base},
@@ -87,11 +90,13 @@ pub struct Bar {
     output: SharedString,
     reveal: Reveal,
     input: Option<Vec<Bounds<Pixels>>>,
+    /// Its modules did not fit in full.
+    tight: bool,
 }
 
 impl Bar {
     pub fn new(edge: Edge, output: SharedString, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Bar { base: Base::default(), edge, output, reveal: Reveal::default(), input: None }
+        Bar { base: Base::default(), edge, output, reveal: Reveal::default(), input: None, tight: true }
     }
 }
 
@@ -182,14 +187,25 @@ impl Render for Bar {
         let origin = windows::output(&self.output, cx)
             .map_or(Point::default(), |o| rect(edge, &layout, &layouts, size(px(o.width), px(o.height))).origin);
         let thick = thick(bar, &layouts);
-        let at = Place { edge, thick, origin: origin - full.origin };
+        let at = Place { edge, thick, origin: origin - full.origin, form: Form::Full };
         let view = cx.entity_id();
         let mut ui = Ui { l, m: &mut self.base.m, window, cx: &mut *cx, output: &output, tick: None };
         let (ground, see) = ui.ground("bar.bg", l.surface);
-        let mut zone = |modules: &[Module]| -> Vec<(SharedString, AnyElement)> {
-            modules.iter().filter_map(|m| Some((m.id.clone().into(), modules::module(m, at, &mut ui)?))).collect()
+        // Crowded, each module comes in both its forms; which of them stands is known once they are measured.
+        let form = if self.tight { Form::Loose } else { Form::Full };
+        let tight = self.tight;
+        let mut zone = |modules: &[Module]| -> Vec<fit::Item> {
+            let mut item = |m: &Module| {
+                let full = modules::module(m, Place { form, ..at }, &mut ui)?;
+                let short = (tight && modules::shortens(&m.id))
+                    .then(|| modules::module(m, Place { form: Form::Tight, ..at }, &mut ui))
+                    .flatten();
+                Some(fit::Item { id: m.id.clone().into(), full, short, elastic: modules::elastic(&m.id) })
+            };
+            modules.iter().filter_map(&mut item).collect()
         };
         let zones = [zone(&bar.zones.start), zone(&bar.zones.center), zone(&bar.zones.end)];
+        let claim = ambient::claim(&mut ui);
         let tick = ui.tick;
         let shown = slid(edge, full, p, whole);
         if see && bar.bar {
@@ -204,8 +220,9 @@ impl Render for Bar {
         let pad = px(if floating { l.sm } else { l.xs.max(round) });
         // Without a bar each zone is a ground of its own.
         let own = !bar.bar;
-        let ids = zones.each_ref().map(|z| z.iter().map(|(id, _)| id.to_string()).collect::<Vec<_>>());
+        let ids = zones.each_ref().map(|z| z.iter().map(|item| item.id.to_string()).collect::<Vec<_>>());
         let gone = Rc::<RefCell<[Vec<usize>; 3]>>::default();
+        let crowded = Rc::new(Cell::new(tight));
         let words = store::strings(cx);
         let more = {
             let (look, output) = (look.clone(), output.clone());
@@ -222,10 +239,21 @@ impl Render for Bar {
             block: own.then(|| fit::Block { ground: l.c("bar.bg", l.surface), radius: l.r_lg, pad: pad.into() }),
             more: Box::new(more),
             gone: gone.clone(),
+            crowded: crowded.clone(),
         };
         // What gave way is known once it is laid out; the card that shows it reads it from here.
+        let this = cx.weak_entity();
         let tell = canvas(
             move |_, _, cx| {
+                if crowded.get() != tight {
+                    let (this, tight) = (this.clone(), crowded.get());
+                    cx.defer(move |cx| {
+                        let _ = this.update(cx, |bar, cx| {
+                            bar.tight = tight;
+                            cx.notify();
+                        });
+                    });
+                }
                 let gone = std::array::from_fn(|z| gone.borrow()[z].iter().map(|i| ids[z][*i].clone()).collect());
                 let key = (output.clone(), edge);
                 if local::of(cx).gone.get(&key) != Some(&gone) {
@@ -261,6 +289,22 @@ impl Render for Bar {
         })
         // (the daemon is gone: what stands here is the last it said)
         .when(stale, |el| el.opacity(0.6))
+        .when_some(claim, |el, claim| {
+            let screen = windows::output(&self.output, cx).map(|o| size(px(o.width), px(o.height)));
+            let (from, len) = (at.origin + shown.origin, shown.size);
+            let inset = if floating { len.width.min(len.height) / 2.0 } else { px(0.0) };
+            // Without a bar there is no ground to fill: a line stands in for it.
+            if claim.fill && !own {
+                el.child(claim.ground(side, len, radius))
+            } else if !layout.frame.on || claim.fill {
+                el.child(claim.line(edge, len, inset))
+            } else if let Some(screen) = screen.filter(|_| frame::docked(&layout, edge)) {
+                let (hole, r) = frame::hole(&layout, screen);
+                el.child(claim.ring(hole, r, from, screen, Some(Bounds::new(Point::default(), len))))
+            } else {
+                el
+            }
+        })
         .child(line)
         .child(tell);
         self.base.end(window, cx);

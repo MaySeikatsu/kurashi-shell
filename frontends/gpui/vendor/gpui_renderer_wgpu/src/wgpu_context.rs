@@ -19,6 +19,7 @@ pub struct WgpuContext {
     dual_source_blending: bool,
     color_texture_format: wgpu::TextureFormat,
     errors: Arc<DeviceErrorState>,
+    pub(crate) pipelines: Arc<Mutex<crate::wgpu_renderer::SharedPipelines>>,
 }
 
 /// Errors reported by wgpu's device-wide callbacks.
@@ -319,6 +320,7 @@ impl WgpuContext {
             dual_source_blending,
             color_texture_format,
             errors,
+            pipelines: Arc::default(),
         }
     }
 
@@ -430,6 +432,7 @@ impl WgpuContext {
             dual_source_blending,
             color_texture_format,
             errors,
+            pipelines: Arc::default(),
         };
         Ok(PreparedWebGraphics { context, surface })
     }
@@ -490,8 +493,26 @@ impl WgpuContext {
 
     #[cfg(not(target_family = "wasm"))]
     pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
+        Self::instance_of(wgpu::Backends::VULKAN | wgpu::Backends::GL, display)
+    }
+
+    /// kurashi: the backend to try alone before all are asked. Every one that is asked stays loaded: with OpenGL came
+    /// Mesa and LLVM, which nothing then drew with.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn first_backend() -> wgpu::Backends {
+        match std::env::var("KURASHI_GPUI_BACKEND").as_deref() {
+            std::result::Result::Ok("gl") => wgpu::Backends::GL,
+            _ => wgpu::Backends::VULKAN,
+        }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn instance_of(
+        backends: wgpu::Backends,
+        display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
+    ) -> wgpu::Instance {
         wgpu::Instance::new(wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
+            backends,
             flags: wgpu::InstanceFlags::default(),
             backend_options: wgpu::BackendOptions::default(),
             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),

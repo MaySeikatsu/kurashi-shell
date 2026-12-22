@@ -6,6 +6,18 @@
  pub use linux::{current_platform, linux_platform};
 +#[cfg(feature = "wayland")]
 +pub use linux::session_lock;
+--- a/gpui_platform_linux/src/linux/dispatcher.rs
++++ b/gpui_platform_linux/src/linux/dispatcher.rs
+@@ -31,7 +31,8 @@
+     pub fn new(main_sender: PriorityQueueCalloopSender<RunnableVariant>) -> Self {
+         let (background_sender, background_receiver) = PriorityQueueReceiver::new();
+         let thread_count =
+-            std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().max(MIN_THREADS));
++            // kurashi: no more than four; a shell has little to do beside its main thread, and each costs memory.
++            std::thread::available_parallelism().map_or(MIN_THREADS, |i| i.get().clamp(MIN_THREADS, 4));
+ 
+         let mut background_threads = (0..thread_count)
+             .map(|i| {
 --- a/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/gpui_platform_linux/src/linux/wayland/client.rs
 @@ -69,6 +69,9 @@
@@ -110,6 +122,18 @@
                      focused_window.handle_input(input);
                      focused_window.set_hovered(false);
                  }
+--- a/gpui_platform_linux/src/linux/wayland/layer_shell.rs
++++ b/gpui_platform_linux/src/linux/wayland/layer_shell.rs
+@@ -2,6 +2,9 @@
+ 
+ use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
+ 
++/// kurashi: surfaces that only take presses. They draw nothing, so their buffer is a few pixels, stretched by the viewport.
++pub const BLANK: [&str; 3] = ["kurashi-desk-catch", "kurashi-clickaway", "kurashi-terminal-away"];
++
+ pub(crate) fn wayland_layer(layer: Layer) -> zwlr_layer_shell_v1::Layer {
+     match layer {
+         Layer::Background => zwlr_layer_shell_v1::Layer::Background,
 --- a/gpui_platform_linux/src/linux/wayland/session_lock.rs
 +++ b/gpui_platform_linux/src/linux/wayland/session_lock.rs
 @@ -0,0 +1,88 @@
@@ -211,7 +235,16 @@
  use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
  
  use crate::linux::wayland::{display::WaylandDisplay, serial::SerialKind};
-@@ -154,6 +155,8 @@
+@@ -117,6 +118,8 @@
+     kde_blur: Option<org_kde_kwin_blur::OrgKdeKwinBlur>,
+     background_effects: Option<ext_background_effect_surface_v1::ExtBackgroundEffectSurfaceV1>,
+     viewport: Option<wp_viewport::WpViewport>,
++    /// kurashi: one of `layer_shell::BLANK`.
++    blank: bool,
+     outputs: FxHashMap<ObjectId, Output>,
+     display: Option<(ObjectId, Output)>,
+     globals: Globals,
+@@ -154,6 +157,8 @@
      Xdg(WaylandXdgSurfaceState),
      LayerShell(WaylandLayerSurfaceState),
      Popup(WaylandPopupSurfaceState),
@@ -220,7 +253,7 @@
  }
  
  impl WaylandSurfaceState {
-@@ -167,6 +170,11 @@
+@@ -167,6 +172,11 @@
      ) -> anyhow::Result<Self> {
          // For layer_shell windows, create a layer surface instead of an xdg surface
          if let WindowKind::LayerShell(options) = &params.kind {
@@ -232,7 +265,7 @@
              let Some(layer_shell) = globals.layer_shell.as_ref() else {
                  return Err(LayerShellNotSupportedError.into());
              };
-@@ -391,6 +399,7 @@
+@@ -391,6 +401,7 @@
              WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
                  xdg_surface.ack_configure(serial);
              }
@@ -240,7 +273,7 @@
          }
      }
  
-@@ -418,7 +427,7 @@
+@@ -418,7 +429,7 @@
              WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
                  Some(xdg_surface)
              }
@@ -249,7 +282,7 @@
          }
      }
  
-@@ -438,7 +447,7 @@
+@@ -438,7 +449,7 @@
                  xdg_surface.set_window_geometry(x, y, width, height);
              }
              // The layer-shell requested size is independent of the configured drawable size.
@@ -258,7 +291,7 @@
              WaylandSurfaceState::Popup(WaylandPopupSurfaceState { xdg_surface, .. }) => {
                  xdg_surface.set_window_geometry(x, y, width, height);
              }
-@@ -543,6 +552,7 @@
+@@ -543,6 +554,7 @@
                  xdg_popup.destroy();
                  xdg_surface.destroy();
              }
@@ -266,7 +299,7 @@
          }
      }
  }
-@@ -570,7 +580,7 @@
+@@ -570,12 +582,14 @@
          parent: Option<WaylandWindowStatePtr>,
      ) -> anyhow::Result<Self> {
          let mut bounds = options.bounds;
@@ -275,7 +308,22 @@
              // Zero is a protocol request for layer-shell, but not a valid drawable dimension.
              bounds.size = bounds
                  .size
-@@ -897,8 +907,10 @@
+                 .map(|dimension| px(f32::from(dimension).max(1.0)));
+         }
++        let blank = viewport.is_some()
++            && matches!(&options.kind, WindowKind::LayerShell(o) if super::layer_shell::BLANK.contains(&&*o.namespace));
+         let renderer = {
+             let raw_window = RawWindow {
+                 window: surface.id().as_ptr().cast::<c_void>(),
+@@ -623,6 +637,7 @@
+             app_id: options.app_id,
+             kde_blur: None,
+             background_effects: None,
++            blank,
+             viewport,
+             globals,
+             outputs: FxHashMap::default(),
+@@ -897,8 +912,10 @@
              frame_ping,
          });
  
@@ -288,7 +336,7 @@
  
          Ok((this, surface.id()))
      }
-@@ -922,6 +934,10 @@
+@@ -922,6 +939,10 @@
          self.state.borrow().surface_state.xdg_surface().cloned()
      }
  
@@ -299,7 +347,22 @@
      /// The layer-shell surface backing this window, if it is one. Used to anchor child popups.
      pub fn layer_surface(&self) -> Option<zwlr_layer_surface_v1::ZwlrLayerSurfaceV1> {
          self.state.borrow().surface_state.layer_surface().cloned()
-@@ -2214,6 +2230,11 @@
+@@ -1551,9 +1572,12 @@
+             if let Some(scale) = scale {
+                 state.scale = scale;
+             }
+-            let device_bounds = state.bounds.to_device_pixels(state.scale);
++            // (24: whole at every buffer scale)
++            let blank = Size { width: DevicePixels(24), height: DevicePixels(24) };
++            let whole = state.bounds.to_device_pixels(state.scale).size;
++            let drawable = if state.blank { blank } else { whole };
+             if let Some(renderer) = &mut state.renderer {
+-                renderer.update_drawable_size(device_bounds.size);
++                renderer.update_drawable_size(drawable);
+             }
+             (state.bounds.size, state.scale)
+         };
+@@ -2214,6 +2238,11 @@
              }
          }
  
@@ -347,9 +410,42 @@
  [dependencies.anyhow]
  version = "1.0.86"
  
+@@ -66,6 +61,11 @@
+ default-features = false
+ package = "zed-font-kit"
+ 
++[dependencies.fontconfig_sys]
++version = "6.0"
++features = ["dlopen"]
++package = "yeslogic-fontconfig-sys"
++
+ [dependencies.gpui]
+ version = "=0.3.0"
+ default-features = false
 --- a/gpui_renderer_wgpu/src/cosmic_text_system.rs
 +++ b/gpui_renderer_wgpu/src/cosmic_text_system.rs
-@@ -63,6 +63,8 @@
+@@ -10,7 +10,9 @@
+     ShapedRun, SharedString, Size, TextRenderingMode, point, size,
+ };
+ 
+-use gpui_util::collections::FxHashMap;
++use gpui_util::collections::{FxHashMap, FxHashSet};
++
++use crate::system_fonts::{SystemFonts, emoji};
+ use itertools::Itertools;
+ use parking_lot::RwLock;
+ use smallvec::SmallVec;
+@@ -59,10 +61,18 @@
+     font_ids_by_family_cache: FxHashMap<FontKey, SmallVec<[FontId; 4]>>,
+     system_font_fallback: String,
+     missing_glyph_sink: Option<Arc<dyn MissingGlyphSink>>,
++    /// kurashi: where families come from when they are asked for; none in a test, or without fontconfig.
++    system: Option<SystemFonts>,
++    families: FxHashSet<String>,
++    asked: FxHashSet<char>,
++    /// The family for emoji, once one was drawn.
++    emoji: Option<Option<String>>,
+ }
  
  struct LoadedFont {
      font: Arc<CosmicTextFont>,
@@ -358,17 +454,60 @@
      features: CosmicFontFeatures,
      has_color_glyphs: bool,
      /// resolved at load time so `layout_line` shares one chain across faces.
-@@ -129,7 +131,8 @@
+@@ -129,9 +139,32 @@
      }
  
      pub fn new(system_font_fallback: &str) -> Self {
 -        let font_system = FontSystem::new();
-+        let mut font_system = FontSystem::new();
-+        load_data_dirs(font_system.db_mut());
++        let system = SystemFonts::open();
++        let font_system = match &system {
++            Some(system) => {
++                let locale = ["LC_ALL", "LC_CTYPE", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|v| !v.is_empty()));
++                let locale = locale.unwrap_or_default();
++                let mut db = cosmic_text::fontdb::Database::new();
++                let sans = system.named("sans-serif");
++                system.faces(&sans).into_iter().for_each(|face| {
++                    db.push_face_info(face);
++                });
++                db.set_sans_serif_family(sans);
++                FontSystem::new_with_locale_and_db(locale.split(['_', '.']).next().unwrap_or("en").to_owned(), db)
++            }
++            None => {
++                let mut font_system = FontSystem::new();
++                load_data_dirs(font_system.db_mut());
++                font_system
++            }
++        };
++        let families = system.iter().map(|s| s.named("sans-serif")).collect();
  
          Self(RwLock::new(CosmicTextSystemState {
++            system,
++            families,
++            asked: FxHashSet::default(),
++            emoji: None,
              font_system,
-@@ -204,8 +207,10 @@
+             scratch: ShapeBuffer::default(),
+             swash_scale_context: ScaleContext::new(),
+@@ -151,6 +184,10 @@
+         );
+ 
+         Self(RwLock::new(CosmicTextSystemState {
++            system: None,
++            families: FxHashSet::default(),
++            asked: FxHashSet::default(),
++            emoji: None,
+             font_system,
+             scratch: ShapeBuffer::default(),
+             swash_scale_context: ScaleContext::new(),
+@@ -182,6 +219,7 @@
+             .faces()
+             .filter_map(|face| face.families.first().map(|family| family.0.clone()))
+             .collect_vec();
++        result.extend(self.0.read().system.iter().flat_map(SystemFonts::families));
+         result.sort_unstable();
+         result.dedup();
+         result
+@@ -204,8 +242,10 @@
          };
  
          let ix = find_best_match(font, candidates, &state)?;
@@ -380,10 +519,49 @@
      }
  
      fn prewarm_fonts(&self, font_ids: &[FontId]) {
-@@ -288,6 +293,33 @@
+@@ -288,6 +328,72 @@
          &self.loaded_fonts[font_id.0]
      }
  
++    /// kurashi: puts a family's faces into the database when they are not there yet; its name as it is there.
++    fn bring(&mut self, family: &str) -> String {
++        let Some(system) = &self.system else {
++            return family.to_owned();
++        };
++        if self.families.contains(family) {
++            return family.to_owned();
++        }
++        let family = system.named(family);
++        if self.families.insert(family.clone()) {
++            for face in system.faces(&family) {
++                self.font_system.db_mut().push_face_info(face);
++            }
++        }
++        family
++    }
++
++    fn emoji_family(&mut self) -> Option<String> {
++        if self.emoji.is_none() {
++            let family = self.system.as_ref().and_then(|system| system.family_for('😀'));
++            self.emoji = Some(family.map(|family| self.bring(&family)));
++        }
++        self.emoji.clone().flatten()
++    }
++
++    /// kurashi: brings the families for characters that have no glyph; false when there is nothing new.
++    fn bring_for(&mut self, missing: &[char]) -> bool {
++        let known = self.families.len();
++        for &ch in missing {
++            if ch.is_control() || !self.asked.insert(ch) {
++                continue;
++            }
++            if let Some(family) = self.system.as_ref().and_then(|system| system.family_for(ch)) {
++                self.bring(&family);
++            }
++        }
++        self.families.len() > known
++    }
++
 +    /// kurashi: the entry of a variable font's face for a weight; any other face as it is.
 +    fn in_weight(&mut self, id: FontId, weight: Weight) -> FontId {
 +        let loaded = self.loaded_font(id);
@@ -414,7 +592,7 @@
      fn font_match_properties(&self, font_id: FontId) -> Option<FontMatchProperties> {
          let loaded_font = self.loaded_font(font_id);
          let Some(face) = self.font_system.db().face(loaded_font.font.id()) else {
-@@ -303,7 +335,7 @@
+@@ -303,7 +409,7 @@
              primary_family_name: first_family.0.clone().into(),
              stretch: face.stretch,
              style: face.style,
@@ -423,7 +601,23 @@
              features: loaded_font.features.clone(),
              fallback_chain: Arc::clone(&loaded_font.user_fallback_chain),
          })
-@@ -434,6 +466,7 @@
+@@ -383,12 +489,14 @@
+         };
+ 
+         let name = gpui::font_name_with_fallbacks(name, &self.system_font_fallback);
++        let name = name.to_owned();
++        let name: &str = &self.bring(&name);
+ 
+         let families = self
+             .font_system
+             .db()
+             .faces()
+-            .filter(|face| face.families.iter().any(|family| *name == family.0))
++            .filter(|face| face.families.iter().any(|family| name == family.0))
+             .map(|face| (face.id, face.post_script_name.clone()))
+             .collect::<SmallVec<[_; 4]>>();
+ 
+@@ -434,6 +542,7 @@
              let font_id = FontId(self.loaded_fonts.len());
              loaded_font_ids.push(font_id);
              self.loaded_fonts.push(LoadedFont {
@@ -431,7 +625,7 @@
                  font,
                  features: cosmic_features.clone(),
                  has_color_glyphs: has_color_glyphs(self.font_system.db(), database_id),
-@@ -446,7 +479,9 @@
+@@ -446,7 +555,9 @@
      }
  
      fn advance(&self, font_id: FontId, glyph_id: GlyphId) -> Result<Size<f32>> {
@@ -442,7 +636,7 @@
          Ok(Size {
              width: glyph_metrics.advance_width(glyph_id.0 as u16),
              height: glyph_metrics.advance_height(glyph_id.0 as u16),
-@@ -526,11 +561,13 @@
+@@ -526,11 +637,13 @@
              params.subpixel_variant.y as f32 / SUBPIXEL_VARIANTS_Y as f32 / params.scale_factor,
          );
  
@@ -456,7 +650,7 @@
              .build();
  
          let sources: &[Source] = if params.is_emoji {
-@@ -565,13 +602,17 @@
+@@ -565,13 +678,17 @@
      /// `LoadedFont.features`, as it will have an arbitrarily chosen or empty value. The only
      /// current use of this field is for the *input* of `layout_line`, and so it's fine to use
      /// `font_id_for_cosmic_id` when computing the *output* of `layout_line`.
@@ -476,7 +670,7 @@
          } else {
              let font = self
                  .font_system
-@@ -579,13 +620,14 @@
+@@ -579,13 +696,14 @@
                  .context("failed to get fallback font from cosmic-text font system")?;
              let font_id = FontId(self.loaded_fonts.len());
              self.loaded_fonts.push(LoadedFont {
@@ -492,7 +686,46 @@
          }
      }
  
-@@ -781,7 +823,7 @@
+@@ -684,6 +802,9 @@
+         font_size: Pixels,
+         font_runs: &[FontRun],
+     ) -> LineLayout {
++        // kurashi: emoji are drawn by the emoji font, also where a text font that a symbol brought in has an outline of them.
++        let pictures = |text: &str| text.chars().any(|ch| emoji(ch) || ch == '\u{fe0f}');
++        let emoji_family = (!text.is_ascii() && pictures(text)).then(|| self.emoji_family()).flatten();
+         let mut attrs_list = AttrsList::new(&Attrs::new());
+         let mut offs = 0;
+         for run in font_runs {
+@@ -730,6 +851,12 @@
+                 };
+                 attrs_list.add_span(span.start..span.end, attrs);
+             }
++            if let (Some(family), Some(run_text)) = (&emoji_family, text.get(offs..run_end)) {
++                let attrs = properties.attributes(run.font_id, family).weight(Weight::NORMAL);
++                for (at, cluster) in run_text.grapheme_indices(true).filter(|(_, cluster)| pictures(cluster)) {
++                    attrs_list.add_span(offs + at..offs + at + cluster.len(), &attrs);
++                }
++            }
+             offs = run_end;
+         }
+ 
+@@ -764,6 +891,15 @@
+             };
+         };
+ 
++        // kurashi: a character none of the loaded families has brings the one fontconfig draws it with.
++        if self.system.is_some() {
++            let missing: Vec<char> =
++                layout.glyphs.iter().filter(|g| g.glyph_id == 0).flat_map(|g| text[g.start..g.end].chars()).collect();
++            if self.bring_for(&missing) {
++                return self.layout_line_no_separators(text, font_size, font_runs);
++            }
++        }
++
+         let missing_glyphs = self.missing_glyph_sink.as_ref().map(|_| {
+             self.missing_glyphs(
+                 text,
+@@ -781,7 +917,7 @@
              let mut font_id = FontId(glyph.metadata);
              let mut loaded_font = self.loaded_font(font_id);
              if loaded_font.font.id() != glyph.font_id {
@@ -501,7 +734,7 @@
                      std::result::Result::Ok(resolved_id) => {
                          font_id = resolved_id;
                          loaded_font = self.loaded_font(font_id);
-@@ -794,6 +836,10 @@
+@@ -794,6 +930,10 @@
                          continue;
                      }
                  }
@@ -512,7 +745,7 @@
              }
              let shaped_glyph = ShapedGlyph {
                  id: GlyphId(glyph.glyph_id as u32),
-@@ -947,6 +993,61 @@
+@@ -947,6 +1087,61 @@
      clipped
  }
  
@@ -574,3 +807,510 @@
  #[cfg(feature = "font-kit")]
  fn find_best_match(
      font: &Font,
+--- a/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs
++++ b/gpui_renderer_wgpu/src/gpui_renderer_wgpu.rs
+@@ -1,4 +1,5 @@
+ mod cosmic_text_system;
++mod system_fonts;
+ mod wgpu_atlas;
+ mod wgpu_context;
+ mod wgpu_renderer;
+--- a/gpui_renderer_wgpu/src/system_fonts.rs
++++ b/gpui_renderer_wgpu/src/system_fonts.rs
+@@ -0,0 +1,287 @@
++//! kurashi: the system's fonts, asked of fontconfig when they are needed. fontdb reads every font file there is at start
++//! (seconds with thousands of fonts), and cosmic-text opens every face of another weight for each new kind of text. Here
++//! the database holds the families that were asked for and those a missing glyph brought in, from fontconfig's cache.
++
++use std::{
++    ffi::{CStr, CString},
++    path::PathBuf,
++    ptr::null_mut,
++};
++
++use cosmic_text::{
++    Stretch, Style, Weight,
++    fontdb::{FaceInfo, ID, Language, Source},
++};
++use fontconfig_sys::{
++    Fc, FcCharSet, FcMatchPattern, FcObjectSet, FcPattern, FcResultMatch, constants as fc,
++    statics::LIB_RESULT,
++};
++
++const GENERIC: [&str; 6] = ["monospace", "sans-serif", "serif", "cursive", "fantasy", "system-ui"];
++
++/// Weights as fontconfig counts them, and as fonts do.
++const WEIGHTS: [(f64, f64); 12] = [
++    (0., 100.),
++    (40., 200.),
++    (50., 300.),
++    (55., 350.),
++    (75., 380.),
++    (80., 400.),
++    (100., 500.),
++    (180., 600.),
++    (200., 700.),
++    (205., 800.),
++    (210., 900.),
++    (215., 950.),
++];
++
++pub struct SystemFonts(&'static Fc);
++
++struct Pattern(&'static Fc, *mut FcPattern);
++
++impl Drop for Pattern {
++    fn drop(&mut self) {
++        // SAFETY: made by fontconfig and owned here.
++        unsafe { (self.0.FcPatternDestroy)(self.1) };
++    }
++}
++
++impl Pattern {
++    fn text(&self, key: &CStr, n: i32) -> Option<String> {
++        let mut out = null_mut();
++        // SAFETY: the string belongs to the pattern and is copied before the pattern goes.
++        unsafe {
++            ((self.0.FcPatternGetString)(self.1, key.as_ptr(), n, &mut out) == FcResultMatch && !out.is_null())
++                .then(|| CStr::from_ptr(out.cast()).to_string_lossy().into_owned())
++        }
++    }
++
++    fn number(&self, key: &CStr) -> Option<f64> {
++        let mut out = 0.;
++        // SAFETY: a plain number is written to a local. A range (a variable font's weight) is no match.
++        unsafe { (self.0.FcPatternGetDouble)(self.1, key.as_ptr(), 0, &mut out) == FcResultMatch }.then_some(out)
++    }
++
++    fn index(&self) -> i32 {
++        let mut out = 0;
++        // SAFETY: as above.
++        unsafe { (self.0.FcPatternGetInteger)(self.1, fc::FC_INDEX.as_ptr(), 0, &mut out) };
++        out
++    }
++
++    fn variable(&self) -> bool {
++        let mut out = 0;
++        // SAFETY: as above.
++        unsafe { (self.0.FcPatternGetBool)(self.1, fc::FC_VARIABLE.as_ptr(), 0, &mut out) == FcResultMatch && out == 1 }
++    }
++
++    fn face(&self) -> Option<FaceInfo> {
++        let variable = self.variable();
++        let index = self.index();
++        // A variable file's named instances are the same face; what is drawn is set by the weight asked for.
++        if index > 0xffff {
++            return None;
++        }
++        let mut families: Vec<(String, Language)> = Vec::new();
++        while let Some(name) = self.text(fc::FC_FAMILY, families.len() as i32) {
++            families.push((name, Language::English_UnitedStates));
++        }
++        Some(FaceInfo {
++            id: ID::dummy(),
++            source: Source::File(PathBuf::from(self.text(fc::FC_FILE, 0)?)),
++            index: index as u32,
++            families,
++            post_script_name: self.text(fc::FC_POSTSCRIPT_NAME, 0).unwrap_or_default(),
++            style: match self.number(fc::FC_SLANT).unwrap_or(0.) as i32 {
++                100 => Style::Italic,
++                1.. => Style::Oblique,
++                _ => Style::Normal,
++            },
++            weight: if variable { Weight::NORMAL } else { self.number(fc::FC_WEIGHT).map_or(Weight::NORMAL, weight) },
++            stretch: stretch(self.number(fc::FC_WIDTH).unwrap_or(100.)),
++            monospaced: self.number(fc::FC_SPACING).is_some_and(|s| s >= 90.),
++        })
++    }
++}
++
++fn weight(of: f64) -> Weight {
++    let after = WEIGHTS.iter().position(|w| w.0 >= of).unwrap_or(WEIGHTS.len() - 1);
++    let (a, b) = (WEIGHTS[after.saturating_sub(1)], WEIGHTS[after]);
++    let part = if b.0 > a.0 { ((of - a.0) / (b.0 - a.0)).clamp(0., 1.) } else { 1. };
++    Weight((a.1 + (b.1 - a.1) * part).round() as u16)
++}
++
++fn stretch(width: f64) -> Stretch {
++    match width as i32 {
++        ..57 => Stretch::UltraCondensed,
++        57..69 => Stretch::ExtraCondensed,
++        69..81 => Stretch::Condensed,
++        81..94 => Stretch::SemiCondensed,
++        94..107 => Stretch::Normal,
++        107..119 => Stretch::SemiExpanded,
++        119..138 => Stretch::Expanded,
++        138..175 => Stretch::ExtraExpanded,
++        _ => Stretch::UltraExpanded,
++    }
++}
++
++/// Whether a character is a picture when nothing says otherwise (Unicode's Emoji_Presentation).
++pub fn emoji(ch: char) -> bool {
++    matches!(ch, '\u{1f000}'..='\u{1faff}' | '\u{231a}'..='\u{231b}' | '\u{23e9}'..='\u{23ec}' | '\u{23f0}' | '\u{23f3}'
++        | '\u{25fd}'..='\u{25fe}' | '\u{2614}'..='\u{2615}' | '\u{2648}'..='\u{2653}' | '\u{267f}' | '\u{2693}'
++        | '\u{26a1}' | '\u{26aa}'..='\u{26ab}' | '\u{26bd}'..='\u{26be}' | '\u{26c4}'..='\u{26c5}' | '\u{26ce}'
++        | '\u{26d4}' | '\u{26ea}' | '\u{26f2}'..='\u{26f3}' | '\u{26f5}' | '\u{26fa}' | '\u{26fd}' | '\u{2705}'
++        | '\u{270a}'..='\u{270b}' | '\u{2728}' | '\u{274c}' | '\u{274e}' | '\u{2753}'..='\u{2755}' | '\u{2757}'
++        | '\u{2795}'..='\u{2797}' | '\u{27b0}' | '\u{27bf}' | '\u{2b1b}'..='\u{2b1c}' | '\u{2b50}' | '\u{2b55}')
++}
++
++impl SystemFonts {
++    /// None without the library: the caller reads the font folders itself then.
++    pub fn open() -> Option<Self> {
++        let lib = LIB_RESULT.as_ref().ok()?;
++        // SAFETY: loads the default configuration once; safe to call again.
++        (unsafe { (lib.FcInit)() } != 0).then_some(Self(lib))
++    }
++
++    fn pattern(&self, family: Option<&str>) -> Option<Pattern> {
++        // SAFETY: a new pattern; the string is copied into it.
++        unsafe {
++            let pattern = Pattern(self.0, (self.0.FcPatternCreate)());
++            if pattern.1.is_null() {
++                return None;
++            }
++            if let Some(family) = family {
++                let family = CString::new(family).ok()?;
++                (self.0.FcPatternAddString)(pattern.1, fc::FC_FAMILY.as_ptr(), family.as_ptr().cast());
++            }
++            Some(pattern)
++        }
++    }
++
++    fn list<T>(&self, pattern: &Pattern, keys: &[&CStr], mut each: impl FnMut(&Pattern) -> Option<T>) -> Vec<T> {
++        // SAFETY: the set and its patterns are freed once each; a pattern borrowed from the set is not dropped here.
++        unsafe {
++            let objects: *mut FcObjectSet = (self.0.FcObjectSetCreate)();
++            for key in keys {
++                (self.0.FcObjectSetAdd)(objects, key.as_ptr());
++            }
++            let set = (self.0.FcFontList)(null_mut(), pattern.1, objects);
++            (self.0.FcObjectSetDestroy)(objects);
++            if set.is_null() {
++                return Vec::new();
++            }
++            let fonts = if (*set).nfont > 0 {
++                std::slice::from_raw_parts((*set).fonts, (*set).nfont as usize)
++            } else {
++                &[]
++            };
++            let found = fonts
++                .iter()
++                .filter_map(|font| each(&std::mem::ManuallyDrop::new(Pattern(self.0, *font))))
++                .collect();
++            (self.0.FcFontSetDestroy)(set);
++            found
++        }
++    }
++
++    pub fn families(&self) -> Vec<String> {
++        let Some(all) = self.pattern(None) else {
++            return Vec::new();
++        };
++        let mut names = self.list(&all, &[fc::FC_FAMILY], |font| font.text(fc::FC_FAMILY, 0));
++        names.extend(GENERIC.map(str::to_owned));
++        names
++    }
++
++    /// What fontconfig takes for a family that is a kind ("monospace"); any other name as it is.
++    pub fn named(&self, family: &str) -> String {
++        GENERIC
++            .contains(&family)
++            .then(|| self.best(family, None)?.text(fc::FC_FAMILY, 0))
++            .flatten()
++            .unwrap_or_else(|| family.to_owned())
++    }
++
++    /// The faces of a family; none when it is not installed.
++    pub fn faces(&self, family: &str) -> Vec<FaceInfo> {
++        const KEYS: [&CStr; 9] = [
++            fc::FC_FAMILY,
++            fc::FC_FILE,
++            fc::FC_INDEX,
++            fc::FC_POSTSCRIPT_NAME,
++            fc::FC_SLANT,
++            fc::FC_WEIGHT,
++            fc::FC_WIDTH,
++            fc::FC_SPACING,
++            fc::FC_VARIABLE,
++        ];
++        let Some(asked) = self.pattern(Some(family)) else {
++            return Vec::new();
++        };
++        let mut faces = self.list(&asked, &KEYS, Pattern::face);
++        for face in &mut faces {
++            if !face.families.iter().any(|(name, _)| name == family) {
++                face.families.push((family.to_owned(), Language::English_UnitedStates));
++            }
++        }
++        // The same font in two folders (a profile's, the system's) is one.
++        let mut seen = std::collections::HashSet::new();
++        faces.retain(|f| {
++            let style = f.style as u8;
++            f.post_script_name.is_empty() || seen.insert((f.post_script_name.clone(), f.index, f.weight.0, style))
++        });
++        faces
++    }
++
++    /// The family fontconfig would draw a character with.
++    pub fn family_for(&self, ch: char) -> Option<String> {
++        self.best(if emoji(ch) { "emoji" } else { "sans-serif" }, Some(ch))?.text(fc::FC_FAMILY, 0)
++    }
++
++    fn best(&self, family: &str, ch: Option<char>) -> Option<Pattern> {
++        let asked = self.pattern(Some(family))?;
++        // SAFETY: the character set is copied into the pattern (a reference is kept) and let go here; the match is owned.
++        unsafe {
++            if let Some(ch) = ch {
++                let set: *mut FcCharSet = (self.0.FcCharSetCreate)();
++                (self.0.FcCharSetAddChar)(set, ch as u32);
++                (self.0.FcPatternAddCharSet)(asked.1, fc::FC_CHARSET.as_ptr(), set);
++                (self.0.FcCharSetDestroy)(set);
++            }
++            (self.0.FcConfigSubstitute)(null_mut(), asked.1, FcMatchPattern);
++            (self.0.FcDefaultSubstitute)(asked.1);
++            let mut result = FcResultMatch;
++            let found = (self.0.FcFontMatch)(null_mut(), asked.1, &mut result);
++            if found.is_null() {
++                return None;
++            }
++            let found = Pattern(self.0, found);
++            let Some(ch) = ch else {
++                return Some(found);
++            };
++            let mut set = null_mut();
++            let covered = (self.0.FcPatternGetCharSet)(found.1, fc::FC_CHARSET.as_ptr(), 0, &mut set) == FcResultMatch
++                && (self.0.FcCharSetHasChar)(set, ch as u32) != 0;
++            covered.then_some(found)
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn weights_are_a_fonts_own() {
++        assert_eq!(weight(80.).0, 400);
++        assert_eq!(weight(180.).0, 600);
++        assert_eq!(weight(0.).0, 100);
++        assert_eq!(weight(190.).0, 650);
++        assert_eq!(weight(900.).0, 950);
++    }
++
++    #[test]
++    fn emoji_are_asked_of_the_emoji_font() {
++        assert!(emoji('😀') && emoji('⚡') && !emoji('暮') && !emoji('→'));
++    }
++}
+--- a/gpui_renderer_wgpu/src/wgpu_context.rs
++++ b/gpui_renderer_wgpu/src/wgpu_context.rs
+@@ -19,6 +19,7 @@
+     dual_source_blending: bool,
+     color_texture_format: wgpu::TextureFormat,
+     errors: Arc<DeviceErrorState>,
++    pub(crate) pipelines: Arc<Mutex<crate::wgpu_renderer::SharedPipelines>>,
+ }
+ 
+ /// Errors reported by wgpu's device-wide callbacks.
+@@ -319,6 +320,7 @@
+             dual_source_blending,
+             color_texture_format,
+             errors,
++            pipelines: Arc::default(),
+         }
+     }
+ 
+@@ -430,6 +432,7 @@
+             dual_source_blending,
+             color_texture_format,
+             errors,
++            pipelines: Arc::default(),
+         };
+         Ok(PreparedWebGraphics { context, surface })
+     }
+@@ -490,8 +493,26 @@
+ 
+     #[cfg(not(target_family = "wasm"))]
+     pub fn instance(display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>) -> wgpu::Instance {
++        Self::instance_of(wgpu::Backends::VULKAN | wgpu::Backends::GL, display)
++    }
++
++    /// kurashi: the backend to try alone before all are asked. Every one that is asked stays loaded: with OpenGL came
++    /// Mesa and LLVM, which nothing then drew with.
++    #[cfg(not(target_family = "wasm"))]
++    pub fn first_backend() -> wgpu::Backends {
++        match std::env::var("KURASHI_GPUI_BACKEND").as_deref() {
++            std::result::Result::Ok("gl") => wgpu::Backends::GL,
++            _ => wgpu::Backends::VULKAN,
++        }
++    }
++
++    #[cfg(not(target_family = "wasm"))]
++    pub fn instance_of(
++        backends: wgpu::Backends,
++        display: Option<Box<dyn wgpu::wgt::WgpuHasDisplayHandle>>,
++    ) -> wgpu::Instance {
+         wgpu::Instance::new(wgpu::InstanceDescriptor {
+-            backends: wgpu::Backends::VULKAN | wgpu::Backends::GL,
++            backends,
+             flags: wgpu::InstanceFlags::default(),
+             backend_options: wgpu::BackendOptions::default(),
+             memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+--- a/gpui_renderer_wgpu/src/wgpu_renderer.rs
++++ b/gpui_renderer_wgpu/src/wgpu_renderer.rs
+@@ -122,6 +122,7 @@
+     pub preferred_present_mode: Option<wgpu::PresentMode>,
+ }
+ 
++#[derive(Clone)]
+ struct WgpuPipelines {
+     quads: wgpu::RenderPipeline,
+     opaque_quads: wgpu::RenderPipeline,
+@@ -170,6 +171,15 @@
+     polychrome_sprites: InstanceBinding,
+ }
+ 
++/// kurashi: one set of pipelines for all windows of a device that draw to the same kind of surface. Each window made its
++/// own (two shaders compiled, nine pipelines), which is most of what opening one cost.
++#[derive(Default)]
++pub(crate) struct SharedPipelines {
++    layouts: Option<WgpuBindGroupLayouts>,
++    made: Vec<(wgpu::TextureFormat, wgpu::CompositeAlphaMode, WgpuPipelines)>,
++}
++
++#[derive(Clone)]
+ struct WgpuBindGroupLayouts {
+     globals: wgpu::BindGroupLayout,
+     instances: wgpu::BindGroupLayout,
+@@ -212,6 +222,7 @@
+ }
+ 
+ struct WgpuRendererCore {
++    shared: Arc<parking_lot::Mutex<SharedPipelines>>,
+     resources: WgpuResources,
+     atlas: Arc<WgpuAtlas>,
+     gamma_offset: u64,
+@@ -318,6 +329,41 @@
+         // Use the existing context's instance if available, otherwise create a new one.
+         // The surface must be created with the same instance that will be used for
+         // adapter selection, otherwise wgpu will panic.
++        // kurashi: the first window asks one backend alone; all of them only when that one has no real GPU.
++        if gpu_context.borrow().is_none() {
++            let instance = WgpuContext::instance_of(WgpuContext::first_backend(), Some(Box::new(window.clone())));
++            let target = wgpu::SurfaceTargetUnsafe::RawHandle {
++                raw_display_handle: None,
++                raw_window_handle: window_handle.as_raw(),
++            };
++            // Safety: as below.
++            let made = unsafe { instance.create_surface_unsafe(target) }
++                .map_err(|e| anyhow::anyhow!("no surface: {e}"))
++                .and_then(|surface| {
++                    let context =
++                        WgpuContext::new_rejecting_software(instance, &surface, &config, compositor_gpu)?;
++                    Ok((context, surface))
++                });
++            match made {
++                Ok((context, surface)) => {
++                    let atlas = Arc::new(WgpuAtlas::from_context(&context));
++                    *gpu_context.borrow_mut() = Some(context);
++                    let context = gpu_context.borrow();
++                    let context = context.as_ref().expect("set above");
++                    return Self::new_internal(
++                        Some(Rc::clone(&gpu_context)),
++                        context,
++                        surface,
++                        config,
++                        true,
++                        compositor_gpu,
++                        atlas,
++                    );
++                }
++                Err(error) => log::info!("asking all graphics backends: {error:#}"),
++            }
++        }
++
+         let instance = gpu_context
+             .borrow()
+             .as_ref()
+@@ -724,6 +770,32 @@
+         )
+     }
+ 
++    /// kurashi: the device's pipelines for this kind of surface, made once.
++    fn pipelines(
++        shared: &parking_lot::Mutex<SharedPipelines>,
++        device: &wgpu::Device,
++        layouts: &WgpuBindGroupLayouts,
++        surface_format: wgpu::TextureFormat,
++        alpha_mode: wgpu::CompositeAlphaMode,
++        dual_source_blending: bool,
++        uses_texture_instance_data: bool,
++    ) -> WgpuPipelines {
++        let mut shared = shared.lock();
++        if let Some(made) = shared.made.iter().find(|made| made.0 == surface_format && made.1 == alpha_mode) {
++            return made.2.clone();
++        }
++        let made = Self::create_pipelines(
++            device,
++            layouts,
++            surface_format,
++            alpha_mode,
++            dual_source_blending,
++            uses_texture_instance_data,
++        );
++        shared.made.push((surface_format, alpha_mode, made.clone()));
++        made
++    }
++
+     fn create_pipelines(
+         device: &wgpu::Device,
+         layouts: &WgpuBindGroupLayouts,
+@@ -1188,9 +1260,14 @@
+         let rendering_params = RenderingParameters::new();
+         let uses_texture_instance_data = context.uses_texture_instance_data();
+         let dual_source_blending = context.supports_dual_source_blending();
+-        let bind_group_layouts =
+-            Self::create_bind_group_layouts(&device, uses_texture_instance_data);
+-        let pipelines = Self::create_pipelines(
++        let shared = Arc::clone(&context.pipelines);
++        let bind_group_layouts = shared
++            .lock()
++            .layouts
++            .get_or_insert_with(|| Self::create_bind_group_layouts(&device, uses_texture_instance_data))
++            .clone();
++        let pipelines = Self::pipelines(
++            &shared,
+             &device,
+             &bind_group_layouts,
+             target_format,
+@@ -1239,7 +1316,8 @@
+                 .max_buffer_size
+                 .min(device.limits().max_storage_buffer_binding_size)
+                 .min(MAX_INSTANCE_BUFFER_SIZE);
+-            let initial_capacity = (2 * 1024 * 1024).min(max_buffer_size);
++            // kurashi: was 2 MiB for each window; it grows when a frame needs more.
++            let initial_capacity = (256 * 1024).min(max_buffer_size);
+             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                 label: Some("instance_buffer"),
+                 size: initial_capacity,
+@@ -1278,6 +1356,7 @@
+         let max_texture_size = device.limits().max_texture_dimension_2d;
+ 
+         Self {
++            shared,
+             resources: WgpuResources {
+                 device,
+                 queue,
+@@ -1319,7 +1398,8 @@
+         surface_format: wgpu::TextureFormat,
+         alpha_mode: wgpu::CompositeAlphaMode,
+     ) {
+-        self.resources.pipelines = Self::create_pipelines(
++        self.resources.pipelines = Self::pipelines(
++            &self.shared,
+             &self.resources.device,
+             &self.resources.bind_group_layouts,
+             surface_format,

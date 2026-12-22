@@ -139,8 +139,8 @@ impl Look {
         self.weight("bold", 700.0)
     }
 
-    /// The first of the look's fixed-width fonts that is there. GPUI knows fonts by their names only, so where the look
-    /// asks for whatever the system calls "monospace", the ones people have are tried.
+    /// The first of the look's fixed-width fonts that is there; fontconfig answers for "monospace". Without fontconfig a font
+    /// has only its own name, so the ones people have are tried.
     pub fn mono(&self, cx: &App) -> SharedString {
         thread_local!(static FOUND: RefCell<Option<(String, SharedString)>> = const { RefCell::new(None) });
         const COMMON: [&str; 8] = [
@@ -177,21 +177,18 @@ impl Look {
 
     /// A floating surface's shadow: the look's hard one, or its soft one, or a quiet default under a card.
     pub fn shadow(&self) -> Vec<BoxShadow> {
-        let (dx, dy) = (self.t.num("shadow.dx", 0.0), self.t.num("shadow.dy", 0.0));
-        let soft = self.t.num("chrome.soft", 0.0);
+        // (one vector for both: the user's strength and direction of light)
+        let (hard, soft) = (self.t.num("chrome.shadow", 0.0), self.t.num("chrome.soft", 0.0));
+        let (dx, dy) =
+            (self.t.num("shadow.dx", 0.0), self.t.num("shadow.dy", hard + self.t.num("chrome.soft_dy", 0.0)));
         let mut out = Vec::new();
-        if dx != 0.0 || dy != 0.0 {
-            out.push(shadow(dx, dy, 0.0, 0.0, self.c("popup.shadow", gpui::black())));
+        if hard > 0.0 && (dx != 0.0 || dy != 0.0) {
+            out.push(shadow(dx.round(), dy.round(), 0.0, 0.0, self.c("popup.shadow", gpui::black())));
         }
         if soft > 0.0 {
             let ink = self.c("chrome.soft_color", gpui::black());
-            out.push(shadow(
-                0.0,
-                self.t.num("chrome.soft_dy", 0.0),
-                soft,
-                0.0,
-                ink.opacity(self.t.num("chrome.soft_alpha", 0.45)),
-            ));
+            let alpha = self.t.num("chrome.soft_alpha", 0.0) * self.t.num("shadow.alpha_scale", 1.0);
+            out.push(shadow(dx, dy, soft, 0.0, ink.opacity(alpha.min(1.0))));
         }
         out
     }

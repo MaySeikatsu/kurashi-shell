@@ -179,6 +179,14 @@ fn place(origin: &Origin, body: Size<Pixels>, whole: Size<Pixels>, gap: Pixels) 
     let hold = |v: Pixels, len: Pixels, all: Pixels| v.min(all - len - gap).max(gap);
     let c = origin.rect.center();
     let at: Point<Pixels> = match origin.edge {
+        // A menu at the pointer: a corner of it is there, turned to where there is room.
+        Some(edge) if origin.rect.size == Size::default() => {
+            let left = c.x + body.width + gap > whole.width;
+            point(
+                hold(if left { c.x - body.width } else { c.x }, body.width, whole.width),
+                hold(if edge == Edge::Bottom { c.y - body.height } else { c.y }, body.height, whole.height),
+            )
+        }
         None => point((whole.width - body.width) / 2.0, (whole.height - body.height) / 2.0),
         Some(Edge::Top) => point(hold(c.x - body.width / 2.0, body.width, whole.width), origin.rect.bottom() + gap),
         Some(Edge::Bottom) => {

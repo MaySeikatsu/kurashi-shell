@@ -1,21 +1,55 @@
 //! Cards on the desktop, under every window (`desktop.*`): the clock, the month, what plays, and the mods' own.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Instant};
 
 use gpui::{
-    AnyElement, App, Bounds, Context, IntoElement, ParentElement, Pixels, Render, SharedString, Styled, Window,
-    canvas, div,
+    AnyElement, App, Bounds, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Render,
+    SharedString, Styled, Window, canvas, div,
     layer_shell::{Anchor, KeyboardInteractivity, Layer},
     px,
 };
-use kurashi_client::{Edge, Look as _, Value};
+use kurashi_client::{Edge, Look as _, Value, json};
 
 use crate::{
-    cards, decor, kit, mods,
-    store::Base,
+    cards, decor, kit, local, mods,
+    store::{self, Base},
     ui::{Ui, setting_on},
     windows::Spec,
 };
+
+/// The desktop's own right click. The wallpaper is another program's surface, so an empty one of ours lies over it and
+/// under everything else; its buffer is a few pixels, whatever its size (`layer_shell::BLANK`).
+pub struct Catch {
+    output: SharedString,
+}
+
+impl Catch {
+    pub fn new(output: SharedString) -> Self {
+        Catch { output }
+    }
+
+    pub fn spec() -> Spec {
+        Spec { layer: Layer::Background, keys: KeyboardInteractivity::None, ..crate::stage::over() }
+    }
+}
+
+impl Render for Catch {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let output = self.output.clone();
+        div().size_full().on_mouse_down(MouseButton::Right, move |e, window, cx| {
+            // The card's corner is at the pointer; below the middle it stands over it.
+            let low = e.position.y > window.viewport_size().height / 2.0;
+            let press = local::Press {
+                output: output.clone(),
+                edge: if low { Edge::Bottom } else { Edge::Top },
+                rect: Bounds::new(e.position, Default::default()),
+                at: Instant::now(),
+            };
+            local::note(press, cx);
+            store::act("tray.menu.open", json!({ "id": format!("desktop:{output}") }), cx);
+        })
+    }
+}
 
 const CARD: f32 = 300.0;
 const SIDE: f32 = 32.0;

@@ -12,7 +12,7 @@ The frontend is **not full** yet: the rows that say *missing* are the list to wo
 | --- | --- | --- |
 | Bar, all four edges, docked, floating, hidden | done | one bar per edge and output, from `runtime.layout` |
 | Bar without room | done | the middle keeps its place, then the crowded side's inner end goes into the "…" card |
-| Bar without room: text gives way before a module does | missing | modules go into the card at once; no compact forms, no shared elision |
+| Bar without room: text gives way before a module does | partly | the window list, the island and lines first, then the others' words from the crowded side's inner end; the elastic ones go to one short form, they do not share what is left |
 | Modules without a bar | done | each zone on its own ground |
 | Module groups | partly | drawn in order; no pill of their own round a group |
 | Workspaces | partly | names, numbers, dots, wheel, press; the mark does not travel between them |
@@ -32,12 +32,12 @@ The frontend is **not full** yet: the rows that say *missing* are the list to wo
 | Frame, screen corners | done | |
 | Joined cards and sidebars | partly | joined to an edge with fillets; not to a bar without a frame; no squircle corners |
 | Context menus | partly | bar, module, island, tray, dock and desktop rows from the schema; the menus of pages in Settings are missing |
-| Desktop's own right click | missing | the menu opens from its action only |
+| Desktop's own right click | done | a surface over the wallpaper; the menu's corner is at the pointer |
 | Tray item's menu | partly | tree, checks, submenus; not checked against a large real tree |
 | Session lock | partly | plain and big clock; the looks' other sixteen faces fall back to plain, no mod part beside it |
 | Polkit | done | through `../shared/kurashi-polkit` until the daemon has the agent (CONTRACT-CHANGE 899) |
 | Texture over the whole output | impossible | gpui has no blend mode over other windows and no custom shader |
-| Ambient edge light and fill (`svc.ambient`) | missing | |
+| Ambient time (`svc.ambient`, `clock.ambient`) | done | round the frame, along a bar, or as its fill; the clock's preview says it in words |
 | Phone form | missing | the bar and its cards work at any width, no phone frame |
 
 ## Looks
@@ -79,7 +79,7 @@ Each with its widget, tile, island face, desk card and slots where its manifest 
 | handwriting | done | |
 | health | partly | every tab, breath, breaks; no read-out under the pointer, no baseline bands |
 | lyrics | done | |
-| pointer | missing | trails and rings over the whole output |
+| pointer | done | trail, sparkles, ring, and the look's own; a window only while the pointer moves |
 | screentime | done | |
 | sessions | done | with the chooser window |
 | sysmon | done | |
