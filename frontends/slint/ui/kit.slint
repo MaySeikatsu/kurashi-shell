@@ -1,0 +1,471 @@
+// What a view is made of. The views are written in Rust as trees; Slint lays them out, draws them, moves them and takes the
+// input. A component cannot contain itself, so build.rs writes the levels of the tree from level.slint.in.
+
+// How a node lies in its parent, how its children lie in it, what it looks like and what it answers to.
+// A length below zero is one that is not set.
+export struct Skin {
+    // 0: a leaf, 1: a row, 2: a column, 4: a column that scrolls, 5: a row that scrolls
+    lay: int,
+    gap: length,
+    gapy: length,
+    pt: length,
+    pr: length,
+    pb: length,
+    pl: length,
+    // along the flow, 0: stretch, 1: start, 2: centre, 3: end
+    al: int,
+    // where it lies in its cell, 0: all of it, 1: start, 2: centre, 3: end
+    cx: int,
+    cy: int,
+    w: length,
+    h: length,
+    nw: length,
+    nh: length,
+    xw: length,
+    xh: length,
+    // the most it takes along the flow of its parent
+    mx: length,
+    my: length,
+    gx: float,
+    gy: float,
+    // starts from nothing and takes its share of the room
+    zx: bool,
+    // out of the flow, along each axis: 0: from the start, 1: from the end, 2: from both
+    ax: int,
+    ay: int,
+    l: length,
+    t: length,
+    r: length,
+    b: length,
+    // a share of the parent
+    fw: float,
+    fh: float,
+    z: float,
+    bg: brush,
+    bgh: brush,
+    bgd: brush,
+    live: bool,
+    bw: length,
+    bc: color,
+    rad: length,
+    sx: length,
+    sy: length,
+    sb: length,
+    ss: length,
+    sc: color,
+    op: float,
+    clip: bool,
+    id: int,
+    act: bool,
+    tab: bool,
+    wheel: bool,
+    tell: bool,
+    cursor: int,
+    role: int,
+    name: string,
+    on: bool,
+    want: length,
+}
+
+export struct Leaf {
+    // 0: none, 1: a line, 2: a paragraph, 3: a picture, 4: a canvas, 5: a field, 6: a level
+    kind: int,
+    text: string,
+    hint: string,
+    size: length,
+    lh: length,
+    weight: int,
+    italic: bool,
+    family: string,
+    // 0: left, 1: centre, 2: right
+    align: int,
+    lines: int,
+    // takes the width it needs, whatever there is
+    whole: bool,
+    fg: color,
+    track: color,
+    knob: color,
+    img: image,
+    tint: bool,
+    id: int,
+    rev: int,
+    value: float,
+    off: bool,
+    secret: bool,
+}
+
+export global Kit {
+    in property <color> ring: #c9404b;
+    in property <color> selected: #4e3038;
+    in property <duration> quick: 120ms;
+    in property <int> focus;
+    in property <int> focus-rev;
+
+    // canvas and sizes are the element's; places are the window's
+    pure callback paint(id: int, w: length, h: length, rev: int) -> image;
+    callback press(id: int, x: length, y: length, key: bool);
+    callback pointer(id: int, kind: int, button: int, x: length, y: length);
+    callback hover(id: int, on: bool);
+    callback wheel(id: int, dx: length, dy: length);
+    callback stands(id: int, x: length, y: length, w: length, h: length);
+    callback scrolled(id: int, x: length, y: length, xw: length, xh: length);
+    callback edited(id: int, text: string);
+    callback entered(id: int);
+    callback focused(id: int, on: bool);
+    callback level(id: int, value: float, done: bool);
+}
+
+component Line inherits Text {
+    in property <Leaf> t;
+    text: t.text;
+    color: t.fg;
+    font-size: t.size;
+    font-weight: t.weight;
+    font-italic: t.italic;
+    font-family: t.family;
+    horizontal-alignment: t.align == 1 ? center : t.align == 2 ? right : left;
+    vertical-alignment: center;
+    wrap: no-wrap;
+    overflow: elide;
+    min-width: t.whole ? self.preferred-width : 0px;
+    min-height: t.lh;
+    preferred-height: t.lh;
+    max-height: 100000px;
+}
+
+component Para inherits Text {
+    in property <Leaf> t;
+    text: t.text;
+    color: t.fg;
+    font-size: t.size;
+    font-weight: t.weight;
+    font-italic: t.italic;
+    font-family: t.family;
+    horizontal-alignment: t.align == 1 ? center : t.align == 2 ? right : left;
+    vertical-alignment: top;
+    wrap: word-wrap;
+    overflow: elide;
+    max-lines: t.lines;
+    line-height-factor: t.lh / max(1px, self.font-metrics.ascent - self.font-metrics.descent);
+    min-width: 0px;
+}
+
+component Picture inherits Image {
+    in property <Leaf> t;
+    source: t.img;
+    colorize: t.tint ? t.fg : transparent;
+    image-fit: fill;
+    min-width: 0px;
+    min-height: 0px;
+}
+
+component Canvas inherits Rectangle {
+    in property <Leaf> t;
+    preferred-width: 0px;
+    preferred-height: 0px;
+    min-width: 0px;
+    min-height: 0px;
+    max-width: 100000px;
+    max-height: 100000px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    Image {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        source: Kit.paint(root.t.id, root.width, root.height, root.t.rev);
+        image-fit: fill;
+    }
+}
+
+component Field inherits Rectangle {
+    in property <Leaf> t;
+    property <string> given: root.t.text;
+    property <int> wish: Kit.focus-rev;
+    property <bool> one: root.t.lines == 1;
+    property <length> ox;
+    property <length> oy;
+    clip: true;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    vertical-stretch: root.one ? 0 : 1;
+    min-height: root.t.lh;
+    preferred-height: root.one ? root.t.lh : root.t.lines * root.t.lh;
+    max-height: root.one ? root.t.lh : 100000px;
+    changed given => {
+        if (input.text != root.given) {
+            input.text = root.given;
+            input.set-selection-offsets(1000000, 1000000);
+        }
+    }
+    changed wish => {
+        if (Kit.focus == root.t.id) {
+            input.focus();
+        }
+    }
+    if input.text == "": Text {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.one ? root.height : root.t.lh;
+        text: root.t.hint;
+        color: root.t.track;
+        font-size: root.t.size;
+        font-weight: root.t.weight;
+        font-family: root.t.family;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: root.ox;
+        y: root.oy;
+        width: root.one ? max(root.width, self.preferred-width + 2px) : root.width;
+        height: root.one ? root.height : max(root.height, self.preferred-height);
+        color: root.t.fg;
+        font-size: root.t.size;
+        font-weight: root.t.weight;
+        font-family: root.t.family;
+        single-line: root.one;
+        wrap: root.one ? no-wrap : word-wrap;
+        input-type: root.t.secret ? password : text;
+        enabled: !root.t.off;
+        vertical-alignment: root.one ? center : top;
+        text-cursor-width: 2px;
+        selection-background-color: Kit.selected;
+        selection-foreground-color: root.t.fg;
+        accessible-label: root.t.hint;
+        init => {
+            self.text = root.given;
+            self.set-selection-offsets(1000000, 1000000);
+            if (Kit.focus == root.t.id) {
+                self.focus();
+            }
+        }
+        edited => {
+            Kit.edited(root.t.id, self.text);
+        }
+        accepted => {
+            Kit.entered(root.t.id);
+        }
+        changed has-focus => {
+            Kit.focused(root.t.id, self.has-focus);
+        }
+        cursor-position-changed(at) => {
+            if (at.x + root.ox < 0px) {
+                root.ox = min(0px, -at.x + 12px);
+            } else if (at.x + root.ox > root.width - 3px) {
+                root.ox = root.width - at.x - 3px;
+            }
+            if (at.y + root.oy < 0px) {
+                root.oy = -at.y;
+            } else if (at.y + root.oy + root.t.lh > root.height && !root.one) {
+                root.oy = min(0px, root.height - at.y - root.t.lh);
+            }
+        }
+    }
+}
+
+component Level inherits Rectangle {
+    in property <Leaf> t;
+    property <float> held;
+    property <float> at: area.pressed ? root.held : root.t.value;
+    property <length> knob: 14px;
+    property <length> way: max(1px, root.width - root.knob);
+    min-width: 60px;
+    preferred-width: 60px;
+    min-height: 24px;
+    max-height: 24px;
+    horizontal-stretch: 1;
+    opacity: root.t.off ? 0.6 : 1;
+    function send(v: float) {
+        Kit.level(root.t.id, clamp(v, 0, 1), true);
+    }
+    keys := FocusScope {
+        enabled: !root.t.off;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) {
+                root.send(root.t.value - 0.05);
+            } else if (e.text == Key.RightArrow || e.text == Key.UpArrow) {
+                root.send(root.t.value + 0.05);
+            } else if (e.text == Key.PageDown) {
+                root.send(root.t.value - 0.1);
+            } else if (e.text == Key.PageUp) {
+                root.send(root.t.value + 0.1);
+            } else if (e.text == Key.Home) {
+                root.send(0);
+            } else if (e.text == Key.End) {
+                root.send(1);
+            } else {
+                return reject;
+            }
+            accept
+        }
+    }
+    Rectangle {
+        x: 0;
+        width: root.width;
+        height: root.t.size;
+        y: (root.height - self.height) / 2;
+        border-radius: self.height / 2;
+        background: root.t.track;
+        Rectangle {
+            x: 0;
+            width: root.knob / 2 + root.way * clamp(root.at, 0, 1);
+            border-radius: self.height / 2;
+            background: root.t.fg;
+        }
+    }
+    Rectangle {
+        x: root.way * clamp(root.at, 0, 1);
+        y: (root.height - self.height) / 2;
+        width: root.knob;
+        height: root.knob;
+        border-radius: self.height / 2;
+        background: root.t.knob;
+        if keys.has-focus: Rectangle {
+            border-width: 2px;
+            border-color: Kit.ring;
+            border-radius: self.height / 2;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            x: -3px;
+            y: -3px;
+        }
+    }
+    area := TouchArea {
+        enabled: !root.t.off;
+        function under() -> float {
+            return clamp((self.mouse-x - root.knob / 2) / root.way, 0, 1);
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.held = self.under();
+                Kit.level(root.t.id, root.held, false);
+            } else if (e.kind == PointerEventKind.up) {
+                Kit.level(root.t.id, root.held, true);
+            }
+        }
+        moved => {
+            if (abs(self.under() - root.held) >= 0.005) {
+                root.held = self.under();
+                Kit.level(root.t.id, root.held, false);
+            }
+        }
+        scroll-event(e) => {
+            if (e.delta-y != 0px) {
+                root.send(root.t.value + (e.delta-y > 0px ? 0.05 : -0.05));
+            }
+            accept
+        }
+    }
+}
+
+export component LeafView inherits VerticalLayout {
+    in property <Leaf> t;
+    if root.t.kind == 1: Line { t: root.t; }
+    if root.t.kind == 2: Para { t: root.t; }
+    if root.t.kind == 3: Picture { t: root.t; }
+    if root.t.kind == 4: Canvas { t: root.t; }
+    if root.t.kind == 5: Field { t: root.t; }
+    if root.t.kind == 6: Level { t: root.t; }
+}
+
+export component Press inherits TouchArea {
+    in property <Skin> p;
+    out property <bool> left;
+    // (a role must be a constant: everything that is pressed is a button here, and says whether it is on)
+    accessible-role: button;
+    accessible-label: root.p.name;
+    accessible-checkable: root.p.role == 2 || root.p.role == 3;
+    accessible-checked: root.p.on;
+    accessible-action-default => {
+        Kit.press(root.p.id, self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height / 2, true);
+    }
+    mouse-cursor: p.cursor == 1 ? pointer : p.cursor == 2 ? text : p.cursor == 3 ? crosshair : p.cursor == 4 ? grab : default;
+    changed has-hover => {
+        Kit.hover(root.p.id, self.has-hover);
+    }
+    pointer-event(e) => {
+        if (e.kind == PointerEventKind.move) {
+            return;
+        }
+        root.left = e.kind == PointerEventKind.down && e.button == PointerEventButton.left;
+        Kit.pointer(root.p.id, e.kind == PointerEventKind.down ? 0 : 1, e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.right ? 1 : e.button == PointerEventButton.middle ? 2 : 3, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+    }
+    moved => {
+        Kit.pointer(root.p.id, 2, 0, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+    }
+    clicked => {
+        Kit.press(root.p.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, false);
+    }
+    scroll-event(e) => {
+        if (root.p.wheel) {
+            Kit.wheel(root.p.id, e.delta-x, e.delta-y);
+            return accept;
+        }
+        reject
+    }
+}
+
+export component Scroller inherits Flickable {
+    in property <Skin> p;
+    property <length> want: root.p.want;
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    function tell() {
+        Kit.scrolled(root.p.id, -self.content-x, -self.content-y, self.content-width - self.width, self.content-height - self.height);
+    }
+    function go() {
+        if (self.want >= 0px) {
+            if (root.p.lay == 4) {
+                self.content-y = -min(self.want, max(0px, self.content-height - self.height));
+            } else {
+                self.content-x = -min(self.want, max(0px, self.content-width - self.width));
+            }
+        }
+    }
+    init => { self.tell(); }
+    changed want => { self.go(); }
+    changed content-y => { self.tell(); }
+    changed content-x => { self.tell(); }
+    changed content-height => {
+        self.go();
+        self.tell();
+    }
+}
+
+export component Tab inherits FocusScope {
+    in property <Skin> p;
+    focus-on-click: false;
+    key-pressed(e) => {
+        if (e.text == Key.Return || e.text == " ") {
+            Kit.press(root.p.id, self.absolute-position.x + self.width / 2, self.absolute-position.y + self.height / 2, true);
+            return accept;
+        }
+        reject
+    }
+    if root.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Kit.ring;
+        border-radius: root.p.rad;
+    }
+}
+
+export component Stands inherits Rectangle {
+    in property <int> id;
+    property <length> ax: self.absolute-position.x;
+    property <length> ay: self.absolute-position.y;
+    function tell() {
+        Kit.stands(root.id, root.ax, root.ay, root.width, root.height);
+    }
+    init => { self.tell(); }
+    changed ax => { self.tell(); }
+    changed ay => { self.tell(); }
+    changed width => { self.tell(); }
+    changed height => { self.tell(); }
+    changed id => { self.tell(); }
+}

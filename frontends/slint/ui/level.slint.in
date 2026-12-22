@@ -1,0 +1,102 @@
+export struct Node@K@ {
+    p: Skin,
+    t: Leaf,
+//kids
+    kids: [Node@N@],
+    free: [Node@N@],
+//end
+}
+
+// The next level is used twice and no more: passes of Slint's compiler walk every use anew, so its time is that number to the
+// power of the depth. One grid is therefore the row and the column, and one list holds what lies under and over them.
+component View@K@ inherits Rectangle {
+    in property <Node@K@> n;
+    property <Skin> p: root.n.p;
+    property <bool> hot;
+    property <bool> down;
+    property <length> ox;
+    property <length> oy;
+    horizontal-stretch: root.p.gx;
+    vertical-stretch: root.p.gy;
+    min-width: root.p.w >= 0px ? root.p.w : root.p.nw >= 0px ? root.p.nw : root.p.lay == 5 ? 0px : content.min-width;
+    max-width: root.p.mx;
+    preferred-width: root.p.w >= 0px ? root.p.w : root.p.zx ? 0px : max(root.p.nw, min(root.p.xw, content.preferred-width));
+    min-height: root.p.h >= 0px ? root.p.h : root.p.nh >= 0px ? root.p.nh : root.p.lay == 4 ? 0px : content.min-height;
+    max-height: root.p.my;
+    preferred-height: root.p.h >= 0px ? root.p.h : max(root.p.nh, min(root.p.xh, content.preferred-height));
+    // (a look on the root would make Slint copy the component into every place it is used in)
+    box := Rectangle {
+        x: root.p.cx == 2 ? (root.width - self.width) / 2 : root.p.cx == 3 ? root.width - self.width : 0px;
+        y: root.p.cy == 2 ? (root.height - self.height) / 2 : root.p.cy == 3 ? root.height - self.height : 0px;
+        width: min(root.width, root.p.cx == 0 ? root.p.xw : root.preferred-width);
+        height: min(root.height, root.p.cy == 0 ? root.p.xh : root.preferred-height);
+        background: root.down ? root.p.bgd : root.hot ? root.p.bgh : root.p.bg;
+        animate background { duration: root.p.live ? Kit.quick : 0ms; easing: ease-out; }
+        border-width: root.p.bw;
+        border-color: root.p.bc;
+        border-radius: root.p.rad;
+        drop-shadow-offset-x: root.p.sx;
+        drop-shadow-offset-y: root.p.sy;
+        drop-shadow-blur: root.p.sb;
+        drop-shadow-spread: root.p.ss;
+        drop-shadow-color: root.p.sc;
+        opacity: root.p.op;
+        clip: root.p.clip;
+        if root.p.act: Press {
+            p: root.p;
+            changed has-hover => { root.hot = self.has-hover; }
+            changed left => { root.down = self.left; }
+        }
+//kids
+        if root.p.lay >= 4: Scroller {
+            p: root.p;
+            content-width: content.width;
+            content-height: content.height;
+            changed content-x => { root.ox = self.content-x; }
+            changed content-y => { root.oy = self.content-y; }
+        }
+//end
+        content := VerticalLayout {
+            x: root.p.lay == 5 ? root.ox : root.p.lay != 1 ? 0px : root.p.al == 2 ? (box.width - self.width) / 2 : root.p.al == 3 ? box.width - self.width : 0px;
+            y: root.p.lay == 4 ? root.oy : root.p.lay != 2 ? 0px : root.p.al == 2 ? (box.height - self.height) / 2 : root.p.al == 3 ? box.height - self.height : 0px;
+            width: root.p.lay == 5 ? max(box.width, self.preferred-width) : root.p.lay == 1 && root.p.al > 0 ? min(box.width, self.preferred-width) : box.width;
+            height: root.p.lay == 4 ? max(root.p.al > 0 ? 0px : box.height, self.preferred-height) : root.p.lay == 2 && root.p.al > 0 ? min(box.height, self.preferred-height) : box.height;
+            padding-top: root.p.pt;
+            padding-right: root.p.pr;
+            padding-bottom: root.p.pb;
+            padding-left: root.p.pl;
+            if root.p.lay == 0: LeafView { t: root.n.t; }
+//kids
+            if root.p.lay != 0: GridLayout {
+                spacing-horizontal: root.p.gap;
+                spacing-vertical: root.p.gapy;
+                for k[i] in root.n.kids: View@N@ {
+                    n: k;
+                    row: root.p.lay == 1 || root.p.lay == 5 ? 0 : i;
+                    col: root.p.lay == 1 || root.p.lay == 5 ? i : 0;
+                }
+            }
+//end
+        }
+//kids
+        for k in root.n.free: Free@N@ {
+            n: k;
+            z: k.p.z;
+            room-w: box.width;
+            room-h: box.height;
+        }
+//end
+        if root.p.tab: Tab { p: root.p; }
+        if root.p.tell: Stands { id: root.p.id; }
+    }
+}
+
+component Free@K@ inherits View@K@ {
+    in property <length> room-w;
+    in property <length> room-h;
+    property <Skin> q: root.n.p;
+    x: root.q.ax == 1 ? root.room-w - self.width - root.q.r : root.q.l;
+    y: root.q.ay == 1 ? root.room-h - self.height - root.q.b : root.q.t;
+    width: root.q.ax == 2 ? root.room-w - root.q.l - root.q.r : root.q.fw > 0 ? root.room-w * root.q.fw : self.preferred-width;
+    height: root.q.ay == 2 ? root.room-h - root.q.t - root.q.b : root.q.fh > 0 ? root.room-h * root.q.fh : self.preferred-height;
+}
