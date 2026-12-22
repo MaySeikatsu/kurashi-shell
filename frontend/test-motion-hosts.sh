@@ -4,8 +4,8 @@
 # card (mods/webdock/qml/DockWindow.qml, `surface: "panel"`). Invisibly (headless sway; the visual review runs on niri):
 #   landings  per host × sheet form (fold, genie) under kami: the frontend scrubbed (KURASHI_MOTION_SCRUB) at 0.9, 0.97 and
 #             1, the host brought out; p = 1 equals the host at rest without scrub (≤ MH_REST_SLACK px), and 0.9 / 0.97 lie
-#             within MH_LANDING_SLACK px of p = 1 at a 6 % colour tolerance (no corner pop, no shadow jump); 0.9 differs
-#             from rest (the form is drawn);
+#             within MH_LANDING_SLACK px of p = 1 at a 6 % colour tolerance (no corner pop, no shadow jump); the sheet layer
+#             came up (at 0.9 a fold may lie as flat as at rest, W119);
 #   reversal  the dock opening in fold, put away mid-way with genie as its close form: the fold refolds (the only sheet
 #             layer of that transition is fold's) and the layer is released once it has landed;
 #   ma        per host 20 open/close cycles in its sheet form: every `motion: sheet layer up` has its `released`, no QML
@@ -164,8 +164,6 @@ if want landings; then
         [ "$d" -le "${MH_LANDING_SLACK:-600}" ] || fail "$h $f: p = $p differs from p = 1 in $d px (a seam?)"
         echo "test-motion-hosts: landing $h $f p=$p: $d px from p = 1"
       done
-      d=$(ae "$h-$f-0.9" "$h-rest")
-      [ "$d" -gt 0 ] || fail "$h $f: p = 0.9 looks like the host at rest (the form was not drawn?)"
     done
   done
   reset_forms
