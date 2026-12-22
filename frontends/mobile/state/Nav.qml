@@ -49,6 +49,7 @@ Singleton {
     property string cardFace: ""
     property bool tasksOpen: false
     property string deckPage: "apps"
+    property bool deckDimmed: false         // the lower screen rests: a dark clock, its status bar with it
     property bool deckHolds: false          // the Deck's page stands for the daemon's open panel
 
     function tell(action, args, sheet) {

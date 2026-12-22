@@ -46,6 +46,16 @@ PanelWindow {
             onMoved: d => Nav.shade.move(d / span)
             onEnded: (d, v) => Nav.shade.end(v, span)
         }
+        // The Deck rests: its bar is dark too, and a touch only wakes them.
+        Loader {
+            active: Nav.deckDimmed && Screens.roleOf(w.modelData.name) === "companion"
+            anchors.fill: parent
+            z: 10
+            sourceComponent: Rectangle {
+                color: "black"
+                MouseArea { anchors.fill: parent; preventStealing: true; onPressed: Touch.keys = false; onReleased: Nav.deckDimmed = false; onCanceled: Nav.deckDimmed = false }
+            }
+        }
         Accessible.role: Accessible.Button
         Accessible.name: I18n.tr("island.quick.heading")
         Accessible.onPressAction: Nav.openShade("tiles")

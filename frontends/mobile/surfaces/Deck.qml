@@ -45,10 +45,11 @@ FocusScope {
     readonly property int dimS: { var s = Number(Quickshell.env("KURASHI_MOBILE_DIM_S")); return Quickshell.env("KURASHI_MOBILE_DIM_S") && !isNaN(s) ? s : 30 }
     readonly property bool besideApp: Screens.main !== null && !Nav.awake(Screens.roles.main)
     readonly property bool mayDim: awake && besideApp && dimS > 0 && !Nav.anyUp && !Nav.deckHolds
-    property bool dimmed: false
-    onMayDimChanged: if (!mayDim) dimmed = false
-    function stir() { dimmed = false; if (mayDim) idle.restart() }
-    Timer { id: idle; interval: k.dimS * 1000; running: k.mayDim && !k.dimmed; onTriggered: k.dimmed = true }
+    readonly property bool dimmed: Nav.deckDimmed
+    onMayDimChanged: if (!mayDim) Nav.deckDimmed = false
+    Component.onDestruction: Nav.deckDimmed = false
+    function stir() { Nav.deckDimmed = false; if (mayDim) idle.restart() }
+    Timer { id: idle; interval: k.dimS * 1000; running: k.mayDim && !k.dimmed; onTriggered: Nav.deckDimmed = true }
 
     Item {
         id: stage
