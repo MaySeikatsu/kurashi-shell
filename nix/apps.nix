@@ -1,7 +1,7 @@
 # Apps behind `nix run .#<app>` (flake.nix wires them per system). Each is a writeShellApplication:
 # runtime tools come from runtimeInputs and shellcheck runs at build time. The scripts are Nix
 # indented strings, so a shell `${var}` is written `''${var}`; a bare `$var` needs no escape.
-{ pkgs, kurashi }:
+{ pkgs, kurashi, kurashi-frontend }:
 let
   inherit (pkgs) lib;
   # Frontend, settings and i18n trees of this package. kurashid finds this prefix itself (i18n.rs).
@@ -22,7 +22,7 @@ let
       text = ''
         state="''${XDG_STATE_HOME:-$HOME/.local/state}/kurashi"
         mkdir -p "$state"
-        export KURASHI_QS=${lib.getExe' pkgs.quickshell "qs"}
+        export KURASHI_QS=${lib.getExe kurashi-frontend}
         # launch.sh asks it for the compositor's main GPU to pin the right EGL vendor (K-hybrid-egl).
         export KURASHI_WAYLAND_INFO=${lib.getExe' pkgs.wayland-utils "wayland-info"}
 

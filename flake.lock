@@ -52,6 +52,86 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_4": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_5": {
+      "locked": {
+        "lastModified": 1793726008,
+        "narHash": "sha256-jQp1wKvbwWdLBASTXkSi/VYmDJ5AbBi1WvcMt9HWJC8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "1d060086d60cb76a40cf37109f979d88a5bd6396",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "1d060086d60cb76a40cf37109f979d88a5bd6396",
+        "type": "github"
+      }
+    },
+    "nixpkgs_6": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "noren": {
       "inputs": {
         "nixpkgs": [
@@ -72,12 +152,184 @@
         "type": "github"
       }
     },
+    "pleamar-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797313876,
+        "narHash": "sha256-s2JOdjYUzS44ySNpgczrxCmnRQst6zkAq/LDFB32BHI=",
+        "owner": "k4ditano",
+        "repo": "pleamar",
+        "rev": "12142614a58d1bb77b96d7ffc96a7b5a6a01be51",
+        "type": "github"
+      },
+      "original": {
+        "owner": "k4ditano",
+        "repo": "pleamar",
+        "rev": "12142614a58d1bb77b96d7ffc96a7b5a6a01be51",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "crane": "crane",
         "niri-main": "niri-main",
         "nixpkgs": "nixpkgs",
-        "noren": "noren"
+        "noren": "noren",
+        "shell-frontend-gpui": "shell-frontend-gpui",
+        "shell-frontend-iced": "shell-frontend-iced",
+        "shell-frontend-pleamar": "shell-frontend-pleamar",
+        "shell-frontend-qs-rs": "shell-frontend-qs-rs",
+        "shell-frontend-slint": "shell-frontend-slint"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "shell-frontend-gpui",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797842411,
+        "narHash": "sha256-8nGcDiriZBI7ROvf+UuLGXMeDtNvRxAADfAHt90TKMo=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
+      "inputs": {
+        "nixpkgs": [
+          "shell-frontend-iced",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797842411,
+        "narHash": "sha256-8nGcDiriZBI7ROvf+UuLGXMeDtNvRxAADfAHt90TKMo=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "shell-frontend-gpui": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2",
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "dir": "frontends/gpui",
+        "lastModified": 1797966500,
+        "narHash": "sha256-qiCwauOcy9Y6ANexFBXvDezwaZ0Ce2hrt5oZQW+YF9c=",
+        "owner": "MaySeikatsu",
+        "repo": "kurashi-shell",
+        "rev": "07f834c659cc31c0e600631b27c452e3ea687cf3",
+        "type": "github"
+      },
+      "original": {
+        "dir": "frontends/gpui",
+        "owner": "MaySeikatsu",
+        "ref": "exp/frontend-gpui",
+        "repo": "kurashi-shell",
+        "type": "github"
+      }
+    },
+    "shell-frontend-iced": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_3",
+        "rust-overlay": "rust-overlay_2"
+      },
+      "locked": {
+        "dir": "frontends/iced",
+        "lastModified": 1797976019,
+        "narHash": "sha256-EGP+efpdG9z+v4zPEELUaBkWJzyqHl9nceuLjNR9FSY=",
+        "owner": "MaySeikatsu",
+        "repo": "kurashi-shell",
+        "rev": "1b1aee1a9d09e1328cb2a747f40be87869cc6918",
+        "type": "github"
+      },
+      "original": {
+        "dir": "frontends/iced",
+        "owner": "MaySeikatsu",
+        "ref": "exp/frontend-iced",
+        "repo": "kurashi-shell",
+        "type": "github"
+      }
+    },
+    "shell-frontend-pleamar": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_4",
+        "pleamar-src": "pleamar-src"
+      },
+      "locked": {
+        "dir": "frontends/pleamar",
+        "lastModified": 1797974257,
+        "narHash": "sha256-gq0BlVVuT1TmWiHYMVB0hUAuVRAOvubPd8WSfti5g4Q=",
+        "owner": "MaySeikatsu",
+        "repo": "kurashi-shell",
+        "rev": "d0999e082bec95734f513974984564da180cf91f",
+        "type": "github"
+      },
+      "original": {
+        "dir": "frontends/pleamar",
+        "owner": "MaySeikatsu",
+        "ref": "exp/frontend-pleamar",
+        "repo": "kurashi-shell",
+        "type": "github"
+      }
+    },
+    "shell-frontend-qs-rs": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_5"
+      },
+      "locked": {
+        "dir": "frontends/qs-rs",
+        "lastModified": 1797951320,
+        "narHash": "sha256-GSwgEviaJBiuvWMZsRBiCY24jL5TCLfe8P9RD+JAaZw=",
+        "owner": "MaySeikatsu",
+        "repo": "kurashi-shell",
+        "rev": "a56ea75c9ebd58dc447f28e8dbc99faefece55b0",
+        "type": "github"
+      },
+      "original": {
+        "dir": "frontends/qs-rs",
+        "owner": "MaySeikatsu",
+        "ref": "exp/frontend-qs-rs",
+        "repo": "kurashi-shell",
+        "type": "github"
+      }
+    },
+    "shell-frontend-slint": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_6"
+      },
+      "locked": {
+        "dir": "frontends/slint",
+        "lastModified": 1797972977,
+        "narHash": "sha256-I8H/iMBlI8hmk3RmFbOMHUyd2Du2gfwViPJtuRp1y+0=",
+        "owner": "MaySeikatsu",
+        "repo": "kurashi-shell",
+        "rev": "2078ce9099d556bc422ce756c27cf7aa16cfb0d4",
+        "type": "github"
+      },
+      "original": {
+        "dir": "frontends/slint",
+        "owner": "MaySeikatsu",
+        "ref": "exp/frontend-slint",
+        "repo": "kurashi-shell",
+        "type": "github"
       }
     }
   },

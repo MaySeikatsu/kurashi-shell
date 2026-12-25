@@ -3088,6 +3088,13 @@ A normal window the compositor places and tiles, or a sheet the shell draws in t
 - type: `choice` · default: `"window"`
 - choices: `"window"` | `"sheet"`
 
+#### `settings.frontend` — Shell frontend
+
+Changing this restarts the shell and saves your choice for the next login. Settings stays open. Quickshell is the default. Experimental frontends may lack some features.
+
+- type: `choice` · default: `"quickshell"`
+- choices: `"quickshell"` | `"qs-rs"` | `"gpui"` | `"iced"` | `"pleamar"` | `"slint"`
+
 ## Power and screen
 
 ### When idle

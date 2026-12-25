@@ -2004,6 +2004,12 @@
 # material and lit by its light, like every shell surface.
 #   choices: "window" | "sheet"
 # window = "window"
+#
+# Shell frontend — Changing this restarts the shell and saves your choice for the next
+# login. Settings stays open. Quickshell is the default. Experimental frontends may lack
+# some features.
+#   choices: "quickshell" | "qs-rs" | "gpui" | "iced" | "pleamar" | "slint"
+# frontend = "quickshell"
 
 # [keys]
 #

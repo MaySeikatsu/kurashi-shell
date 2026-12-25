@@ -133,6 +133,13 @@ Four ways, from the safest to the most committed:
    };
    ```
 
+   In **Settings → Windows and apps → Settings app → Shell frontend**, select Quickshell (the default) or
+   an experimental frontend (qs-rs, GPUI, Iced, Pleamar, Slint). Home Manager restarts just the
+   frontend. The choice persists across logins. Settings stays separate so you can switch back.
+   To select qs-rs from the CLI, run `kurashi set settings.frontend qs-rs`. To restore Quickshell, run
+   `kurashi reset settings.frontend`. With `nix run .#`, relaunch to pick up a change.
+   The managed frontend and the live app build all five experimental packages on first use.
+
    The frontend (`frontend/launch.sh`) lets Qt load only the image formats the shell draws (SVG, JPEG, WebP, GIF;
    PNG, BMP and XPM are built in) and gives quickshell's allocator two arenas (`MALLOC_CONF=narenas:2`; K70). To
    show other formats in a mod or theme, set `programs.kurashi.extraEnvironment.KURASHI_IMAGE_FORMATS =

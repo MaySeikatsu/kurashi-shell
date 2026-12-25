@@ -473,6 +473,24 @@ pub enum SettingsWindow {
     Sheet,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, KurashiSchema)]
+#[kurashi(i18n = "shell_frontend")]
+pub enum ShellFrontend {
+    /// Quickshell
+    Quickshell,
+    /// qs-rs (experimental)
+    #[kurashi(rename = "qs-rs")]
+    QsRs,
+    /// GPUI (experimental)
+    Gpui,
+    /// Iced (experimental)
+    Iced,
+    /// Pleamar (experimental)
+    Pleamar,
+    /// Slint (experimental)
+    Slint,
+}
+
 #[derive(Debug, Clone, PartialEq, KurashiSchema)]
 #[kurashi(page = "windows", section = "settings_app")]
 pub struct SettingsApp {
@@ -481,6 +499,11 @@ pub struct SettingsApp {
     /// dimmed desktop — made of the shell's material and lit by its light, like every shell surface.
     #[kurashi(default = SettingsWindow::Window)]
     pub window: SettingsWindow,
+    /// Shell frontend
+    /// Changing this restarts the shell and saves your choice for the next login. Settings stays open.
+    /// Quickshell is the default. Experimental frontends may lack some features.
+    #[kurashi(default = ShellFrontend::Quickshell)]
+    pub frontend: ShellFrontend,
 }
 
 // --- layout (K71, K72) ------------------------------------------------------------------------

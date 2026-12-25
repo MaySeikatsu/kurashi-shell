@@ -296,6 +296,33 @@ async fn preview_lists_a_nix_forced_key_as_not_applied() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[tokio::test]
+async fn frontend_choice_survives_login_and_only_restarts_the_frontend() {
+    use std::os::unix::fs::PermissionsExt;
+    let here = root("frontend");
+    let fx = open(&here, unset_app());
+    let key = "settings.frontend";
+    assert_eq!(fx.store.get(key, None).unwrap().value, "quickshell");
+    let ctl = here.join("systemctl");
+    let calls = here.join("systemctl.calls");
+    std::fs::write(&ctl, "#!/bin/sh\necho \"$*\" >> \"$0.calls\"\n").unwrap();
+    std::fs::set_permissions(&ctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    kurashid::wiring::frontend(&fx.store, ctl.into_os_string());
+    fx.set("settings.window", json!("sheet"), None);
+    fx.set(key, json!("qs-rs"), None);
+    let expected = "--user try-restart kurashi-frontend.service\n";
+    assert_eq!(wait_for(&calls).await, expected);
+    fx.set("settings.window", json!("window"), None);
+    assert_eq!(
+        open(&here, unset_app()).store.get(key, None).unwrap().value,
+        "qs-rs"
+    );
+    drop(fx);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(std::fs::read_to_string(calls).unwrap(), expected);
+    std::fs::remove_dir_all(here).unwrap();
+}
+
 /// A fake `qs`: `ipc` succeeds only while `running` exists in its directory (a window runs), and
 /// records its call in `ipc`; a launch records `KURASHI_SETTINGS_KEY` in `launched` and
 /// `KURASHI_SETTINGS_PAGE` in `launched-page`.

@@ -3,6 +3,7 @@ self:
 
 let
   cfg = config.programs.kurashi;
+  frontend = self.packages.${pkgs.stdenv.hostPlatform.system}.kurashi-frontend or null;
   # The bundled mods (`mods/<id>/`), for `firstPartyMods`.
   bundledMods = lib.attrNames (lib.filterAttrs (_: t: t == "directory") (builtins.readDir ../mods));
   firstParty = lib.filter (id: !(lib.elem id cfg.firstPartyMods.except)) bundledMods;
@@ -240,7 +241,7 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Run the Quickshell frontend as a systemd user service next to kurashid.";
+        description = "Run the selected shell frontend as a systemd user service next to kurashid.";
       };
       package = lib.mkPackageOption pkgs "quickshell" { };
     };
@@ -629,7 +630,8 @@ in
           RestartSec = 1;
           RestartSteps = 5;
           RestartMaxDelaySec = 30;
-          Environment = envList;
+          Environment = envList ++ lib.optional (cfg.frontend.enable && frontend != null)
+            "KURASHI_FRONTEND_SYSTEMCTL=${pkgs.systemd}/bin/systemctl";
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
@@ -639,7 +641,7 @@ in
       # unit had changed — which stopped the frontend too, and started only the daemon again.)
       systemd.user.services.kurashi-frontend = lib.mkIf (cfg.systemd.enable && cfg.frontend.enable) {
         Unit = {
-          Description = "Kurashi shell frontend (Quickshell)";
+          Description = "Kurashi shell frontend";
           PartOf = [ "graphical-session.target" ];
           Wants = [ "kurashid.service" ];
           After = [ "graphical-session.target" "kurashid.service" ];
@@ -654,9 +656,14 @@ in
           RestartSteps = 5;
           RestartMaxDelaySec = 30;
           Environment = envList ++ [
-            "KURASHI_QS=${lib.getExe' cfg.frontend.package "qs"}"
             "KURASHI_WAYLAND_INFO=${lib.getExe' pkgs.wayland-utils "wayland-info"}"
-          ];
+          ] ++ (if frontend == null then [
+            "KURASHI_QS=${lib.getExe' cfg.frontend.package "qs"}"
+          ] else [
+            "KURASHI_QS=${lib.getExe frontend}"
+            "KURASHI_QUICKSHELL=${lib.getExe' cfg.frontend.package "qs"}"
+            "KURASHI_CLI=${cfg.package}/bin/kurashi"
+          ]);
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };

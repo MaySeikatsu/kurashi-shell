@@ -9630,6 +9630,45 @@
               "restart": false,
               "since": 1,
               "type": "choice"
+            },
+            {
+              "advanced": false,
+              "choices": [
+                {
+                  "label": "config.choice.shell_frontend.quickshell",
+                  "value": "quickshell"
+                },
+                {
+                  "label": "config.choice.shell_frontend.qs-rs",
+                  "value": "qs-rs"
+                },
+                {
+                  "label": "config.choice.shell_frontend.gpui",
+                  "value": "gpui"
+                },
+                {
+                  "label": "config.choice.shell_frontend.iced",
+                  "value": "iced"
+                },
+                {
+                  "label": "config.choice.shell_frontend.pleamar",
+                  "value": "pleamar"
+                },
+                {
+                  "label": "config.choice.shell_frontend.slint",
+                  "value": "slint"
+                }
+              ],
+              "control": "select",
+              "couplings": [],
+              "default": "quickshell",
+              "help": "config.settings.frontend.help",
+              "key": "settings.frontend",
+              "label": "config.settings.frontend.label",
+              "per_output": false,
+              "restart": false,
+              "since": 1,
+              "type": "choice"
             }
           ]
         }

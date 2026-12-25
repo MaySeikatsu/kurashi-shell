@@ -25,7 +25,8 @@ let
     mkdir -p $out/bin $out/share/kurashi/frontend
     touch $out/bin/kurashid $out/bin/kurashi $out/share/kurashi/frontend/shell.qml
   '';
-  self.packages.${pkgs.stdenv.hostPlatform.system}.kurashi = stub;
+  selector = pkgs.writeShellApplication { name = "kurashi-frontend"; text = "exit 0"; };
+  self.packages.${pkgs.stdenv.hostPlatform.system} = { kurashi = stub; kurashi-frontend = selector; };
 
   base = {
     enable = true;
@@ -124,10 +125,13 @@ let
     [ "kurashid does not set KURASHI_DATA_DIR" (!(lib.any (lib.hasPrefix "KURASHI_DATA_DIR") daemon.Service.Environment)) ]
     [ "kurashid restarts on failure" (one daemon.Service.Restart == "on-failure") ]
     [ "frontend ExecStart" (one front.Service.ExecStart == "${stub}/share/kurashi/frontend/launch.sh") ]
-    [ "frontend gets quickshell via KURASHI_QS" (lib.elem "KURASHI_QS=${qs}" front.Service.Environment) ]
+    [ "frontend selects the saved host" (lib.elem "KURASHI_QS=${lib.getExe selector}" front.Service.Environment) ]
+    [ "Quickshell fallback" (lib.elem "KURASHI_QUICKSHELL=${qs}" front.Service.Environment) ]
+    [ "frontend reads config with the package CLI" (lib.elem "KURASHI_CLI=${stub}/bin/kurashi" front.Service.Environment) ]
+    [ "daemon can restart the frontend" (lib.elem "KURASHI_FRONTEND_SYSTEMCTL=${pkgs.systemd}/bin/systemctl" daemon.Service.Environment) ]
     [ "frontend Wants (not Requires, not BindsTo) kurashid: a daemon restart leaves it running" (front.Unit.Wants == [ "kurashid.service" ] && !(front.Unit ? Requires) && !(front.Unit ? BindsTo)) ]
     [ "frontend ordered after kurashid" (lib.elem "kurashid.service" front.Unit.After) ]
-    [ "extraEnvironment reaches both" (daemon.Service.Environment == [ "RUST_LOG=kurashid=debug" ] && lib.elem "RUST_LOG=kurashid=debug" front.Service.Environment) ]
+    [ "extraEnvironment reaches both" (lib.elem "RUST_LOG=kurashid=debug" daemon.Service.Environment && lib.elem "RUST_LOG=kurashid=debug" front.Service.Environment) ]
     [ "managed.toml generated" (cfg.xdg.configFile ? "kurashi/managed.toml") ]
     [ "palettes: one file per palette" (cfg.xdg.configFile ? "kurashi/palettes/ume.toml") ]
     [ "niri binds file written when enabled" (cfg.xdg.configFile ? "niri/kurashi-binds.kdl") ]
@@ -186,7 +190,7 @@ pkgs.runCommand "kurashi-hm-eval"
     grep -q "Wants=kurashid.service" $unit/kurashi-frontend.service
     ! grep -q "Requires=kurashid.service" $unit/kurashi-frontend.service
     grep -q "ExecStart=${stub}/share/kurashi/frontend/launch.sh" $unit/kurashi-frontend.service
-    grep -q "KURASHI_QS=${qs}" $unit/kurashi-frontend.service
+    grep -q "KURASHI_QS=${lib.getExe selector}" $unit/kurashi-frontend.service
     ! grep -q BindsTo $unit/kurashi-frontend.service
     grep -q 'palette = "wa-iro"' $managed
     grep -q 'enforce = true' $managed

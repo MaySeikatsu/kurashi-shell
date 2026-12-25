@@ -165,6 +165,9 @@ async fn run() -> anyhow::Result<()> {
                 };
             kurashid::theme::register(&hub, &store, fonts.clone());
             kurashid::palettes_user::register_actions(&mut actions, &hub, &store, fonts);
+            if let Some(systemctl) = std::env::var_os("KURASHI_FRONTEND_SYSTEMCTL") {
+                kurashid::wiring::frontend(&store, systemctl);
+            }
             kurashid::keys::register(&hub, &store, compositor.as_ref().map(|t| t.kind));
             // W53.0b (K80, I317): the style's pointer (a niri include, as the keys); its decoration is a mod since W108.
             kurashid::cursor::register(&hub, &store, compositor.as_ref().map(|t| t.kind));

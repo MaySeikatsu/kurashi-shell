@@ -2,6 +2,13 @@
   description = "Kurashi-shell (暮らし) — a quiet, honest, moddable Wayland shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # Each experimental frontend has its own toolchain and a shared client on its branch.
+  inputs.shell-frontend-qs-rs.url = "github:MaySeikatsu/kurashi-shell/exp/frontend-qs-rs?dir=frontends/qs-rs";
+  inputs.shell-frontend-gpui.url = "github:MaySeikatsu/kurashi-shell/exp/frontend-gpui?dir=frontends/gpui";
+  inputs.shell-frontend-iced.url = "github:MaySeikatsu/kurashi-shell/exp/frontend-iced?dir=frontends/iced";
+  inputs.shell-frontend-pleamar.url = "github:MaySeikatsu/kurashi-shell/exp/frontend-pleamar?dir=frontends/pleamar";
+  inputs.shell-frontend-slint.url = "github:MaySeikatsu/kurashi-shell/exp/frontend-slint?dir=frontends/slint";
+
   # Rust builds with a cached dependency derivation (I292).
   inputs.crane.url = "github:ipetkov/crane";
   # W58 (K79): niri `main` has ext-image-copy-capture cursor sessions (niri#4554, 849c576); no release does yet. Used
@@ -27,6 +34,7 @@
     {
       packages = forAll (pkgs: rec {
         kurashi = pkgs.callPackage ./nix/package.nix { craneLib = crane.mkLib pkgs; };
+        kurashi-frontend = import ./nix/frontend.nix { inherit pkgs; inherit (self) inputs; };
         # The web dock's host process (K38, K39); not part of the base closure.
         quickshell-webengine = pkgs.callPackage ./nix/quickshell-webengine.nix { };
         # The web dock's package (K38): the host plus xdg-open. Home-Manager and NixOS install it with the dock on.
@@ -44,7 +52,7 @@
         system:
         (import ./nix/apps.nix {
           pkgs = nixpkgs.legacyPackages.${system};
-          kurashi = self.packages.${system}.kurashi;
+          inherit (self.packages.${system}) kurashi kurashi-frontend;
         }).apps
       );
 

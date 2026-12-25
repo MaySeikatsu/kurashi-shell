@@ -21,6 +21,35 @@ use crate::native::{Native, SLOTS_DOC};
 use crate::services::{Bus, ConnectFn, ServiceProvider, ServiceTask};
 use crate::{Daemon, QueryFn};
 
+/// Only the managed daemon gets this hook. The frontend reads the effective choice on
+/// startup, so a daemon restart alone never interrupts the desktop or a session lock.
+pub fn frontend(store: &ConfigStore, systemctl: std::ffi::OsString) {
+    let choice = |store: &ConfigStore| store.get("settings.frontend", None).map(|p| p.value);
+    let (tx, mut rx) = tokio::sync::watch::channel(choice(store));
+    store.on_change(move |store| {
+        let next = choice(store);
+        tx.send_if_modified(|old| {
+            if *old == next {
+                return false;
+            }
+            *old = next;
+            true
+        });
+    });
+    // Serialize restarts outside the config listener, coalescing changes while one is in flight.
+    tokio::spawn(async move {
+        while rx.changed().await.is_ok() {
+            let result = tokio::process::Command::new(&systemctl)
+                .args(["--user", "try-restart", "kurashi-frontend.service"])
+                .status()
+                .await;
+            if !matches!(result, Ok(status) if status.success()) {
+                tracing::warn!(?result, "could not restart the shell frontend");
+            }
+        }
+    });
+}
+
 fn cfg_bool(cfg: Option<&ConfigStore>, key: &str, dflt: bool) -> bool {
     cfg.and_then(|c| c.get(key, None))
         .and_then(|p| p.value.as_bool())
